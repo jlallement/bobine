@@ -12,59 +12,46 @@
   container: gitview / inline-size;
 }
 
-/* ----- Zone 2 : la bascule, ce qui est coché, ce qui a changé, les alertes ----- */
+/* ----- Zone 2 : une ligne, « Tout cocher » et « Ranger » (fiche 327, inc. 2), puis les alertes ----- */
 .git-head {
-  padding: 10px 12px 4px;
+  padding: 0 8px 4px;
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
+/* Même hauteur et même axe que les titres de groupe et les lignes : les cases sont alignées. Collée
+   sous la barre de l'onglet au défilement, au-dessus des titres de groupe (maquette A, scène 3). */
 .git-toolbar {
+  position: sticky;
+  top: var(--sticky-top, 52px);
+  z-index: 3;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
-  font-size: 12.5px;
-}
-.git-toolbar .segmented button {
-  font-size: 11.5px;
-  padding: 2px 9px;
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  max-width: 776px; /* bord du contenu à 768 */
+  background: var(--bg);
+  font-size: 13px;
 }
 .git-toolbar .grow,
 .git-dock-foot .grow,
-.git-push .grow,
-.git-once .grow {
+.git-push .grow {
   flex: 1;
   min-width: 0;
 }
-.git-picked {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-  /* Étroit (760 px de fenêtre, revue 316) : le compte puis « Tout cocher » passent à la ligne,
-     chacun d'un bloc, jamais hors du panneau. */
+.git-check-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
-  margin-left: auto;
-  text-align: right;
-}
-.git-picked .git-all {
+  color: var(--text);
+  cursor: pointer;
   white-space: nowrap;
 }
-.git-picked b {
-  color: var(--text);
-  font-weight: 600;
-}
-.git-sub {
-  font-size: 11.5px;
+.git-check-all:has(.changes-check:disabled) {
   color: var(--muted);
-}
-.git-sub .diff-added,
-.git-sub .diff-removed {
-  font-family: var(--font-mono);
-  font-variant-ligatures: var(--code-ligatures, none);
-}
-.git-news {
-  color: var(--ok);
-  font-weight: 600;
+  cursor: default;
 }
 .git-nowrap {
   white-space: nowrap;
@@ -81,107 +68,88 @@
 .git-note.warn > svg {
   vertical-align: -1px;
 }
-/* La légende du clavier, une seule fois, avec sa croix (D9). */
-.git-once {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 2px;
-  padding: 4px 6px 4px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  font-size: 11px;
-  color: var(--muted);
-}
-.git-once-icon {
-  display: inline-flex;
-}
-.git-once kbd {
-  font-size: 10.5px;
-  padding: 0 4px;
-  margin-right: 2px;
-}
 
 /* ----- Zone 3 : sections par état ou par dossier ----- */
 .git-list {
   flex: 1;
   padding: 0 0 8px;
 }
+/* Titre de groupe (fiche 327, inc. 2) : casse normale, sa case, son compte ; collé en haut au
+   défilement, opaque sur toute la largeur, avec un filet et une ombre une fois collé : aucune ligne ne
+   reste lisible dessous. Jamais replié. */
+.git-section + .git-section {
+  border-top: 1px solid var(--border);
+}
 .git-section-head {
+  position: sticky;
+  /* Sous « Tout cocher » (30 px). */
+  top: calc(var(--sticky-top, 52px) + 30px);
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: 4px;
-  margin: 8px 8px 0;
-  padding: 2px 6px 2px 0;
-  min-height: 24px;
+  height: 30px;
+  padding: 0 8px;
+  background: var(--bg);
+  container-type: scroll-state;
+}
+@container scroll-state(stuck: top) {
+  .git-section-title::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-bottom: 1px solid var(--border);
+    box-shadow: 0 2px 4px color-mix(in srgb, var(--text) 10%, transparent);
+    pointer-events: none;
+  }
 }
 .git-section-head .changes-check:disabled {
   opacity: 0.4;
 }
-.git-section-toggle {
+.git-section-title {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   min-width: 0;
-  border: 0;
-  background: transparent;
-  padding: 2px 4px;
+  height: 26px;
+  padding-right: 6px;
   border-radius: var(--radius-sm);
-  font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--muted);
+  color: var(--text);
   cursor: pointer;
 }
-.git-section-toggle:hover {
-  color: var(--text-2);
-}
-/* « En conflit » : un titre, pas un bouton ; la place du chevron gardée, les titres restent alignés. */
-.git-section-still {
+span.git-section-title {
   cursor: default;
-  padding-left: 22px;
-}
-.git-section-still:hover {
-  color: var(--muted);
-}
-.git-section-toggle > svg {
-  flex-shrink: 0;
 }
 .git-section-count {
   font-variant-numeric: tabular-nums;
-  font-weight: 500;
+  font-weight: 400;
+  color: var(--muted);
 }
-/* Mode Dossier : un titre plat, le chemin en monospace, coupé au milieu (D10). */
-.git-section.folder .git-section-toggle {
-  flex: 0 1 auto;
-}
+/* Mode Dossier : le chemin en monospace, coupé au milieu (D10). */
 .git-section-path {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
-  text-transform: none;
-  letter-spacing: 0;
   font-family: var(--font-mono);
   font-variant-ligatures: var(--code-ligatures, none);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--text-2);
   text-align: left;
 }
-.git-quick {
-  margin-left: auto;
-  flex-shrink: 0;
-  font-size: 11.5px;
-  white-space: nowrap;
+/* Titre courant au clavier : l'anneau sur le titre et sa case, comme une ligne. */
+.git-section-title:has(.changes-check:focus-visible),
+.git-list[data-keyboard] .git-section-title:has(.changes-check:focus) {
+  background: var(--surface-3);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
 }
-.git-quick:disabled {
-  color: var(--muted);
-  opacity: 0.6;
-  cursor: default;
-  text-decoration: none;
+.git-section-head .changes-check:focus-visible {
+  outline: none;
 }
 .git-rows {
   list-style: none;
@@ -198,6 +166,8 @@
   font-size: 13px;
   position: relative;
   outline: none;
+  background: var(--bg);
+  cursor: pointer;
 }
 .git-row:hover {
   background: var(--surface-2);
@@ -215,22 +185,20 @@
 .git-row .changes-check:focus-visible {
   outline: none;
 }
-.git-chevron {
-  width: 16px;
-  height: 22px;
+/* L'icône de type de fichier (`FileIcon` de l'onglet Fichiers) ; un nouveau et un supprimé ont leur
+   teinte (les jetons d'ajout et de suppression viendront à l'incrément 4). */
+.git-icon {
+  display: inline-flex;
   flex-shrink: 0;
-  display: inline-grid;
-  place-items: center;
-  border: 0;
-  padding: 0;
-  background: transparent;
   color: var(--muted);
-  cursor: pointer;
-  border-radius: var(--radius-xs);
 }
-.git-chevron:hover {
-  color: var(--text);
+.git-icon.new {
+  color: var(--add-text);
 }
+.git-icon.deleted {
+  color: var(--del-text);
+}
+/* Une seule graisse pour les noms (fiche 327, inc. 2) : cocher ne change pas le nom. */
 .git-name {
   flex: 0 1 auto;
   max-width: 62%;
@@ -242,17 +210,14 @@
   padding: 0;
   background: transparent;
   font: inherit;
-  color: var(--text-2);
+  color: var(--text);
   cursor: pointer;
   text-align: left;
 }
-.git-file.on .git-name {
-  color: var(--text);
-  font-weight: 500;
-}
 .git-file.gone .git-name {
   text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--err) 60%, transparent);
+  text-decoration-color: var(--del-text);
+  text-decoration-thickness: 2px;
 }
 /* Le dossier prend la place libre : coupé au milieu d'après la largeur mesurée (S1). */
 .git-dir {
@@ -276,12 +241,12 @@
   white-space: nowrap;
 }
 .git-word.new {
-  color: var(--ok);
+  color: var(--add-text);
   background: var(--diff-new);
 }
 .git-word.deleted {
-  color: var(--err);
-  background: color-mix(in srgb, var(--err) 12%, transparent);
+  color: var(--del-text);
+  background: var(--diff-old);
 }
 .git-word.renamed {
   color: var(--warn);
@@ -295,7 +260,8 @@
   color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
-/* Chiffres sur la ligne à partir de 440 px de panneau ; sinon au survol de la barre. */
+/* Chiffres sur la ligne à partir de 400 px de panneau (fiche 327, inc. 2) ; sinon dans l'infobulle de
+   la ligne. */
 .git-num {
   display: none;
   flex-shrink: 0;
@@ -305,40 +271,94 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-@container gitview (min-width: 440px) {
+@container gitview (min-width: 400px) {
   .git-num {
     display: inline;
+    /* Un peu d'air avant la barre, comme la maquette (revue de l'inc. 2, m3). */
+    margin-right: 4px;
   }
+}
+/* Un binaire qui n'est pas une image : « binaire » au bout de la ligne, à la place de la barre. */
+.git-binary {
+  flex-shrink: 0;
+  margin-right: 4px;
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+/* « Ouvrir » et « Finder » au bout de la ligne, par-dessus la barre, au survol ou au focus. */
+.git-row-actions {
+  position: absolute;
+  /* À l'intérieur de l'anneau de la ligne courante (2 px) : il reste visible au survol. */
+  top: 2px;
+  right: 6px;
+  bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 6px;
+  background: inherit;
+  opacity: 0;
+  pointer-events: none;
+}
+/* Au survol, ou au focus des boutons eux-mêmes : la ligne courante au clavier garde sa barre et ses
+   chiffres, comme la maquette (revue de l'inc. 2, M2). */
+.git-row:hover .git-row-actions,
+.git-row-actions:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* Les chiffres partent avec la barre que les boutons recouvrent : « +1 » seul se lirait comme un
+   ajout pur (revue UX du build, 1). */
+.git-row:has(.git-row-actions):hover .git-num,
+.git-row:has(.git-row-actions :focus) .git-num {
+  visibility: hidden;
 }
 /* Petite barre de taille (5 cases), comme GitHub. */
 .git-bar {
   display: inline-flex;
-  gap: 1.5px;
+  align-items: center;
+  gap: 2px;
   flex-shrink: 0;
   margin-right: 4px;
 }
+/* La forme, pour tout le monde (fiche 327, inc. 4) : une case pleine pour un ajout, en contour pour
+   une suppression (jamais pleine), une petite case grise pour le reste. Le plein en `box-shadow` :
+   il reste en couleurs forcées, où `background` est remplacé. */
 .git-bar i {
   width: 5px;
-  height: 8px;
-  border-radius: var(--radius-xs);
+  height: 5px;
+  align-self: center;
+  /* Des cases, pas des ronds (maquette) : 1,5 px de coin. */
+  border-radius: calc(var(--radius-xs) - 2.5px);
   background: var(--surface-3);
 }
+.git-bar i.a,
+.git-bar i.d {
+  width: 8px;
+  height: 8px;
+}
 .git-bar i.a {
-  background: var(--ok);
+  background: transparent;
+  box-shadow: inset 0 0 0 4px var(--add);
 }
 .git-bar i.d {
-  background: var(--err);
+  background: transparent;
+  box-shadow: inset 0 0 0 1.6px var(--del);
 }
-/* Diff déplié sur place, son chemin complet et ses chiffres en tête. */
-.git-diff {
-  margin: 2px 0 8px 22px;
-}
-.git-diff-path {
-  font-family: var(--font-mono);
-  font-variant-ligatures: var(--code-ligatures, none);
-  font-size: 11px;
-  color: var(--text-2);
-  overflow-wrap: anywhere;
+@media (forced-colors: active) {
+  .git-bar i.a {
+    forced-color-adjust: none;
+    box-shadow: inset 0 0 0 4px CanvasText;
+  }
+  .git-bar i.d {
+    forced-color-adjust: none;
+    box-shadow: inset 0 0 0 1.6px CanvasText;
+  }
+  .git-bar i:not(.a):not(.d) {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
 }
 
 /* ----- Zone 4 : le pupitre ----- */
@@ -348,7 +368,9 @@
   overflow-y: auto;
   position: sticky;
   bottom: 0;
-  z-index: 1;
+  /* Au-dessus des rangées collées en haut (« Tout cocher » 3, titres 2, ligne ouverte 1) : un titre
+     collé ne passe jamais sur le pupitre (fiche 327, inc. 2). */
+  z-index: 4;
   margin: auto 8px 8px;
   padding: 10px;
   border: 1px solid var(--border);
@@ -372,26 +394,82 @@
   flex-direction: column;
   gap: 8px;
 }
+/* L'étiquette du champ, puis la branche (fiche 327, inc. 3) : écrite comme la pastille du haut
+   (icône `GitBranch`, police d'interface), un peu plus contrastée que l'étiquette, sans gras ; un nom
+   long se coupe avec « … », la ligne ne casse jamais. */
+.git-compose-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.git-compose-label {
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.git-compose-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text);
+}
+.git-compose-branch > svg {
+  flex-shrink: 0;
+}
+.git-compose-branch .git-branch-name {
+  max-width: none;
+  min-width: 0;
+}
+/* Le champ a toujours l'air d'un champ : bordure, texte d'exemple, jamais grisé. */
 .git-subject {
   width: 100%;
   field-sizing: content;
-  min-height: 1.5em;
-  max-height: 8em;
-  border: 0;
-  background: transparent;
+  min-height: calc(3 * 1.5em + 12px);
+  max-height: 10em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--font-mono);
   font-variant-ligatures: var(--code-ligatures, none);
   font-size: 12px;
   line-height: 1.5;
-  padding: 2px;
+  padding: 6px 8px;
   resize: none;
   outline: none;
 }
-.git-placeholder {
-  margin: 0;
+.git-subject::placeholder {
   color: var(--muted);
+}
+/* Pendant la rédaction : le texte de l'agent arrive, en lecture seule. */
+.git-subject:read-only {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.git-write {
   font-size: 12.5px;
+  white-space: nowrap;
+}
+.git-write:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+.git-drafting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.git-drafting > svg {
+  flex-shrink: 0;
+  color: var(--muted);
 }
 .git-warn {
   display: flex;
@@ -407,8 +485,14 @@
 }
 .git-dock-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+/* Trop étroit pour tout tenir : « Committer » passe à la ligne, calé à droite ; l'indicateur de
+   rédaction ne se coupe jamais mot à mot (fiche 327, inc. 3, scène 5). */
+.git-dock-foot > .btn {
+  margin-left: auto;
 }
 .git-dock-foot .btn {
   white-space: nowrap;
@@ -420,22 +504,7 @@
   color: inherit;
   border-color: color-mix(in srgb, currentColor 35%, transparent);
   background: transparent;
-  opacity: 0.85;
-}
-.git-format {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  font: inherit;
-  font-size: 11.5px;
-  color: var(--text-2);
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  background-image: var(--touch-pill, none);
-  white-space: nowrap;
-  cursor: pointer;
+  /* Sans opacité (fiche 327, inc. 3) : ⌘↩ au contraste du libellé (≥ 4,5:1). */
 }
 .git-reason {
   margin: 0;
@@ -589,92 +658,35 @@
 /* Un élément amené à l'écran (clavier, lien) ne passe ni sous l'en-tête collé en haut, ni sous le
    pupitre collé en bas. */
 .changes-tab:has(.git-view) {
-  scroll-padding-top: 52px;
+  /* La barre, « Tout cocher » et un titre de groupe collés (fiche 327, inc. 2). */
+  scroll-padding-top: calc(var(--sticky-top, 52px) + 60px);
 }
 .changes-tab:has(.git-dock) {
-  scroll-padding-bottom: 140px;
+  /* La hauteur réelle du pupitre (`--dock-h`, mesurée) : une ligne amenée au clavier n'est jamais
+     rognée dessous (revue de l'inc. 2, m1). */
+  scroll-padding-bottom: calc(var(--dock-h, 140px) + 8px);
 }
 
-/* « Tout cocher » visible dans la ligne d'état (décision du 2026-12-01). */
-.git-all {
-  font-size: 12px;
-  white-space: nowrap;
-}
-.git-all:disabled {
-  color: var(--muted);
-  opacity: 0.6;
-  cursor: default;
-  text-decoration: none;
-}
 .git-extra {
   margin-top: 6px;
 }
 
-/* Focus visible dans le champ du message (revue C, 4) : `outline: none` y est remplacé. */
+/* Focus visible dans le champ du message (revue C, 4) : `outline: none` y est remplacé. Un seul
+   anneau (fiche 327, inc. 3) : il remplace la bordure (posé dessus), sans s'y ajouter. */
 .git-compose .git-subject:focus-visible,
 .git-compose .git-subject:focus {
-  /* Un seul anneau (revue C, M), celui de tous les contrôles (`--focus-ring`, fiche 321). */
+  /* Celui de tous les contrôles (`--focus-ring`, fiche 321). */
+  border-color: transparent;
   outline: 2px solid var(--focus-ring);
-  outline-offset: 0;
-  border-radius: var(--radius-xs);
-}
-/* « Ouvrir » et « Finder » en tête du diff déplié (revue C, 5). */
-.git-diff-path {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-}
-.git-diff-name {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-}
-/* Le chemin coupé au début (« …/accounts/sync.ts ») : sa fin, le nom, reste lisible. */
-.git-diff-tail {
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  direction: rtl;
-  text-align: left;
-}
-.git-diff-from {
-  flex-shrink: 0;
-  max-width: 50%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.git-diff-actions {
-  display: inline-flex;
-  gap: 2px;
-  flex-shrink: 0;
-}
-/* La branche cède la place, mais jamais à deux lettres (revue C, 11) : masquée sous 6ch. */
-.changes-tab:has(.git-view) .changes-branch {
-  min-width: 6ch;
+  outline-offset: -1px;
 }
 .changes-tab:has(.git-view) {
   container: changestab / inline-size;
+  /* Les rangées collées (barre, « Tout cocher », titres, ligne ouverte) s'empilent dans l'onglet :
+     jamais par-dessus la poignée qui redimensionne le panneau (fiche 327, inc. 2). */
+  isolation: isolate;
 }
-/* La place manque à la largeur d'ouverture du panneau : la branche quitte la barre (qui garde une
-   rangée, l'en-tête collé ne recouvre rien) et passe dans la ligne du compte (chasse 1.4, F3). */
-.git-sub-branch {
-  /* Montrée seulement par la requête de conteneur qui suit (l'ordre compte). */
-  display: none;
-  font-family: var(--font-mono);
-  font-variant-ligatures: var(--code-ligatures, none);
-  overflow-wrap: anywhere;
-}
-@container changestab (max-width: 340px) {
-  .changes-tab:has(.git-view) .changes-branch {
-    display: none;
-  }
-  .git-sub-branch {
-    display: inline;
-  }
-}
+/* La branche est dans l'étiquette du pupitre (fiche 327, inc. 3), plus dans la barre. */
 /* « Réduire les animations » (revue C, 9) : les roues de la poussée s'arrêtent. */
 @media (prefers-reduced-motion: reduce) {
   .git-push .spin {
@@ -688,13 +700,11 @@
 .git-section-path {
   text-overflow: ellipsis;
 }
-/* E : le diff déplié part sous le nom, pas sous la case (`.changes-diff` de styles.css passait
-   devant) ; sa tête centrée sur les boutons. */
+/* Ligne ouverte (fiche 327, inc. 2) : un fond très léger, continu avec le cadre du diff collé dessous,
+   sans décalage : le diff part du bord de la ligne, les cases restent alignées. */
 .changes-diff.git-diff {
-  margin-left: 22px;
-}
-.git-diff-path {
-  align-items: center;
+  margin: 0 0 8px;
+  gap: 0;
 }
 /* F : « apparu depuis » au-dessus de 4,5:1 dans les trois thèmes. */
 .git-pill.since {
@@ -719,10 +729,6 @@
 .git-committed.undone .git-committed-msg {
   white-space: normal;
 }
-/* J : « dont 4 nouveaux » d'un tenant. */
-.git-news {
-  white-space: nowrap;
-}
 /* L : le code des notes à la taille de sa phrase. */
 .git-reason code,
 .git-push code {
@@ -743,13 +749,13 @@
   margin-top: 2px;
 }
 /* Q : dans un panneau agrandi, le nom et ses chiffres restent proches. R5 (troisième revue) : toute
-   la vue est bornée, au même bord droit (768 px du bord du panneau) : l'en-tête et ses liens, la
-   case de section et « cocher les N », les lignes, le pupitre. */
+   la vue est bornée, au même bord droit (768 px du bord du panneau) : l'en-tête et « Ranger », les
+   titres de groupe, les lignes, le pupitre. */
 .git-head {
-  max-width: 774px; /* contenu jusqu'à 762 px, comme « cocher les N » */
+  max-width: 776px; /* 8 + 760 + 8 : bord du contenu à 768 */
 }
 .git-section-head {
-  max-width: 760px; /* 8 + 760 = 768 */
+  max-width: 776px; /* bord du contenu à 768 */
 }
 .git-rows {
   max-width: 776px; /* bord du contenu à 768 */
@@ -758,10 +764,9 @@
   width: auto;
   max-width: 760px; /* 8 + 760 = 768 */
 }
-/* R6 : le cadre du diff s'arrête au bord des barres de taille ; ses lignes longues défilent dedans. */
+/* R6 : le cadre du diff a la largeur de la ligne ; ses lignes longues défilent dedans. */
 .changes-diff.git-diff {
   min-width: 0;
-  margin-right: 8px; /* padding de la ligne (4) + marge de la barre (4) */
 }
 .changes-diff.git-diff > * {
   min-width: 0;
@@ -863,9 +868,11 @@
 }
 .git-file.open > .git-row {
   position: sticky;
-  top: var(--sticky-top, 52px);
-  z-index: 3;
-  background: var(--bg);
+  /* Sous « Tout cocher » et le titre de groupe collés (2 × 30 px). */
+  top: calc(var(--sticky-top, 52px) + 60px);
+  z-index: 1;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
 }
 .git-name {
   display: inline-flex;
@@ -881,24 +888,6 @@
 .git-name-tail {
   flex-shrink: 0;
   white-space: nowrap;
-}
-/* Pas la place : un compteur est caché entier, jamais coupé au milieu (`useWholeCounts`). */
-.git-file.open .git-num {
-  display: inline-flex;
-  column-gap: 4px;
-  min-width: 0;
-  flex-shrink: 1;
-  overflow: hidden;
-}
-.git-file.open .git-num[data-cut] > * {
-  visibility: hidden;
-}
-.git-file.open .git-bar {
-  display: none;
-}
-/* Le dossier est sur la ligne du dessous : la ligne collée n'a pas de « … » vide. */
-.git-file.open > .git-row .git-dir {
-  display: none;
 }
 .git-expand {
   flex-shrink: 0;
@@ -928,4 +917,31 @@
   flex-shrink: 0;
   /* La marge de la case (`.changes-check`) : « En conflit » aligné sur les autres titres (mineur 3). */
   margin: 0 2px 0 6px;
+}
+/* Case partielle (fiche 327, inc. 4) : un carré plein centré, propre à l'état partiel ; le « − » de la
+   case native était le signe de la suppression. Même taille et même marge que la case native. */
+.git-view .changes-check:indeterminate {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: calc(var(--radius-xs) - 1px);
+  background: var(--accent);
+}
+.git-view .changes-check:indeterminate::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: calc(var(--radius-xs) - 3px);
+  background: var(--on-accent);
+}
+@media (forced-colors: active) {
+  .git-view .changes-check:indeterminate {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .git-view .changes-check:indeterminate::before {
+    background: HighlightText;
+  }
 }

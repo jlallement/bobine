@@ -597,7 +597,10 @@ export function createApi(
     /** Message de commit rédigé par l'agent (fiche 246). */
     commit: {
       draft: (id: string, request: CommitDraftRequest) => invoke('commit:draft', id, request),
-      stop: (id: string) => invoke('commit:draftStop', id)
+      stop: (id: string) => invoke('commit:draftStop', id),
+      /** Le sujet reçu jusqu'ici pendant une rédaction (fiche 327, inc. 3). */
+      onDraftText: (listener: (event: IpcEventContract['commit:draftText']) => void) =>
+        subscribe('commit:draftText', listener)
     },
     aside: {
       ask: (id: string, request: AsideRequest) => invoke('aside:ask', id, request),

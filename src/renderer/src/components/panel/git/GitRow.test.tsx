@@ -32,8 +32,6 @@ function setup() {
       mode: 'state',
       checked,
       onCheck: vi.fn(),
-      folded: new Set(),
-      onFold: vi.fn(),
       truncated: false,
       appeared: new Set(),
       open,
@@ -93,8 +91,6 @@ describe('lignes mémoïsées (F14)', () => {
         mode="state"
         checked={new Set()}
         onCheck={onCheck}
-        folded={new Set()}
-        onFold={vi.fn()}
         truncated={false}
         appeared={new Set()}
         open={new Set()}
@@ -132,17 +128,17 @@ describe('nom d’un fichier (fiche 312, 2b)', () => {
     expect(name(long).getAttribute('aria-label')).toBe('accountSynchronizer.ts')
   })
 
-  it('sous la ligne dépliée : le dossier seul, rien à la racine, le chemin en infobulle', () => {
+  it('ligne dépliée (fiche 327, inc. 2) : plus de ligne du chemin dessous, le dossier reste sur la ligne', () => {
     const { again } = setup()
     const nested = 'src/app.js'
     again(['a.txt', nested], [], [f('a.txt'), f(nested)])
-    const head = (path: string) =>
-      within(
-        screen.getAllByTestId('changes-file').find((li) => li.dataset.path === path) as HTMLElement
-      ).getByTestId('git-diff-path')
-    expect(head('a.txt').querySelector('.git-diff-name')?.textContent).toBe('')
-    expect(head(nested).querySelector('.git-diff-name')?.textContent).toBe('src/')
-    expect(head(nested).querySelector('.git-diff-name')?.getAttribute('title')).toBe(nested)
+    const line = (path: string) =>
+      screen.getAllByTestId('changes-file').find((li) => li.dataset.path === path) as HTMLElement
+    expect(screen.queryByTestId('git-diff-path')).toBeNull()
+    expect(within(line(nested)).getByTestId('changes-dir')).toBeTruthy()
+    expect(line(nested).querySelector('.git-row')?.getAttribute('title')).toMatch(
+      /^src\/app\.js · /
+    )
   })
 })
 
@@ -153,8 +149,6 @@ describe('fiche 327 : la ligne en conflit et le renommé, seuls', () => {
       mode,
       checked: new Set<string>(),
       onCheck,
-      folded: new Set<string>(),
-      onFold: vi.fn(),
       truncated: false,
       appeared: new Set<string>(),
       open: new Set<string>(),

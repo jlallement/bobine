@@ -1,5 +1,14 @@
 import { MessageSquarePlus } from 'lucide-react'
-import { Fragment, useMemo, useRef, type ClipboardEvent, type ReactNode } from 'react'
+import {
+  Fragment,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type ReactNode,
+  type RefObject
+} from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DiffLine, DiffResult } from '@shared/diff'
 import { compactLayout, copiedText, indentOf, type ShownRow } from '@shared/diff-layout'
@@ -48,6 +57,46 @@ export function ChangedText({ spans, side }: { spans: readonly IntraSpan[]; side
   )
 }
 
+/** Hauteur d'une ligne du diff compact (`.diff-table.compact td`), si le style ne la donne pas. */
+const LINE_HEIGHT = 19
+
+// Un seul observateur pour toutes les lignes rendues (rendu par fenêtre, F14) : le coût reste borné.
+const watched = new WeakMap<Element, () => void>()
+let observer: ResizeObserver | undefined
+function watch(el: Element, measure: () => void): () => void {
+  if (typeof ResizeObserver === 'undefined') return () => {} // jsdom
+  observer ??= new ResizeObserver((entries) => entries.forEach((e) => watched.get(e.target)?.()))
+  watched.set(el, measure)
+  observer.observe(el)
+  return () => {
+    observer?.unobserve(el)
+    watched.delete(el)
+  }
+}
+
+/**
+ * Nombre de lignes à l'écran d'une ligne de code repliée (fiche 327) : du haut de la cellule au bas
+ * d'un repère posé à la fin du texte, divisé par la hauteur de ligne. Le repère, et non la cellule :
+ * la cellule prend la hauteur de la rangée, que la gouttière pourrait agrandir.
+ */
+function useWrappedLines(cell: RefObject<HTMLElement | null>, end: RefObject<HTMLElement | null>) {
+  const [lines, setLines] = useState(1)
+  useLayoutEffect(() => {
+    const box = cell.current
+    if (!box) return
+    const measure = () => {
+      const mark = end.current
+      if (!mark) return
+      const height = mark.getBoundingClientRect().bottom - box.getBoundingClientRect().top
+      const line = parseFloat(getComputedStyle(box).lineHeight) || LINE_HEIGHT
+      setLines(Math.max(1, Math.round(height / line)))
+    }
+    measure()
+    return watch(box, measure)
+  }, [cell, end])
+  return lines
+}
+
 /**
  * Les deux cellules d'une ligne en mise en page compacte (vue Git) : la gouttière (le numéro
  * nouveau ; aucun pour une ligne retirée, l'ancien en infobulle — revue UX, 5 ; le « + » des
@@ -73,7 +122,13 @@ export function CompactCells({
   onNote?: ((shift: boolean) => void) | undefined
 }) {
   const { t } = useTranslation()
+  const cell = useRef<HTMLTableCellElement>(null)
+  const end = useRef<HTMLSpanElement>(null)
+  const lines = useWrappedLines(cell, end)
   const number = row.type === 'del' ? row.oldNo : row.newNo
+  // Le signe dans la gouttière, répété après « ↪ » sur chaque ligne de suite (fiche 327, inc. 2) ;
+  // hors du texte copié (la gouttière ne se sélectionne pas, la copie passe par `copiedText`).
+  const sign = row.type === 'add' ? '+' : row.type === 'del' ? '−' : ''
   const spoken =
     row.type === 'del'
       ? t('diff.sr.removed', { line: row.oldNo })
@@ -95,6 +150,18 @@ export function CompactCells({
         <span className="diff-gutter-no" aria-hidden>
           {row.type === 'del' ? '' : number}
         </span>
+        <span className="diff-sign" aria-hidden data-testid="diff-sign">
+          {sign}
+        </span>
+        {lines > 1 && (
+          <span className="diff-wraps" aria-hidden data-testid="diff-wraps">
+            {Array.from({ length: lines - 1 }, (_, i) => (
+              <span key={i} className="diff-wrap">
+                ↪<span className="diff-sign">{sign}</span>
+              </span>
+            ))}
+          </span>
+        )}
         {onNote && (
           <button
             className="diff-note-add"
@@ -108,6 +175,7 @@ export function CompactCells({
         )}
       </td>
       <td
+        ref={cell}
         className="diff-code"
         style={{ '--ind': `${Math.min(indentOf(row.text), 40)}ch` } as React.CSSProperties}
         // Une ligne très longue a son extrait surligné (F13) : rien à dire de plus.
@@ -117,6 +185,7 @@ export function CompactCells({
       >
         <span className="sr-only">{spoken}</span>
         {code}
+        <span ref={end} className="diff-code-end" aria-hidden />
       </td>
     </>
   )

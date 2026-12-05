@@ -494,7 +494,8 @@ describe('carte « Tâches proposées » et dossier modifié (fiches 240, 262)',
     await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
     expect(commitForChildren).toHaveBeenCalledWith('m', {
       message: expect.any(String),
-      files: ['server/index.js', 'public/app.js']
+      // Dans l'ordre affiché, naturel (fiche 327, revue de l'inc. 2, M1).
+      files: ['public/app.js', 'server/index.js']
     })
     expect(screen.queryByTestId('launch-line')).toBeNull()
     fireEvent.click(start('API'))

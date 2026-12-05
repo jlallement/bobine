@@ -17,15 +17,12 @@ export interface CommitPrefs {
   draft: boolean
   /** Les réglages sont connus (sinon, valeurs par défaut). */
   known: boolean
-  /** La légende du clavier de la vue Git a déjà été fermée (D9). */
-  keysSeen: boolean
 }
 
 const prefsOf = (p: Preferences): CommitPrefs => ({
   style: { conventional: p.commitConventional, gitmoji: p.commitGitmoji },
   draft: p.commitDraftEnabled,
-  known: true,
-  keysSeen: p.gitKeysSeen
+  known: true
 })
 
 /** Réglages du message de commit, suivis quand ils changent (Réglages › Général). */
@@ -33,8 +30,7 @@ export function useCommitPrefs(): CommitPrefs {
   const [prefs, setPrefs] = useState<CommitPrefs>({
     style: DEFAULT_COMMIT_STYLE,
     draft: true,
-    known: false,
-    keysSeen: true
+    known: false
   })
   useEffect(() => {
     // Essais de composants : pas de réglages, les valeurs par défaut.
@@ -70,7 +66,9 @@ export function useCommitMessage(
   files: readonly CommitFile[],
   place: CommitDraftPlace,
   startDelayMs = 0,
-  remember = false
+  remember = false,
+  /** L'agent peut rédiger (fiche 327, inc. 3) : sinon, aucune rédaction ne part d'elle-même. */
+  available = true
 ) {
   const prefs = useCommitPrefs()
   const memory = remember && conversationId ? `${place}:${conversationId}` : undefined
@@ -114,7 +112,7 @@ export function useCommitMessage(
     setResets((n) => n + 1)
     start()
   }
-  const startable = !state && files.length > 0 && !!conversationId && prefs.draft
+  const startable = !state && files.length > 0 && !!conversationId && prefs.draft && available
   useEffect(() => {
     if (!startable) return
     if (startDelayMs <= 0) {
@@ -134,7 +132,9 @@ export function useCommitMessage(
   const agent =
     result?.source === 'agent' && !stale && sameStyle && prefs.draft ? result.message : undefined
   const proposed = files.length > 0 ? (agent ?? proposeCommitMessage(files, prefs.style)) : ''
-  const message = edited ?? proposed
+  // Pendant la rédaction, le sujet reçu jusqu'ici prend la place de la proposition (fiche 327).
+  const streamed = state?.status === 'drafting' && state.text ? state.text : undefined
+  const message = edited ?? streamed ?? proposed
   /** L'agent a répondu après une retouche : son message attend, le texte de l'utilisateur reste. */
   const waiting = edited !== null && !!agent && retouched?.during === true && agent !== edited
   return {

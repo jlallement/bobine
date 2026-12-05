@@ -1134,3 +1134,15 @@ describe('limite d’étapes de la session (fiche 209)', () => {
     )
   })
 })
+
+describe('message-commit-flux (fiche 327, inc. 3)', () => {
+  it('le sujet arrive un mot à la fois, le corps ensuite', async () => {
+    const turn = await runScenario({ scenario: 'message-commit-flux' })
+    const texts = ofType(turn.updates, 'agent_message_chunk').map((u) =>
+      u.content.type === 'text' ? u.content.text : ''
+    )
+    const firstLine = texts.findIndex((t) => t.includes('\n'))
+    expect(firstLine).toBeGreaterThanOrEqual(2)
+    expect(texts.slice(0, firstLine).every((t) => t.trim().split(/\s+/).length === 1)).toBe(true)
+  }, 20_000)
+})

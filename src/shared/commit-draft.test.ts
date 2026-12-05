@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { commitDraftPrompt, draftFromReply, DRAFT_LIMITS } from './commit-draft'
+import { commitDraftPrompt, draftFromReply, draftSoFar, DRAFT_LIMITS } from './commit-draft'
 
 describe('draftFromReply (fiche 246)', () => {
   it('garde le texte, sans le bloc de code qui l’entoure', () => {
@@ -61,5 +61,15 @@ describe('commitDraftPrompt (fiche 246)', () => {
     const plain = commitDraftPrompt({ ...base, style: { conventional: false, gitmoji: true } })
     expect(plain).toContain('without a type prefix, starting with a gitmoji')
     expect(plain).not.toContain('use Conventional Commits')
+  })
+})
+
+describe('draftSoFar : le sujet reçu jusqu’ici (fiche 327, inc. 3)', () => {
+  it('la première ligne non vide, sans l’ouverture d’un bloc de code, sans le corps', () => {
+    expect(draftSoFar('')).toBe('')
+    expect(draftSoFar('fea')).toBe('fea')
+    expect(draftSoFar('\n  feat: add login  \n\nBody line')).toBe('feat: add login')
+    expect(draftSoFar('```\nfix: typo\n```')).toBe('fix: typo')
+    expect(draftSoFar('```text\n')).toBe('')
   })
 })

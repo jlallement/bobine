@@ -19,8 +19,9 @@ const body = (selector: string): string => {
 describe('surligné dans la ligne (revue UX, 3 et 4)', () => {
   it('des jetons dérivés pour toutes les palettes, à 25 % (jamais au-delà de 30 %)', () => {
     const tokens = body('.diff-table')
-    expect(tokens).toContain('--diff-mark-old: color-mix(in srgb, var(--err) 25%, var(--diff-old))')
-    expect(tokens).toContain('--diff-mark-new: color-mix(in srgb, var(--ok) 25%, var(--diff-new))')
+    // Les jetons d'ajout et de suppression (fiche 327, inc. 4).
+    expect(tokens).toContain('--diff-mark-old: color-mix(in srgb, var(--del) 25%, var(--diff-old))')
+    expect(tokens).toContain('--diff-mark-new: color-mix(in srgb, var(--add) 25%, var(--diff-new))')
   })
 
   it('un seul style : les fonds viennent des jetons, sans couleur en dur', () => {
@@ -37,10 +38,10 @@ describe('surligné dans la ligne (revue UX, 3 et 4)', () => {
 
   it('pas la couleur seule : barré côté retiré, souligné côté ajouté', () => {
     expect(body('.diff-table del.diff-changed')).toContain(
-      'text-decoration: line-through 1px var(--err)'
+      'text-decoration: line-through 1px var(--del-text)'
     )
     expect(body('.diff-table ins.diff-changed')).toContain(
-      'text-decoration: underline 2px var(--ok)'
+      'text-decoration: underline 2px var(--add-text)'
     )
   })
 })
@@ -68,8 +69,15 @@ describe('mise en page compacte (revue UX, 2, 5, 6, 9)', () => {
     // Une ligne « ⋯ » en tête (colspan) partageait la table en deux (revue du build v3, 2) ; la
     // largeur mesurée est vérifiée par l'e2e `git`.
     expect(body('.diff-table.compact col.diff-col-gutter')).toContain(
-      'width: calc(var(--diff-no-digits, 3) * 1ch + 14px)'
+      'width: calc(var(--diff-no-digits, 3) * 1ch + 14px + 2ch)'
     )
+  })
+
+  it('ligne coupée (fiche 327, inc. 2) : « ↪ » et le signe, discrets, hors de la sélection', () => {
+    expect(body('.diff-table.compact .diff-wrap')).toContain('color: var(--muted)')
+    expect(body('.diff-table.compact .diff-wrap')).toContain('display: block')
+    // La gouttière ne se sélectionne pas : ni « ↪ » ni signe dans le texte copié.
+    expect(body('.diff-table.compact td.diff-gutter-c')).toContain('user-select: none')
   })
 
   it('lignes repliées : retrait suspendu, tabulation de 4', () => {

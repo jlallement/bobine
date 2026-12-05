@@ -96,7 +96,9 @@ const FOCUS_EXEMPT: Record<string, string> = {
  */
 const FOCUS_EXEMPT_RULES: Record<string, string> = {
   '.git-row .changes-check:focus-visible':
-    'case de la vue Git : l’anneau --focus-ring est sur toute la ligne (fiche 327)'
+    'case de la vue Git : l’anneau --focus-ring est sur toute la ligne (fiche 327)',
+  '.git-section-head .changes-check:focus-visible':
+    'case d’un titre de groupe : l’anneau --focus-ring est sur le titre et sa case (fiche 327, inc. 2)'
 }
 
 describe('focus par bordure et contraste élevé des contrôles (revue de la fiche 321)', () => {
@@ -229,12 +231,26 @@ describe('vue Git : la ligne courante (fiche 327, revues de l’incrément 1)', 
     expect(box?.body).toContain('outline: none;')
   })
 
-  it('l’exemption est au sélecteur exact : aucune autre règle .git-list ou .git-row ne retire l’anneau', () => {
+  it('titre de groupe (fiche 327, inc. 2) : l’anneau sur le titre et sa case, au Tab comme aux flèches', () => {
+    const git = rules(sheets['./git-view.css'] ?? '')
+    const title = git.find((r) =>
+      r.selector
+        .split(',')
+        .map((x) => x.trim())
+        .includes('.git-section-title:has(.changes-check:focus-visible)')
+    )
+    expect(title?.selector.replace(/\s+/g, ' ')).toBe(
+      '.git-section-title:has(.changes-check:focus-visible), .git-list[data-keyboard] .git-section-title:has(.changes-check:focus)'
+    )
+    expect(title?.body).toContain('outline: 2px solid var(--focus-ring);')
+  })
+
+  it('l’exemption est au sélecteur exact : aucune autre règle .git-list, .git-row ou .git-section ne retire l’anneau', () => {
     const git = rules(sheets['./git-view.css'] ?? '')
     const removing = git
-      .filter((r) => /\.git-(list|row)\b/.test(r.selector) && r.selector.includes(':focus'))
+      .filter((r) => /\.git-(list|row|section)/.test(r.selector) && r.selector.includes(':focus'))
       .filter((r) => /outline\s*:\s*(none|0)\b/.test(r.body))
       .map((r) => r.selector)
-    expect(removing).toEqual(Object.keys(FOCUS_EXEMPT_RULES))
+    expect(removing.sort()).toEqual(Object.keys(FOCUS_EXEMPT_RULES).sort())
   })
 })

@@ -9,6 +9,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSnapshot, ProfileSummary } from '@shared/agent'
+import { naturalCompare } from '@shared/git-sections'
 import type { FolderDirty, LaunchFolderState } from '@shared/launch-folder'
 import type { RoleView } from '@shared/roles'
 import { Composer } from '../composer/Composer'
@@ -269,9 +270,10 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     expect(message.value).not.toBe('')
     expect(send).not.toHaveBeenCalled()
     await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
+    // Dans l'ordre affiché, naturel (fiche 327, revue de l'inc. 2, M1).
     expect(commitFolder).toHaveBeenCalledWith(
       message.value,
-      DIRTY.files.map((f) => f.path)
+      DIRTY.files.map((f) => f.path).sort(naturalCompare)
     )
     // Dossier propre après le commit : rien à laisser, aucun choix à porter.
     expect(send).toHaveBeenCalledWith(['front-architect'], 'construisez la page')
@@ -357,7 +359,10 @@ describe('`@rôle` et dossier de la mère : une ligne, Entrée envoie (fiche 262
     await act(async () => void fireEvent.click(screen.getByTestId('launch-line-commit-confirm')))
     expect(commitFolder).toHaveBeenCalledWith(
       message.value,
-      DIRTY.files.slice(1).map((f) => f.path)
+      DIRTY.files
+        .slice(1)
+        .map((f) => f.path)
+        .sort(naturalCompare)
     )
     expect(send).toHaveBeenCalledWith(['front-architect'], 'construisez la page', 'anyway')
   })

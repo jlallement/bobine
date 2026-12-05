@@ -30,12 +30,12 @@ describe('diff pleine largeur (fiche 311, 9)', () => {
     expect(rule('.hljs-deletion')?.background).toBe('var(--diff-old)')
   })
 
-  it('un liseré dans la couleur de la ligne', () => {
+  it('un liseré dans la couleur de la ligne (jetons d’ajout et de suppression, fiche 327, inc. 4)', () => {
     expect(rule('.markdown pre code.language-diff .hljs-addition')?.borderLeftColor).toContain(
-      'var(--ok)'
+      'var(--add)'
     )
     expect(rule('.markdown pre code.language-diff .hljs-deletion')?.borderLeftColor).toContain(
-      'var(--err)'
+      'var(--del)'
     )
   })
 

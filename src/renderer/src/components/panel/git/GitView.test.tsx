@@ -96,7 +96,7 @@ function setup(
   let prefsChanged: ((s: unknown) => void) | undefined
   const prefs = options.prefs
   const asSettings = (p: NonNullable<typeof options.prefs>) => ({
-    preferences: { ...p, gitKeysSeen: true }
+    preferences: { ...p }
   })
   window.api = {
     ...api,
@@ -164,6 +164,19 @@ const row = (path: string) =>
 const box = (path: string) => within(row(path)).getByTestId('changes-check') as HTMLInputElement
 const section = (key: string) =>
   screen.getAllByTestId('git-section').find((s) => s.dataset.key === key) as HTMLElement
+/** La case maîtresse « Tout cocher » (fiche 327, inc. 2). */
+const master = () => screen.getByTestId('git-check-shown') as HTMLInputElement
+/** Les chemins cochés, dans l'ordre de la liste (le « k sur N » de l'en-tête a disparu, inc. 2). */
+const checkedPaths = () =>
+  screen
+    .getAllByTestId('changes-file')
+    .filter((li) => li.dataset.checked)
+    .map((li) => li.dataset.path)
+/** « Ranger » : par état ou par dossier (menu, fiche 327, inc. 2). */
+const arrange = (mode: 'state' | 'folder') => {
+  fireEvent.pointerDown(screen.getByTestId('git-arrange'), { button: 0, pointerType: 'mouse' })
+  fireEvent.click(screen.getByTestId(`git-mode-${mode}`))
+}
 
 describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
   it('trois sections dans l’ordre, aucune case cochée, une seule phrase dans le pupitre', () => {
@@ -176,16 +189,18 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(
       screen.getAllByTestId('changes-check').some((b) => (b as HTMLInputElement).checked)
     ).toBe(false)
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché · Tout cocher')
-    // La branche, en tête de la ligne : affichée seulement quand le panneau est étroit et que la
-    // barre n'a plus sa place (CSS, chasse 1.4, F3).
-    expect(screen.getByTestId('git-sub-branch').textContent).toBe('main · ')
-    expect(plain(screen.getByTestId('changes-summary').textContent)).toBe(
-      'main · 6 changements depuis le dernier commit · +24 −15'
+    // L'en-tête d'une ligne (fiche 327, inc. 2) : « Tout cocher », les totaux dans son infobulle.
+    expect(master().checked).toBe(false)
+    expect(plain(screen.getByTestId('git-check-all-row').textContent)).toBe('Tout cocher')
+    expect(plain(screen.getByTestId('git-check-all-row').getAttribute('title'))).toBe(
+      '24 lignes ajoutées, 15 supprimées'
     )
-    expect(plain(screen.getByTestId('changes-commit-empty').textContent)).toBe(
-      'Cochez les fichiers à committer : Bobine proposera le message.'
-    )
+    expect(screen.queryByTestId('changes-summary')).toBeNull()
+    // Le pupitre : un champ vide, son texte d'exemple, plus de phrase (fiche 327, inc. 3).
+    expect(screen.queryByTestId('changes-commit-empty')).toBeNull()
+    const empty = screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    expect(empty.value).toBe('')
+    expect(empty.placeholder).toBe('Décrivez la modification, ex. fix: corrige le calcul de la TVA')
     // Pas de lettre M, U, D : la section le dit (défaut 15).
     expect(document.querySelector('.changes-badge')).toBeNull()
   })
@@ -205,61 +220,43 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     )
   })
 
-  it('cocher : « k sur N cochés », le sujet seul, « Committer k fichiers »', async () => {
+  it('cocher : la case maîtresse partielle, le sujet seul, « Committer » sans nombre', async () => {
     setup()
     fireEvent.click(box('package.json'))
     fireEvent.click(box('src/calc.js'))
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('2 sur 6 cochés · Tout cocher')
+    expect(master().indeterminate).toBe(true)
     const message = screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
     expect(message.value).toBe('feat: add calc.js, update package.json')
-    expect(plain(screen.getByTestId('changes-commit-confirm').textContent)).toBe(
-      'Committer 2 fichiers ⌘↩'
-    )
-    expect(plain(screen.getByTestId('changes-commit-format').textContent)).toBe(' type:')
+    expect(plain(screen.getByTestId('changes-commit-confirm').textContent)).toBe('Committer ⌘↩')
+    // Le format se règle dans Réglages : plus de jeton « type: » (fiche 327, inc. 3).
+    expect(screen.queryByTestId('changes-commit-format')).toBeNull()
   })
 
-  it('« cocher les N » coche la section, « tout décocher » la vide', () => {
+  it('la case de section coche la section, puis la vide (fiche 327, inc. 2 : plus de « cocher les N »)', () => {
     setup()
-    const quick = within(section('state:new')).getByTestId('git-section-quick')
-    expect(quick.textContent).toBe('cocher les 3')
-    fireEvent.click(quick)
+    expect(screen.queryByTestId('git-section-quick')).toBeNull()
+    const check = within(section('state:new')).getByTestId('git-section-check') as HTMLInputElement
+    fireEvent.click(check)
     expect(['src/calc.js', 'notes.md', '.env.local'].every((p) => box(p).checked)).toBe(true)
     expect(box('package.json').checked).toBe(false)
-    expect(quick.textContent).toBe('tout décocher')
-    fireEvent.click(quick)
+    expect(check.checked).toBe(true)
+    fireEvent.click(check)
     expect(box('notes.md').checked).toBe(false)
-    // Une section d'un seul fichier : pas « cocher les 1 » (chasse 1.4, F2).
-    expect(within(section('state:deleted')).getByTestId('git-section-quick').textContent).toBe(
-      'cocher le fichier'
-    )
   })
 
-  it('une section de plus de 20 lignes est repliée : « cocher les N » et sa case grisés (D3)', () => {
+  it('plus de 20 lignes : rien n’est replié, la case de section et ⌘A cochent tout (fiche 327, inc. 2)', () => {
     const many = Array.from({ length: 25 }, (_, i) => f(`gen/n${i}.txt`, 'untracked'))
     setup({ git: repo([f('a.ts'), ...many]) })
-    const folded = section('state:new')
-    expect(folded.dataset.folded).toBe('true')
-    const quick = within(folded).getByTestId('git-section-quick') as HTMLButtonElement
-    expect(quick.disabled).toBe(true)
-    expect(quick.title).toBe('Dépliez pour cocher')
-    expect((within(folded).getByTestId('git-section-check') as HTMLInputElement).disabled).toBe(
-      true
-    )
-    // ⌘A : seulement les lignes affichées.
+    const big = section('state:new')
+    expect(big.dataset.folded).toBeUndefined()
+    expect(within(big).getAllByTestId('changes-file')).toHaveLength(25)
+    expect((within(big).getByTestId('git-section-check') as HTMLInputElement).disabled).toBe(false)
     fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
       key: 'a',
       metaKey: true
     })
-    expect(box('a.ts').checked).toBe(true)
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
-      '1 sur 26 coché · Tout décocher'
-    )
-    // Déplié, la section se coche.
-    fireEvent.click(within(folded).getByTestId('git-section-toggle'))
-    fireEvent.click(within(section('state:new')).getByTestId('git-section-quick'))
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
-      '26 sur 26 cochés · Tout décocher'
-    )
+    expect(checkedPaths()).toHaveLength(26)
+    expect(master().checked).toBe(true)
   })
 
   it('au-delà de 500 fichiers : c’est dit, et plus aucun « tout », ni « Tout cocher » ni ⌘A (E4)', () => {
@@ -267,12 +264,14 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(plain(screen.getByTestId('git-truncated').textContent)).toBe(
       ' 6 premiers fichiers sur 1 234 : committez le reste depuis un terminal.'
     )
-    expect(screen.queryByTestId('git-section-quick')).toBeNull()
     expect(
       screen.getAllByTestId('git-section-check').every((b) => (b as HTMLInputElement).disabled)
     ).toBe(true)
-    // Ni « Tout cocher », ni ⌘A (ADR-0081, E4).
-    expect(screen.queryByTestId('git-check-shown')).toBeNull()
+    // Ni « Tout cocher » (grisé, la raison en infobulle), ni ⌘A (ADR-0081, E4).
+    expect(master().disabled).toBe(true)
+    expect(plain(screen.getByTestId('git-check-all-row').getAttribute('title'))).toBe(
+      'Au-delà de 500 fichiers, cochez un à un, ou committez depuis un terminal.'
+    )
     fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
       key: 'a',
       metaKey: true
@@ -285,51 +284,38 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(box('notes.md').checked).toBe(true)
   })
 
-  it('« Tout cocher » visible : ce qui est affiché seulement, puis « Tout décocher » (décision du 2026-12-01)', () => {
+  it('« Tout cocher » coche tout ce qui est listé, puis décoche (fiche 327, inc. 2)', () => {
     const many = Array.from({ length: 25 }, (_, i) => f(`gen/n${i}.txt`, 'untracked'))
     setup({ git: repo([f('a.ts'), f('b.ts', 'deleted'), ...many]) })
-    const all = screen.getByTestId('git-check-shown') as HTMLButtonElement
-    expect(all.textContent).toBe('Tout cocher')
-    fireEvent.click(all)
-    // La section repliée (25 nouveaux) n'est pas cochée.
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
-      '2 sur 27 cochés · Tout décocher'
-    )
-    expect(box('a.ts').checked && box('b.ts').checked).toBe(true)
-    fireEvent.click(all)
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché · Tout cocher')
+    expect(plain(screen.getByTestId('git-check-all-row').textContent)).toBe('Tout cocher')
+    fireEvent.click(master())
+    expect(checkedPaths()).toHaveLength(27)
+    expect(master().checked).toBe(true)
+    fireEvent.click(master())
+    expect(checkedPaths()).toEqual([])
+    expect(master().checked).toBe(false)
   })
 
   it('« Tout cocher » en mode Dossier : la même règle', () => {
     setup()
-    fireEvent.click(screen.getByTestId('git-mode-folder'))
-    fireEvent.click(within(section('dir:src/')).getByTestId('git-section-toggle'))
-    fireEvent.click(screen.getByTestId('git-check-shown'))
-    expect(box('package.json').checked && box('notes.md').checked).toBe(true)
-    // La section `src/` repliée : ses fichiers ne sont pas cochés.
-    expect(document.querySelector('[data-path="src/app.js"]')).toBeNull()
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
-      '3 sur 6 cochés · Tout décocher'
-    )
+    arrange('folder')
+    fireEvent.click(master())
+    expect(checkedPaths()).toHaveLength(6)
   })
 
-  it('« Tout cocher » grisé quand rien n’est affiché, et pendant un tour (E1)', () => {
-    const many = Array.from({ length: 25 }, (_, i) => f(`gen/n${i}.txt`, 'untracked'))
-    const { unmount } = setup({ git: repo(many) })
-    expect((screen.getByTestId('git-check-shown') as HTMLButtonElement).disabled).toBe(true)
-    unmount()
+  it('« Tout cocher » grisé pendant un tour (E1)', () => {
     setup({ agentBusy: true })
-    expect((screen.getByTestId('git-check-shown') as HTMLButtonElement).disabled).toBe(true)
+    expect(master().disabled).toBe(true)
   })
 
   it('un fichier apparu pendant la relecture n’est jamais coché, et le dit (E3)', () => {
     const { rerenderWith } = setup()
-    fireEvent.click(within(section('state:new')).getByTestId('git-section-quick'))
+    fireEvent.click(within(section('state:new')).getByTestId('git-section-check'))
     rerenderWith(repo([...FILES, f('tmp/essai-2.txt', 'untracked')]))
     expect(box('tmp/essai-2.txt').checked).toBe(false)
     expect(within(row('tmp/essai-2.txt')).getByTestId('git-appeared')).toBeTruthy()
     expect(plain(screen.getByTestId('git-appeared-note').textContent)).toBe(
-      '1 fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (« cocher les N », « Tout cocher ») le laissent de côté. Cochez-le à la main.'
+      '1 fichier est apparu pendant votre relecture : il n’est pas coché, et les gestes groupés (cases de groupe, « Tout cocher ») le laissent de côté. Cochez-le à la main.'
     )
     // La case de la section dit qu'un fichier n'est pas coché (chasse 1.4, F6).
     const sectionBox = within(section('state:new')).getByTestId(
@@ -370,17 +356,17 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(screen.queryByTestId('git-dropped')).toBeNull()
   })
 
-  it('une section dont tout est « apparu depuis » : pas de « cocher les 0 » (seconde revue C, I)', () => {
+  it('une section dont tout est « apparu depuis » : sa case est grisée (seconde revue C, I)', () => {
     const { rerenderWith } = setup({ git: repo([f('a.txt')]) })
     rerenderWith(repo([f('a.txt'), f('neuf.txt', 'untracked')]))
-    expect(within(section('state:new')).queryByTestId('git-section-quick')).toBeNull()
+    expect(
+      (within(section('state:new')).getByTestId('git-section-check') as HTMLInputElement).disabled
+    ).toBe(true)
   })
 
   it('pendant un tour, les gestes de section sont grisés comme « Tout cocher » (seconde revue C, K)', () => {
     setup({ agentBusy: true })
-    const quick = within(section('state:new')).getByTestId('git-section-quick') as HTMLButtonElement
     const check = within(section('state:new')).getByTestId('git-section-check') as HTMLInputElement
-    expect(quick.disabled).toBe(true)
     expect(check.disabled).toBe(true)
     fireEvent.keyDown(screen.getAllByTestId('changes-file')[0] as HTMLElement, {
       key: 'a',
@@ -462,9 +448,8 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     rerenderWith(repo([f('a.txt'), f('neuf.txt', 'untracked')]))
     fireEvent.click(box('a.txt'))
     fireEvent.click(box('neuf.txt'))
-    const all = screen.getByTestId('git-check-shown') as HTMLButtonElement
-    expect(plain(all.textContent)).toBe('Tout décocher')
-    fireEvent.click(all)
+    expect(master().checked).toBe(true)
+    fireEvent.click(master())
     expect(box('a.txt').checked).toBe(false)
     expect(box('neuf.txt').checked).toBe(false)
   })
@@ -474,24 +459,23 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     rerenderWith(repo([f('a.txt', 'untracked'), f('b.txt')]))
     const check = within(section('state:modified')).getByTestId('git-section-check')
     expect((check as HTMLInputElement).disabled).toBe(true)
-    expect(plain(check.getAttribute('title'))).toBe(
-      'Apparus pendant votre relecture : à cocher un par un.'
-    )
+    expect(
+      plain(
+        within(section('state:modified')).getByTestId('git-section-title').getAttribute('title')
+      )
+    ).toBe('Apparus pendant votre relecture : à cocher un par un.')
     fireEvent.click(box('a.txt'))
     rerenderWith(repo([f('b.txt')]))
-    const all = screen.getByTestId('git-check-shown') as HTMLButtonElement
-    expect(all.disabled).toBe(true)
-    expect(plain(all.getAttribute('title'))).toBe(
+    expect(master().disabled).toBe(true)
+    expect(plain(screen.getByTestId('git-check-all-row').getAttribute('title'))).toBe(
       'Apparus pendant votre relecture : à cocher un par un.'
     )
   })
 
-  it('« Tout cocher », ⌘A et « cocher les N » laissent les fichiers « apparus depuis » (revue B, 4)', () => {
+  it('« Tout cocher », ⌘A et la case de section laissent les fichiers « apparus depuis » (revue B, 4)', () => {
     const { rerenderWith } = setup()
     rerenderWith(repo([...FILES, f('tmp/essai-2.txt', 'untracked')]))
-    const quick = within(section('state:new')).getByTestId('git-section-quick')
-    expect(quick.textContent).toBe('cocher les 3')
-    fireEvent.click(quick)
+    fireEvent.click(within(section('state:new')).getByTestId('git-section-check'))
     expect(box('tmp/essai-2.txt').checked).toBe(false)
     fireEvent.click(screen.getByTestId('git-check-shown'))
     expect(box('tmp/essai-2.txt').checked).toBe(false)
@@ -514,23 +498,22 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     expect(box('notes.md').checked).toBe(false)
   })
 
-  it('mode Dossier : titres plats, la racine d’abord, mots d’état, « dont n nouveaux » ; jamais mémorisé (D10)', () => {
+  it('mode Dossier : titres plats, la racine d’abord, mots d’état ; jamais mémorisé (D10)', () => {
     const { unmount } = setup()
-    fireEvent.click(screen.getByTestId('git-mode-folder'))
+    arrange('folder')
     expect(screen.getAllByTestId('git-section').map((s) => s.dataset.key)).toEqual([
       'dir:',
       'dir:src/'
     ])
-    expect(within(section('dir:')).getByTestId('git-section-toggle').textContent).toContain(
+    expect(within(section('dir:')).getByTestId('git-section-title').textContent).toContain(
       '(racine)'
     )
     expect(within(row('src/calc.js')).getByTestId('git-word').textContent).toBe('nouveau')
     expect(within(row('src/old.js')).getByTestId('git-word').textContent).toBe('supprimé')
     expect(within(row('src/app.js')).queryByTestId('git-word')).toBeNull()
-    expect(plain(screen.getByTestId('changes-summary').textContent)).toContain('dont 3 nouveaux')
     unmount()
     setup()
-    expect(screen.getByTestId('git-mode-state').getAttribute('aria-selected')).toBe('true')
+    expect(screen.getAllByTestId('git-section')[0]?.dataset.key).toBe('state:modified')
   })
 
   it('clavier : le focus est sur la case, au nom complet ; ↓, Espace, → annoncé, ⌘↩ (revue C, 3)', async () => {
@@ -617,7 +600,7 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(screen.queryByTestId('changes-commit-draft')).toBeNull()
   })
 
-  it('cases changées après la rédaction : la ligne dit que le message suit ; retouché, qu’il peut ne plus (chasse 1.4, F5)', async () => {
+  it('cases changées après la rédaction : « Rédiger à nouveau » dit que le message suit ; retouché, qu’il peut ne plus (chasse 1.4, F5 ; fiche 327, inc. 3)', async () => {
     setup({
       prefs: { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true },
       drafted: { source: 'agent', message: 'feat: tidy the package' }
@@ -626,7 +609,9 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
     await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
     fireEvent.click(box('src/app.js'))
-    const line = () => plain(screen.getByTestId('changes-commit-draft').textContent)
+    // Plus de ligne sous le champ : la raison est dans l'infobulle de « ✦ Rédiger à nouveau ».
+    const line = () => plain(screen.getByTestId('changes-commit-write').getAttribute('title'))
+    expect(screen.queryByTestId('changes-commit-draft')).toBeNull()
     await waitFor(() =>
       expect(line()).toMatch(/^Les fichiers cochés ont changé : le message est celui de Bobine/)
     )
@@ -781,7 +766,7 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     setup()
     expect(box('package.json').checked).toBe(true)
     expect(box('src/app.js').checked).toBe(true)
-    expect(plain(screen.getByTestId('git-picked').textContent)).toMatch(/^2 sur 6 cochés/)
+    expect(checkedPaths()).toEqual(['package.json', 'src/app.js'])
     expect(field().value).toBe('chore: update package.json and app.js (relu)')
     expect(screen.queryByTestId('changes-commit-empty')).toBeNull()
     expect(screen.queryByTestId('git-dropped')).toBeNull()
@@ -1401,7 +1386,7 @@ describe('fiche 327, incrément 1 : renommés, conflits, clavier dès l’ouvert
     expect(message.value).not.toContain('todo')
   })
 
-  it('à l’ouverture, le clavier est sur la première ligne : ↓↓ amène la troisième, sans clic', async () => {
+  it('à l’ouverture, le clavier est sur la première ligne : ↓↓ passent par le titre « Nouveaux », ↓ amène la troisième', async () => {
     // Ouverte d'un clic sur l'onglet « Git » : il a le focus (revue de l'inc. 1, M3).
     const tab = document.createElement('button')
     tab.setAttribute('role', 'tab')
@@ -1412,6 +1397,11 @@ describe('fiche 327, incrément 1 : renommés, conflits, clavier dès l’ouvert
     const boxes = () => [...document.querySelectorAll<HTMLElement>('.git-row .changes-check')]
     await waitFor(() => expect(document.activeElement).toBe(boxes()[0]))
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
+    // Les titres de groupe sont dans le parcours (fiche 327, inc. 2).
+    expect(document.activeElement).toBe(
+      within(section('state:new')).getByTestId('git-section-check')
+    )
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(boxes()[2])
     tab.remove()
@@ -1445,9 +1435,7 @@ describe('fiche 327, revue de l’incrément 1', () => {
       fireEvent.keyDown(lock, { key: ' ' })
       rerenderWith(repo([f('todo.js'), ...FILES]))
       expect(row('todo.js').dataset.checked).toBeUndefined()
-      expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
-        'rien de coché · Tout cocher'
-      )
+      expect(checkedPaths()).toEqual([])
     })
 
     it('A2 : « Tout cocher », puis le conflit résolu : pas coché', () => {
@@ -1468,21 +1456,22 @@ describe('fiche 327, revue de l’incrément 1', () => {
 
     it('mode Dossier : la case d’une section mixte, puis le conflit résolu : pas coché', () => {
       const { rerenderWith } = setup({ git: repo([conflict('src/todo.js'), ...FILES]) })
-      fireEvent.click(screen.getByTestId('git-mode-folder'))
+      arrange('folder')
       fireEvent.click(within(section('dir:src/')).getByTestId('git-section-check'))
       expect(row('src/app.js').dataset.checked).toBe('true')
       rerenderWith(repo([f('src/todo.js'), ...FILES]))
       expect(row('src/todo.js').dataset.checked).toBeUndefined()
     })
 
-    it('mode Dossier : « cocher les N » de la section mixte devient « tout décocher », et décoche', () => {
+    it('mode Dossier : la case de la section mixte coche les 3 cochables, puis décoche', () => {
       setup({ git: repo([conflict('src/todo.js'), ...FILES]) })
-      fireEvent.click(screen.getByTestId('git-mode-folder'))
-      const quick = () => within(section('dir:src/')).getByTestId('git-section-quick')
-      expect(plain(quick().textContent)).toBe('cocher les 3')
-      fireEvent.click(quick())
-      expect(plain(quick().textContent)).toBe('tout décocher')
-      fireEvent.click(within(section('dir:src/')).getByTestId('git-section-check'))
+      arrange('folder')
+      const check = () =>
+        within(section('dir:src/')).getByTestId('git-section-check') as HTMLInputElement
+      fireEvent.click(check())
+      expect(checkedPaths()).toEqual(['src/app.js', 'src/calc.js', 'src/old.js'])
+      expect(check().checked).toBe(true)
+      fireEvent.click(check())
       expect(row('src/app.js').dataset.checked).toBeUndefined()
       expect(row('src/calc.js').dataset.checked).toBeUndefined()
     })
@@ -1517,19 +1506,19 @@ describe('fiche 327, revue de l’incrément 1', () => {
     })
   })
 
-  it('A3 (M1) : avec un conflit affiché, « Tout cocher » devient « Tout décocher », et décoche', () => {
+  it('A3 (M1) : avec un conflit affiché, « Tout cocher » se remplit, puis décoche', () => {
     setup({ git: repo([conflict(), ...FILES]) })
-    fireEvent.click(screen.getByTestId('git-check-shown'))
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe(
-      '6 sur 6 cochés · Tout décocher'
-    )
-    fireEvent.click(screen.getByTestId('git-check-shown'))
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('rien de coché · Tout cocher')
+    fireEvent.click(master())
+    expect(checkedPaths()).toHaveLength(6)
+    expect(master().checked).toBe(true)
+    expect(master().indeterminate).toBe(false)
+    fireEvent.click(master())
+    expect(checkedPaths()).toEqual([])
   })
 
   it('A6 (M2) : mode Dossier, section mixte : case pleine quand tout ce qui se coche l’est', () => {
     setup({ git: repo([conflict('src/todo.js'), ...FILES]) })
-    fireEvent.click(screen.getByTestId('git-mode-folder'))
+    arrange('folder')
     fireEvent.click(within(section('dir:src/')).getByTestId('git-section-check'))
     const sectionBox = within(section('dir:src/')).getByTestId(
       'git-section-check'
@@ -1556,11 +1545,13 @@ describe('fiche 327, revue de l’incrément 1', () => {
       await waitFor(() => expect(document.activeElement).toBe(box('package.json')))
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
-      // L'ordre affiché : Modifiés (package.json, src/app.js), Nouveaux (src/calc.js, …).
-      expect(document.activeElement).toBe(box('src/calc.js'))
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
+      // L'ordre affiché : Modifiés (package.json, src/app.js), le titre « Nouveaux », puis
+      // .env.local, en ordre naturel (fiche 327, inc. 2 et sa revue, M1).
+      expect(document.activeElement).toBe(box('.env.local'))
       // La case garde son Espace natif (un clic) ; ailleurs sur la ligne, la liste le fait.
       fireEvent.click(document.activeElement as HTMLElement)
-      expect(row('src/calc.js').dataset.checked).toBe('true')
+      expect(row('.env.local').dataset.checked).toBe('true')
       expect(row('package.json').dataset.checked).toBeUndefined()
       expect(row('src/app.js').dataset.checked).toBeUndefined()
       expect(document.querySelector('.git-list')?.hasAttribute('data-keyboard')).toBe(true)
@@ -1609,20 +1600,22 @@ describe('fiche 327, revue de l’incrément 1', () => {
       expect(document.activeElement).toBe(tab)
     })
 
-    it('A8 : section repliée d’office, dépliée au clic : le focus reste sur le titre', () => {
+    it('A8 : la case d’un titre cochée au clic : le focus reste sur elle', () => {
       opener()
       const many = Array.from({ length: 25 }, (_, i) => f(`gen/n${i}.txt`, 'untracked'))
       setup({ git: repo(many) })
-      const toggle = within(section('state:new')).getByTestId('git-section-toggle')
-      toggle.focus()
-      fireEvent.click(toggle)
-      expect(document.activeElement).toBe(toggle)
+      const check = within(section('state:new')).getByTestId('git-section-check')
+      check.focus()
+      fireEvent.click(check)
+      expect(document.activeElement).toBe(check)
     })
 
-    it('M9 : ouverte sur une section repliée, un fichier qui arrive ensuite ne prend pas le focus', () => {
+    it('M9 : ouverte, puis un fichier arrive en tête : il ne prend pas le focus', async () => {
       const tab = opener()
       const many = Array.from({ length: 25 }, (_, i) => f(`gen/n${i}.txt`, 'untracked'))
       const { rerenderWith } = setup({ git: repo(many) })
+      await waitFor(() => expect(document.activeElement).toBe(box('gen/n0.txt')))
+      tab.focus()
       rerenderWith(repo([f('package.json'), ...many]))
       expect(row('package.json')).toBeTruthy()
       expect(document.activeElement).toBe(tab)
@@ -1636,7 +1629,7 @@ describe('fiche 327, revue de l’incrément 1', () => {
       from: 'src/lib/format.ts'
     }
     setup({ git: repo([renamed, ...FILES]) })
-    fireEvent.click(screen.getByTestId('git-mode-folder'))
+    arrange('folder')
     const from = within(row('src/lib/formatting.ts')).getByTestId('git-renamed-from')
     expect(plain(from.textContent)).toBe('← format.ts')
   })
@@ -1689,8 +1682,13 @@ describe('fiche 327, revue de l’incrément 1', () => {
       const space = fireEvent.keyDown(lock, { key: ' ' })
       expect(space).toBe(false)
       expect(row('todo.js').dataset.checked).toBeUndefined()
+      // « En conflit » n'a pas de case : ↓ passe au titre « Modifiés », puis à sa première ligne.
+      const modified = within(section('state:modified')).getByTestId('git-section-check')
       fireEvent.keyDown(lock, { key: 'ArrowDown' })
+      expect(document.activeElement).toBe(modified)
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
       expect(document.activeElement).toBe(box('package.json'))
+      fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowUp' })
       fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowUp' })
       expect(document.activeElement).toBe(lock)
     })
@@ -1753,10 +1751,10 @@ describe('fiche 327, seconde revue de l’incrément 1', () => {
     const { rerenderWith } = setup({
       git: repo([conflict('lib/x.js'), conflict('src/t.js'), ...FILES])
     })
-    fireEvent.click(screen.getByTestId('git-mode-folder'))
+    arrange('folder')
     expect(within(section('dir:lib/')).queryByTestId('git-section-check')).toBeNull()
     fireEvent.keyDown(box('package.json'), { key: 'a', metaKey: true })
-    expect(plain(screen.getByTestId('git-picked').textContent)).toContain('Tout décocher')
+    expect(master().checked).toBe(true)
     rerenderWith(repo([f('lib/x.js'), f('src/t.js'), ...FILES]))
     expect(row('lib/x.js').dataset.checked).toBeUndefined()
     expect(row('src/t.js').dataset.checked).toBeUndefined()
@@ -1803,7 +1801,8 @@ describe('fiche 327, seconde revue de l’incrément 1', () => {
   })
   it('X1 : tout en conflit, « Tout cocher » grisé dit pourquoi', () => {
     setup({ git: repo([conflict('a.js'), conflict('b.js')]) })
-    expect(plain(screen.getByTestId('git-check-shown').getAttribute('title'))).toBe(
+    expect(master().disabled).toBe(true)
+    expect(plain(screen.getByTestId('git-check-all-row').getAttribute('title'))).toBe(
       'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
     )
   })
@@ -1817,16 +1816,18 @@ describe('fiche 327, seconde revue de l’incrément 1', () => {
     expect(screen.queryByTestId('git-dropped-conflict')).toBeNull()
   })
 
-  it('« k sur N » ne compte que le cochable', () => {
+  it('la case maîtresse ne compte que le cochable : pleine sans le conflit', () => {
     setup({ git: repo([conflict(), ...FILES]) })
     fireEvent.click(box('package.json'))
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('1 sur 6 coché · Tout cocher')
+    expect(master().indeterminate).toBe(true)
+    for (const p of FILES.map((x) => x.path)) if (!box(p).checked) fireEvent.click(box(p))
+    expect(master().checked).toBe(true)
   })
 
-  it('pas de chevron sur une ligne en conflit (maquette)', () => {
+  it('pas de chevron, ni sur une ligne en conflit ni ailleurs (fiche 327, inc. 2)', () => {
     setup({ git: repo([conflict(), ...FILES]) })
-    expect(within(row('todo.js')).queryByTestId('changes-chevron')).toBeNull()
-    expect(within(row('package.json')).getByTestId('changes-chevron')).toBeTruthy()
+    expect(screen.queryByTestId('changes-chevron')).toBeNull()
+    expect(within(row('todo.js')).getByTestId('git-file-icon')).toBeTruthy()
   })
 
   // Seule Entrée sur le ⚠ fait « Ouvrir ». Cet essai tue le mutant N6 (Entrée gérée pour toute la
@@ -1899,7 +1900,8 @@ describe('fiche 327, troisième revue de l’incrément 1 (essais du relecteur, 
     setup({ git: repo([conflict(), ...FILES]) })
     expect(document.activeElement).toBe(within(row('todo.js')).getByTestId('git-conflict-lock'))
     expect(document.querySelector('.git-list')?.hasAttribute('data-keyboard')).toBe(true)
-    // ↓ passe à la première ligne cochable ; Espace la coche.
+    // ↓ passe au titre « Modifiés », puis à la première ligne cochable.
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(box('package.json'))
   })
@@ -1920,10 +1922,11 @@ describe('fiche 327, troisième revue de l’incrément 1 (essais du relecteur, 
     expect(onAct).not.toHaveBeenCalled()
     expect(row('todo.js').querySelector('[aria-expanded="true"]')).toBeNull()
   })
-  it('C7 k sur N : 2 conflits, rien coché puis 1 coché', () => {
+  it('C7 : 2 conflits, rien coché puis 1 coché : la case maîtresse vide, puis partielle', () => {
     setup({ git: repo([conflict('a.js'), conflict('b.js'), ...FILES]) })
+    expect(master().checked || master().indeterminate).toBe(false)
     fireEvent.click(box('package.json'))
-    expect(plain(screen.getByTestId('git-picked').textContent)).toBe('1 sur 6 coché · Tout cocher')
+    expect(master().indeterminate).toBe(true)
   })
   it('C8 lecteur d’écran : le ⚠ est une case non cochée, indisponible, avec un nom', () => {
     setup({ git: repo([conflict(), ...FILES]) })
@@ -1968,14 +1971,12 @@ describe('fiche 327, troisième revue de l’incrément 1 (mutants et en-tête)'
     expect(within(head).getAllByTestId('git-conflict-lock').length).toBe(25)
   })
 
-  it('« En conflit » : un titre sans chevron, qui ne se replie pas ; les autres sections, si', () => {
+  it('« En conflit » : un titre sans case ni chevron ; les autres titres ont leur case (inc. 2)', () => {
     setup({ git: repo([conflict(), ...FILES]) })
-    const head = screen.getByTestId('git-section-title')
-    expect(plain(head.textContent)).toBe('En conflit1')
-    expect(head.tagName).toBe('SPAN')
-    expect(head.querySelector('svg')).toBeNull()
-    const sections = screen.getAllByTestId('git-section')
-    expect(within(sections[0] as HTMLElement).queryByTestId('git-section-toggle')).toBeNull()
-    expect(screen.getAllByTestId('git-section-toggle').length).toBe(sections.length - 1)
+    const [head, ...others] = screen.getAllByTestId('git-section-title')
+    expect(plain(head?.textContent)).toBe('En conflit1')
+    expect(head?.tagName).toBe('SPAN')
+    expect(head?.querySelector('svg, input')).toBeNull()
+    expect(others.every((o) => o.tagName === 'LABEL' && o.querySelector('input'))).toBe(true)
   })
 })

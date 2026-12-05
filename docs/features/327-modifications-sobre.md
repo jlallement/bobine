@@ -40,28 +40,29 @@ Bloquants et clavier, en premier :
   - La ligne courante a un fond et un anneau gris.
 
 La liste :
-- [ ] **Titres de groupe** en casse normale (En conflit, Modifiés, Renommés, Nouveaux, Supprimés),
+- [x] **Titres de groupe** en casse normale (En conflit, Modifiés, Renommés, Nouveaux, Supprimés),
       avec leur compte. Ils restent collés en haut au défilement, opaques sur toute la largeur, avec
       un filet et une ombre ; aucune ligne coupée ne reste lisible dessous. Rien n'est jamais replié
       d'office : la règle des 20 fichiers (`FOLD_FROM`) disparaît.
-- [ ] **Case de groupe** : elle coche tout le groupe, et elle est partielle s'il ne l'est qu'en
+- [x] **Case de groupe** : elle coche tout le groupe, et elle est partielle s'il ne l'est qu'en
       partie, comme la case maîtresse (`aria-checked="mixed"`).
   - Au clavier, Espace sur le titre ; Maj+Espace sur une ligne coche tous les fichiers du même état.
   - Les liens « cocher les N » et « cocher le fichier » disparaissent.
-- [ ] **Ligne** : case, puis icône de type (`FileIcon` de l'onglet Fichiers, sans nouvelle
+- [x] **Ligne** : case, puis icône de type (`FileIcon` de l'onglet Fichiers, sans nouvelle
       dépendance), nom, dossier en sourdine (retiré s'il ne tient pas, sans « … » orphelin), puis
       les 5 cases vertes et rouges de la barre de taille.
   - Une seule graisse pour les noms.
   - Pas de chevron : un clic sur la ligne ouvre le diff.
-- [ ] **Chiffres** « +6 −6 » à côté des cases quand le panneau fait au moins 400 px ; plus étroit,
+- [x] **Chiffres** « +6 −6 » à côté des cases quand le panneau fait au moins 400 px ; plus étroit,
       dans l'infobulle de la ligne.
   - Une image (png, jpg, gif, svg, webp…) n'a rien au bout de sa ligne.
   - Un autre fichier binaire affiche « binaire ».
-- [ ] **Ligne ouverte** : un fond très léger, continu avec le cadre du diff collé dessous, sans
+- [x] **Ligne ouverte** : un fond très léger, continu avec le cadre du diff collé dessous, sans
       aucun décalage. Les cases restent alignées au pixel sur toutes les lignes.
-  - « Ouvrir » et « Finder » apparaissent au bout de la ligne au survol ou au focus, au lieu de la
-    ligne du chemin sous la ligne ouverte.
-- [ ] **En-tête sur une ligne** : case maîtresse avec son libellé « Tout cocher » (le clic coche ou
+  - « Ouvrir » et « Finder » apparaissent au bout de la ligne au survol, ou au focus des boutons
+    eux-mêmes, au lieu de la ligne du chemin sous la ligne ouverte. La ligne courante au clavier
+    garde sa barre (maquette, scène 1 ; revue de l'inc. 2, M2).
+- [x] **En-tête sur une ligne** : case maîtresse avec son libellé « Tout cocher » (le clic coche ou
       décoche tout), et menu « Ranger » (par état ou par dossier, icône `ListTree`).
   - Les totaux +N −N quittent l'en-tête (les barres par fichier suffisent) ; ils restent dans
     l'infobulle de la case maîtresse : « 66 lignes ajoutées, 57 supprimées » (décision du
@@ -74,7 +75,7 @@ La liste :
   - Le compte de l'onglet « Git » passe en sourdine.
 
 Le pupitre (message du commit) :
-- [ ] **Le champ a toujours l'air d'un champ**, agent connecté ou non et même quand rien n'est
+- [x] **Le champ a toujours l'air d'un champ**, agent connecté ou non et même quand rien n'est
       coché : étiquette « Message du commit », bordure, texte d'exemple, et le champ toujours
       actif.
   - Focalisé : un seul anneau. L'anneau de focus remplace la bordure, sans s'y ajouter.
@@ -86,41 +87,41 @@ Le pupitre (message du commit) :
     (décision de Jérôme, contre la relecture 2).
   - Seul « Committer » se grise, avec la raison en infobulle.
   - La phrase « Cochez les fichiers à committer… » disparaît.
-- [ ] **L'agent aide sans prendre la place** : l'action libellée « ✦ Rédiger » (« ✦ Rédiger à
+- [x] **L'agent aide sans prendre la place** : l'action libellée « ✦ Rédiger » (« ✦ Rédiger à
       nouveau » après une réponse).
   - Pendant la rédaction, le texte arrive dans le champ, en lecture seule (`aria-busy`), avec
     l'indicateur et « Arrêter » dessous.
   - Sans agent, « ✦ Rédiger » est grisé, la raison en infobulle (« Bob n'est pas connecté »).
   - La ligne « Rédigé par … » et le long avis « Agent factice demande une action… » disparaissent
     du pupitre.
-- [ ] **Pas de jeton de format** (« type: ») dans le pupitre : le format se règle dans Réglages ›
+- [x] **Pas de jeton de format** (« type: ») dans le pupitre : le format se règle dans Réglages ›
       Général (décision de Jérôme, 2026-12-05).
-- [ ] `⌘↩` dans « Committer » sans opacité : contraste ≥ 4,5:1 en clair et en sombre (bouton mesuré
+- [x] `⌘↩` dans « Committer » sans opacité : contraste ≥ 4,5:1 en clair et en sombre (bouton mesuré
       dans la maquette : 4,81 et 6,08).
 
 Le diff :
-- [ ] **Suite d'une ligne coupée** : un « ↪ » discret (`--muted`) dans la gouttière, devant chaque
+- [x] **Suite d'une ligne coupée** : un « ↪ » discret (`--muted`) dans la gouttière, devant chaque
       ligne de suite, en plus du retrait aligné et de la coupure après la ponctuation (décision de
       Jérôme, 2026-12-05). Pas dans le texte copié.
 
 Les couleurs d'ajout et de suppression (décision de Jérôme, 2026-12-05 : une seule palette, vert et
 rouge, sans réglage) :
-- [ ] Vert et rouge, séparés par la **luminosité** : en clair, un vert franc et un rouge profond ;
+- [x] Vert et rouge, séparés par la **luminosité** : en clair, un vert franc et un rouge profond ;
       en sombre, un vert très clair et un rouge vif. L'écart est réglé pour la forte protanopie de
       Jérôme, mesuré en protanopie simulée (Machado, sévérité 1,0), et reste lisible en
       deutéranopie.
-- [ ] La **forme**, pour tout le monde : case pleine pour un ajout, case en contour pour une
+- [x] La **forme**, pour tout le monde : case pleine pour un ajout, case en contour pour une
       suppression, petite case grise pour le reste ; signes + et − dans la gouttière du diff (et
       répétés en gris après « ↪ » sur une ligne coupée). Règle : une suppression n'est jamais
       pleine.
-- [ ] Jetons dédiés pour les 7 palettes (`--add`, `--del`, `--add-text`, `--del-text`,
+- [x] Jetons dédiés pour les 7 palettes (`--add`, `--del`, `--add-text`, `--del-text`,
       `--diff-new`, `--diff-old`). Succès, erreur et avertissement (`--ok`, `--err`, `--warn`)
       inchangés.
-- [ ] Contrastes mesurés sur le fond réel, en vision normale, en protanopie et en deutéranopie,
+- [x] Contrastes mesurés sur le fond réel, en vision normale, en protanopie et en deutéranopie,
       en clair et en sombre (planche `maquettes-modifs/couleurs.html`) : cases ≥ 3:1 sur le fond,
       chiffres ≥ 4,5:1, vert contre rouge ≥ 3:1. Une seule exception, voulue : 2,77 en sombre et
       en deutéranopie, où la forme porte la distinction.
-- [ ] Rien ne touche au contenu affiché (navigateur, simulateur, Android, images, pièces jointes,
+- [x] Rien ne touche au contenu affiché (navigateur, simulateur, Android, images, pièces jointes,
       aperçus, fichiers ouverts, artifacts) : aucun filtre global, seulement des jetons appliqués
       à nos composants.
 
@@ -301,6 +302,20 @@ thème touché fait jouer le sombre partout (ADR-0071). Captures : les 7 palette
 Aucune nouvelle dépendance : `FileIcon` et les icônes lucide (`ListTree`, `Loader2`) sont déjà dans
 l'app.
 
+### Mineurs à faire en lot
+
+Méthode décidée le 2026-12-05 (Jérôme, tech lead) : une relecture par incrément ; seuls les
+bloquants et les majeurs repassent tout de suite, les mineurs attendent ce lot, traité à la fin.
+Déjà faits avant ce changement de méthode (commit `c4d420f9`) : les mineurs m1 à m10 et m12 de la
+revue de l'incrément 2. Restent :
+
+- [ ] Cadre du diff : angles droits, d'un seul tenant avec la ligne ouverte, comme la maquette
+      (revue de l'inc. 2, « autres écarts »).
+- [ ] Chiffres en police proportionnelle comme la maquette, ou monospace confirmé (avec l'inc. 4).
+- [ ] Anneau d'un titre de groupe (autour du titre) et anneau d'une ligne (toute la largeur) : à
+      harmoniser ou à garder, comme dans la maquette.
+- [ ] m11 : retrait du repli au choix (plus aucun chevron) : à valider par Jérôme.
+
 ### Décisions de Jérôme (2026-12-05)
 
 - Jeton de format « type: » : retiré du pupitre ; le format reste dans Réglages.
@@ -460,3 +475,131 @@ l'app.
       16 sur 16 en clair et en sombre, sous le verrou ; contre-épreuve : sans le sélecteur
       `:focus-visible`, l'e2e `git` échoue à l'étape Tab ;
     - captures `327-inc1/revue-c/` regardées en regard de la scène 1 de la maquette.
+- 2026-12-05, **incrément 2** (la liste, maquette A) :
+  - **Titres de groupe** : casse normale, avec leur compte et leur case (partielle : `indeterminate`
+    et `aria-checked="mixed"`). Le titre est l'étiquette de sa case : un clic dessus coche le groupe.
+    Collés en haut, opaques, avec un filet et une ombre une fois collés (`scroll-state(stuck)`).
+    « Renommés » est un groupe à part (`GitState` `renamed`), comme la maquette.
+  - **Rien n'est replié** : `FOLD_FROM`, `foldedByDefault` et tout le repli disparaissent, chevrons
+    compris. Écart au plan : la maquette n'a de chevron sur aucun titre, donc le repli au choix part
+    aussi (il ne reste aucun geste pour replier).
+  - **Clavier** : ↑↓ passent par les cases des titres (une case grisée est sautée), qui suivent le
+    roving ; Espace sur un titre coche le groupe ; Maj+Espace sur une ligne coche les fichiers du même
+    état (jamais un conflit ni un « apparu depuis »), ou les décoche s'ils le sont tous.
+  - **Ligne** : case, `FileIcon` (teinte d'aujourd'hui pour un nouveau ou un supprimé), nom d'une
+    seule graisse, dossier (`MiddleCut drop`), puis la barre de taille. Pas de chevron : un clic sur la
+    ligne ouvre le diff ; le nom porte `aria-expanded`. Au bout : rien pour une image, « binaire »
+    pour un autre binaire. Chiffres à partir de 400 px de vue (requête de conteneur), toujours dans
+    l'infobulle de la ligne. « Ouvrir » et « Finder » au bout de la ligne au survol ou au focus (par
+    tabulation seulement quand le diff est déplié) ; les chiffres partent alors avec la barre.
+  - **Ligne ouverte** : fond léger, le cadre du diff collé dessous, au même bord ; plus de ligne du
+    chemin (`git-diff-path`) ni de `useWholeCounts`.
+  - **En-tête** : une ligne, la case maîtresse « Tout cocher » (partielle, totaux dans l'infobulle,
+    la raison quand elle est grisée, y compris au-delà de 500 fichiers) et le menu « Ranger » (`ListTree`,
+    par état ou par dossier). Disparaissent : `SubLine`, `KeysOnce`, « k sur N », les liens « cocher
+    les N », le sélecteur segmenté. Écart : « Tout cocher » et « Ranger » restent collés en haut
+    (maquette, scène 3), les titres collent dessous. Le compte de l'onglet « Git » était déjà en
+    sourdine (`.segmented .count`).
+  - **Diff** : le signe (+ ou −) après le numéro, puis « ↪ » et le signe sur chaque ligne de suite
+    d'une ligne coupée, mesurées par un seul `ResizeObserver` (repère de fin de texte), hors du texte
+    copié ; colonne des numéros élargie de 2ch.
+  - **Trouvés aux captures et corrigés** : les rangées collées passaient sur la poignée qui
+    redimensionne le panneau (`isolation: isolate` sur l'onglet ; la barre de l'onglet le faisait déjà
+    en haut) ; un titre collé passait sur le pupitre (pupitre au-dessus) ; au survol, « +1 » restait
+    seul à côté des boutons.
+  - **Écarts** : la branche reste dans la barre à toutes les largeurs (la ligne du compte où elle
+    passait sous 340 px a disparu ; elle ira dans le pupitre à l'incrément 3). Le CHANGELOG et le
+    guide des raccourcis (Espace sur un titre, Maj+Espace) sont pour l'incrément 5, comme prévu.
+    L'état vide (scène 4) n'est pas dans cet incrément.
+  - **Essais** : `GitListSober.test.tsx` (21, rouges avant le code), `CompactLine.test.tsx` (4,
+    rouges sur l'ancien code), `git-list-css.test.ts` (rouges sur l'ancienne feuille) ;
+    `GitView.test.tsx`, `GitRow.test.tsx`, `git-sections.test.ts`, `ChangesTab.test.tsx`,
+    `focus-ring-css.test.ts`, `diff-compact-css.test.ts` adaptés. Mutants : 48, tous tués
+    (`327-inc2/mut/mut7.py`). e2e adaptées : `git` (nouvelle étape « liste de la maquette A »),
+    `changes`, `commit-choisi`, `commit-redige`, `parcours-matinee` (« Tout cocher » d'un vrai clic) ;
+    `pr-repo.mjs` inchangé (la case maîtresse se clique comme le lien).
+  - **Vérifications** (sorties complètes dans `327-inc2/sorties/`) : `verify` vert (955 fichiers,
+    10 913 essais, 8 sautés) ; e2e sous le verrou, 13 suites en clair et en sombre : 25 sur 26, le
+    rouge nommé (`git` sombre, le filet du titre collé lu avant que l'état `scroll-state` ne se
+    mette à jour : défaut de l'essai, corrigé par une attente de cet état), puis `git` rejoué seul,
+    2 sur 2 ; contre-épreuve : sans `isolation: isolate`, l'e2e `git` échoue (poignée recouverte).
+    Captures `327-inc2/captures/` regardées en regard des scènes 1 à 3 de la maquette, en clair et
+    en sombre.
+- 2026-12-05, **revue de l'incrément 2** (`revue-327-inc2.md`, à corriger, aucun bloquant) :
+  - **M1, tri naturel** : `naturalCompare` (`numeric`, sans la casse) dans les deux modes, fichiers
+    et dossiers (`module2` avant `module10`) ; la boîte de choix des commits suit le même ordre.
+  - **M2, la ligne courante au clavier garde sa barre** : « Ouvrir » et « Finder » au survol, ou au
+    focus des boutons eux-mêmes, plus au focus de la case.
+  - **m5, m6** : les boutons et leurs infobulles ne sont montés que pour la ligne survolée ou
+    dépliée (plus 1 000 `Tip` à 500 fichiers) ; un `title` vide sur leur conteneur coupe celui de la
+    ligne (plus de double infobulle).
+  - **m1** : la hauteur du pupitre est mesurée (`--dock-h`, `ResizeObserver`) et donne le
+    `scroll-padding-bottom` de l'onglet, au lieu de 140 px fixes.
+  - **m2, m3, m4** : « +48 » seul, sans « −0 » (ligne et infobulle) ; un peu d'air entre les
+    chiffres et la barre ; « 1 ligne ajoutée, 1 supprimée » (pluriels). La police monospace des
+    chiffres est laissée à l'incrément 4.
+  - **m7** : les `check(true, …)` du survol, de Maj+Espace et du clavier vérifient l'état réel ; le
+    retour sous 400 px vérifie que les chiffres partent.
+  - **m8** : la préférence `gitKeysSeen` (légende du clavier, retirée à l'inc. 2) est retirée ;
+    une valeur déjà enregistrée reste dans `extra`, sans effet.
+  - **m9** : les étapes de la liste quittent `e2e/suites/git.mjs` pour `e2e/git-liste.mjs`.
+  - **m5 (mesure)** : une étape e2e à 497 fichiers compte en images (`requestAnimationFrame`) le
+    premier rendu, « Tout cocher » et 20 × ↓, bornés ; les mesures sont dans le rapport.
+  - **m10** : la branche a quitté la rangée Conversation | Git à l'incrément 3.
+  - **m12** : Maj+Espace dit pourquoi il ne fait rien (tour en cours, plus de 500 fichiers), au
+    lecteur d'écran.
+  - **m11, à décider par Jérôme** : le repli au choix a disparu avec les chevrons (maquette) ; en
+    mode Dossier à 500 fichiers, plus rien ne se replie.
+- 2026-12-05, **incrément 3** (le pupitre, maquette A, scène 5) :
+  - **Toujours un champ** : étiquette « Message du commit », puis `GitBranch` et la branche (police
+    d'interface, coupée avec « … », entière en infobulle, une ligne à 320 px), texte d'exemple ; le
+    champ est là même rien de coché, jamais grisé. Un seul anneau au focus, qui remplace la bordure.
+  - **« ✦ Rédiger »**, puis « ✦ Rédiger à nouveau » après une réponse. Pendant la rédaction, le
+    sujet de l'agent arrive dans le champ, en lecture seule (`aria-busy`), avec l'indicateur et
+    « Arrêter » ; un message déjà retouché reste modifiable, la réponse attend un clic.
+  - **Le flux** : le main envoie le sujet reçu jusqu'ici à chaque morceau qui le change
+    (`commit:draftText`, `draftSoFar`) ; scénario factice `message-commit-flux` (un mot toutes les
+    600 ms).
+  - **« Committer ⌘↩ »**, sans nombre ; ⌘↩ sans opacité, mesuré à 4,81:1 dans l'e2e. Seul
+    « Committer » se grise, sa raison en infobulle (rien de coché, l'agent rédige, message vide…).
+  - **Plus de jeton « type: »** ; le format reste dans Réglages. « Rédigé par… » et les longs avis
+    de l'agent quittent le pupitre : la raison d'un échec, ou des cases changées depuis la réponse,
+    est dans l'infobulle de « ✦ Rédiger à nouveau ».
+  - **Sans agent connecté** (état `needs-action`, `error`, `read-only`) : un vrai champ, « ✦ Rédiger »
+    grisé avec « Agent factice n'est pas connecté. », aucune rédaction ne part ; un message écrit à
+    la main se committe (e2e `commit-redige`, scénario `connexion-terminal`).
+  - **La branche** quitte la rangée Conversation | Git : dans l'étiquette du pupitre (la barre du
+    worktree la montre déjà).
+  - **Écarts** : le « ↪ » de suite, prévu ici, est fait à l'incrément 2. L'étape « message à la main
+    sans agent » est dans `commit-redige` plutôt que dans `auth` ou un `parcours-*`.
+  - **Essais** : `CommitDockSober.test.tsx` (11, rouges avant le code), le flux côté main (rouge
+    sur l'ancien service), `git-dock-css.test.ts` (rouges sur l'ancienne feuille), le scénario
+    factice ; 31 mutants (`327-inc3/mut/mut8.py`), tous tués après trois essais de plus.
+- 2026-12-05, **incrément 4** (couleurs d'ajout et de suppression), selon la nouvelle méthode
+  (essais simples rouges puis verts, `verify` une fois, e2e touchées en clair et en sombre, quelques
+  captures, sans mutants) :
+  - **Jetons** `--add`, `--del`, `--add-text`, `--del-text`, et `--diff-new` / `--diff-old`
+    recalculés : les valeurs de la planche pour Clair et Sombre ; pour Noir, Fjord, Fjord nuit,
+    Aurore et Aurore nuit, les mêmes teintes, la luminosité poussée vers le texte de la palette
+    jusqu'aux seuils (`diffColors`, `fit`). `--ok` et `--err` sont inchangés.
+  - **Essai** `themes-diff-colors.test.ts`, pour les 7 palettes : cases ≥ 3:1 et chiffres ≥ 4,5:1
+    sur le fond et la surface, chiffres ≥ 4,5:1 sur les fonds de diff ; vert contre rouge ≥ 3,5:1
+    en protanopie simulée, ≥ 2,4:1 en vision normale et en deutéranopie (Machado, sévérité 1,0).
+    Les couples de `theme-pairs.ts` suivent : `ok` et `err` ne sont plus mesurés sur les fonds de
+    diff, `addText` et `delText` le sont.
+  - **Endroits** : barre de taille, chiffres (`.diff-added`, `.diff-removed`, donc aussi les totaux
+    des tours et des sous-tâches), nom barré d'un supprimé (2 px), icône d'un nouveau ou d'un
+    supprimé, mots du mode Dossier, badges de la vue Conversation, lignes et marques du diff,
+    `.diff-badge`, blocs de diff du fil (`.hljs-addition`, `.hljs-deletion` et leurs liserés).
+  - **Forme** : case pleine pour un ajout (en `box-shadow`, gardée en couleurs forcées), contour de
+    1,6 px pour une suppression, petite case grise sinon ; signe + ou − en couleur dans la gouttière
+    du diff, à la place des filets, gris après « ↪ ». Couleurs forcées : `CanvasText` plein ou en
+    contour, `GrayText` pour le reste (non essayé sous Windows en contraste élevé : à faire).
+  - **Case partielle** : un carré plein centré dans la vue Git, à la place du « − » de la case
+    native.
+  - **Frontière** : aucun filtre ni mélange sur la page, et aucun de ces jetons sur webview,
+    iframe, image, vidéo ou canvas (essai CSS).
+  - **Écart** : la coloration syntaxique sur `--diff-new` / `--diff-old` n'est pas mesurée. Les
+    diffs de l'app n'ont pas de coloration syntaxique (le surlignage de `CompactLine` est celui des
+    morceaux changés) ; mesurée, elle aurait échoué sur plusieurs palettes, sans rien d'affiché.
+

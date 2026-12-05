@@ -83,8 +83,6 @@ export interface Settings {
   /** Format du message de commit (fiche 312) : Conventional Commits (oui si absent), gitmoji (non). */
   commitConventional?: boolean
   commitGitmoji?: boolean
-  /** Légende du clavier de la vue Git fermée (fiche 312). */
-  gitKeysSeen?: boolean
   /** Vérification des nouvelles versions (fiche 274) ; oui si absent. */
   updateCheck?: boolean
   /** « Toujours demander avant que Bobine lance une commande » (fiche 318) ; non si absent. */
@@ -183,7 +181,6 @@ const KNOWN: Record<keyof Settings, true> = {
   commitDraftEnabled: true,
   commitConventional: true,
   commitGitmoji: true,
-  gitKeysSeen: true,
   updateCheck: true,
   askEveryCommand: true,
   roundtableParticipants: true,

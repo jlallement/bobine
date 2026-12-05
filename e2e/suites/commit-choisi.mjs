@@ -52,9 +52,10 @@ export async function commitChoisiSuite(scheme) {
         await ui.click(ui.$('changes-view-git'))
         await ui.waitFor(`!!${ui.$('worktree-bar')}`)
         await ui.waitFor(`document.querySelectorAll('[data-testid=changes-file]').length === 2`)
-        // « cocher les N » de la section des modifiés, puis des nouveaux (fiche 312).
+        // La case de la section des modifiés, puis des nouveaux (fiche 327, inc. 2 : plus de
+        // « cocher les N »).
         await ui.ev(
-          `[...document.querySelectorAll('[data-testid=git-section-quick]')].forEach((b) => b.click()), true`
+          `[...document.querySelectorAll('[data-testid=git-section-check]')].forEach((b) => b.click()), true`
         )
         await ui.waitFor(`${ui.$('worktree-commit')}.innerText.includes('(2)')`)
         await ui.click(ui.$('worktree-commit'))

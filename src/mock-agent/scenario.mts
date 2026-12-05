@@ -96,8 +96,12 @@ export type Step =
   | { kind: 'folders' }
   /** Décrit l'aparté reçu (fiche 180) : consigne de lecture seule, fil joint ou non, réglages. */
   | { kind: 'aside' }
-  /** Message de commit tiré de la demande reçue (fiche 246) : fichiers, notes, contenus retenus. */
-  | { kind: 'commit-message' }
+  /**
+   * Message de commit tiré de la demande reçue (fiche 246) : fichiers, notes, contenus retenus.
+   * `pauseMs` : un mot à la fois, avec cette pause entre deux (fiche 327, le texte arrive dans le
+   * champ du pupitre).
+   */
+  | { kind: 'commit-message'; pauseMs?: number }
   /**
    * Appelle l'outil `ask_user` du serveur MCP fourni par le client, comme Bob 2.0.6 : carte d'outil
    * « Running Ask User (serveur) », demande d'autorisation, puis `tools/call` en HTTP.
@@ -574,7 +578,23 @@ async function playStep(step: Step, ctx: TurnContext): Promise<void> {
     case 'folders':
       return streamChunks(ctx, describeFolders(ctx), 'agent_message_chunk')
     case 'commit-message':
-      return streamChunks(ctx, describeCommitRequest(ctx.prompt), 'agent_message_chunk')
+      if (step.pauseMs === undefined)
+        return streamChunks(ctx, describeCommitRequest(ctx.prompt), 'agent_message_chunk')
+      {
+        // Le sujet un mot à la fois ; le corps d'un coup, une fois la première ligne finie.
+        const reply = describeCommitRequest(ctx.prompt)
+        const cut = reply.indexOf('\n')
+        const subject = cut < 0 ? reply : reply.slice(0, cut)
+        for (const word of splitIntoChunks(subject, 1)) {
+          await send(ctx, {
+            sessionUpdate: 'agent_message_chunk',
+            content: { type: 'text', text: word }
+          })
+          await wait(ctx, step.pauseMs)
+        }
+        if (cut >= 0) return streamChunks(ctx, reply.slice(cut), 'agent_message_chunk')
+        return
+      }
     case 'aside':
       return streamChunks(
         ctx,

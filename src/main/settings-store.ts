@@ -587,15 +587,11 @@ function stalledOverride(env: NodeJS.ProcessEnv = process.env): number | undefin
 
 /** Message de commit et vue Git (fiches 246, 312), valeurs par défaut comprises. */
 function commitPreferences(
-  s: Pick<Settings, 'commitDraftEnabled' | 'commitConventional' | 'commitGitmoji' | 'gitKeysSeen'>
-): Pick<
-  Preferences,
-  'commitDraftEnabled' | 'commitConventional' | 'commitGitmoji' | 'gitKeysSeen'
-> {
+  s: Pick<Settings, 'commitDraftEnabled' | 'commitConventional' | 'commitGitmoji'>
+): Pick<Preferences, 'commitDraftEnabled' | 'commitConventional' | 'commitGitmoji'> {
   return {
     commitDraftEnabled: s.commitDraftEnabled ?? DEFAULT_PREFERENCES.commitDraftEnabled,
     commitConventional: s.commitConventional ?? DEFAULT_PREFERENCES.commitConventional,
-    commitGitmoji: s.commitGitmoji ?? DEFAULT_PREFERENCES.commitGitmoji,
-    gitKeysSeen: s.gitKeysSeen ?? DEFAULT_PREFERENCES.gitKeysSeen
+    commitGitmoji: s.commitGitmoji ?? DEFAULT_PREFERENCES.commitGitmoji
   }
 }

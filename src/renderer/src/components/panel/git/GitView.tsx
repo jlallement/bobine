@@ -1,17 +1,16 @@
-import { Keyboard, TriangleAlert, X } from 'lucide-react'
+import * as Dropdown from '@radix-ui/react-dropdown-menu'
+import { Check, ListTree, TriangleAlert } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Trans, useTranslation } from 'react-i18next'
+import { useTranslation } from 'react-i18next'
 import type { GitChanges, GitFileChange, GitFileDiff } from '@shared/changes'
-import { foldedByDefault, sectionsByFolder, sectionsByState, stateOf } from '@shared/git-sections'
-import type { GitSection } from '@shared/git-sections'
+import { sectionsByFolder, sectionsByState } from '@shared/git-sections'
 import { pushAction } from '@shared/git-push'
 import { countText } from '@shared/i18n/format'
 import type { CommitFile } from '@shared/worktree-cycle'
-import { LineTotals } from '../../common/LineTotals'
+import { Tip } from '../../common/Menus'
 import type { DiffAnnotations, DiffFocus } from '../../thread/DiffView'
 import { ipcErrorText } from '../../../ipc-errors'
 import { agentLabelOf } from '../useCommitDraft'
-import { useCommitPrefs } from '../useCommitMessage'
 import { CommitDock, type CommitDockHandle, type Committed } from './CommitDock'
 import { IDLE, usePush } from './usePush'
 import { GitList, shownPaths } from './GitList'
@@ -22,24 +21,10 @@ import { ConflictStop, useCommitGuard } from './CommitGuard'
 import { PushRow, type Handoff } from './PushRow'
 import '../../../git-view.css'
 
-/** Sections repliées : d'office ou au choix ; « En conflit » jamais, il n'a pas de chevron
- *  (troisième revue de l'inc. 1). */
-function foldedOf(
-  sections: readonly GitSection<GitFileChange>[],
-  choice: Record<string, boolean>
-): Set<string> {
-  return new Set(
-    sections
-      .filter((s) => s.state !== 'conflict' || s.kind !== 'state')
-      .filter((s) => choice[s.key] ?? foldedByDefault(s))
-      .map((s) => s.key)
-  )
-}
-
 /**
- * Vue Git de Modifications (fiche 312, V1 « le pupitre », ADR-0081). Zone 2 : la bascule
- * « État | Dossier » (jamais mémorisée), « k sur N cochés », ce qui a changé, et les alertes E1, E3,
- * E4. Zone 3 : les sections. Zone 4, hors worktree : le pupitre, collé en bas. Rien n'est coché à
+ * Vue Git de Modifications (fiche 312, V1 « le pupitre », ADR-0081 ; fiche 327, maquette A). Zone 2 :
+ * une ligne, la case maîtresse « Tout cocher » (les totaux dans son infobulle) et le menu « Ranger »
+ * (jamais mémorisé), puis les alertes E1, E3, E4. Zone 3 : les sections, jamais repliées. Zone 4, hors worktree : le pupitre, collé en bas. Rien n'est coché à
  * l'ouverture ; un fichier apparu pendant la relecture n'est jamais coché.
  */
 export function GitView({
@@ -104,9 +89,6 @@ export function GitView({
     () => (mode === 'state' ? sectionsByState(files) : sectionsByFolder(files)),
     [files, mode]
   )
-  // Repli de chaque section : d'office au-delà de 20 lignes, puis celui que l'utilisateur choisit.
-  const [foldChoice, setFoldChoice] = useState<Record<string, boolean>>({})
-  const folded = useMemo(() => foldedOf(sections, foldChoice), [sections, foldChoice])
   const truncated = (git.total ?? files.length) > files.length
   const filesKey = files.map((f) => `${f.status}:${f.path}`).join('\n')
   const {
@@ -226,14 +208,24 @@ export function GitView({
       />
     ) : undefined
   const total = git.total ?? files.length
-  // « k sur N » : N ne compte que ce qui se coche, sans les conflits (seconde revue, mineur 4).
-  const checkable = total - files.filter((f) => f.conflict).length
-  // « Tout cocher » : ce qui est affiché seulement (sections dépliées, 500 fichiers au plus),
-  // comme ⌘A (D3) ; « Tout décocher » quand tout ce qui est affiché l'est.
-  const shown = truncated ? [] : shownPaths(sections, folded, appeared)
+  // « Tout cocher » : ce qui est affiché (500 fichiers au plus), comme ⌘A (D3) ; décoche tout quand
+  // tout ce qui se coche d'un geste l'est.
+  const shown = truncated ? [] : shownPaths(sections, appeared)
   const all = allGesture(shown, checked, files, appeared)
-  const allWhy = turnName ? t('changes.git.turn', { name: turnName }) : all.why && t(all.why)
-  const news = files.filter((f) => stateOf(f) === 'new').length
+  const allWhy = truncated
+    ? t('changes.git.noAll')
+    : turnName
+      ? t('changes.git.turn', { name: turnName })
+      : all.why && t(all.why)
+  // Les totaux quittent l'en-tête : dans l'infobulle de la case maîtresse (décision du 2026-12-05).
+  const added = files.reduce((n, f) => n + (f.added ?? 0), 0)
+  const removed = files.reduce((n, f) => n + (f.removed ?? 0), 0)
+  // Au pluriel juste : « 1 ligne ajoutée, 1 supprimée » (revue de l'inc. 2, m4).
+  const totals = t('changes.git.totals', {
+    added: t('changes.git.totalsAdded', { count: added, n: countText(added) }),
+    removed: t('changes.git.totalsRemoved', { count: removed, n: countText(removed) })
+  })
+  const masterState = all.uncheck ? 'all' : checked.size > 0 ? 'some' : 'none'
   return (
     <div className="git-view" data-testid="git-view">
       {worktree?.(chosen)}
@@ -241,67 +233,31 @@ export function GitView({
         empty
       ) : (
         <>
+          {/* « Tout cocher » et « Ranger » restent collés en haut au défilement (maquette A, scène 3). */}
+          <div className="git-toolbar">
+            <label
+              className="git-check-all"
+              title={allWhy ?? totals}
+              data-testid="git-check-all-row"
+            >
+              <input
+                type="checkbox"
+                className="changes-check"
+                checked={masterState === 'all'}
+                ref={(el) => {
+                  if (el) el.indeterminate = masterState === 'some'
+                }}
+                aria-checked={masterState === 'some' ? 'mixed' : masterState === 'all'}
+                disabled={truncated || all.disabled || !!turnName}
+                onChange={() => (all.uncheck ? check([...checked], false) : check(shown, true))}
+                data-testid="git-check-shown"
+              />
+              <span>{t('changes.git.checkShown')}</span>
+            </label>
+            <span className="grow" />
+            <ArrangeMenu mode={mode} onMode={setMode} />
+          </div>
           <div className="git-head">
-            <div className="git-toolbar">
-              <div
-                className="segmented small"
-                role="tablist"
-                aria-label={t('changes.git.mode.label')}
-              >
-                {(['state', 'folder'] as const).map((m) => (
-                  <button
-                    key={m}
-                    role="tab"
-                    aria-selected={mode === m}
-                    className={mode === m ? 'active' : ''}
-                    onClick={() => setMode(m)}
-                    data-testid={`git-mode-${m}`}
-                  >
-                    {t(`changes.git.mode.${m}`)}
-                  </button>
-                ))}
-              </div>
-              <span className="grow" />
-              <span className="git-picked" data-testid="git-picked">
-                <span className="git-nowrap">
-                  {chosen.length > 0 ? (
-                    <Trans
-                      t={t}
-                      i18nKey="changes.git.picked"
-                      count={chosen.length}
-                      values={{ checked: countText(chosen.length), total: countText(checkable) }}
-                      components={{ b: <b /> }}
-                    />
-                  ) : (
-                    t('changes.git.nothingPicked')
-                  )}
-                </span>
-                {!truncated && (
-                  <>
-                    {' · '}
-                    <button
-                      type="button"
-                      className="link-button git-all"
-                      disabled={all.disabled || !!turnName}
-                      title={allWhy}
-                      onClick={() =>
-                        all.uncheck ? check([...checked], false) : check(shown, true)
-                      }
-                      data-testid="git-check-shown"
-                    >
-                      {t(all.uncheck ? 'changes.git.uncheckShown' : 'changes.git.checkShown')}
-                    </button>
-                  </>
-                )}
-              </span>
-            </div>
-            <SubLine
-              branch={git.branch}
-              files={files}
-              total={total}
-              news={mode === 'folder' ? news : 0}
-            />
-            <KeysOnce />
             <HeadNotes
               turnName={turnName}
               appeared={appeared.size}
@@ -315,8 +271,6 @@ export function GitView({
             mode={mode}
             checked={checked}
             onCheck={checkRead}
-            folded={folded}
-            onFold={(key) => setFoldChoice((all) => ({ ...all, [key]: !folded.has(key) }))}
             truncated={truncated}
             appeared={appeared}
             open={open}
@@ -338,6 +292,8 @@ export function GitView({
           ref={dockRef}
           conversationId={conversationId}
           files={chosen}
+          listed={files.length > 0}
+          branch={git.branch}
           busy={busy}
           blocked={turnName ? t('changes.dock.turnCommit', { name: turnName }) : undefined}
           committed={committed}
@@ -396,21 +352,16 @@ function allGesture(
 ): {
   uncheck: boolean
   disabled: boolean
-  why?: 'changes.git.allAppearedHint' | 'changes.git.unfoldToCheck' | 'changes.git.conflictHint'
+  why?: 'changes.git.allAppearedHint' | 'changes.git.conflictHint'
 } {
   // `shown` ne compte ni les conflits ni les « apparus » (revue de l'inc. 1, M1).
   const uncheck = checked.size > 0 && shown.every((p) => checked.has(p))
   if (uncheck || shown.length > 0) return { uncheck, disabled: false }
   const allAppeared = files.length > 0 && appeared.size === files.length
-  const allConflicts = files.length > 0 && files.every((f) => f.conflict)
   return {
     uncheck,
     disabled: true,
-    why: allConflicts
-      ? 'changes.git.conflictHint'
-      : allAppeared
-        ? 'changes.git.allAppearedHint'
-        : 'changes.git.unfoldToCheck'
+    why: allAppeared ? 'changes.git.allAppearedHint' : 'changes.git.conflictHint'
   }
 }
 
@@ -455,89 +406,63 @@ function HeadNotes({
   )
 }
 
-/** Sous la barre : la branche (panneau étroit, F3), le compte depuis le dernier commit, les lignes. */
-function SubLine({
-  branch,
-  files,
-  total,
-  news
-}: {
-  branch: string | undefined
-  files: GitChanges['files']
-  total: number
-  /** Nouveaux fichiers, dits en mode Dossier seulement (0 sinon). */
-  news: number
-}) {
-  const { t } = useTranslation()
-  return (
-    <div className="git-sub" data-testid="changes-summary">
-      {branch && (
-        <span className="git-sub-branch" data-testid="git-sub-branch">
-          {branch} ·{' '}
-        </span>
-      )}
-      {t('changes.git.since', { count: total })}
-      {' · '}
-      <span className="git-nowrap">
-        <LineTotals
-          files={files.length}
-          added={files.reduce((n, f) => n + (f.added ?? 0), 0)}
-          removed={files.reduce((n, f) => n + (f.removed ?? 0), 0)}
-          binary={files.filter((f) => f.added === null).length}
-          spaced
-        />
-      </span>
-      {news > 0 && (
-        <>
-          {' · '}
-          <span className="git-news">{t('changes.git.news', { count: news })}</span>
-        </>
-      )}
-    </div>
-  )
-}
-
 /** HEAD détachée : un commit n'irait sur aucune branche (chasse dev 1.4, F6). */
 const isDetached = (git: GitChanges): boolean => !git.branch && !!git.head
 
-/** La légende du clavier, à la première ouverture seulement (D9) ; ensuite dans les Réglages. */
-function KeysOnce() {
+/** « Ranger » : par état ou par dossier (fiche 327, inc. 2), à la place du sélecteur segmenté. */
+function ArrangeMenu({
+  mode,
+  onMode
+}: {
+  mode: 'state' | 'folder'
+  onMode: (mode: 'state' | 'folder') => void
+}) {
   const { t } = useTranslation()
-  const prefs = useCommitPrefs()
-  const [closed, setClosed] = useState(false)
-  if (!prefs.known || prefs.keysSeen || closed) return null
   return (
-    <div className="git-once" data-testid="git-keys">
-      <span className="git-once-icon">
-        <Keyboard size={12} aria-hidden />
-      </span>
-      {/* Chaque geste d'un bloc (chasse 1.4, F1) : jamais « diff » seul sur la ligne suivante. */}
-      <span className="grow">
-        <span className="git-nowrap">
-          <kbd>↑</kbd>
-          <kbd>↓</kbd> {t('changes.git.keys.browse')}
-        </span>{' '}
-        ·{' '}
-        <span className="git-nowrap">
-          <kbd>{t('changes.git.keys.space')}</kbd> {t('changes.git.keys.check')}
-        </span>{' '}
-        ·{' '}
-        <span className="git-nowrap">
-          <kbd>→</kbd> {t('changes.git.keys.diff')}
-        </span>
-      </span>
-      <button
-        type="button"
-        className="icon-button small"
-        aria-label={t('changes.git.keys.close')}
-        onClick={() => {
-          setClosed(true)
-          void window.api.settings.setPreferences({ gitKeysSeen: true }).catch(() => {})
-        }}
-        data-testid="git-keys-close"
-      >
-        <X size={11} />
-      </button>
-    </div>
+    <Dropdown.Root modal={false}>
+      <Tip label={t('changes.git.mode.label')}>
+        <Dropdown.Trigger asChild>
+          <button
+            type="button"
+            className="icon-button small"
+            aria-label={t('changes.git.mode.label')}
+            data-testid="git-arrange"
+          >
+            <ListTree size={15} />
+          </button>
+        </Dropdown.Trigger>
+      </Tip>
+      <Dropdown.Portal>
+        <Dropdown.Content
+          className="menu"
+          align="end"
+          side="bottom"
+          sideOffset={6}
+          collisionPadding={12}
+          data-testid="git-arrange-menu"
+        >
+          <Dropdown.RadioGroup
+            value={mode}
+            onValueChange={(value) => onMode(value === 'folder' ? 'folder' : 'state')}
+          >
+            {(['state', 'folder'] as const).map((m) => (
+              <Dropdown.RadioItem
+                key={m}
+                value={m}
+                className="menu-item"
+                data-testid={`git-mode-${m}`}
+              >
+                <span className="menu-text">
+                  <span className="menu-title">{t(`changes.git.mode.${m}`)}</span>
+                </span>
+                <Dropdown.ItemIndicator>
+                  <Check size={15} className="menu-check" />
+                </Dropdown.ItemIndicator>
+              </Dropdown.RadioItem>
+            ))}
+          </Dropdown.RadioGroup>
+        </Dropdown.Content>
+      </Dropdown.Portal>
+    </Dropdown.Root>
   )
 }

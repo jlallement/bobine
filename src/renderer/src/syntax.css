@@ -77,11 +77,11 @@ code.hljs {
   font-style: italic;
 }
 .hljs-addition {
-  color: var(--ok);
+  color: var(--add-text);
   background: var(--diff-new);
 }
 .hljs-deletion {
-  color: var(--err);
+  color: var(--del-text);
   background: var(--diff-old);
 }
 
@@ -112,9 +112,9 @@ code.hljs {
 }
 
 .markdown pre code.language-diff .hljs-addition {
-  border-left-color: color-mix(in srgb, var(--ok) 70%, transparent);
+  border-left-color: var(--add);
 }
 
 .markdown pre code.language-diff .hljs-deletion {
-  border-left-color: color-mix(in srgb, var(--err) 70%, transparent);
+  border-left-color: var(--del);
 }

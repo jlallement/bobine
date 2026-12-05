@@ -40,9 +40,9 @@ export async function changesSuite(scheme) {
 
         await ui.click(ui.$('changes-view-git'))
         await ui.waitFor(`${files}.length === 3`)
-        // Vue Git de la fiche 312 : le chevron de la ligne déplie le diff.
+        // Vue Git (fiche 327, inc. 2) : plus de chevron, un clic sur la ligne déplie le diff.
         await ui.click(
-          `${files}.find((f) => f.dataset.path === 'notes.txt').querySelector('[data-testid=changes-chevron]')`
+          `${files}.find((f) => f.dataset.path === 'notes.txt').querySelector('[data-testid=changes-name]')`
         )
         await ui.waitFor(
           `document.querySelector('[data-testid=changes-diff]')?.innerText.includes('à faire')`
@@ -81,9 +81,20 @@ export async function changesSuite(scheme) {
         )
         await ui.waitFor(`${files}.length === 3`)
         const row = (name) => `${files}.find((f) => f.innerText.includes('${name}'))`
+        // « Ouvrir » est monté au survol de la ligne (fiche 327, revue de l'inc. 2) : la souris y
+        // passe d'abord, comme un utilisateur.
+        const hover = async (name) =>
+          ui.hover(
+            await ui.ev(
+              `(() => { const r = ${row(name)}.querySelector('.git-row').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`
+            )
+          )
+        await hover('notes.txt')
+        await ui.waitFor(`!!${row('notes.txt')}.querySelector('[data-testid=changes-open]')`)
         await ui.click(`${row('notes.txt')}.querySelector('[data-testid=changes-open]')`)
-        // Vue Git de la fiche 312 : « Ouvrir » est dans la tête du diff déplié.
-        await ui.click(`${row('lancer.command')}.querySelector('[data-testid=changes-chevron]')`)
+        // Vue Git (fiche 327, inc. 2) : « Ouvrir » au bout de la ligne, au survol (diff replié).
+        await hover('lancer.command')
+        await ui.waitFor(`!!${row('lancer.command')}.querySelector('[data-testid=changes-open]')`)
         await ui.click(`${row('lancer.command')}.querySelector('[data-testid=changes-open]')`)
         await ui.waitFor(
           `${ui.$('changes-note')}?.innerText.includes(${JSON.stringify(Lpart('fileLink.executable'))})`

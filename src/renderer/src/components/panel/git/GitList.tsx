@@ -1,12 +1,11 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
-import { bulkAllowed, nameOf, sectionCheck, type GitSection } from '@shared/git-sections'
+import { bulkAllowed, nameOf, sectionCheck, stateOf, type GitSection } from '@shared/git-sections'
 import { countText } from '@shared/i18n/format'
 import type { DiffAnnotations, DiffFocus } from '../../thread/DiffView'
 import { MiddleCut } from './MiddleCut'
-import { Row, type RowActions } from './GitRow'
+import { roveFocus, Row, type RowActions } from './GitRow'
 
 /** Ce que la liste montre et fait ; l'état vit dans `GitView`. */
 export interface GitListProps {
@@ -14,8 +13,6 @@ export interface GitListProps {
   mode: 'state' | 'folder'
   checked: ReadonlySet<string>
   onCheck: (paths: readonly string[], on: boolean) => void
-  folded: ReadonlySet<string>
-  onFold: (key: string) => void
   /** La liste s'arrête à 500 fichiers (E4) : plus aucun « tout ». */
   truncated: boolean
   /** Apparus depuis l'ouverture (E3). */
@@ -41,20 +38,18 @@ export interface GitListProps {
   claimOpening?: (() => boolean) | undefined
 }
 
-/** Les lignes affichées, dans l'ordre : celles des sections dépliées. */
 /**
- * Ce qu'un geste groupé coche (« Tout cocher », ⌘A, case de section) : les lignes affichées, sans
- * les fichiers « apparus depuis », à cocher un par un (revue B, 4), ni les conflits, qui ne se
- * committent pas (fiche 327, revue de l'inc. 1, B1).
+ * Ce qu'un geste groupé coche (« Tout cocher », ⌘A, case de groupe, Maj+Espace) : les lignes
+ * affichées — toutes, rien n'est replié (fiche 327, inc. 2) —, sans les fichiers « apparus depuis »,
+ * à cocher un par un (revue B, 4), ni les conflits, qui ne se committent pas (fiche 327, inc. 1, B1).
  */
 export const shownPaths = (
   sections: GitSection<GitFileChange>[],
-  folded: ReadonlySet<string>,
-  appeared: ReadonlySet<string>
+  appeared: ReadonlySet<string>,
+  keep: (file: GitFileChange) => boolean = () => true
 ) =>
   sections
-    .filter((s) => !folded.has(s.key))
-    .flatMap((s) => s.files.filter((f) => !f.conflict).map((f) => f.path))
+    .flatMap((s) => s.files.filter((f) => !f.conflict && keep(f)).map((f) => f.path))
     .filter((path) => !appeared.has(path))
 
 /**
@@ -63,7 +58,7 @@ export const shownPaths = (
  * ce qui est affiché, ⌘↵ committer.
  */
 export function GitList(props: GitListProps) {
-  const { sections, folded, checked, onCheck, truncated } = props
+  const { sections, checked, onCheck, truncated } = props
   const { t } = useTranslation()
   const list = useRef<HTMLDivElement>(null)
   // Ce que le clavier vient de faire au diff, dit aux lecteurs d'écran (revue C, 3).
@@ -75,12 +70,27 @@ export function GitList(props: GitListProps) {
     if (on) list.current?.setAttribute('data-keyboard', '')
     else list.current?.removeAttribute('data-keyboard')
   }
+  // ↑↓ passent par les lignes et par les cases des titres de groupe (fiche 327, inc. 2), dans
+  // l'ordre de la liste ; une case grisée est sautée.
   const move = (from: HTMLElement, step: 1 | -1) => {
-    const rows = [...(list.current?.querySelectorAll<HTMLElement>('.git-row') ?? [])]
-    const at = rows.indexOf(from)
-    rows[Math.min(rows.length - 1, Math.max(0, at + step))]
-      ?.querySelector<HTMLElement>('.changes-check')
-      ?.focus()
+    const boxes = [
+      ...(list.current?.querySelectorAll<HTMLElement>('.changes-check:not(:disabled)') ?? [])
+    ]
+    const at = boxes.indexOf(from)
+    boxes[Math.min(boxes.length - 1, Math.max(0, at + step))]?.focus()
+  }
+  // Maj+Espace : tous les fichiers du même état que la ligne, cochés, ou décochés s'ils le sont tous.
+  const checkSameState = (path: string) => {
+    const file = sections.flatMap((s) => s.files).find((f) => f.path === path)
+    if (!file || file.conflict) return
+    // Rien à cocher d'un geste : dit au clavier aussi (revue de l'inc. 2, m12).
+    if (truncated || props.locked) {
+      setSaid(truncated ? t('changes.git.noAll') : (props.locked ?? ''))
+      return
+    }
+    const state = stateOf(file)
+    const same = shownPaths(sections, props.appeared, (f) => stateOf(f) === state)
+    if (same.length > 0) onCheck(same, !same.every((p) => checked.has(p)))
   }
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const mod = event.metaKey || event.ctrlKey
@@ -95,12 +105,30 @@ export function GitList(props: GitListProps) {
       if ((event.target as HTMLElement).closest('input[type="text"], textarea')) return
       event.preventDefault()
       // Au-delà de 500 fichiers, aucun « tout » (ADR-0081, E4) ; pendant un tour, non plus.
-      if (!truncated && !props.locked) onCheck(shownPaths(sections, folded, props.appeared), true)
+      if (!truncated && !props.locked) onCheck(shownPaths(sections, props.appeared), true)
       return
     }
-    const row = (event.target as HTMLElement).closest<HTMLElement>('.git-row')
-    if (!row || event.altKey || mod) return
+    if (event.altKey || mod) return
+    const target = event.target as HTMLElement
+    // Un titre de groupe : ↑↓ seulement ; Espace reste celui de sa case (native).
+    const head = target.closest<HTMLElement>('.git-section-head')
+    const headBox = head?.querySelector<HTMLElement>('.changes-check')
+    if (headBox && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+      event.preventDefault()
+      keyboard(true)
+      move(headBox, event.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
+    const row = target.closest<HTMLElement>('.git-row')
+    if (!row) return
     const path = row.dataset.path ?? ''
+    const rowBox = row.querySelector<HTMLElement>('.changes-check')
+    if (event.key === ' ' && event.shiftKey) {
+      // Empêcher le défaut du keydown suffit : la case ne se coche pas en plus au keyup.
+      event.preventDefault()
+      checkSameState(path)
+      return
+    }
     switch (event.key) {
       case 'Enter':
         // Sur le ⚠ d'un conflit : « Ouvrir » au clavier (seconde revue de l'inc. 1, R7).
@@ -112,7 +140,7 @@ export function GitList(props: GitListProps) {
       case 'ArrowUp':
         event.preventDefault()
         keyboard(true)
-        move(row, event.key === 'ArrowDown' ? 1 : -1)
+        if (rowBox) move(rowBox, event.key === 'ArrowDown' ? 1 : -1)
         break
       case ' ':
         // La case garde son propre Espace ; ailleurs sur la ligne, Espace coche aussi. Sur une
@@ -155,7 +183,7 @@ export function GitList(props: GitListProps) {
     }),
     []
   )
-  const first = sections.find((s) => !folded.has(s.key))?.files[0]?.path
+  const first = sections[0]?.files[0]?.path
   // Clavier dès l'ouverture (fiche 327, inc. 1 et ses revues, M3) : à une vraie ouverture de la vue
   // par l'utilisateur seulement (`claimOpening`, tenu par ce qui ouvre la vue : `ChangesTab`), une
   // fois, et seulement si une ligne est alors affichée. Jamais plus tard : ni une liste qui apparaît
@@ -206,11 +234,7 @@ function Section({
   actions: RowActions
 }) {
   const { t } = useTranslation()
-  const { checked, onCheck, folded, onFold, truncated } = props
-  // « En conflit » se lit d'un coup, comme la maquette : ni chevron, ni repli (`GitView` ne le replie
-  // jamais ; troisième revue).
-  const conflictHead = section.kind === 'state' && section.state === 'conflict'
-  const isFolded = folded.has(section.key)
+  const { checked, onCheck, truncated } = props
   // Les gestes groupés ignorent les fichiers « apparus depuis » (revue B, 4).
   // Ni un conflit, qui ne se committe pas (fiche 327, inc. 1).
   const bulk = {
@@ -219,14 +243,13 @@ function Section({
   }
   const onlyConflicts = section.files.every((f) => f.conflict)
   const state = sectionCheck(bulk, checked)
-  // La case dit toute la section (chasse 1.4, F6) : un « apparu » décoché la rend indéterminée,
-  // même si tout ce qui se coche d'un geste l'est. Un conflit ne compte pas : il ne se coche pas
-  // (revue de l'inc. 1, M2).
+  // La case dit toute la section (chasse 1.4, F6) : un « apparu » décoché la rend partielle, même si
+  // tout ce qui se coche d'un geste l'est. Un conflit ne compte pas : il ne se coche pas (inc. 1, M2).
   const boxState = sectionCheck(
     { ...section, files: section.files.filter((f) => !f.conflict) },
     checked
   )
-  const allowed = bulkAllowed(isFolded, truncated) && bulk.files.length > 0 && !props.locked
+  const allowed = bulkAllowed(truncated) && bulk.files.length > 0 && !props.locked
   const paths = bulk.files.map((f) => f.path)
   const label =
     section.kind === 'state'
@@ -236,98 +259,76 @@ function Section({
     ? t('changes.git.noAll')
     : props.locked
       ? props.locked
-      : isFolded
-        ? t('changes.git.unfoldToCheck')
-        : bulk.files.length === 0
-          ? t('changes.git.allAppearedHint')
-          : undefined
+      : bulk.files.length === 0
+        ? t('changes.git.allAppearedHint')
+        : undefined
+  const title = (
+    <>
+      {section.kind === 'folder' ? (
+        <MiddleCut className="git-section-path" text={label} />
+      ) : (
+        <span className="git-section-label">{label}</span>
+      )}
+      <span className="git-section-count">{countText(section.files.length)}</span>
+    </>
+  )
   return (
     <section
       className={`git-section${section.kind === 'folder' ? ' folder' : ''}`}
       data-testid="git-section"
       data-key={section.key}
-      data-folded={isFolded || undefined}
     >
+      {/* Le titre colle en haut au défilement, avec sa case (fiche 327, inc. 2) ; jamais replié. */}
       <div className="git-section-head">
         {onlyConflicts ? (
-          // « En conflit » : rien à cocher, pas de case (fiche 327, inc. 1).
-          <span className="git-lockspace" aria-hidden />
-        ) : (
-          <input
-            type="checkbox"
-            className="changes-check"
-            checked={boxState === 'all'}
-            ref={(el) => {
-              if (el) el.indeterminate = boxState === 'some'
-            }}
-            disabled={!allowed}
-            title={why}
-            aria-label={t('changes.git.checkSection', { name: label })}
-            onChange={() => onCheck(paths, state !== 'all')}
-            data-testid="git-section-check"
-          />
-        )}
-        {conflictHead ? (
-          <span className="git-section-toggle git-section-still" data-testid="git-section-title">
-            <span className="git-section-label">{label}</span>
-            <span className="git-section-count">{countText(section.files.length)}</span>
+          // « En conflit » : rien à cocher, pas de case (fiche 327, inc. 1) ; la place gardée.
+          <span className="git-section-title" data-testid="git-section-title">
+            <span className="git-lockspace" aria-hidden />
+            {title}
           </span>
         ) : (
-          <button
-            type="button"
-            className="git-section-toggle"
-            aria-expanded={!isFolded}
-            onClick={() => onFold(section.key)}
-            data-testid="git-section-toggle"
-          >
-            {isFolded ? <ChevronRight size={12} /> : <ChevronDown size={12} />}
-            {section.kind === 'folder' ? (
-              <MiddleCut className="git-section-path" text={label} />
-            ) : (
-              <span className="git-section-label">{label}</span>
-            )}
-            <span className="git-section-count">{countText(section.files.length)}</span>
-          </button>
-        )}
-        {/* Rien à cocher d'un geste (tout est « apparu depuis ») : pas de « cocher les 0 » (revue C, I). */}
-        {!truncated && (paths.length > 0 || state === 'all') && (
-          <button
-            type="button"
-            className="link-button git-quick"
-            disabled={!allowed}
-            title={why}
-            onClick={() => onCheck(paths, state !== 'all')}
-            data-testid="git-section-quick"
-          >
-            {state === 'all'
-              ? t('changes.git.uncheckAll')
-              : t('changes.git.checkAll', { count: paths.length })}
-          </button>
+          // Le titre est l'étiquette de sa case : un clic dessus coche le groupe.
+          <label className="git-section-title" title={why} data-testid="git-section-title">
+            <input
+              type="checkbox"
+              className="changes-check"
+              checked={boxState === 'all'}
+              ref={(el) => {
+                if (el) el.indeterminate = boxState === 'some'
+              }}
+              aria-checked={boxState === 'some' ? 'mixed' : boxState === 'all'}
+              disabled={!allowed}
+              tabIndex={-1}
+              onFocus={roveFocus}
+              aria-label={t('changes.git.checkSection', { name: label })}
+              onChange={() => onCheck(paths, state !== 'all')}
+              data-testid="git-section-check"
+            />
+            {title}
+          </label>
         )}
       </div>
-      {!isFolded && (
-        <ul className="git-rows">
-          {section.files.map((file) => {
-            const expanded = props.open.has(file.path)
-            return (
-              <Row
-                key={file.path}
-                file={file}
-                tabbable={file.path === firstPath}
-                mode={props.mode}
-                on={checked.has(file.path)}
-                expanded={expanded}
-                isNew={props.appeared.has(file.path)}
-                marked={!!props.marked?.has(file.path)}
-                diff={expanded ? props.gitDiffs[file.path] : undefined}
-                annotations={expanded ? props.annotationsFor(file.path) : undefined}
-                focus={props.focus?.file === file.path ? props.focus : undefined}
-                actions={actions}
-              />
-            )
-          })}
-        </ul>
-      )}
+      <ul className="git-rows">
+        {section.files.map((file) => {
+          const expanded = props.open.has(file.path)
+          return (
+            <Row
+              key={file.path}
+              file={file}
+              tabbable={file.path === firstPath}
+              mode={props.mode}
+              on={checked.has(file.path)}
+              expanded={expanded}
+              isNew={props.appeared.has(file.path)}
+              marked={!!props.marked?.has(file.path)}
+              diff={expanded ? props.gitDiffs[file.path] : undefined}
+              annotations={expanded ? props.annotationsFor(file.path) : undefined}
+              focus={props.focus?.file === file.path ? props.focus : undefined}
+              actions={actions}
+            />
+          )
+        })}
+      </ul>
     </section>
   )
 }

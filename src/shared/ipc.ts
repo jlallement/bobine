@@ -810,6 +810,8 @@ export interface IpcEventContract {
    * 246, D4) : la vue Git de ces conversations se relit d'elle-même.
    */
   'changes:gitChanged': { conversationIds: string[] }
+  /** Rédaction du message de commit : le sujet reçu jusqu'ici, au fil de la réponse (fiche 327). */
+  'commit:draftText': { conversationId: string; text: string }
   /** Page du navigateur d'une conversation (adresse, titre, chargement). */
   'browser:state': BrowserState
   /** Téléchargement de la page enregistré ou en échec (fiche 094). */

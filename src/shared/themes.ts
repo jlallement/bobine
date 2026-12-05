@@ -452,8 +452,19 @@ export interface ThemeTokens {
   warnSoft: string
   err: string
   errSoft: string
+  /** Fond d'une ligne retirée et d'une ligne ajoutée (fiche 327, inc. 4). */
   diffOld: string
   diffNew: string
+  /**
+   * Ajout et suppression (fiche 327, inc. 4) : `add` remplit la case d'un ajout, `del` trace le
+   * contour de celle d'une suppression ; `addText` et `delText` pour les chiffres, les signes et le
+   * nom barré. Vert et rouge séparés par la luminosité, réglés pour la protanopie ; distincts de
+   * `ok` et `err` (succès, erreur), qui ne changent pas.
+   */
+  add: string
+  del: string
+  addText: string
+  delText: string
   shadow: string
   shadowMenu: string
   codeBg: string
@@ -501,8 +512,7 @@ export function themeTokens(palette: Palette, accent: AccentColor): ThemeTokens 
     warnSoft: h.amberSoft,
     err: h.red,
     errSoft: h.redSoft,
-    diffOld: h.redSoft,
-    diffNew: h.greenSoft,
+    ...diffColors(palette),
     ...SHADOWS[scheme],
     codeBg: n.codeBg,
     codeFg: n.codeFg,
@@ -538,6 +548,69 @@ export function themeTokens(palette: Palette, accent: AccentColor): ThemeTokens 
     chartOther: n.borderStrong,
     heat: heatScale(tint.accent, n.surface, n.text),
     touch: touchVariables(palette, accent)
+  }
+}
+
+/**
+ * Couleurs d'ajout et de suppression de la planche (fiche 327, inc. 4, `maquettes-modifs/couleurs.html`),
+ * mesurées pour Clair et Sombre : en clair, un vert franc et un rouge profond ; en sombre, un vert
+ * très clair et un rouge vif, écarté de l'accent orange.
+ */
+const DIFF_COLORS = {
+  light: {
+    add: '#419e2e',
+    del: '#7f1919',
+    addText: '#2f7a20',
+    delText: '#9b1f1f',
+    diffNew: '#e0f1d8',
+    diffOld: '#f2d9d7'
+  },
+  dark: {
+    add: '#b6f3a8',
+    del: '#e0526e',
+    addText: '#b6f3a8',
+    delText: '#ff94a6',
+    diffNew: '#284a24',
+    diffOld: '#3a1d1a'
+  }
+} as const
+
+/**
+ * Pousse une couleur vers `towards` (le texte de la palette), par pas de 2 %, jusqu'au contraste
+ * voulu sur chacun des fonds ; la teinte reste, seule la luminosité bouge.
+ */
+function fit(color: string, grounds: readonly string[], min: number, towards: string): string {
+  let shown = color
+  for (let pct = 0; pct <= 100; pct += 2) {
+    shown = mix(towards, pct, color)
+    if (grounds.every((ground) => contrastRatio(shown, ground) >= min)) return shown
+  }
+  return shown
+}
+
+/**
+ * Les couleurs d'ajout et de suppression d'une palette : celles de la planche pour Clair et Sombre ;
+ * pour les autres, les mêmes teintes, la luminosité recalculée sur leurs fonds (cases ≥ 3:1,
+ * chiffres ≥ 4,5:1, aussi sur les fonds de diff).
+ */
+function diffColors(
+  palette: Palette
+): Pick<ThemeTokens, 'add' | 'del' | 'addText' | 'delText' | 'diffNew' | 'diffOld'> {
+  const { scheme, neutrals: n } = TINTS[palette]
+  const base = DIFF_COLORS[scheme]
+  if (palette === 'light' || palette === 'dark') return { ...base }
+  const grounds = [n.bg, n.surface]
+  // Les fonds de diff : la même part de la couleur sur le fond de la palette que dans la planche.
+  const part = scheme === 'light' ? 16 : 24
+  const diffNew = mix(base.add, part, n.bg)
+  const diffOld = mix(base.del, part, n.bg)
+  return {
+    add: fit(base.add, grounds, 3, n.text),
+    del: fit(base.del, grounds, 3, n.text),
+    addText: fit(base.addText, [...grounds, diffNew], 4.5, n.text),
+    delText: fit(base.delText, [...grounds, diffOld], 4.5, n.text),
+    diffNew,
+    diffOld
   }
 }
 

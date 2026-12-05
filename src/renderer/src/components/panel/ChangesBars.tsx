@@ -66,14 +66,10 @@ export function ChangesViews({
         {/* Le total réel, même au-delà des 500 listés (seconde revue C, P). */}
         {git && tab('git', t('changes.view.git'), git.total ?? git.files.length)}
       </div>
-      {/* Branche et actions ensemble, calées à droite ; trop étroit, elles passent à la ligne
-          plutôt que de déborder du panneau (fiche 267 : « Actualiser » était hors du bord). */}
+      {/* Actions calées à droite ; trop étroit, elles passent à la ligne plutôt que de déborder
+          du panneau (fiche 267 : « Actualiser » était hors du bord). La branche est dans
+          l'étiquette du pupitre (fiche 327, inc. 3), ou dans la barre du worktree. */}
       <div className="changes-bar-actions">
-        {view === 'git' && git?.branch && (
-          <span className="changes-branch" title={`${git.branch} · ${git.root}`}>
-            {git.branch}
-          </span>
-        )}
         {view === 'git' && git && editor && (
           <Tip label={t('editor.open', { editor: editor.name })}>
             <button

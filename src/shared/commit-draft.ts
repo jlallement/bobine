@@ -167,6 +167,20 @@ export function commitDraftPrompt(input: CommitDraftInput): string {
 }
 
 /**
+ * Ce que le champ du pupitre montre pendant la rédaction (fiche 327, inc. 3) : la première ligne de
+ * la réponse reçue jusqu'ici, sans l'ouverture d'un bloc de code. Le champ ne montre que le sujet
+ * (fiche 312, D5).
+ */
+export function draftSoFar(text: string): string {
+  return (
+    text
+      .split('\n')
+      .map((line) => line.trim())
+      .find((line) => line !== '' && !line.startsWith('```')) ?? ''
+  )
+}
+
+/**
  * Réponse de l'agent : le texte sans le bloc de code qui l'entoure. Un tour fini autrement que
  * `end_turn`, une réponse vide ou démesurée donnent la raison du repli ; rien d'autre n'est réécrit.
  */

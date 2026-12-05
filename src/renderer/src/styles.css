@@ -1770,15 +1770,16 @@ pre.tool-output {
   padding: 1px 7px;
   border-radius: var(--radius-pill);
   background: var(--diff-new);
-  color: var(--ok);
+  color: var(--add-text);
 }
 
+/* Ajout et suppression (fiche 327, inc. 4) : leurs jetons, plus ceux du succès et de l'erreur. */
 .diff-added {
-  color: var(--ok);
+  color: var(--add-text);
 }
 
 .diff-removed {
-  color: var(--err);
+  color: var(--del-text);
 }
 
 .diff-table {
@@ -1832,8 +1833,8 @@ tr.diff-del {
  * barré côté retiré, souligné côté ajouté, qui restent en couleurs forcées.
  */
 .diff-table {
-  --diff-mark-old: color-mix(in srgb, var(--err) 25%, var(--diff-old));
-  --diff-mark-new: color-mix(in srgb, var(--ok) 25%, var(--diff-new));
+  --diff-mark-old: color-mix(in srgb, var(--del) 25%, var(--diff-old));
+  --diff-mark-new: color-mix(in srgb, var(--add) 25%, var(--diff-new));
 }
 .diff-table .diff-changed {
   color: inherit;
@@ -1841,11 +1842,11 @@ tr.diff-del {
 }
 .diff-table del.diff-changed {
   background: var(--diff-mark-old);
-  text-decoration: line-through 1px var(--err);
+  text-decoration: line-through 1px var(--del-text);
 }
 .diff-table ins.diff-changed {
   background: var(--diff-mark-new);
-  text-decoration: underline 2px var(--ok);
+  text-decoration: underline 2px var(--add-text);
   text-underline-offset: 2px;
 }
 /* Ajout ou retrait pur en face : l'emplacement, un trait. */
@@ -1857,10 +1858,10 @@ tr.diff-del {
   text-decoration: none;
 }
 .diff-table del.diff-changed.gap {
-  background: var(--err);
+  background: var(--del-text);
 }
 .diff-table ins.diff-changed.gap {
-  background: var(--ok);
+  background: var(--add-text);
 }
 
 /*
@@ -1878,11 +1879,11 @@ tr.diff-del {
   line-height: 19px;
 }
 .diff-table.compact col.diff-col-gutter {
-  width: calc(var(--diff-no-digits, 3) * 1ch + 14px);
+  width: calc(var(--diff-no-digits, 3) * 1ch + 14px + 2ch);
 }
 .diff-table.compact td.diff-gutter-c {
   position: relative;
-  width: calc(var(--diff-no-digits, 3) * 1ch + 14px);
+  width: calc(var(--diff-no-digits, 3) * 1ch + 14px + 2ch);
   padding: 0 6px 0 0;
   vertical-align: top;
   text-align: right;
@@ -1894,11 +1895,23 @@ tr.diff-del {
 }
 .diff-table.compact tr.diff-del td.diff-gutter-c {
   color: var(--text-2);
-  border-right-color: var(--err);
 }
 .diff-table.compact tr.diff-add td.diff-gutter-c {
   color: var(--text-2);
-  border-right-color: var(--ok);
+}
+/* Le signe + ou − dans la gouttière, à la place des filets de couleur (fiche 327, inc. 4) ; après
+   « ↪ », il reste gris (`.diff-wrap`). */
+.diff-table.compact tr.diff-add .diff-sign {
+  color: var(--add-text);
+  font-weight: 600;
+}
+.diff-table.compact tr.diff-del .diff-sign {
+  color: var(--del-text);
+  font-weight: 600;
+}
+.diff-table.compact .diff-wrap .diff-sign {
+  color: inherit;
+  font-weight: 400;
 }
 .diff-table.compact td.diff-code {
   white-space: pre-wrap;
@@ -1909,6 +1922,23 @@ tr.diff-del {
   --hang: calc(min(var(--ind, 0ch), 50%) + 2ch);
   padding-left: calc(var(--hang) + 6px);
   text-indent: calc(-1 * var(--hang));
+}
+/* Le signe d'une ligne ajoutée ou retirée après le numéro, puis « ↪ » et le signe répété, discrets,
+   devant chaque ligne de suite d'une ligne coupée (fiche 327, inc. 2) ; hors de la sélection. */
+.diff-table.compact .diff-sign {
+  display: inline-block;
+  width: 2ch;
+  text-align: center;
+}
+.diff-table.compact .diff-wraps {
+  display: block;
+}
+.diff-table.compact .diff-wrap {
+  display: block;
+  color: var(--muted);
+}
+.diff-table.compact .diff-code-end {
+  display: inline;
 }
 /* Le « + » des remarques par-dessus le numéro, au survol et au focus de la ligne (revue UX, B). */
 .diff-table.compact .diff-note-add {
@@ -1924,7 +1954,8 @@ tr.diff-del {
 }
 /* Une ligne amenée par programme n'arrive jamais sous l'en-tête collé (revue UX, 9). */
 .diff-table.compact tr {
-  scroll-margin-top: calc(var(--sticky-top, 52px) + 40px);
+  /* Sous la barre, « Tout cocher », le titre de groupe et la ligne du fichier, collés (fiche 327). */
+  scroll-margin-top: calc(var(--sticky-top, 52px) + 100px);
 }
 .diff-layout-only {
   margin: 8px 10px;
@@ -6599,17 +6630,6 @@ select.field-input:not([multiple]) {
   flex-shrink: 0;
 }
 
-.changes-branch {
-  min-width: 0;
-  font-family: var(--font-mono);
-  font-variant-ligatures: var(--code-ligatures, none);
-  font-size: 11.5px;
-  color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .changes-summary {
   padding: 10px 14px 4px;
   font-size: 12.5px;
@@ -6738,7 +6758,7 @@ select.field-input:not([multiple]) {
 }
 
 .changes-badge.add {
-  color: var(--ok);
+  color: var(--add-text);
   background: var(--diff-new);
 }
 
@@ -6748,8 +6768,8 @@ select.field-input:not([multiple]) {
 }
 
 .changes-badge.del {
-  color: var(--err);
-  background: color-mix(in srgb, var(--err) 14%, transparent);
+  color: var(--del-text);
+  background: var(--diff-old);
 }
 
 .changes-stats {

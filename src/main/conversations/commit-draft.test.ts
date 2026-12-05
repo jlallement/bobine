@@ -51,7 +51,13 @@ afterEach(() => {
 
 function setup(
   commit: string | undefined,
-  options: { timeoutMs?: number; enabled?: boolean; bobDb?: string; lateCostMs?: number } = {}
+  options: {
+    timeoutMs?: number
+    enabled?: boolean
+    bobDb?: string
+    lateCostMs?: number
+    onText?: (id: string, text: string) => void
+  } = {}
 ) {
   const dir = repo()
   const pids = join(mkdtempSync(join(tmpdir(), 'draft-pids-')), 'pids')
@@ -117,7 +123,8 @@ function setup(
     enabled: () => options.enabled ?? true,
     run: runCommand,
     timeoutMs: options.timeoutMs ?? 20_000,
-    lateCostMs: options.lateCostMs ?? 0
+    lateCostMs: options.lateCostMs ?? 0,
+    ...(options.onText ? { onText: options.onText } : {})
   })
   hosts.push(drafts)
   return { dir, drafts, pids, posted, postedLog, noted, listeners, host }
@@ -176,6 +183,22 @@ describe('CommitDrafts (fiche 246)', () => {
     // L'agent factice sait supprimer sa session : rien à retenir.
     expect(noted).toEqual([])
     expect(posted.filter((e) => e.type === 'aside-cost').length).toBeLessThanOrEqual(1)
+  })
+
+  it('le sujet arrive au fil de la réponse (fiche 327, inc. 3) : une ligne, sans le corps', async () => {
+    const texts: [string, string][] = []
+    const { drafts } = setup(undefined, { onText: (id, text) => texts.push([id, text]) })
+    const result = await drafts.draft('c1', { files: FILES, place: 'conversation' })
+    expect(isAgent(result)).toBe(true)
+    expect(texts.length).toBeGreaterThan(0)
+    expect(texts.every(([id, text]) => id === 'c1' && text !== '' && !text.includes('\n'))).toBe(
+      true
+    )
+    // Le dernier envoyé est la première ligne de la réponse ; jamais deux fois le même.
+    expect(texts.at(-1)?.[1]).toBe(
+      isAgent(result) ? (result.reply ?? '').split('\n')[0]?.trim() : ''
+    )
+    expect(new Set(texts.map(([, t]) => t)).size).toBe(texts.length)
   })
 
   it('réponse lente au-delà du délai : repli `timeout` en anglais, agent arrêté', async () => {

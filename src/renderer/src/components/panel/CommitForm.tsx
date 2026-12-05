@@ -1,6 +1,7 @@
 import { LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import { useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import {
   DRAFT_TIMEOUT_MS,
   type CommitDraftPlace,
@@ -200,6 +201,36 @@ function Drafting({
   )
 }
 
+/**
+ * Pourquoi la rédaction n'a pas donné de message (repli) : dit sous le message du formulaire de
+ * commit, et dans l'infobulle de « ✦ Rédiger à nouveau » du pupitre (fiche 327, inc. 3).
+ */
+export function fallbackText(
+  t: TFunction,
+  result: Extract<CommitDraftResult, { source: 'fallback' }>,
+  agent: string
+): string {
+  const seconds = Math.round((result.timeoutMs ?? DRAFT_TIMEOUT_MS) / 1000)
+  switch (result.reason) {
+    case 'timeout':
+      return t('worktreeCycle.commit.draft.reason.timeout', { agent, seconds })
+    case 'stopped':
+      return t('worktreeCycle.commit.draft.reason.stopped')
+    case 'refused':
+      return t('worktreeCycle.commit.draft.reason.refused', { agent })
+    case 'needs-action':
+      return t('worktreeCycle.commit.draft.reason.needsAction', { agent })
+    case 'empty':
+      return t('worktreeCycle.commit.draft.reason.empty', { agent })
+    case 'too-long':
+      return t('worktreeCycle.commit.draft.reason.tooLong', { agent })
+    default:
+      return result.detail
+        ? t('worktreeCycle.commit.draft.reason.failedDetail', { agent, detail: result.detail })
+        : t('worktreeCycle.commit.draft.reason.failed', { agent })
+  }
+}
+
 /** Ligne sous le message : rédigé par l'agent, ou pourquoi le repli ; rien si c'est voulu. */
 function DraftOutcome({
   result,
@@ -238,31 +269,7 @@ function DraftOutcome({
           { agent, count, seconds: Math.max(1, Math.round(result.ms / 1000)) }
         )
   } else {
-    const seconds = Math.round((result.timeoutMs ?? DRAFT_TIMEOUT_MS) / 1000)
-    switch (result.reason) {
-      case 'timeout':
-        text = t('worktreeCycle.commit.draft.reason.timeout', { agent, seconds })
-        break
-      case 'stopped':
-        text = t('worktreeCycle.commit.draft.reason.stopped')
-        break
-      case 'refused':
-        text = t('worktreeCycle.commit.draft.reason.refused', { agent })
-        break
-      case 'needs-action':
-        text = t('worktreeCycle.commit.draft.reason.needsAction', { agent })
-        break
-      case 'empty':
-        text = t('worktreeCycle.commit.draft.reason.empty', { agent })
-        break
-      case 'too-long':
-        text = t('worktreeCycle.commit.draft.reason.tooLong', { agent })
-        break
-      default:
-        text = result.detail
-          ? t('worktreeCycle.commit.draft.reason.failedDetail', { agent, detail: result.detail })
-          : t('worktreeCycle.commit.draft.reason.failed', { agent })
-    }
+    text = fallbackText(t, result, agent)
   }
   return (
     <div

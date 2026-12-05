@@ -217,8 +217,6 @@ export interface Preferences {
    */
   commitConventional: boolean
   commitGitmoji: boolean
-  /** La légende du clavier de la vue Git a été fermée (fiche 312, D9) : plus montrée. */
-  gitKeysSeen: boolean
   /**
    * Vérification des nouvelles versions au lancement, au plus une fois par 24 h (fiche 274,
    * ADR-0066) : l'API publique des Releases de GitHub, rien d'installé.
@@ -286,7 +284,6 @@ export const DEFAULT_PREFERENCES: Preferences = {
   commitDraftEnabled: true,
   commitConventional: true,
   commitGitmoji: false,
-  gitKeysSeen: false,
   // Activée par défaut (décision de l'utilisateur, ADR-0066).
   updateCheck: true,
   // Désactivée par défaut (décision de l'utilisateur, fiche 318).
@@ -369,7 +366,6 @@ const BOOLEAN_PREFERENCES = [
   'commitDraftEnabled',
   'commitConventional',
   'commitGitmoji',
-  'gitKeysSeen',
   'tipsEnabled',
   'codeLigatures',
   'updateCheck',

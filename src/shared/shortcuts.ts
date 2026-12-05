@@ -476,7 +476,7 @@ export const INTERFACE_SHORTCUTS: readonly { keys: string; label: string }[] = [
       return t('shortcuts.interface.choice.label')
     }
   },
-  // Vue Git de Modifications (fiche 312) : la légende montrée une fois, puis ici.
+  // Vue Git de Modifications (fiche 312) : le clavier de la liste.
   {
     get keys() {
       return displayKeys('↑ ↓')

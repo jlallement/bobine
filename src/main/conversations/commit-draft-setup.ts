@@ -27,7 +27,10 @@ export function appCommitDrafts(deps: {
   settings: Pick<SettingsStore, 'preferences'>
   memory: Pick<MemoryService, 'memoriesFor'>
   run: Run
-  send: (channel: 'changes:gitChanged', payload: IpcEventContract['changes:gitChanged']) => void
+  send: <C extends 'changes:gitChanged' | 'commit:draftText'>(
+    channel: C,
+    payload: IpcEventContract[C]
+  ) => void
 }): { commitDrafts: CommitDrafts; gitChanged: GitChangedNotifier } {
   const { conversations, settings, memory, run } = deps
   const summary = (id: string) => conversations.state().conversations.find((c) => c.id === id)
@@ -65,6 +68,7 @@ export function appCommitDrafts(deps: {
       return { conventional: p.commitConventional, gitmoji: p.commitGitmoji }
     },
     run,
+    onText: (id, text) => deps.send('commit:draftText', { conversationId: id, text }),
     ...draftTimeout(process.env)
   })
   const gitChanged = new GitChangedNotifier(

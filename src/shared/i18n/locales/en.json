@@ -2434,29 +2434,21 @@
     },
     "git": {
       "mode": {
-        "label": "Group by",
+        "label": "Arrange",
         "state": "Status",
         "folder": "Folder"
       },
-      "picked_one": "<b>{{checked}}</b> of {{total}} checked",
-      "picked_other": "<b>{{checked}}</b> of {{total}} checked",
-      "nothingPicked": "nothing checked",
-      "since_one": "{{count}} change since the last commit",
-      "since_other": "{{count}} changes since the last commit",
-      "news_one": "{{count}} new",
-      "news_other": "{{count}} new",
       "section": {
         "modified": "Modified",
+        "renamed": "Renamed",
         "new": "New",
         "deleted": "Deleted",
         "conflict": "Conflicts"
       },
       "root": "(root)",
-      "uncheckAll": "uncheck all",
       "unfoldToCheck": "Expand to check",
       "noAll": "Beyond 500 files, check them one by one, or commit from a terminal.",
       "checkSection": "Check the whole {{name}} section",
-      "showDiff": "Show the diff of {{path}}",
       "word": {
         "new": "new",
         "deleted": "deleted",
@@ -2464,20 +2456,12 @@
       },
       "appeared": "appeared since",
       "appearedHint": "Appeared while you were reviewing: never checked for you.",
-      "appearedNote_one": "{{count}} file appeared while you were reviewing: it isn’t checked, and bulk actions (“check all N”, “Check all”) leave it out. Check it by hand.",
-      "appearedNote_other": "{{count}} files appeared while you were reviewing: they aren’t checked, and bulk actions (“check all N”, “Check all”) leave them out. Check them by hand.",
+      "appearedNote_one": "{{count}} file appeared while you were reviewing: it isn’t checked, and bulk actions (group boxes, “Check all”) leave it out. Check it by hand.",
+      "appearedNote_other": "{{count}} files appeared while you were reviewing: they aren’t checked, and bulk actions (group boxes, “Check all”) leave them out. Check them by hand.",
       "truncated": "First {{shown}} files of {{total}}: commit the rest from a terminal.",
       "turn": "{{name}} is still writing in this folder: the list may change.",
-      "keys": {
-        "browse": "browse",
-        "space": "Space",
-        "check": "check",
-        "diff": "diff",
-        "close": "Don’t show the keyboard legend again"
-      },
       "openTerminal": "Open the terminal",
       "checkShown": "Check all",
-      "uncheckShown": "Uncheck all",
       "rowLabel": "Commit {{path}}: {{state}}, {{stats}}, {{marks}}",
       "diffShown": "diff expanded",
       "diffHidden": "diff collapsed",
@@ -2494,26 +2478,26 @@
       "lockOpen": "Enter opens it in the editor",
       "renamedFrom": "← {{name}}",
       "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”.",
-      "checkAll_one": "check the file",
-      "checkAll_other": "check all {{count}}",
       "markers": "markers?",
       "markersHint": "This file contains conflict markers (<<<<<<<, =======, >>>>>>>): left over from a merge? Committing will ask to confirm.",
-      "expand": "Expand panel ({{keys}})"
+      "expand": "Expand panel ({{keys}})",
+      "totals": "{{added}}, {{removed}}",
+      "totalsAdded_one": "{{n}} line added",
+      "totalsAdded_other": "{{n}} lines added",
+      "totalsRemoved_one": "{{n}} removed",
+      "totalsRemoved_other": "{{n}} removed"
     },
     "dock": {
-      "empty": "Check the files to commit: Bobine will suggest the message.",
-      "commit_one": "Commit {{count}} file",
-      "commit_other": "Commit {{count}} files",
+      "placeholder": "Describe the change, e.g. fix: correct the VAT calculation",
+      "write": "✦ Draft",
+      "writeAgain": "✦ Draft again",
+      "drafting": "{{agent}} is writing…",
+      "notConnected": "{{agent}} isn’t connected.",
+      "commit": "Commit",
       "secret_one": "{{names}} is checked and might contain a secret. Nothing is blocked: check before committing.",
       "secret_other": "{{names}} are checked and might contain secrets. Nothing is blocked: check before committing.",
       "turnCommit": "{{name}} is still working in this folder: commit when its turn ends.",
       "turnPush": "{{name}} is still working in this folder: push when its turn ends.",
-      "format": {
-        "title": "Format: {{format}} — Settings › General",
-        "conventional": "Conventional Commits",
-        "gitmoji": "gitmoji",
-        "plain": "plain sentence"
-      },
       "extra_one": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
       "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
       "conflict_one": "{{names}} has a conflict: nothing can be committed until it is resolved.",
@@ -2529,7 +2513,10 @@
       "why": {
         "conflict": "A file has a conflict: resolve it first.",
         "markers": "Conflict markers: confirm with “Commit anyway”.",
-        "detached": "Detached HEAD: confirm with “Commit anyway”."
+        "detached": "Detached HEAD: confirm with “Commit anyway”.",
+        "nothing": "Check at least one file to commit.",
+        "empty": "Write the commit message.",
+        "drafting": "{{agent}} is writing the message."
       }
     },
     "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",

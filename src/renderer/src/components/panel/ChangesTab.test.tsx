@@ -57,7 +57,7 @@ describe('vue Git de l’onglet Modifications : diff déplié et dépôt relu (0
         />
       </Tooltip.Provider>
     )
-    const toggle = await waitFor(() => screen.getByTitle('gros.txt'))
+    const toggle = await waitFor(() => screen.getByRole('button', { name: 'gros.txt' }))
     fireEvent.click(toggle)
     await waitFor(() => expect(gitFile).toHaveBeenCalledTimes(1))
     expect(screen.getByTestId('changes-diff').textContent).toContain('Chargement…')
@@ -78,6 +78,41 @@ describe('vue Git de l’onglet Modifications : diff déplié et dépôt relu (0
     await waitFor(() => expect(gitFile).toHaveBeenCalledTimes(3))
     await act(async () => answers[2]?.resolve({ oldText: 'avant\n', newText: 'encore\n' }))
     await waitFor(() => expect(screen.getByTestId('changes-diff').textContent).toContain('encore'))
+  })
+})
+
+describe('la branche (fiche 327, inc. 3)', () => {
+  const api = window.api
+  afterEach(() => {
+    cleanup()
+    window.api = api
+  })
+
+  it('plus dans la rangée Conversation | Git : dans l’étiquette du pupitre', async () => {
+    window.api = {
+      ...api,
+      changes: {
+        git: async () => REPO,
+        gitFile: async () => ({ oldText: '', newText: '' }),
+        pushState: async () => null
+      },
+      settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
+    } as unknown as Window['api']
+    const { container } = render(
+      <Tooltip.Provider>
+        <ChangesTab
+          conversationId="c"
+          workspace="/depot"
+          items={[]}
+          initialView="git"
+          initialViewSeq={1}
+        />
+      </Tooltip.Provider>
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('changes-commit-branch').textContent).toBe('main')
+    )
+    expect(container.querySelector('.changes-bar .changes-branch')).toBeNull()
   })
 })
 
@@ -124,9 +159,9 @@ describe('vue Git relue après un commit fait hors du panneau (fiche 246, D4)', 
         />
       </Tooltip.Provider>
     )
-    // Fiche 312 : rien de coché, le pupitre dit une seule phrase.
+    // Rien de coché : le pupitre montre son champ, vide (fiche 327, inc. 3).
     await waitFor(() => expect(screen.getAllByTestId('changes-file')).toHaveLength(2))
-    expect(screen.getByTestId('changes-commit-empty')).toBeTruthy()
+    expect((screen.getByTestId('changes-commit-message') as HTMLTextAreaElement).value).toBe('')
     // Le commit et la fusion se font ailleurs (carte « Sous-tâches ») : le dépôt est propre.
     repo = { ...repo, files: [] }
     // Une autre conversation, d'un autre dépôt : rien n'est relu.
@@ -167,10 +202,10 @@ describe('vue Git relue après un commit fait hors du panneau (fiche 246, D4)', 
       </Tooltip.Provider>
     )
     const { rerender, unmount } = render(tab([]))
-    await waitFor(() => expect(screen.getByTitle('gros.txt')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'gros.txt' })).toBeTruthy())
     rerender(tab([]))
     // Un rendu de l'onglet né d'un changement d'état (diff déplié) : même abonnement.
-    fireEvent.click(screen.getByTitle('gros.txt'))
+    fireEvent.click(screen.getByRole('button', { name: 'gros.txt' }))
     await waitFor(() => expect(screen.getByTestId('changes-diff').textContent).toContain('après'))
     rerender(tab([]))
     expect(subscribed).toHaveBeenCalledTimes(1)
@@ -242,7 +277,7 @@ describe('remarques du Code reviewer (fiche 265)', () => {
     gitFile.mockClear()
     // Remonté (autre conversation, puis retour) avec la même demande : rien de rouvert.
     render(tab())
-    await waitFor(() => expect(screen.getByTitle('gros.txt')).toBeTruthy())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'gros.txt' })).toBeTruthy())
     expect(gitFile).not.toHaveBeenCalled()
   })
 
