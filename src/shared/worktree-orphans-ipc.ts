@@ -1,20 +1,14 @@
 /**
- * Canaux IPC des worktrees orphelins et mis de côté (Réglages › Données, fiches 110, 316) : sortis
- * de `ipc.ts` (à son plafond de lignes), comme ceux du tour de table.
+ * Canaux IPC des worktrees sans conversation (Réglages › Données, fiches 110, 329) : en lecture
+ * seule. Sortis de `ipc.ts` (à son plafond de lignes), comme ceux du tour de table.
  */
-import type { AsideAction, OrphanRef, OrphanWorktree } from './worktree-cycle'
+import type { OrphanWorktree } from './worktree-cycle'
 
 export interface WorktreeOrphansIpcContract {
-  /** Worktrees de Bobine sans conversation (Réglages › Agents et dossiers). */
+  /** Worktrees de Bobine sans conversation, d'après `git worktree list`. */
   'worktree:orphans': { args: []; result: OrphanWorktree[] }
-  /** Supprime un worktree orphelin et sa branche ; rend la liste à jour. */
-  'worktree:removeOrphan': { args: [orphan: OrphanRef]; result: OrphanWorktree[] }
-  /** Mis de côté : « Remettre à sa place », ou « Ouvrir le dossier » ; la liste relue. */
-  'worktree:aside': { args: [orphan: OrphanRef, action: AsideAction]; result: OrphanWorktree[] }
+  /** « Ouvrir le terminal » dans l'un d'eux, relu dans la liste au moment même. */
+  'worktree:openTerminal': { args: [path: string]; result: undefined }
 }
 
-export const WORKTREE_ORPHANS_CHANNELS = [
-  'worktree:orphans',
-  'worktree:removeOrphan',
-  'worktree:aside'
-] as const
+export const WORKTREE_ORPHANS_CHANNELS = ['worktree:orphans', 'worktree:openTerminal'] as const

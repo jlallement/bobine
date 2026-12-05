@@ -2,7 +2,6 @@
  * Cycle d'un worktree (fiche 110) : ce que le renderer montre et demande, et le message de commit
  * proposé, calculé sans l'agent. Fiche 329 (ADR-0085) : Bobine ne fusionne plus.
  */
-import type { ConversationsState } from './agent'
 
 /** État d'un worktree pour la barre de la vue « Git » de l'onglet Modifications. */
 /**
@@ -42,8 +41,6 @@ export interface WorktreeCycleView {
   /** Fichiers modifiés ou nouveaux, pas encore commités. */
   dirty: number
   /** Commits de la branche que la base n'a pas, et l'inverse. */
-  /** Tête du worktree relue (revue finale C de la 316, F2 : « Défaire » seulement sur elle). */
-  head?: string
   ahead: number
   behind: number
   /** Sujets des commits de la branche que la base n'a pas (les plus récents d'abord). */
@@ -62,7 +59,7 @@ export interface WorktreeCycleView {
   detachedStart?: true
   /**
    * Fiche 316 : l'agent a changé (ou renommé) la branche extraite dans le worktree ; `branch` est
-   * celle vraiment extraite, `from` celle que Bobine a créée (et que « Nettoyer » supprime).
+   * celle vraiment extraite, `from` celle que Bobine a créée.
    */
   moved?: { from: string; gone?: true }
   /** Fiche 316 : la tête du worktree n'est sur aucune branche ; pas de fusion à demander. */
@@ -71,25 +68,8 @@ export interface WorktreeCycleView {
   detachedCommits?: number
   /** Revue C, F4 : le tour en cours est celui d'une autre conversation du worktree : son titre. */
   turnBy?: string
-  /** Revue C, M6 : les conversations qui partent de ce worktree ; « Nettoyer » attend. */
-  dependents?: string[]
   /** Fiche 316 : une autre conversation travaille dans ce worktree (« Repartir ») : son titre. */
   sharedWith?: string
-  /** Fichiers ou dossiers ignorés que « Nettoyer » effacerait (`.env.local`…, fiche 316). */
-  ignored?: number
-  /** Leurs noms, cités tels quels (revue C, M1). */
-  ignoredNames?: string[]
-  /**
-   * Empreinte de ce que « Nettoyer » emporterait (revue B, P1-1) : renvoyée avec la confirmation,
-   * exigée identique au moment de supprimer.
-   */
-  lossPrint?: string
-  /** L'empreinte par partie (`lossParts`) : une relecture qui ne fait que retirer se confirme. */
-  lossParts?: Record<string, string>
-  /** Le reste de ce qui serait perdu (fiche 316). */
-  lossDetail?: LossDetail
-  /** Commits de la branche que « Nettoyer » perdrait : gardés par aucune autre référence (fiche 301). */
-  lost?: number
   /** Fiche 289 : son agent travaille (tour en cours) ; commit et fusion attendent la fin du tour. */
   turn?: true
 }
@@ -104,51 +84,18 @@ export interface CommitOutcome {
   extra?: string[]
 }
 
-/** Worktree de Bobine sans conversation (supprimée sans cocher « Supprimer aussi le worktree »). */
+/**
+ * Worktree de Bobine sans conversation (fiche 329 : lecture seule, Réglages › Données) : son dépôt,
+ * son dossier et la branche qui y est extraite, d'après `git worktree list`.
+ */
 export interface OrphanWorktree {
   root: string
   path: string
+  /** Branche extraite ; vide : tête détachée. */
   branch: string
-  dirty: number
-  /** Commits que seule cette branche (ou la tête du worktree, fiche 316) garde, perdus avec elle. */
-  ahead: number
-  /** Fichiers ou dossiers ignorés effacés avec lui (fiche 316). */
-  ignored: number
-  /** Leurs noms, cités tels quels (revue C, M1). */
-  ignoredNames?: string[]
-  /** Empreinte de ce qui est montré : renvoyée avec « Nettoyer », exigée identique (revue B). */
-  print: string
-  /** Compte illisible : montré, mais la suppression est refusée (revue B, P3-3). */
-  unreadable?: true
-  /**
-   * Effacement interrompu (revue finale C 2, G1) : un worktree déjà nettoyé, mis de côté
-   * (`.worktrees/.bobine-purge-*`), dont l'effacement n'a pas fini ; « Reprendre » le finit.
-   */
-  purge?: true
-  /**
-   * Effacement interrompu que Bobine refuse de reprendre (revues A et C de l'incrément 3) : un lien,
-   * un dossier hors de `.worktrees`, ou un worktree que git enregistre encore (verrouillé).
-   */
-  purgeBlocked?: 'name' | 'link' | 'outside' | 'registered' | 'unreadable'
-  /**
-   * Revue C de 3 bis (J2) : la place où git attend ce worktree verrouillé ; libre, « Remettre à sa
-   * place » l'y renomme ; prise (`purgeHomeTaken`), seul « Ouvrir le dossier » est proposé.
-   */
-  purgeHome?: string
-  purgeHomeTaken?: true
-  /** Revue C (G5) : l'effacement tourne (gros dossier, après la file) ; montré « en cours ». */
-  purgeErasing?: true
+  /** Le dossier a disparu (git l'enregistre encore). */
+  missing?: true
 }
-
-/**
- * Ce qui désigne un orphelin à nettoyer (« Nettoyer », Réglages › Données), avec les comptes que
- * l'utilisateur a vus (fiche 316) : au moment de supprimer, plus que cela est refusé.
- */
-/** Geste sur un worktree mis de côté (Réglages › Données, fiche 316). */
-export type AsideAction = 'restore' | 'reveal'
-
-export type OrphanRef = Pick<OrphanWorktree, 'root' | 'path' | 'branch'> &
-  Partial<Pick<OrphanWorktree, 'print' | 'purge'>>
 
 /** Un fichier à committer, tel que la vue « Git » le liste. */
 export interface CommitFile {
@@ -359,26 +306,4 @@ export function mergeBlocker(
   if (info.baseMissing) return 'baseMissing'
   if (info.dirty > 0) return 'dirty'
   return info.ahead === 0 ? 'nothing' : undefined
-}
-
-/**
- * Issue de « Nettoyer » (`worktree:cleanup`) : la liste des conversations. ADR-0083 : rien n'est
- * jamais supprimé sur le distant. Les options (fiches 301, 316) : ce que l'utilisateur a vu et
- * confirmé (`lost`, `dirty`, `ignored`).
- */
-export interface WorktreeCleanup {
-  state: ConversationsState
-}
-
-/** Préfixe d'un worktree mis de côté pour être effacé (fiche 316, revue finale C, F1). */
-export const PURGE_PREFIX = '.bobine-purge-'
-
-/**
- * Le nom d'origine d'un worktree mis de côté (`.bobine-purge-<nom>-<tirage>` → `<nom>`) ;
- * `undefined` si le nom ne se relie à rien (revue A de 3 bis, I6).
- */
-export function asideOrigin(name: string): string | undefined {
-  if (!name.startsWith(PURGE_PREFIX)) return undefined
-  const found = /^(.+)-[^-]+$/.exec(name.slice(PURGE_PREFIX.length))
-  return found?.[1] && !found[1].startsWith('.') ? found[1] : undefined
 }

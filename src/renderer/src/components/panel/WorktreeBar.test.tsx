@@ -1,6 +1,6 @@
 /**
- * Barre du worktree (fiches 110, 123) et question « Nettoyer » : remplaçants de vérifications de
- * composant des suites e2e ; la suppression réelle reste en e2e.
+ * Barre du worktree (fiches 110, 123, 329) : remplaçants de vérifications de composant des suites
+ * e2e.
  */
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -24,12 +24,9 @@ const view = (over: Partial<WorktreeCycleView> = {}): WorktreeCycleView => ({
   ...over
 })
 const original = window.api
-/** La barre sans le main : « Nettoyer » simulé. */
+/** La barre sans le main. */
 function stub() {
-  window.api = {
-    ...original,
-    worktree: { ...original.worktree, cleanup: vi.fn(async () => ({})) }
-  } as unknown as Window['api']
+  window.api = { ...original, worktree: { ...original.worktree } } as unknown as Window['api']
 }
 afterEach(() => {
   window.api = original
@@ -37,38 +34,6 @@ afterEach(() => {
 
 const bar = (info: WorktreeCycleView) =>
   render(<WorktreeBar conversationId="c1" info={info} selected={[]} onChanged={() => {}} />)
-
-describe('barre du worktree : « Nettoyer » (fiches 176, 301)', () => {
-  it('modification non commitée : la question le dit, « Garder » est le bouton par défaut (N1)', async () => {
-    stub()
-    bar(view({ merged: true, ahead: 0, commits: [], dirty: 1 }))
-    fireEvent.click(screen.getByTestId('worktree-cleanup'))
-    const ask = screen.getByTestId('worktree-cleanup-ask')
-    expect(ask.textContent?.replace(/[\u00a0\u202f]/g, ' ')).toContain(
-      '1 fichier non commité serait perdu'
-    )
-    const keep = screen.getByTestId('worktree-cleanup-keep')
-    // Revue C (M3) : le refus est en texte seul, à gauche ; il prend le focus.
-    expect(keep.className).toContain('ghost')
-    expect(document.activeElement).toBe(keep)
-    fireEvent.click(keep)
-    expect(window.api.worktree.cleanup).not.toHaveBeenCalled()
-  })
-
-  it('rien à perdre : pas d’avertissement', async () => {
-    stub()
-    bar(view({ merged: true, ahead: 0, commits: [], dirty: 0 }))
-    fireEvent.click(screen.getByTestId('worktree-cleanup'))
-    expect(screen.queryByTestId('worktree-cleanup-loss')).toBeNull()
-  })
-
-  it('fusionnée en local : la question ne parle pas de GitHub', async () => {
-    stub()
-    bar(view({ merged: true, ahead: 0, commits: [] }))
-    fireEvent.click(screen.getByTestId('worktree-cleanup'))
-    expect(screen.getByTestId('worktree-cleanup-ask').textContent).not.toContain('GitHub')
-  })
-})
 
 /**
  * Barre d'un worktree ouvert depuis le menu du dossier : remplaçant des vérifications de composant
@@ -138,6 +103,12 @@ describe('barre du worktree : départ, fusion demandée à l’agent (fiches 110
     expect(ready.disabled).toBe(true)
   })
 
+  it('pas de « Nettoyer » (fiche 329) : la barre ne supprime rien', () => {
+    stub()
+    bar(view({ merged: true, ahead: 0, commits: [] }))
+    expect(screen.queryByTestId('worktree-cleanup')).toBeNull()
+  })
+
   it('fusionnée à côté (par l’agent) : dit, sans bouton de fusion qui la referait', () => {
     stub()
     bar(view({ ahead: 0, merged: true }))
@@ -154,5 +125,45 @@ describe('barre du worktree : départ, fusion demandée à l’agent (fiches 110
     bar(view())
     fireEvent.click(screen.getByTestId('worktree-terminal'))
     expect(open).toHaveBeenCalledWith('c1')
+  })
+})
+
+/** Texte affiché, insécables de la typographie française ramenées à des espaces. */
+const flat = (text: string | null | undefined) => (text ?? '').replace(/[  ]/g, ' ')
+
+/** Rétablis de `WorktreeBar316.test.tsx` (fiche 316), sans « Nettoyer », PR ni fusion (fiche 329). */
+describe('avertissements de branche (fiches 316, 329)', () => {
+  it('branche créée par Bobine, rien de partagé : aucun avertissement', () => {
+    stub()
+    bar(view())
+    expect(document.querySelector('.worktree-warning')).toBeNull()
+  })
+
+  it('branche changée par l’agent : dite, chaque nom une fois, sans consigne de terminal', () => {
+    stub()
+    bar(view({ branch: 'fix/agent', moved: { from: 'bobine/x' } }))
+    const moved = flat(screen.getByTestId('worktree-moved').textContent)
+    expect(moved.split('fix/agent')).toHaveLength(2)
+    expect(moved.split('bobine/x')).toHaveLength(2)
+    expect(moved).not.toMatch(/git switch|git checkout|terminal/i)
+  })
+
+  it('branche renommée : un texte à elle, pas « changée »', () => {
+    stub()
+    bar(view({ branch: 'feature/new', moved: { from: 'bobine/x', gone: true } }))
+    expect(flat(screen.getByTestId('worktree-moved').textContent)).toBe(
+      flat(
+        `${i18next.t('worktreeCycle.warn.renamedLead', { branch: 'feature/new' })} ${i18next.t('worktreeCycle.warn.renamedDetail')}`
+      ).replace(/<\/?code>/g, '')
+    )
+  })
+
+  it('tête détachée, départ détaché, worktree partagé : chacun dit', () => {
+    stub()
+    bar(view({ headDetached: true, detachedStart: true, sharedWith: 'Autre' }))
+    expect(flat(screen.getByTestId('worktree-headDetached').textContent)).toContain('bobine/x')
+    expect(flat(screen.getByTestId('worktree-detachedStart').textContent)).toContain('abc1234')
+    expect(flat(screen.getByTestId('worktree-shared').textContent)).toContain('Autre')
+    expect(flat(document.body.textContent)).not.toMatch(/git switch|git checkout|supprimez/i)
   })
 })

@@ -139,6 +139,7 @@ export const READ_ONLY_SAFE = [
   'worktree:info',
   // Lit les cochés pour leurs marqueurs (fiche 312) : rien ne change.
   'worktree:orphans',
+  'worktree:openTerminal',
   'aside:close',
   'aside:view',
   'commit:draftStop',
@@ -318,9 +319,6 @@ export const PROFILE_CHANGING = [
   'tips:noteMessage',
   'worktree:commit',
   'worktree:askMerge',
-  'worktree:cleanup',
-  'worktree:removeOrphan',
-  'worktree:aside',
   'changes:commit',
   'changes:revert',
   'aside:ask',
@@ -358,15 +356,6 @@ export const PROFILE_CHANGING = [
 const SAFE: ReadonlySet<string> = new Set(READ_ONLY_SAFE)
 
 /**
- * Canaux qui changent le profil sauf pour certains arguments, alors permis en lecture seule.
- * Fiche 316 (revue B) : `worktree:aside` « Ouvrir le dossier » ne fait que montrer le dossier ;
- * « Remettre à sa place » renomme, refusé.
- */
-const SAFE_WHEN: Readonly<Record<string, (args: readonly unknown[]) => boolean>> = {
-  'worktree:aside': (args) => args[1] === 'reveal'
-}
-
-/**
  * Défense en profondeur (fiche 196) : en lecture seule, le gestionnaire refuse tout envoi, d'où
  * qu'il vienne (correction automatique d'une PR, tâche, outil d'un agent, renvoi d'un message
  * retenu). `prompt` lui-même est enveloppé : aucune garde (`promptGate`), dans aucun ordre de
@@ -388,9 +377,8 @@ export function guardReadOnly(handlers: IpcHandlers, readOnly: () => boolean): I
     (...a: unknown[]) => unknown
   ][]) {
     if (SAFE.has(channel)) continue
-    const safeWhen = SAFE_WHEN[channel]
     guarded[channel] = (...args: unknown[]) => {
-      if (readOnly() && !safeWhen?.(args)) throw readOnlyError()
+      if (readOnly()) throw readOnlyError()
       return handler(...args)
     }
   }

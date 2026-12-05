@@ -61,12 +61,18 @@ describe('worktrees', () => {
     writeFileSync(join(info.workspace, 'nouveau.txt'), 'x\n')
     expect(await worktrees.status(info)).toMatchObject({ dirty: 1, ahead: 1 })
 
-    // Modifications non commitées : refus sans les avoir annoncées, puis supprimées (fiche 316). Le
-    // commit « modif » n'est gardé nulle part ailleurs, sa perte est vue et confirmée (empreinte).
+    // Modifications non commitées : refus sans les avoir annoncées ; vues, git refuse encore (jamais
+    // `--force`, fiche 329). Une fois le fichier retiré, le dossier part ; le commit « modif », non
+    // fusionné, garde sa branche (`branch -d`).
     await expect(worktrees.remove(info)).rejects.toThrow()
+    await expect(
+      worktrees.remove(info, { seen: (await worktrees.status(info)).print })
+    ).rejects.toThrow()
+    expect(existsSync(join(info.workspace, 'nouveau.txt'))).toBe(true)
+    rmSync(join(info.workspace, 'nouveau.txt'))
     await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
     expect(existsSync(info.path)).toBe(false)
-    expect(git(root, 'branch', '--list', info.branch)).toBe('')
+    expect(git(root, 'branch', '--list', info.branch)).not.toBe('')
     // Une seconde fois : exclusion déjà là, pas de doublon.
     await worktrees.remove(await worktrees.create(root))
     expect(

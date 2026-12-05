@@ -1238,7 +1238,8 @@ describe('ConversationManager', () => {
     writeFileSync(join(view.summary.workspace, 'nouveau.txt'), 'x\n')
     expect(await app.manager.worktreeStatus(id)).toMatchObject({ dirty: 1, ahead: 0 })
 
-    // Fiche 316 : la modification annoncée par la boîte de suppression part avec la confirmation.
+    // Fiche 329 : vue et confirmée, la modification n'est jamais forcée ; retirée, le worktree part.
+    rmSync(join(view.summary.workspace, 'nouveau.txt'))
     const seen = (await app.manager.worktreeStatus(id))?.print
     const after = await app.manager.delete(id, {
       removeWorktree: true,
@@ -1257,38 +1258,7 @@ describe('ConversationManager', () => {
     expect(git('branch', '--list', 'bobine/*')).toBe('')
   })
 
-  it('nettoyage d’un worktree (0.9.1, D21) : la conversation suivante part du dépôt, jamais d’un dossier disparu', async () => {
-    const env = environment()
-    const repo = realpathSync(env.workspaceA)
-    const git = (...args: string[]) =>
-      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', ...args], {
-        cwd: repo,
-        encoding: 'utf8'
-      }).trim()
-    writeFileSync(join(repo, 'README.md'), 'un\n')
-    git('init', '-q', '-b', 'main')
-    git('add', '.')
-    git('commit', '-q', '-m', 'init')
-    const app = env.launch()
-    const view = await app.manager.createInWorktree(app.manager.state().activeId)
-    const id = view.summary.id
-    await app.ready(id)
-    await app.manager.prompt(id, 'Dans le worktree')
-    // « Nettoyer » : la conversation ressort du worktree (archivée), puis il est supprimé.
-    const worktree = app.manager.leaveWorktree(id)
-    await new Worktrees(gitCommand, 'git', { held: () => [] }).remove(worktree)
-    expect(existsSync(view.summary.workspace)).toBe(false)
-    // La conversation affichée à sa place part du dépôt principal, pas du worktree supprimé.
-    const shown = app.manager.state().activeId
-    expect(shown).not.toBe(id)
-    expect(app.manager.view(shown).summary.workspace).toBe(repo)
-    // « Nouvelle conversation » ensuite : dans le dépôt aussi.
-    const next = await app.manager.create()
-    expect(next.summary.workspace).toBe(repo)
-    app.manager.stopAll()
-  })
-
-  it('« Nettoyer » une fille ouverte : sa conversation d’origine revient, pas une conversation vide (E3)', async () => {
+  it('fille ouverte supprimée avec son worktree : sa conversation d’origine revient, pas une conversation vide (E3)', async () => {
     const env = environment()
     const repo = realpathSync(env.workspaceA)
     const git = (...args: string[]) =>
@@ -1305,8 +1275,9 @@ describe('ConversationManager', () => {
     await app.manager.prompt(mother, 'Délègue')
     const child = await app.manager.createChild(mother, 'La tâche')
     app.manager.select(child.id)
-    const worktree = app.manager.leaveWorktree(child.id)
-    await new Worktrees(gitCommand, 'git', { held: () => [] }).remove(worktree)
+    const worktree = app.manager.worktreeOf(child.id)?.worktree
+    await app.manager.delete(child.id, { removeWorktree: true, fromAgent: false })
+    expect(worktree && existsSync(worktree.path)).toBe(false)
     expect(app.manager.state().activeId).toBe(mother)
     // Aucune conversation vide créée à la place de la fille.
     expect(app.manager.state().conversations.filter((c) => c.draft)).toEqual([])

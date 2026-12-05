@@ -65,14 +65,9 @@ describe('withGitChanged', () => {
     expect(notify).not.toHaveBeenCalled()
   })
 
-  it('couvre les commits, le nettoyage et « Rétablir »', () => {
+  it('couvre les commits et « Rétablir »', () => {
     expect(REPO_CHANGING_CHANNELS).toEqual(
-      expect.arrayContaining([
-        'changes:commit',
-        'worktree:commit',
-        'worktree:cleanup',
-        'changes:revert'
-      ])
+      expect.arrayContaining(['changes:commit', 'worktree:commit', 'changes:revert'])
     )
   })
 })

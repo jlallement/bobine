@@ -1,15 +1,6 @@
 import { t } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
-import type { AgentEvent } from '@shared/agent'
-import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
-import type { CycleTarget } from './worktree-cycle'
-
-/** Fiche 316 : le relevé des tours, relu dans la file du dépôt juste avant de supprimer. */
-const IDLE = expect.any(Function)
-/** Les worktrees tenus que le cycle relirait au moment de supprimer un orphelin. */
-const heldAt = (removeOrphan: unknown) =>
-  (vi.mocked(removeOrphan as (...a: unknown[]) => unknown).mock.lastCall?.[1] as () => unknown)()
 
 function setup(
   options: {
@@ -17,9 +8,6 @@ function setup(
     inWorktree?: boolean
     /** Fiche 316 : « Repartir » — c3 partage le worktree de c1, et son agent travaille. */
     sharedBusy?: boolean
-    /** Fiche 316 : l'agent a changé de branche dans le worktree (`develop`). */
-    moved?: boolean
-    unremovable?: string
   } = {}
 ) {
   const target = {
@@ -51,12 +39,8 @@ function setup(
     baseBranch: vi.fn(async () => 'main'),
     orphans: vi.fn(async (roots: readonly string[], known: ReadonlySet<string>) =>
       [...roots]
-        .map((root) => ({ root, path: `${root}/.worktrees/o`, branch: 'b', dirty: 0, ahead: 0 }))
+        .map((root) => ({ root, path: `${root}/.worktrees/o`, branch: 'b' }))
         .filter((o) => !known.has(o.path))
-    ),
-    removeOrphan: vi.fn(async () => {}),
-    checkedOutBranch: vi.fn(async (found: CycleTarget) =>
-      options.moved ? 'develop' : found.worktree.branch
     )
   }
   // « Repartir » (fiche 316) : c3 travaille dans le même worktree que c1.
@@ -81,8 +65,6 @@ function setup(
             : null
     ),
     worktreePaths: vi.fn(() => [{ ...target.worktree }, { ...target.worktree }]),
-    leaveWorktree: vi.fn(() => target.worktree),
-    canLeaveWorktree: vi.fn(() => {}),
     prompt: vi.fn(async () => {}),
     state: vi.fn(() => ({
       activeId: 'c1',
@@ -99,44 +81,21 @@ function setup(
         ...extra
       ]
     })),
-    view: vi.fn(() => ({ transcript: mother })),
-    post: vi.fn((id: string, event: AgentEvent) => {
-      if (id !== 'm') return false
-      mother = reduceTranscript(mother, event)
-      return true
-    }),
     workspaceOf: vi.fn((id: string) => (id === 'c2' ? '/autre/app' : target.workspace))
   }
-  // Fiche 301 : garde-fou d'avant toute suppression ; refus imposé par `options.unremovable`.
-  // Comme `Worktrees.remove`, la suppression passe d'abord par lui (revue B v3 : plus d'appel à
-  // part dans le canal, une mesure de moins).
-  const assertRemovable = vi.fn(async (_worktree: unknown, _guard?: unknown) => {
-    if (options.unremovable) throw new Error(options.unremovable)
-  })
-  const worktrees = {
-    dependentsOf: vi.fn(() => []),
-    remove: vi.fn(async (worktree: unknown, guard?: unknown) => {
-      await assertRemovable(worktree, guard)
-    }),
-    assertRemovable,
-    purgeLeftovers: vi.fn(async () => []),
-    resumePurge: vi.fn(async () => true),
-    leftoverPurges: vi.fn(async () => [])
-  }
-  /** Fil de la mère « m » de c1 : les fusions faites depuis l'onglet Git y sont dites (fiche 287). */
-  let mother: TranscriptState = emptyTranscript
+  const openTerminal = vi.fn(async (_path: string) => {})
   const deps = {
     cycle,
     conversations,
-    worktrees,
-    recentWorkspaces: () => ['/repo', '/recent']
+    recentWorkspaces: () => ['/repo', '/recent'],
+    openTerminal
   } as unknown as WorktreeCycleDeps
   return {
     handlers: worktreeHandlers(deps),
     deps,
     cycle,
     conversations,
-    worktrees,
+    openTerminal,
     target,
     extra
   }
@@ -188,89 +147,7 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(starting.cycle.commit).toHaveBeenCalled()
   })
 
-  it('nettoyage : la conversation quitte le worktree, puis il est supprimé avec sa branche', async () => {
-    const { handlers, conversations, worktrees, target } = setup()
-    const done = await handlers['worktree:cleanup']('c1')
-    expect(done.state).toMatchObject({ activeId: 'c1' })
-    expect(done).not.toHaveProperty('remote')
-    expect(conversations.leaveWorktree).toHaveBeenCalledWith('c1')
-    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { by: 'c1', idle: IDLE })
-    // PR pas fusionnée : la branche distante reste.
-  })
-
-  it('nettoyage refusé par le garde-fou (fiche 301) : rien n’est touché, ni la branche distante', async () => {
-    const refused = setup({ unremovable: '2 commits seraient perdus' })
-    await expect(refused.handlers['worktree:cleanup']('c1')).rejects.toThrow('2 commits')
-    expect(refused.conversations.leaveWorktree).not.toHaveBeenCalled()
-    // Le garde-fou est celui de `remove` : il refuse avant de rien supprimer.
-    expect(refused.worktrees.assertRemovable).toHaveBeenCalled()
-  })
-
-  it('nettoyage confirmé : ce qui a été vu (empreinte) va au garde-fou et à la suppression', async () => {
-    const { handlers, worktrees, target } = setup()
-    await handlers['worktree:cleanup']('c1', { seen: 'a1b2c3d4e5f60718' })
-    expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, {
-      seen: 'a1b2c3d4e5f60718',
-      by: 'c1',
-      idle: IDLE
-    })
-    // Fiche 316 : plus de `force` d'office ; le garde-fou le décide d'après ce qui a été vu.
-    expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, {
-      seen: 'a1b2c3d4e5f60718',
-      by: 'c1',
-      idle: IDLE
-    })
-  })
-
-  it('empreinte invalide (anciens comptes, texte, nombre) : absente, jamais une permission', async () => {
-    for (const options of [{ lost: 3 }, { seen: 'pas une empreinte' }, { seen: 12 }, null]) {
-      const { handlers, worktrees, target } = setup()
-      await handlers['worktree:cleanup']('c1', options as unknown as { seen: string })
-      expect(worktrees.assertRemovable).toHaveBeenCalledWith(target.worktree, {
-        by: 'c1',
-        idle: IDLE
-      })
-      expect(worktrees.remove).toHaveBeenCalledWith(target.worktree, { by: 'c1', idle: IDLE })
-    }
-  })
-
-  it('nettoyage pendant un tour de la conversation (fiche 301) : refusé avant tout changement', async () => {
-    const env = setup()
-    env.conversations.state.mockReturnValue({
-      activeId: 'c1',
-      conversations: [
-        {
-          id: 'c1',
-          title: 'Essai',
-          workspace: '/autre',
-          branch: 'bobine/x',
-          status: 'busy',
-          startedFrom: { id: 'm', title: 'Mère' }
-        }
-      ]
-    } as never)
-    await expect(env.handlers['worktree:cleanup']('c1')).rejects.toThrow(
-      t('worktreeCycle.error.turnRunning', { title: 'Essai' })
-    )
-    expect(env.conversations.leaveWorktree).not.toHaveBeenCalled()
-    expect(env.worktrees.remove).not.toHaveBeenCalled()
-  })
-
-  it('fiche 316 : après une PR fusionnée, « Nettoyer » ne touche jamais au distant', async () => {
-    const merged = setup()
-    const done = await merged.handlers['worktree:cleanup']('c1')
-    expect(merged.worktrees.remove).toHaveBeenCalled()
-    expect(done).not.toHaveProperty('remote')
-    expect(Object.keys(merged.cycle)).not.toContain('deleteRemoteBranch')
-  })
-
-  it('fiche 316 (revue P2) : l’agent a pris la branche d’un collègue, PR fusionnée : rien au distant', async () => {
-    const moved = setup({ moved: true })
-    const done = await moved.handlers['worktree:cleanup']('c1')
-    expect(done).not.toHaveProperty('remote')
-  })
-
-  it('fiche 316 (revue P7) : worktree partagé, l’autre conversation au travail : tout est refusé', async () => {
+  it('fiche 316 (revue P7) : worktree partagé, l’autre conversation au travail : commit refusé', async () => {
     const env = setup({ sharedBusy: true })
     const { handlers } = env
     // Certains canaux refusent avant leur promesse (comme avant) : l'erreur, d'où qu'elle vienne.
@@ -282,76 +159,12 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       }
       return ''
     }
-    const calls = [
-      () => handlers['worktree:commit']('c1', { message: 'm', files: ['a.txt'] }),
-      () => handlers['worktree:cleanup']('c1')
-    ]
-    for (const call of calls) expect(await refusal(call)).toContain('répond encore')
+    expect(
+      await refusal(() => handlers['worktree:commit']('c1', { message: 'm', files: ['a.txt'] }))
+    ).toContain('répond encore')
     expect(env.cycle.commit).not.toHaveBeenCalled()
-    expect(env.worktrees.remove).not.toHaveBeenCalled()
     // La vue le dit : boutons grisés pendant le tour de l'autre.
     expect(await handlers['worktree:info']('c1')).toMatchObject({ turn: true })
-  })
-
-  it('fiche 316 : « Nettoyer » d’un worktree partagé : la conversation le quitte, il reste à l’autre', async () => {
-    const env = setup({ sharedBusy: true })
-    env.extra.splice(0)
-    await env.handlers['worktree:cleanup']('c1')
-    expect(env.conversations.leaveWorktree).toHaveBeenCalledWith('c1')
-    expect(env.worktrees.remove).not.toHaveBeenCalled()
-  })
-
-  it('revue C v3 D5 : « Archiver » d’un worktree partagé le dit à la conversation qui le garde, et en haut de la fenêtre', async () => {
-    const env = setup({ sharedBusy: true })
-    env.extra.splice(0)
-    const appNotice = vi.fn()
-    const before = env.conversations.worktreeOf
-    env.conversations.worktreeOf = vi.fn((id: string) => {
-      const found = before(id)
-      return found && id === 'c1' ? { ...found, sharedWithId: 'c3' } : found
-    }) as never
-    const handlers = worktreeHandlers({ ...env.deps, appNotice } as unknown as WorktreeCycleDeps)
-    await handlers['worktree:cleanup']('c1')
-    const message = { key: 'worktreeCycle.cleanup.sharedDone', params: { title: 'Essai' } }
-    expect(env.conversations.post).toHaveBeenCalledWith('c3', {
-      type: 'notice',
-      level: 'info',
-      message
-    })
-    expect(env.conversations.post).not.toHaveBeenCalledWith('c1', expect.anything())
-    expect(appNotice).toHaveBeenCalledWith(message)
-  })
-
-  it('revue finale C 2 (G1) : « Reprendre » un effacement interrompu, revérifié par Worktrees', async () => {
-    const { handlers, cycle, worktrees } = setup()
-    const purge = {
-      root: '/repo',
-      path: '/repo/.worktrees/.bobine-purge-x',
-      branch: '',
-      purge: true as const
-    }
-    await handlers['worktree:removeOrphan'](purge)
-    expect(worktrees.resumePurge).toHaveBeenCalledWith('/repo', '/repo/.worktrees/.bobine-purge-x')
-    expect(cycle.removeOrphan).not.toHaveBeenCalled()
-    // H2 (revue C de l'incrément 3) : un dépôt que Bobine ne connaît pas : refusé, rien de lancé.
-    worktrees.resumePurge.mockClear()
-    await expect(
-      handlers['worktree:removeOrphan']({
-        ...purge,
-        root: '/inconnu',
-        path: '/inconnu/.worktrees/.bobine-purge-x'
-      })
-    ).rejects.toThrow(/Rien n’a été effacé/)
-    expect(worktrees.resumePurge).not.toHaveBeenCalled()
-    worktrees.resumePurge.mockResolvedValueOnce(false)
-    await expect(handlers['worktree:removeOrphan'](purge)).rejects.toThrow(/Rien n’a été effacé/)
-    // Un orphelin ordinaire : nettoyé, puis les effacements interrompus du dépôt repris.
-    await handlers['worktree:removeOrphan']({
-      root: '/repo',
-      path: '/repo/.worktrees/o',
-      branch: 'b'
-    })
-    expect(worktrees.purgeLeftovers).toHaveBeenCalledWith('/repo')
   })
 
   it('orphelins : dépôts des worktrees tenus, dossiers récents et dossiers des conversations', async () => {
@@ -362,66 +175,52 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       new Set(['/repo/.worktrees/x'])
     )
     expect(found).toHaveLength(3)
-    expect(
-      await handlers['worktree:removeOrphan']({
-        root: '/repo',
-        path: '/repo/.worktrees/o',
-        branch: 'b'
-      })
-    ).toHaveLength(3)
-    // Revérifiés au moment de supprimer : les worktrees tenus sont passés au cycle, qui refuse.
-    // Fiche 316 : et les dossiers d'où partent des worktrees tenus (une mère n'est pas orpheline).
-    // Fiche 316 (revue B) : ce qui a été vu voyage en empreinte (`print`), plus en comptes ; les
-    // worktrees tenus sont relus par le cycle, dans la file du dépôt.
-    expect(cycle.removeOrphan).toHaveBeenCalledWith(
-      { root: '/repo', path: '/repo/.worktrees/o', branch: 'b' },
-      expect.any(Function),
-      expect.any(Function)
+  })
+
+  it('orphelins, « Ouvrir le terminal » (fiche 329) : seulement un orphelin relu à l’instant', async () => {
+    const { handlers, openTerminal, cycle } = setup()
+    await handlers['worktree:openTerminal']('/repo/.worktrees/o')
+    expect(openTerminal).toHaveBeenCalledWith('/repo/.worktrees/o')
+    // Un worktree tenu, un dossier quelconque, un argument vide : refusés, rien d'ouvert.
+    for (const path of ['/repo/.worktrees/x', '/etc', '/repo']) {
+      await expect(handlers['worktree:openTerminal'](path)).rejects.toThrow(
+        t('worktreeCycle.error.noWorktree')
+      )
+    }
+    await expect(handlers['worktree:openTerminal']('')).rejects.toThrow('path')
+    // Dossier déjà parti : listé, mais pas de terminal à y ouvrir.
+    cycle.orphans.mockResolvedValueOnce([
+      { root: '/repo', path: '/repo/.worktrees/o', branch: 'b', missing: true } as never
+    ])
+    await expect(handlers['worktree:openTerminal']('/repo/.worktrees/o')).rejects.toThrow(
+      t('worktreeCycle.error.noWorktree')
     )
-    expect(heldAt(cycle.removeOrphan)).toEqual({
-      holding: new Set(['/repo/.worktrees/x']),
-      starts: new Set(['/repo'])
-    })
-    await expect(
-      handlers['worktree:removeOrphan']({ root: '', path: 'p', branch: '' })
-    ).rejects.toThrow('root')
+    expect(openTerminal).toHaveBeenCalledTimes(1)
   })
 
   it('orphelins : les worktrees de la corbeille sont tenus, relus à chaque appel (fiche 228)', async () => {
-    const { cycle, conversations, worktrees } = setup()
+    const { cycle, conversations } = setup()
     let trashed = [{ root: '/corbeille', path: '/corbeille/.worktrees/t', branch: 't', base: 'a' }]
     const handlers = worktreeHandlers({
       cycle,
       conversations,
-      worktrees,
       recentWorkspaces: () => [],
       trashed: () => trashed
     } as unknown as WorktreeCycleDeps)
     expect(await handlers['worktree:orphans']()).toEqual([
-      { root: '/repo', path: '/repo/.worktrees/o', branch: 'b', dirty: 0, ahead: 0 },
-      { root: '/corbeille', path: '/corbeille/.worktrees/o', branch: 'b', dirty: 0, ahead: 0 },
-      { root: '/autre', path: '/autre/.worktrees/o', branch: 'b', dirty: 0, ahead: 0 }
+      { root: '/repo', path: '/repo/.worktrees/o', branch: 'b' },
+      { root: '/corbeille', path: '/corbeille/.worktrees/o', branch: 'b' },
+      { root: '/autre', path: '/autre/.worktrees/o', branch: 'b' }
     ])
     const held = new Set(['/repo/.worktrees/x', '/corbeille/.worktrees/t'])
     expect(cycle.orphans).toHaveBeenCalledWith(['/repo', '/corbeille', '/autre'], held)
-    const orphan = { root: '/corbeille', path: '/corbeille/.worktrees/t', branch: 't' }
-    const seen = orphan
-    await handlers['worktree:removeOrphan'](orphan)
-    expect(cycle.removeOrphan).toHaveBeenLastCalledWith(
-      seen,
-      expect.any(Function),
-      expect.any(Function)
-    )
-    expect(heldAt(cycle.removeOrphan)).toEqual({
-      holding: held,
-      starts: new Set(['/repo', '/corbeille'])
-    })
     trashed = []
-    // Relus au moment même : la corbeille vidée ne tient plus rien.
-    expect(heldAt(cycle.removeOrphan)).toEqual({
-      holding: new Set(['/repo/.worktrees/x']),
-      starts: new Set(['/repo'])
-    })
+    // Relus à chaque appel : la corbeille vidée ne tient plus rien.
+    await handlers['worktree:orphans']()
+    expect(cycle.orphans).toHaveBeenLastCalledWith(
+      ['/repo', '/autre'],
+      new Set(['/repo/.worktrees/x'])
+    )
   })
 
   it('« Committer » hors worktree : dans le dossier de la conversation (fiche 123)', async () => {
@@ -469,21 +268,5 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(() => worktreeHandlers(undefined)['worktree:info']('c1')).toThrow(
       t('ipc.unavailable.worktree')
     )
-  })
-})
-
-describe('nettoyage depuis l’onglet Git (fiche 301)', () => {
-  it('revue B v4 N3 : deux « Nettoyer » du même worktree à la fois : le second est refusé', async () => {
-    const env = setup()
-    let release: () => void = () => {}
-    env.worktrees.remove.mockImplementationOnce(
-      () => new Promise<void>((resolve) => (release = resolve))
-    )
-    const first = env.handlers['worktree:cleanup']('c1')
-    await new Promise((r) => setTimeout(r, 0))
-    await expect(env.handlers['worktree:cleanup']('c1')).rejects.toThrow(/déjà en cours/)
-    release()
-    await first
-    expect(env.worktrees.remove).toHaveBeenCalledTimes(1)
   })
 })

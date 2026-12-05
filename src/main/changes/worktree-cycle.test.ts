@@ -11,15 +11,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { t } from 'i18next'
 import { afterEach, describe, expect, it } from 'vitest'
 import { gitCommand } from '../git/git-queue'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees } from './worktrees'
 import { ON_WINDOWS } from '../test-platform'
-
-/** Worktrees tenus, relus au moment de supprimer (fiche 316). */
-const heldNow = (holding: ReadonlySet<string>) => () => ({ holding, starts: new Set<string>() })
 
 const dirs: string[] = []
 afterEach(() => {
@@ -175,109 +171,30 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(git(wt, 'status', '--porcelain')).toBe('')
   })
 
-  it('orphelins : worktrees de Bobine sans conversation, nettoyés avec leur branche', async () => {
+  it('orphelins : worktrees de Bobine sans conversation, listés tels quels (fiche 329)', async () => {
     const { root, target, cycle } = await setup()
     const orphan = join(root, '.worktrees', '20261001-1200-dead')
     git(root, 'worktree', 'add', '-q', '-b', 'bobine/20261001-1200-dead', orphan, 'HEAD')
-    writeFileSync(join(orphan, 'x.txt'), 'x\n')
-    git(orphan, 'add', '.')
-    git(orphan, 'commit', '-q', '-m', 'orphelin')
     writeFileSync(join(orphan, 'y.txt'), 'y\n')
+    // Dossier parti à la main : git l'enregistre encore, la liste le dit.
+    const gone = join(root, '.worktrees', '20261001-1300-gone')
+    git(root, 'worktree', 'add', '-q', '--detach', gone, 'HEAD')
+    rmSync(gone, { recursive: true, force: true })
     // Un worktree hors de `.worktrees/` n'est pas à Bobine.
-    git(root, 'worktree', 'add', '-q', join(root, '..', 'ailleurs-' + Date.now()), '-b', 'perso')
+    const elsewhere = join(root, '..', 'ailleurs-' + Date.now())
+    git(root, 'worktree', 'add', '-q', elsewhere, '-b', 'perso')
     const found = await cycle.orphans(
       [root, join(root, 'sous'), '/nulle/part'],
       new Set([target.worktree.path])
     )
     expect(found).toEqual([
-      {
-        root,
-        path: orphan,
-        branch: 'bobine/20261001-1200-dead',
-        dirty: 1,
-        ahead: 1,
-        ignored: 0,
-        print: expect.stringMatching(/^[0-9a-f]{8,64}$/)
-      }
+      { root, path: orphan, branch: 'bobine/20261001-1200-dead' },
+      { root, path: gone, branch: '', missing: true }
     ])
-    // Tenu entre-temps (conversation restaurée de la corbeille, fiche 228) : refusé, rien ne part,
-    // même désigné par une liste périmée — chemin écrit autrement compris.
-    const stale = { root, path: orphan, branch: 'bobine/20261001-1200-dead' }
-    await expect(cycle.removeOrphan(stale, heldNow(new Set([join(orphan, '.')])))).rejects.toThrow(
-      t('worktrees.orphanHeld', { path: orphan })
-    )
+    // Lecture seule : rien n'a bougé.
     expect(existsSync(join(orphan, 'y.txt'))).toBe(true)
     expect(git(root, 'branch', '--list', 'bobine/20261001-1200-dead')).not.toBe('')
-    // Fiche 316 : recompté au moment de supprimer ; sans les comptes vus, refusé, rien ne part.
-    await expect(
-      cycle.removeOrphan(stale, heldNow(new Set([target.worktree.path])))
-    ).rejects.toThrow()
-    expect(existsSync(join(orphan, 'y.txt'))).toBe(true)
-    const [listed] = await cycle.orphans([root], new Set([target.worktree.path]))
-    await cycle.removeOrphan(
-      { ...stale, print: listed?.print ?? '' },
-      heldNow(new Set([target.worktree.path]))
-    )
-    expect(existsSync(orphan)).toBe(false)
-    expect(git(root, 'branch', '--list', 'bobine/20261001-1200-dead')).toBe('')
-    expect(await cycle.orphans([root], new Set([target.worktree.path]))).toEqual([])
-    await expect(
-      cycle.removeOrphan({ root, path: root, branch: '' }, heldNow(new Set()))
-    ).rejects.toThrow()
-    for (const line of git(root, 'worktree', 'list', '--porcelain').split('\n')) {
-      if (line.startsWith('worktree ') && line.includes('ailleurs-')) {
-        rmSync(line.slice('worktree '.length), { recursive: true, force: true })
-      }
-    }
-  })
-})
-
-describe('orphelins : commits perdus (D1 recette 1.0.0, fiche 280)', () => {
-  it('branche fusionnée dans `main`, dépôt sur une autre branche : 0 ; non fusionnée : son compte', async () => {
-    const { root, target, cycle } = await setup()
-    const commit = (cwd: string, file: string) => {
-      writeFileSync(join(cwd, file), `${file}\n`)
-      git(cwd, 'add', '.')
-      git(
-        cwd,
-        '-c',
-        'user.name=t',
-        '-c',
-        'user.email=t@example.invalid',
-        'commit',
-        '-q',
-        '-m',
-        file
-      )
-    }
-    const add = (name: string) => {
-      const path = join(root, '.worktrees', name)
-      git(root, 'worktree', 'add', '-q', '-b', `bobine/${name}`, path, 'HEAD')
-      return path
-    }
-    const merged = add('20261001-1200-aaaa')
-    const pending = add('20261001-1200-bbbb')
-    for (const file of ['a.txt', 'b.txt', 'c.txt']) commit(merged, file)
-    for (const file of ['d.txt', 'e.txt']) commit(pending, file)
-    git(
-      root,
-      '-c',
-      'user.name=t',
-      '-c',
-      'user.email=t@example.invalid',
-      'merge',
-      '-q',
-      '--no-ff',
-      '--no-edit',
-      'bobine/20261001-1200-aaaa'
-    )
-    // Le dépôt principal passe sur une branche d'avant la fusion : `HEAD..branche` comptait 3.
-    git(root, 'checkout', '-q', '-b', 'ailleurs', 'HEAD~1')
-    const found = await cycle.orphans([root], new Set([target.worktree.path]))
-    expect(found.map(({ branch, ahead }) => ({ branch, ahead }))).toEqual([
-      { branch: 'bobine/20261001-1200-aaaa', ahead: 0 },
-      { branch: 'bobine/20261001-1200-bbbb', ahead: 2 }
-    ])
+    rmSync(elsewhere, { recursive: true, force: true })
   })
 })
 

@@ -28,7 +28,6 @@ import type {
 } from '@shared/agent'
 import type { AsideRequest } from '@shared/aside'
 import type { CommitDraftRequest } from '@shared/commit-draft'
-import type { AsideAction, OrphanRef } from '@shared/worktree-cycle'
 import type { MemoryDecision, MemoryPlace } from '@shared/memory'
 import type { OfficeOpenTarget } from '@shared/office-skills'
 import type { ApprovalRulesChange } from '@shared/approval-rules'
@@ -522,20 +521,16 @@ export function createApi(
       onGitChanged: (listener: (change: IpcEventContract['changes:gitChanged']) => void) =>
         subscribe('changes:gitChanged', listener)
     },
-    /** Worktree d'une conversation (fiche 110) : état, commit, nettoyage, orphelins ; fusion demandée à l'agent (329). */
+    /** Worktree d'une conversation (fiche 110) : état, commit, orphelins (lecture) ; fusion demandée à l'agent (329). */
     worktree: {
       info: (id: string) => invoke('worktree:info', id),
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('worktree:commit', id, request),
-      cleanup: (id: string, options?: { seen?: string }) =>
-        invoke('worktree:cleanup', id, ...(options ? [options] : [])),
       orphans: () => invoke('worktree:orphans'),
-      removeOrphan: (orphan: OrphanRef) => invoke('worktree:removeOrphan', orphan),
-      aside: (orphan: OrphanRef, action: AsideAction) => invoke('worktree:aside', orphan, action),
+      /** « Ouvrir le terminal » dans un worktree sans conversation (fiche 329). */
+      openTerminal: (path: string) => invoke('worktree:openTerminal', path),
       /** « Demander à l'agent de fusionner » (fiche 329) : une consigne à l'agent, rien de fusionné ici. */
-      askMerge: (ids: string[]) => invoke('worktree:askMerge', ids),
-      /** Corbeille changée : la liste des worktrees orphelins est à relire (fiche 228). */
-      onOrphansChanged: (listener: () => void) => subscribe('worktree:orphansChanged', listener)
+      askMerge: (ids: string[]) => invoke('worktree:askMerge', ids)
     },
     /** Aparté : question à côté, hors du fil (fiche 180). */
     /** Accueil du premier lancement (fiche 188). */

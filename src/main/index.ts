@@ -986,7 +986,7 @@ async function start(): Promise<void> {
         git: new GitRepo(gitRun),
         commands: { project: projectCommands },
         changes: { git: new GitChangesReader(gitRun), ...fileOpeners() },
-        worktree: worktreeCycleDeps(gitRun, conversations, worktrees, settings, send, profile),
+        worktree: worktreeCycleDeps(gitRun, conversations, settings, profile, openTerminal),
         // Aparté (fiche 180) : une session à part du même agent, hors du fil.
         asides: conversations,
         // Message de commit rédigé par l'agent (fiche 246) ; vues Git relues (D4).

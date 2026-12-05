@@ -220,8 +220,8 @@ Ordre retenu : la 327 finit et entre dans 1.4 ; la 329 part d'origin/1.4 après 
 - Incrément 5 (fusion du worktree, conflits, mise de côté, « Committer d'abord ») ; écarts au plan :
   - plomberie morte retirée avec : `WorkChanges` des cartes de travaux, la place `root` de la
     rédaction du message de commit (`CommitDraftPlace`, qui ne servait qu'à « Committer d'abord »),
-    `unpushed` de la vue du cycle, `attached()` de `branch-checkout` (et l'avis « branche changée
-    par l'agent » de la vue Git) ;
+    `unpushed` de la vue du cycle, `attached()` de `branch-checkout` (l'avis « branche changée par
+    l'agent » de la vue Git reste : `moved`, son essai e2e rétabli à l'incrément 6) ;
   - `isInside` déplacé dans `worktree-orphans.ts` (seul utilisateur restant de `git-text.ts`) ;
   - `WorktreeBar301.test` retiré en entier, essais de « Nettoyer » compris (partent à l'incrément 6) ;
   - scénario factice `conflits` retiré (sa seule branche vivante, le réveil, ne servait à aucune
@@ -230,3 +230,24 @@ Ordre retenu : la 327 finit et entre dans 1.4 ; la 329 part d'origin/1.4 après 
   - `children.error.uncommitted` ne propose plus « Committer d'abord » : « Partir sans elles », ou
     committer d'abord soi-même ;
   - « Ouvrir le terminal » ajouté à la barre du worktree avec « Demander à l'agent de fusionner ».
+- Incrément 6 (« Nettoyer », effacement mis de côté, suppression des orphelins) ; écarts au plan :
+  - `Worktrees.remove` : `git worktree remove` sans `--force` puis `git branch -d` ; un worktree
+    modifié (même vu et confirmé), verrouillé ou dont un fichier est ouvert (Windows) est refusé par
+    git et reste ; une branche non fusionnée pour git reste (son refus est consigné). Un worktree
+    déjà désinscrit (seconde suppression) n'est plus redemandé à git (`listed`, chemins résolus :
+    `/private/var` contre `/var` sous macOS) ;
+  - `shared/worktree-orphans-ipc.ts` gardé, réduit au contrat de lecture : `worktree:orphans` et
+    `worktree:openTerminal` (permis en lecture seule) ; le main n'ouvre le terminal que pour un
+    orphelin relu à l'instant, dossier présent ; l'évènement `orphansChanged` retiré (la liste se
+    relit à l'ouverture et par « Rechercher ») ;
+  - `ConfirmBlock` (modèle de confirmation de « Nettoyer », « Abandonner » et des orphelins) retiré,
+    sans plus d'utilisateur ; ce qui reste de sa feuille (perte en ambre de la boîte de suppression,
+    ligne d'orphelin) devient `worktree-rows.css` ;
+  - clés mortes retirées en passant : `changes.git.unfoldToCheck` et `changes.git.rawLabel`
+    (orphelines depuis les incréments 2 et 5) ;
+  - essais des avertissements de branche (`WorktreeBar316.test`, retiré à l'incrément 2 avec la PR)
+    rétablis dans `WorktreeBar.test` ;
+  - les dossiers `.bobine-purge-*` laissés sur le disque par les bêtas 1.4 restent, invisibles :
+    Bobine ne les montre ni ne les efface plus (à retirer à la main) ;
+  - suite à part : clés mortes déjà là avant la fiche (`conversations.notice.historyDamaged`,
+    `worktrees.loss{Commits,Dirty,Ignored}`, `worktrees.notice.*`, `worktreeCycle.commit.select`).

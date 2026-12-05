@@ -6,6 +6,7 @@ import type { FamilyMember } from '@shared/children'
 import { focusComposer } from '../../useAside'
 import { detailLoses, lossDetailLines } from '../../worktree-loss-lines'
 import { agentsOf, familyRows } from './delete-family'
+import '../../worktree-rows.css'
 
 /**
  * Confirmation de suppression (fiche 026), à la place de la boîte du navigateur. Pour une

@@ -9,7 +9,6 @@ import { ipcErrorText } from '../../ipc-errors'
 import { CommitForm } from './CommitForm'
 import { useCommitStop } from './useCommitStop'
 import { BranchWarnings } from './WorktreeWarnings'
-import { CleanupQuestion, cleanupSeen, turnReason } from './WorktreeCleanupAsk'
 import { WorktreeActions } from './WorktreeActions'
 import { useTipsContext } from '../../useTips'
 import { TipTab } from '../tips/TipTab'
@@ -21,33 +20,15 @@ type Note =
   /** Fiche 329 : la consigne de fusion est partie à l'agent. */
   | { kind: 'asked' }
 
-/**
- * « Nettoyer », avec ce que la question a annoncé (fiches 301, 316) : commits perdus,
- * modifications non commitées, fichiers ignorés ; le main recompte et refuse au-delà.
- */
-function cleanupCall(id: string, info: WorktreeCycleView) {
-  const api = window.api.worktree
-  const seen = cleanupSeen(info)
-  return seen ? api.cleanup(id, seen) : api.cleanup(id)
-}
+/** Formulaire ouvert sous les boutons. */
+type Mode = { kind: 'commit' }
 
-/** Recette 1.4 finale (w1) : « Nettoyer » refusé (`undefined`), la question se ferme. */
-async function closeOnRefusal(done: Promise<unknown>, close: () => void): Promise<void> {
-  if (!(await done)) close()
-}
-
-/** Formulaire ou question ouverts sous les boutons. */
-type Mode =
-  | { kind: 'commit' }
-  /** `opened` : la vue de la barre à l'ouverture de la question (`CleanupQuestion`). */
-  | { kind: 'cleanup'; opened: WorktreeCycleView }
-
-type Busy = 'commit' | 'ask' | 'cleanup' | null
+type Busy = 'commit' | 'ask' | null
 
 /**
  * Barre du worktree en tête de la vue « Git » (fiche 110) : d'où il part, son état, puis
  * Committer (fichiers cochés, message proposé), « Demander à l'agent de fusionner » (fiche 329 :
- * Bobine ne fusionne plus), « Ouvrir le terminal », Nettoyer une fois fusionné.
+ * Bobine ne fusionne plus), « Ouvrir le terminal ».
  */
 export function WorktreeBar({
   conversationId,
@@ -115,45 +96,22 @@ export function WorktreeBar({
   return (
     <div className="worktree-bar" data-testid="worktree-bar">
       <WorktreeStart info={info} />
-      {mode?.kind === 'cleanup' ? (
-        // Revue C v3 D3 : la question remplace la rangée d'actions, à sa place ; D2 : elle montre
-        // la vue figée à son ouverture (`mode.opened`), et redemande si elle a changé.
-        <CleanupQuestion
-          conversationId={conversationId}
-          opened={mode.opened}
-          live={info}
-          busy={busy !== null}
-          onClose={close}
-          confirm={(shown) =>
-            closeOnRefusal(
-              run('cleanup', () => cleanupCall(conversationId, shown)),
-              close
-            )
-          }
-        />
-      ) : (
-        <WorktreeActions
-          info={info}
-          selectedCount={selected.length}
-          busy={busy}
-          ask={{
-            reason: askReason(info, t),
-            sent: note?.kind === 'asked',
-            onClick: () => void askMerge(),
-            onOffer: offerReview
-          }}
-          onTerminal={() =>
-            void window.api.workspace.openTerminal(conversationId).catch((e: unknown) => {
-              setError(ipcErrorText(e))
-            })
-          }
-          cleanup={{
-            show: info.merged || !!info.detachedStart,
-            onAsk: () => setMode({ kind: 'cleanup', opened: info })
-          }}
-          onCommit={() => setMode({ kind: 'commit' })}
-        />
-      )}
+      <WorktreeActions
+        selectedCount={selected.length}
+        busy={busy}
+        ask={{
+          reason: askReason(info, t),
+          sent: note?.kind === 'asked',
+          onClick: () => void askMerge(),
+          onOffer: offerReview
+        }}
+        onTerminal={() =>
+          void window.api.workspace.openTerminal(conversationId).catch((e: unknown) => {
+            setError(ipcErrorText(e))
+          })
+        }
+        onCommit={() => setMode({ kind: 'commit' })}
+      />
       {tips?.current === 'review' && tips.review && (
         <TipTab
           id="review"
@@ -310,6 +268,13 @@ function WorktreeCommit({
  * Pourquoi « Demander à l'agent de fusionner » ne part pas (tour de l'agent, non commité, rien à
  * fusionner, pas de base) ; `undefined` : il part.
  */
+/** Le tour qui retient la consigne : celui de cette conversation, ou d'une autre du worktree. */
+function turnReason(info: WorktreeCycleView, t: TFunction): string {
+  return info.turnBy
+    ? t('askMerge.blocked.turnOther', { title: info.turnBy })
+    : t('askMerge.blocked.turn')
+}
+
 function askReason(info: WorktreeCycleView, t: TFunction): string | undefined {
   switch (mergeBlocker(info)) {
     case 'turn':

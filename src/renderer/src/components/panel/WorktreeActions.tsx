@@ -1,31 +1,24 @@
 /**
  * La rangée d'actions de la barre du worktree (fiches 110, 176, 316, 329), sortie de
- * `WorktreeBar.tsx` : Committer, « Demander à l'agent de fusionner », « Ouvrir le terminal »,
- * Nettoyer ou Archiver. Pendant la question « Nettoyer », la barre la remplace (revue C v3 D3).
+ * `WorktreeBar.tsx` : Committer, « Demander à l'agent de fusionner », « Ouvrir le terminal ».
  */
 import { GitMerge, SquareTerminal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import type { WorktreeCycleView } from '@shared/worktree-cycle'
 import { ReasonButton } from '../common/ReasonButton'
-import { CleanupButton } from './WorktreeCleanupAsk'
 
 export function WorktreeActions({
-  info,
   selectedCount,
   busy,
   ask,
   onTerminal,
-  cleanup,
   onCommit
 }: {
-  info: WorktreeCycleView
   selectedCount: number
   /** Une action est en cours (`busy` de la barre) : laquelle. */
   busy: string | null
   /** « Demander à l'agent de fusionner » (fiche 329) ; `sent` : la consigne est partie. */
   ask: { reason: string | undefined; sent: boolean; onClick: () => void; onOffer: () => void }
   onTerminal: () => void
-  cleanup: { show: boolean; onAsk: () => void }
   onCommit: () => void
 }) {
   const { t } = useTranslation()
@@ -68,8 +61,6 @@ export function WorktreeActions({
         <SquareTerminal size={13} aria-hidden />
         {t('changes.git.openTerminal')}
       </button>
-      {/* Fiche 316 : parti d'une HEAD détachée, « Nettoyer » range aussi la conversation. */}
-      {cleanup.show && <CleanupButton info={info} busy={busy !== null} onAsk={cleanup.onAsk} />}
     </div>
   )
 }

@@ -15,7 +15,6 @@ import type { Run } from '../simulator/run'
 /** Canaux qui changent un dépôt ; leur premier argument est la conversation qui agit. */
 export const REPO_CHANGING_CHANNELS = [
   'worktree:commit',
-  'worktree:cleanup',
   'changes:commit',
   'changes:revert'
 ] as const satisfies readonly IpcChannel[]

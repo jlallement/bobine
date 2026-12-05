@@ -12,9 +12,6 @@ import { gitCommand, queuedGit } from '../git/git-queue'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { Worktrees } from './worktrees'
 
-/** Worktrees tenus, relus au moment de supprimer (fiche 316). */
-const heldNow = (holding: ReadonlySet<string>) => () => ({ holding, starts: new Set<string>() })
-
 const dirs: string[] = []
 afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
@@ -75,7 +72,7 @@ describe('base introuvable (fiche 301)', () => {
     git(root, 'branch', '-m', 'feature-x', 'feature-y')
     const cycle = new WorktreeCycle(run)
     const info = await cycle.info(target)
-    expect(info).toMatchObject({ merged: false, baseMissing: true, ahead: 1, behind: 0, lost: 1 })
+    expect(info).toMatchObject({ merged: false, baseMissing: true, ahead: 1, behind: 0 })
     expect(info.commits).toEqual(['a.txt'])
     // Rien de recréé.
     expect(git(root, 'branch', '--list', 'feature-x')).toBe('')
@@ -108,48 +105,25 @@ describe('base introuvable (fiche 301)', () => {
     expect(git(root, 'branch', '--list', 'main')).toBe('')
   })
 
-  it('base présente, rien de commité : pas fusionnée, rien à perdre (lost : 0)', async () => {
+  it('base présente, rien de commité : pas fusionnée', async () => {
     const root = repo()
     const target = await child(root)
     expect(await new WorktreeCycle(run).info(target)).toMatchObject({
       merged: false,
-      lost: 0,
       ahead: 0
     })
   })
 })
 
-describe('worktrees orphelins (fiche 301)', () => {
-  it('orphelin qui contient le worktree d’une fille encore tenue : refusé, rien de touché', async () => {
-    const root = repo()
-    const worktrees = new Worktrees(run, 'git', { held: () => [] })
-    const { workspace: _m, ...mother } = await worktrees.create(root)
-    // Rangé dans le worktree de sa mère, comme avant la fiche 316 (enregistrements déjà là).
-    const grandchild = { path: join(mother.path, '.worktrees', 'avant-316') }
-    git(mother.path, 'worktree', 'add', '-q', '-b', 'bobine/avant-316', grandchild.path, 'HEAD')
-    writeFileSync(join(grandchild.path, 'precieux.txt'), 'x\n')
-    const cycle = new WorktreeCycle(run)
-    const orphan = { root, path: mother.path, branch: mother.branch }
-    await expect(cycle.removeOrphan(orphan, heldNow(new Set([grandchild.path])))).rejects.toThrow(
-      /travail lancé depuis ici/
-    )
-    expect(existsSync(join(grandchild.path, 'precieux.txt'))).toBe(true)
-  })
-
-  it('caractérisation : orphelin simple supprimé avec sa branche, liste relue', async () => {
+describe('worktrees orphelins (fiches 301, 329)', () => {
+  it('listés en lecture seule : dossier et branche, rien n’est supprimé', async () => {
     const root = repo()
     const target = await child(root)
     const cycle = new WorktreeCycle(run)
-    const [found] = await cycle.orphans([root], new Set())
-    expect(found).toMatchObject({
-      path: target.worktree.path,
-      branch: target.worktree.branch,
-      dirty: 0,
-      ahead: 0
-    })
-    if (!found) throw new Error('aucun orphelin')
-    await cycle.removeOrphan(found, heldNow(new Set()))
-    expect(existsSync(target.worktree.path)).toBe(false)
-    expect(await cycle.orphans([root], new Set())).toEqual([])
+    expect(await cycle.orphans([root], new Set())).toEqual([
+      { root, path: target.worktree.path, branch: target.worktree.branch }
+    ])
+    expect(existsSync(target.worktree.path)).toBe(true)
+    expect(git(root, 'branch', '--list', target.worktree.branch)).not.toBe('')
   })
 })

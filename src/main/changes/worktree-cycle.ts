@@ -10,7 +10,6 @@ import { t } from 'i18next'
 import {
   shortHash,
   type CommitOutcome,
-  type OrphanRef,
   type OrphanWorktree,
   type WorktreeCycleView
 } from '@shared/worktree-cycle'
@@ -19,13 +18,12 @@ import { insideWorkspace, onDisk, parseStatus } from './git'
 import { nativeGitPath } from '../git/git-platform'
 import { gitError, gitErrorLine, redact } from './git-errors'
 import type { WorktreeInfo } from './worktrees'
-import { findOrphans, removeOrphan } from './worktree-orphans'
+import { findOrphans } from './worktree-orphans'
 import type { GitIn } from './git-in'
 import { countOriginDirty } from './origin-status'
 import { repoQueue, type QueueLabel } from './repo-queue'
 import { checkout, detachedCount, detachedStart } from './branch-checkout'
 import { startFolder } from './worktree-folders'
-import { lossView, measureLoss } from './worktree-loss'
 import { headOf, madeCommit } from './commit-made'
 
 /**
@@ -184,21 +182,9 @@ export class WorktreeCycle {
       '--max-count=50',
       `${from}..${worktree.branch}`
     ])
-    // Ce que « Nettoyer » perdrait, le même compte que le garde-fou (`worktree-loss.ts`, fiche
-    // 316) : commits gardés nulle part ailleurs, tête du worktree comprise, et fichiers ignorés.
-    // Illisible : la vue le dit (erreur), jamais « 0 ».
-    const gitAt = (cwd: string, args: string[]) => this.gitRun(cwd, args, target.id)
-    const loss = await measureLoss(gitAt, target.worktree, [])
     // Le bandeau « du dossier d'origine » relu à chaque vue, pas l'instantané de la création (325).
     const originDirty = await countOriginDirty(this.gitIn(worktree.root, target.id))
-    // Revue finale C (F2) : la tête relue, à laquelle la note « Commit fait · Défaire » se compare.
-    const head = await this.gitRun(
-      worktree.path,
-      ['rev-parse', '-q', '--verify', 'HEAD'],
-      target.id
-    )
     return {
-      ...(head.code === 0 ? { head: text(head.stdout) } : {}),
       title: target.title,
       branch: worktree.branch,
       path: worktree.path,
@@ -224,8 +210,7 @@ export class WorktreeCycle {
             detachedCommits: await detachedCount(this.worktreeGit(target))
           }
         : {}),
-      ...(target.sharedWith ? { sharedWith: target.sharedWith } : {}),
-      ...lossView(loss)
+      ...(target.sharedWith ? { sharedWith: target.sharedWith } : {})
     }
   }
 
@@ -324,22 +309,6 @@ export class WorktreeCycle {
   /** Worktrees de Bobine sans conversation, dans ces dépôts (`known` : ceux encore tenus). */
   orphans(roots: readonly string[], known: ReadonlySet<string>): Promise<OrphanWorktree[]> {
     return findOrphans((cwd, args) => this.gitRun(cwd, args), roots, known)
-  }
-
-  /**
-   * Supprime un worktree orphelin et sa branche. `held` : les worktrees tenus et les dossiers d'où
-   * part un worktree tenu, relus dans la file du dépôt, juste avant de supprimer (fiche 316).
-   */
-  removeOrphan(
-    orphan: OrphanRef,
-    held: () => { holding: ReadonlySet<string>; starts: ReadonlySet<string> },
-    setAside?: (root: string, path: string) => Promise<boolean>
-  ): Promise<void> {
-    return this.inRepoQueue(orphan.root, () => {
-      const { holding, starts } = held()
-      const git = (cwd: string, args: string[]) => this.gitRun(cwd, args)
-      return removeOrphan(git, orphan, holding, starts, setAside)
-    })
   }
 }
 

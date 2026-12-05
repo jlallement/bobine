@@ -49,7 +49,7 @@ import type { EditorInfo, EditorOpenOutcome } from './editors'
 import { FILES_CHANNELS, type FilesIpcContract } from './files-ipc'
 import type { DraggedImage } from './images'
 import type { GitStatus } from './git'
-import type { CommitOutcome, WorktreeCleanup, WorktreeCycleView } from './worktree-cycle'
+import type { CommitOutcome, WorktreeCycleView } from './worktree-cycle'
 import type { UserCommand } from './user-commands'
 import type { ExportFormat } from './export'
 import type { Preferences } from './preferences'
@@ -591,7 +591,6 @@ export interface IpcInvokeContract
    * Après la fusion : archive la conversation, supprime le worktree et la branche locale ; jamais
    * rien sur le distant (ADR-0083). `seen` : l'empreinte de ce que l'utilisateur a vu (fiche 316).
    */
-  'worktree:cleanup': { args: [id: string, options?: { seen?: string }]; result: WorktreeCleanup }
   /**
    * « Demander à l'agent de fusionner » (fiche 329) : une consigne part à l'agent de la mère de ces
    * conversations (à la conversation elle-même, sans mère) ; Bobine ne fusionne rien elle-même.
@@ -747,7 +746,6 @@ export interface IpcEventContract {
    * Une conversation est partie à la corbeille, en est revenue ou y a été effacée : les worktrees
    * orphelins sont à relire (Réglages › Données, fiche 228).
    */
-  'worktree:orphansChanged': null
   'attention:detailsChanged': AttentionDetails
   'conversation:childLaunchesChanged': ChildLaunchState
   'notifications:status': NotificationStatus
@@ -955,7 +953,6 @@ export const IPC_CHANNELS = [
   'worktree:commit',
   'changes:commit',
   'changes:folderTurn',
-  'worktree:cleanup',
   'worktree:askMerge',
   'aside:ask',
   'aside:close',

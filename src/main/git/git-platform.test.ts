@@ -121,7 +121,7 @@ describe('fins de ligne (fiche 229, lot 4)', () => {
   })
 })
 
-describe('worktree verrouillé sous Windows (fiche 229, lot 4)', () => {
+describe('worktree verrouillé sous Windows (fiches 229, 329)', () => {
   const info: WorktreeInfo = {
     root: '/depot',
     path: '/depot/.worktrees/w',
@@ -130,63 +130,24 @@ describe('worktree verrouillé sous Windows (fiche 229, lot 4)', () => {
   }
   const LOCKED = "error: failed to delete '/depot/.worktrees/w': Permission denied"
 
-  function worktrees(
-    system: 'posix' | 'windows',
-    removals: RunResult[],
-    removeDir: (path: string) => Promise<void> = async () => {}
-  ) {
-    const calls: string[] = []
-    const run: Run = async (_file, args) => {
-      calls.push(args.join(' '))
-      if (args[0] === 'worktree' && args[1] === 'remove') return removals.shift() ?? ok()
-      if (args[0] === 'status' || args[0] === '--no-optional-locks') return ok('')
-      // Fiche 316 : fichiers ignorés comptés avant la suppression (aucun ici).
-      if (args[0] === 'ls-files') return ok('')
-      // Fiche 316 : la mesure des pertes lit des listes (commits, sous-modules) : vides ici.
-      return ok('')
+  it.each(['windows', 'posix'] as const)(
+    '%s : une seule tentative, sans `--force`, le refus de git passe tel quel',
+    async (system) => {
+      const calls: string[] = []
+      const run: Run = async (_file, args) => {
+        calls.push(args.join(' '))
+        if (args[0] === 'worktree' && args[1] === 'remove') return fail(LOCKED)
+        if (args[0] === 'worktree' && args[1] === 'list') return ok(`worktree ${info.path}\n`)
+        return ok('')
+      }
+      const w = new Worktrees(run, 'git', { held: () => [], system })
+      await expect(w.remove(info)).rejects.toThrow('Permission denied')
+      expect(calls.filter((c) => c.startsWith('worktree remove'))).toEqual([
+        `worktree remove ${info.path}`
+      ])
+      expect(calls.some((c) => c.includes('--force') || c.startsWith('branch'))).toBe(false)
     }
-    const w = new Worktrees(run, 'git', { held: () => [], system, lockedRetryMs: 1, removeDir })
-    return { calls, worktrees: w }
-  }
-
-  it('Windows : git a désinscrit le worktree ; le reste du dossier est effacé, puis son seul enregistrement', async () => {
-    const removed: string[] = []
-    const { calls, worktrees: w } = worktrees('windows', [fail(LOCKED)], async (path) => {
-      removed.push(path)
-    })
-    await w.remove(info)
-    expect(removed).toEqual([info.path])
-    // Jamais `worktree prune` (revue finale A 2, G1) : `remove --force` de ce seul chemin.
-    expect(calls).toContain(`worktree remove --force ${info.path}`)
-    expect(calls.some((c) => c.includes('prune'))).toBe(false)
-    expect(calls).toContain('branch -D bobine/w')
-  })
-
-  it('Windows : encore verrouillé, le message le dit', async () => {
-    const { worktrees: w } = worktrees('windows', [fail(LOCKED)], async () => {
-      throw new Error("EBUSY: resource busy or locked, rmdir '/depot/.worktrees/w'")
-    })
-    await expect(w.remove(info)).rejects.toThrow(/EBUSY[\s\S]*|programme|program/)
-  })
-
-  it('Windows : une autre erreur de git passe telle quelle, sans rien effacer', async () => {
-    const removed: string[] = []
-    const { worktrees: w } = worktrees('windows', [fail('fatal: bad')], async (path) => {
-      removed.push(path)
-    })
-    await expect(w.remove(info)).rejects.toThrow(/fatal: bad/)
-    expect(removed).toEqual([])
-  })
-
-  it('Unix : une seule tentative, comme avant, sans rien effacer soi-même', async () => {
-    const removed: string[] = []
-    const { calls, worktrees: w } = worktrees('posix', [fail(LOCKED), ok()], async (path) => {
-      removed.push(path)
-    })
-    await expect(w.remove(info)).rejects.toThrow(/Permission denied/)
-    expect(calls.filter((c) => c.startsWith('worktree remove'))).toHaveLength(1)
-    expect(removed).toEqual([])
-  })
+  )
 })
 
 describe('insidePath (CI Windows de la 1.4)', () => {

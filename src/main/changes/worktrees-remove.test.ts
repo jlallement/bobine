@@ -11,14 +11,11 @@ import { nativeGitPath, samePath } from '../git/git-platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import type { Run } from '../simulator/run'
-import { leftovers } from './worktree-purge'
 import { Worktrees, type WorktreeInfo } from './worktrees'
 
 /**
- * Les commandes git lancées par `Worktrees`, encore en vol. `remove` rend la main avant la fin de
- * l'effacement du dossier mis de côté (`void this.purge`, et la reprise `purgeLeftovers`) : voulu
- * dans l'app (fiche 316), mais le nettoyage de l'essai ne doit pas effacer le dépôt pendant ce
- * temps. Sous Windows, deux effacements du même arbre, ou un `git` dont le dossier courant est dans
+ * Les commandes git lancées par `Worktrees`, encore en vol : le nettoyage de l'essai ne doit pas
+ * effacer le dépôt pendant ce temps. Sous Windows, deux effacements du même arbre, ou un `git` dont le dossier courant est dans
  * le dépôt, donnent EPERM (ci.yml Windows, run 47460216906).
  */
 const inFlight = new Set<Promise<unknown>>()
@@ -30,12 +27,11 @@ const trackedGit: Run = (file, args, options) => {
   return running
 }
 
-/** Plus rien en vol : aucun `git` lancé, aucun dossier mis de côté encore là (effacement fini). */
-async function settled(roots: string[]): Promise<void> {
+/** Plus rien en vol : aucun `git` lancé. */
+async function settled(): Promise<void> {
   await vi.waitFor(
-    async () => {
+    () => {
       expect(inFlight.size).toBe(0)
-      expect((await Promise.all(roots.map(leftovers))).flat()).toEqual([])
     },
     { timeout: 8_000, interval: 20 }
   )
@@ -44,7 +40,7 @@ async function settled(roots: string[]): Promise<void> {
 const dirs: string[] = []
 afterEach(async () => {
   const roots = dirs.splice(0)
-  await settled(roots)
+  await settled()
   for (const dir of roots) rmSync(dir, { recursive: true, force: true })
 })
 
@@ -102,16 +98,18 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
     expect(branchExists(root, info.branch)).toBe(false)
   })
 
-  it('fichiers non commités : refusé sans les avoir annoncés, supprimé une fois vus (fiche 316)', async () => {
+  it('fichiers non commités : refusé sans les avoir annoncés, et par git une fois vus (fiche 329)', async () => {
     const root = repo()
     const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     writeFileSync(join(info.path, 'brouillon.txt'), 'x\n')
     await expect(worktrees.remove(info)).rejects.toThrow()
     expect(existsSync(join(info.path, 'brouillon.txt'))).toBe(true)
-    await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
-    expect(existsSync(info.path)).toBe(false)
-    expect(branchExists(root, info.branch)).toBe(false)
+    // Vus, mais jamais `--force` : git refuse, le travail reste.
+    const seen = (await worktrees.status(info)).print
+    await expect(worktrees.remove(info, { seen })).rejects.toThrow(/modified or untracked/)
+    expect(existsSync(join(info.path, 'brouillon.txt'))).toBe(true)
+    expect(branchExists(root, info.branch)).toBe(true)
   })
 
   it('commits déjà fusionnés dans la base : supprimé sans confirmation', async () => {
@@ -125,14 +123,16 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
     expect(branchExists(root, info.branch)).toBe(false)
   })
 
-  it('commits gardés par une étiquette : rien de perdu, supprimé ; une branche de suivi seule ne garde rien', async () => {
+  it('commits gardés par une étiquette : dossier supprimé, branche gardée par `branch -d` ; une branche de suivi seule ne garde rien', async () => {
     const root = repo()
     const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const tagged = await made(worktrees, root)
     commit(tagged.path, 't.txt')
     git(root, 'tag', 'v-essai', tagged.branch)
     await worktrees.remove(tagged)
-    expect(branchExists(root, tagged.branch)).toBe(false)
+    expect(existsSync(tagged.path)).toBe(false)
+    // Fiche 329 : non fusionnée pour git, la branche reste (jamais `-D`).
+    expect(branchExists(root, tagged.branch)).toBe(true)
     // Revue A (D10) : une branche de suivi (peut-être périmée) ne garde plus rien ; annoncé.
     const pushed = await made(worktrees, root)
     commit(pushed.path, 'p.txt')
@@ -213,15 +213,16 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
     expect(branchExists(root, info.branch)).toBe(true)
   })
 
-  it('confirmé avec le bon compte : supprimé', async () => {
+  it('confirmé avec le bon compte : dossier supprimé, branche et commits gardés (fiche 329)', async () => {
     const root = repo()
     const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     commit(info.path, 'b.txt')
+    const tip = git(info.path, 'rev-parse', 'HEAD')
     await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
     expect(existsSync(info.path)).toBe(false)
-    expect(branchExists(root, info.branch)).toBe(false)
+    expect(git(root, 'rev-parse', info.branch)).toBe(tip)
   })
 
   it('un commit de plus depuis la confirmation : refusé (le compte vu n’est plus le bon)', async () => {
@@ -358,7 +359,8 @@ describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (f
     expect(shown.detail?.prOnly).toBe(3)
     await worktrees.remove(info, { kept: [prHead], seen: shown.print })
     expect(existsSync(info.path)).toBe(false)
-    expect(branchExists(root, info.branch)).toBe(false)
+    // Fiche 329 : `branch -d` la garde (non fusionnée pour git).
+    expect(branchExists(root, info.branch)).toBe(true)
   })
 
   it('un commit local fait après la fusion de la PR : lui seul compte', async () => {
@@ -369,7 +371,8 @@ describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (f
       kept: [prHead],
       seen: (await worktrees.status(info, [prHead])).print
     })
-    expect(branchExists(root, info.branch)).toBe(false)
+    expect(existsSync(info.path)).toBe(false)
+    expect(branchExists(root, info.branch)).toBe(true)
   })
 
   it('tête de PR inconnue du dépôt (ou vide) : ignorée, le garde-fou compte tout', async () => {
@@ -390,7 +393,7 @@ describe('PR fusionnée par squash ou rebase : ses commits ne sont pas perdus (f
 })
 
 describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', () => {
-  it('worktree sans commit perdu (modifié, forcé) : `archive` lancée, puis supprimé', async () => {
+  it('worktree sans rien à perdre : `archive` lancée, puis supprimé', async () => {
     const root = repo()
     const worktrees = new Worktrees(trackedGit, 'git', { held: () => [] })
     const seen: string[] = []
@@ -398,8 +401,7 @@ describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', 
       seen.push(info.path)
     }
     const info = await made(worktrees, root)
-    writeFileSync(join(info.path, 'brouillon.txt'), 'x\n')
-    await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
+    await worktrees.remove(info)
     expect(seen).toEqual([info.path])
     expect(existsSync(info.path)).toBe(false)
   })

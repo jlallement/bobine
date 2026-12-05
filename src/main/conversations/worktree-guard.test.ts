@@ -97,44 +97,6 @@ function app() {
   }
 }
 
-describe('« Nettoyer » pendant un tour (fiche 301)', () => {
-  it('refusé : la conversation garde son worktree et son dossier', async () => {
-    const { repo, manager, status, ready } = app()
-    const view = await manager.createInWorktree(manager.state().activeId)
-    const id = view.summary.id
-    await ready(id)
-    const long = manager.prompt(id, '/scenario lent')
-    await waitFor(() => status(id) === 'busy')
-    // Revue B v4 N4 : le refus est celui de `canLeaveWorktree`, vérifié avant toute suppression ;
-    // `leaveWorktree` (appelé après une suppression réussie) ne peut plus échouer.
-    expect(() => manager.canLeaveWorktree(id)).toThrow()
-    const after = manager.view(id).summary
-    expect(after.workspace).toBe(view.summary.workspace)
-    expect(after.workspace).not.toBe(repo)
-    expect(after.archived).toBeFalsy()
-    expect(manager.worktreeOf(id)).not.toBeNull()
-    await manager.cancel(id)
-    await long.catch(() => {})
-  })
-
-  it('caractérisation : au repos, la conversation ressort dans le dépôt, archivée', async () => {
-    const { repo, manager, ready } = app()
-    const view = await manager.createInWorktree(manager.state().activeId)
-    const id = view.summary.id
-    await ready(id)
-    await manager.prompt(id, 'Bonjour')
-    const worktree = manager.leaveWorktree(id)
-    expect(worktree.path.startsWith(join(repo, '.worktrees'))).toBe(true)
-    expect(manager.view(id).summary.workspace).toBe(repo)
-    expect(manager.view(id).summary.archived).toBe(true)
-    expect(manager.worktreeOf(id)).toBeNull()
-    // Une seconde fois : plus de worktree, refus clair.
-    // Revue B v4 N4 : le refus est celui de `canLeaveWorktree`, vérifié avant toute suppression ;
-    // `leaveWorktree` (appelé après une suppression réussie) ne peut plus échouer.
-    expect(() => manager.canLeaveWorktree(id)).toThrow()
-  })
-})
-
 describe('supprimer une conversation en worktree (fiche 301)', () => {
   it('commits non annoncés : la conversation part, le worktree et sa branche restent', async () => {
     const { manager, git, commit, ready, repo } = app()
@@ -155,12 +117,24 @@ describe('supprimer une conversation en worktree (fiche 301)', () => {
     const id = view.summary.id
     await ready(id)
     await manager.prompt(id, 'Bonjour')
-    writeFileSync(join(view.summary.workspace, 'brouillon.txt'), 'x\n')
-    // Fiche 316 : la modification annoncée par la boîte part avec la confirmation.
-    const seen = (await manager.worktreeStatus(id))?.print
-    await manager.delete(id, { removeWorktree: true, ...(seen ? { worktreeSeen: seen } : {}) })
+    await manager.delete(id, { removeWorktree: true })
     expect(archived).toHaveLength(1)
     expect(existsSync(view.summary.workspace)).toBe(false)
+  })
+
+  it('fiche 329 : modification vue et confirmée, jamais forcée : git refuse, le worktree reste', async () => {
+    const { manager, ready, git, repo } = app()
+    const view = await manager.createInWorktree(manager.state().activeId)
+    const id = view.summary.id
+    await ready(id)
+    await manager.prompt(id, 'Bonjour')
+    const draft = join(view.summary.workspace, 'brouillon.txt')
+    writeFileSync(draft, 'x\n')
+    const seen = (await manager.worktreeStatus(id))?.print
+    const branch = view.summary.branch ?? ''
+    await manager.delete(id, { removeWorktree: true, ...(seen ? { worktreeSeen: seen } : {}) })
+    expect(existsSync(draft)).toBe(true)
+    expect(git(repo, 'branch', '--list', branch)).not.toBe('')
   })
 
   it('refusé par le garde-fou : `archive` jamais lancée', async () => {
@@ -175,7 +149,7 @@ describe('supprimer une conversation en worktree (fiche 301)', () => {
     expect(existsSync(view.summary.workspace)).toBe(true)
   })
 
-  it('commits annoncés et acceptés (le compte de la boîte) : supprimés avec le worktree', async () => {
+  it('commits annoncés et acceptés : dossier supprimé, branche gardée par `branch -d` (fiche 329)', async () => {
     const { manager, git, commit, ready, repo } = app()
     const view = await manager.createInWorktree(manager.state().activeId)
     const id = view.summary.id
@@ -186,7 +160,7 @@ describe('supprimer une conversation en worktree (fiche 301)', () => {
     const seen = (await manager.worktreeStatus(id))?.print
     await manager.delete(id, { removeWorktree: true, ...(seen ? { worktreeSeen: seen } : {}) })
     expect(existsSync(view.summary.workspace)).toBe(false)
-    expect(git(repo, 'branch', '--list', 'bobine/*')).toBe('')
+    expect(git(repo, 'branch', '--list', 'bobine/*')).not.toBe('')
   })
 })
 

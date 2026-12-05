@@ -23,8 +23,7 @@ window.api = {
   files: { pathFor: () => '' },
   worktree: {
     info: async () => null,
-    orphans: async () => [],
-    onOrphansChanged: () => () => {}
+    orphans: async () => []
   },
   // Fin de tour d'un agent : relit la barre du worktree (fiche 176, D15).
   agent: { onEvent: () => () => {} },

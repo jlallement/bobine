@@ -10681,8 +10681,7 @@ html.about-page body {
   color: var(--muted);
 }
 
-.worktree-warning code,
-.confirm-block code {
+.worktree-warning code {
   overflow-wrap: anywhere;
 }
 

@@ -223,9 +223,9 @@ export async function parcoursDeleguerSuite(scheme) {
         })
 
         // Chasse rc.5 (fiche 228) : la liste des orphelins comptait les worktrees des travaux
-        // restaurés, et « Nettoyer » les supprimait avec leur travail non commité.
+        // restaurés. Fiche 329 : elle est en lecture seule, rien n'y supprime.
         await journee.step(
-          'restaurer puis Nettoyer : le worktree d’un travail restauré n’est ni listé ni supprimé',
+          'restaurer : le worktree d’un travail restauré n’est pas orphelin, rien n’est touché',
           async () => {
             const kept = folders['Page d’aide']
             const draft = join(kept, 'brouillon.md')
@@ -246,20 +246,20 @@ export async function parcoursDeleguerSuite(scheme) {
             )
             await ui.ev(`${ui.$('orphans-none')}.scrollIntoView({ block: 'center' }), true`)
             await ui.shot('276-deleguer-orphelins')
-            // « Nettoyer » d'une liste périmée : le main revérifie et refuse.
+            // Une liste périmée qui le désignerait : le main relit les orphelins et refuse.
             const refused = await ui.ev(
-              `window.api.worktree.removeOrphan(${JSON.stringify({ root: workspace, path: kept, branch })}).then(() => '', (e) => String(e.message))`
+              `window.api.worktree.openTerminal(${JSON.stringify(kept)}).then(() => '', (e) => String(e.message))`
             )
             check(
-              refused.includes(L('worktrees.orphanHeld', { path: kept })) &&
+              refused.includes(L('worktreeCycle.error.noWorktree')) &&
                 existsSync(draft) &&
                 git(workspace, 'branch', '--list', branch) !== '',
-              'Nettoyer refusé par le main : dossier, travail non commité et branche gardés'
+              'terminal refusé pour un worktree tenu : dossier, travail non commité et branche gardés'
             )
             await closeSettings(ui)
           },
           // Le refus voulu, consigné par le main.
-          { allow: [/worktree:removeOrphan/] }
+          { allow: [/worktree:openTerminal/] }
         )
 
         await journee.step('rouvrir la mère restaurée et continuer à converser', async () => {
