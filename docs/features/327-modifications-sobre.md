@@ -189,17 +189,29 @@ par `scripts/themes-css.mts` (`themes.generated.css`).
 
 | jeton | rôle | Clair | Sombre |
 |---|---|---|---|
-| `--add` | case d'ajout pleine, souligné | #123d7b | #cee4fe |
-| `--del` | contour de la case de suppression | #d06200 | #d36d1c |
-| `--add-text` | chiffres, signe +, icône d'un nouveau | #123d7b | #add2fd |
+| `--add` | case d'ajout pleine, souligné | #0d2b62 | #e2efff |
+| `--del` | contour de la case de suppression | #c27b00 | #c0660e |
+| `--add-text` | chiffres, signe +, icône d'un nouveau | #0d2b62 | #add2fd |
 | `--del-text` | chiffres, signe −, barré, icône d'un supprimé | #9a4a00 | #ffb380 |
-| `--diff-new` | fond d'une ligne ajoutée (recalculé) | #e6effc | #1d3557 |
-| `--diff-old` | fond d'une ligne retirée (recalculé) | #feecd8 | #482f18 |
+| `--diff-new` | fond d'une ligne ajoutée (recalculé) | #d3e2fa | #24426e |
+| `--diff-old` | fond d'une ligne retirée (recalculé) | #fcebd2 | #3a2913 |
+
+Valeurs réglées pour la protanopie (Jérôme, forte protanopie, test du 2026-12-05) et relues
+(`maquettes-modifs/relecture-protanopie.md`). En protanopie simulée, l'écart ajout/suppression
+passe de 2,03 à 3,26 en clair et de 3,38 à 4,26 en sombre. Dans les quatre visions (normale,
+protanopie, deutéranopie, tritanopie), les cases restent ≥ 3:1 entre elles et sur le fond, et les
+chiffres ≥ 4,5:1.
 
 Les marques dans la ligne (`--diff-mark-new` / `--diff-mark-old`, fiche 312) sont dérivées de
 `--add` / `--del`. Pour Noir, Fjord, Fjord nuit, Aurore et Aurore nuit : mêmes teintes, luminosités
 recalculées sur le fond de chaque palette (case ≥ 3:1, chiffre ≥ 4,5:1). Le calcul est fait par le
 générateur, et un essai l'encadre.
+
+**Lignes de diff coupées** : le « ↪ » de suite est suivi du signe répété en gris (+ ou −) ; sans
+lui, seul le fond disait « retiré » sur ces lignes.
+
+**Case partielle** : la case native partielle porte un « − », le signe de la suppression (relecture
+protanopie, mineur). À remplacer par un glyphe propre à l'état partiel : un carré plein centré.
 
 **Règle de forme** : une suppression n'est jamais pleine. Case en contour (1,6 px, 1 px sous
 2 dppx), signe −, barré de 2 px en `--del-text` ; jamais un aplat `--del` seul.
@@ -249,3 +261,4 @@ l'app.
 - 2026-12-05 : décisions de Jérôme ajoutées (jeton « type: » retiré, « ↪ » de suite), maquette mise à jour.
 - 2026-12-05 : retouches de Jérôme dans la maquette et la fiche. En-tête « Tout cocher » avec les totaux en infobulle ; « Committer » sans nombre ; branche avec `GitBranch` ; anneau de focus unique ; titres de groupe centrés (écart de 0 px). Couleurs d'ajout et de suppression : planche `maquettes-modifs/couleurs.html`, en attente du choix de Jérôme.
 - 2026-12-05 : variante c choisie par Jérôme (bleu et orange, avec la forme) et appliquée à la maquette A ; incrément « couleurs » ajouté au plan (jetons, règle de forme, endroits, essais).
+- 2026-12-05 : couleurs réglées pour la protanopie de Jérôme (relecture indépendante, 4 retouches appliquées) ; signe répété sur les lignes de diff coupées.
