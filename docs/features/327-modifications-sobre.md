@@ -364,6 +364,13 @@ l'app.
     l'ouverture : ↓↓ Espace ; Espace sur le ⚠ ne coche rien), `git-irritants` (⚠ au lieu de la
     pastille), `parcours-matinee` (étape clavier dans « committer depuis le pupitre ») ;
     `ui.press(' ')` dans `e2e/lib.mjs`.
+  - **M4, précision** : l'anneau sur toute la ligne (maquette) est refusé par la règle de l'anneau
+    unique de la fiche 321 (`focus-ring-css.test.ts`) : fond sur la ligne, anneau `--focus-ring`
+    sur sa case.
+  - **Mutants** : les 9 de la revue et 10 nouveaux, 19 tués sur 19.
+  - **Vérifications** : `verify` vert (10 825 essais) ; e2e git, git-irritants, changes,
+    commit-choisi, commit-redige, pr-ci, parcours-matinee vertes en clair et en sombre. `--changed`
+    désigne presque tout le catalogue (`e2e/lib.mjs` touché) : la suite complète reste pour la nuit.
   - **Écarts dits** : l'e2e `commit-choisi` « conflit sans case » n'est pas écrite. Cette suite joue
     « Committer d'abord » (liste du dossier principal, fiche 244), qui n'est pas la liste de la vue
     Git et que l'incrément ne touche pas.
