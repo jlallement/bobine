@@ -384,6 +384,21 @@ function dismissKey(boot: DeviceBoot): string {
  * l'état vide, jamais le choix ni un panneau blanc. Elle n'apparaît qu'après 200 ms (CSS) : une
  * lecture rapide ne fait rien clignoter.
  */
+/**
+ * Zone de l'écran d'un appareil démarré qui n'a pas encore d'image (fiche 324) : la roue pendant
+ * la mesure, puis, si elle a échoué, une phrase courte au lieu d'une roue sans fin (revue
+ * 324-onglets-2, m-1). Le main retente la mesure et prévient l'onglet.
+ */
+export function DeviceScreenWaiting({ unreadable }: { unreadable: boolean }) {
+  const { t } = useTranslation()
+  if (!unreadable) return <DeviceTabLoading />
+  return (
+    <div className="device-start-zone device-loading" role="status" data-testid="device-unreadable">
+      <p className="device-unreadable">{t('deviceStart.screenUnreadable')}</p>
+    </div>
+  )
+}
+
 export function DeviceTabLoading() {
   const { t } = useTranslation()
   return (

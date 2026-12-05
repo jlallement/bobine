@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, root, check, withApp } from '../lib.mjs'
@@ -25,6 +25,8 @@ export async function demarrerAppareilOngletsSuite(scheme) {
   }
   const iosReady = join(bin, 'ios-pret')
   const androidReady = join(bin, 'android-pret')
+  const ioFails = join(bin, 'io-ko')
+  const ioRunning = join(bin, 'io-en-cours')
   // Posé dans le `finally` : le faux émulateur vit jusque-là, jamais de course avec la sonde de 2 s.
   const end = join(bin, 'fin')
   const state = (udid) => `$(cat '${bin}/etat-${udid}' 2>/dev/null || echo Shutdown)`
@@ -43,8 +45,13 @@ case "$2" in
   bootstatus) [ -f '${iosReady}' ] || { sleep 0.3; exit 1; } ;;
   shutdown) echo Shutdown > '${bin}'/etat-"$3" ;;
   io)
-    # Comme un simulateur qui ne dessine pas encore : la capture tarde jusqu'à être prête.
-    i=0; while [ ! -f '${iosReady}' ] && [ $i -lt 120 ]; do sleep 0.1; i=$((i+1)); done
+    # \`io-ko\` : la capture échoue aussitôt (mesure ratée, revue 324-onglets-2, m-1).
+    if [ -f '${ioFails}' ]; then echo 'Timeout waiting for screen surfaces' >&2; exit 1; fi
+    # Comme un simulateur qui ne dessine pas encore : la capture reste bloquée jusqu'à « prêt »
+    # (au plus 60 s, pour le ménage) ; \`io-en-cours\` témoigne qu'elle l'est (revue 2, m-5).
+    touch '${ioRunning}'
+    i=0; while [ ! -f '${iosReady}' ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i+1)); done
+    rm -f '${ioRunning}'
     for last; do :; done; cp '${jpeg}' "$last" ;;
 esac
 exit 0
@@ -204,20 +211,66 @@ exit 0
         await ui.click(
           `${ui.$('panel-more-menu')}.querySelector('[role=menuitem][data-tab=simulator]')`
         )
-        // La capture tarde (au plus 12 s) : l'onglet doit répondre bien avant.
-        await ui.waitFor(`!!${ui.$('simulator-tab')}`, 3000)
+        // Attente large : la preuve vient du mécanisme, pas du chronomètre (revue 2, m-5).
+        await ui.waitFor(`!!${ui.$('simulator-tab')}`, 20_000)
+        const captureBlocked = existsSync(ioRunning) && !existsSync(iosReady)
         // Ni infobulle ni anneau du « + » sur la capture.
         await ui.hover({ x: 700, y: 600 })
         await ui.ev(`document.activeElement?.blur(), true`)
         await ui.waitFor(`!document.querySelector('[role=tooltip]')`, 3000)
         check(
-          await ui.ev(`!!${ui.$('simulator-tab')} && !!${ui.$('device-loading')}`),
-          'simulateur démarré ailleurs, pas encore prêt : l’onglet répond aussitôt, avec l’attente (jamais vide)'
+          captureBlocked &&
+            (await ui.ev(`!!${ui.$('simulator-tab')} && !!${ui.$('device-loading')}`)),
+          `simulateur démarré ailleurs, pas encore prêt : l’onglet répond pendant que la capture est bloquée, avec l’attente (capture bloquée : ${captureBlocked})`
         )
         await ui.shot('324-onglets-ailleurs-attente')
         writeFileSync(iosReady, '')
         await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 15_000)
         await ui.shot('324-onglets-ailleurs-pret')
+      },
+      undefined,
+      'demo',
+      {
+        BOBINE_WORKSPACE: workspace,
+        BOBINE_XCRUN: join(bin, 'xcrun'),
+        BOBINE_XCODE_SELECT: join(bin, 'xcode-select'),
+        BOBINE_XCODE_SEARCH: ''
+      }
+    )
+    // 7. Mesure de l'écran ratée : une phrase courte au lieu d'une roue sans fin ; le main retente,
+    // et l'écran arrive quand la capture répond de nouveau (revue 324-onglets-2, m-1, m-3).
+    writeFileSync(ioFails, '')
+    writeFileSync(iosReady, '')
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.ready()
+        await ui.send('/scenario echo Bonjour')
+        await ui.ready()
+        if (!(await ui.ev(`!!${ui.$('side-panel')}`))) await ui.click(ui.$('panel-toggle'))
+        await ui.click(ui.$('panel-more'))
+        await ui.waitFor(`!!${ui.$('panel-more-menu')}`)
+        await ui.click(
+          `${ui.$('panel-more-menu')}.querySelector('[role=menuitem][data-tab=simulator]')`
+        )
+        await ui.waitFor(`!!${ui.$('device-unreadable')}`, 20_000)
+        await ui.hover({ x: 700, y: 600 })
+        await ui.ev(`document.activeElement?.blur(), true`)
+        await ui.waitFor(`!document.querySelector('[role=tooltip]')`, 3000)
+        check(
+          (await ui.ev(flat(`${ui.$('device-unreadable')}.innerText`))).includes(
+            L('deviceStart.screenUnreadable').replace(/\s+/g, ' ')
+          ) && !(await ui.ev(`!!${ui.$('device-loading')}`)),
+          'mesure ratée : « L’écran ne répond pas encore. », plus de roue'
+        )
+        await ui.shot('324-onglets-mesure-ratee')
+        rmSync(ioFails, { force: true })
+        await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 20_000)
+        check(
+          !(await ui.ev(`!!${ui.$('device-unreadable')}`)),
+          'la capture répond de nouveau : l’écran arrive seul, la phrase s’en va'
+        )
+        await ui.shot('324-onglets-mesure-reprise')
       },
       undefined,
       'demo',

@@ -731,3 +731,17 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
   (`!!shown`, sans `failed`, sans l'id ; `!!boot`, sans `failed`). m2 : l'e2e attend l'écran
   d'Android. m3 : 1 s de démarrage Android avant de partir. m5 : plus de pause dans l'essai unitaire.
   E2e : nouveau parcours « simulateur démarré ailleurs, pas prêt ».
+- 2026-12-05 — **Deuxième revue (`revue-324-onglets-2.md`, à corriger)** : `measureLater` mieux
+  prouvé (M-A) — dédoublonnage, délai de nouvelle tentative, échec retenu et deuxième conversation
+  prévenue, chacun tué par un essai (7 mutants, sortie dans le rapport) ; l'assertion vide
+  `toBeLessThanOrEqual(1)` remplacée. Mesure ratée (m-1) : l'onglet est prévenu, la zone de l'écran
+  dit « L'écran ne répond pas encore. » au lieu d'une roue sans fin ; le main retente seul après 5 s,
+  trois fois, puis à la relecture suivante (m-3) ; délai mesuré sur une horloge monotone
+  (`performance.now`, injectable, m-2). E2e : l'étape « démarré ailleurs » prouve par le mécanisme (la
+  capture du faux `simctl` reste bloquée pendant que l'onglet répond, m-5) ; nouvelle étape « mesure
+  ratée », puis reprise. Essai unitaire de la zone (m-7). `origin/1.4` (`698a4ea0`) fusionnée (m-6).
+  - **Suite à donner (m-4)** : sous Android, `AndroidManager.state()` attend encore `wm size`,
+    `wm density` et `dumpsys` (`current`), et `emu avd name` dans `devices()` : un émulateur vu
+    « device » avant la fin de son démarrage, lancé hors de la file (Android Studio), peut retenir
+    l'état. Même remède qu'iOS (mesure en arrière-plan, taille gardée, échec dit), à faire dans un
+    lot à part ; Android prêt sans image n'a pas non plus de roue de zone.

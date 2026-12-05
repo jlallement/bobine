@@ -38,10 +38,17 @@ function setup(
     timeoutMs?: number
     /** `simctl io screenshot` ne répond pas (simulateur qui ne dessine pas encore). */
     screenshotHangs?: boolean
+    /** `simctl io screenshot` échoue aussitôt. */
+    screenshotFails?: boolean
+    /** Captures retenues : l'essai les termine (`release`). */
+    screenshotHeld?: boolean
+    /** Horloge monotone du gestionnaire (délai de nouvelle tentative). */
+    monotonic?: { t: number }
   } = {}
 ) {
   const calls: string[] = []
   const emitted: SimulatorState[] = []
+  const held: (() => void)[] = []
   const run: Run = async (file, args) => {
     calls.push([file, ...args].join(' '))
     if (file === 'xcode-select')
@@ -49,6 +56,12 @@ function setup(
     if (file !== 'xcrun') return { code: 1, stdout: Buffer.alloc(0), stderr: 'inattendu' }
     if (options.listFails) return { code: 1, stdout: Buffer.alloc(0), stderr: options.listFails }
     if (options.screenshotHangs && args[1] === 'io') return new Promise(() => {})
+    if (options.screenshotFails && args[1] === 'io') {
+      return { code: 1, stdout: Buffer.alloc(0), stderr: 'Timeout waiting for screen surfaces' }
+    }
+    if (options.screenshotHeld && args[1] === 'io') {
+      await new Promise<void>((resolve) => held.push(resolve))
+    }
     if (args[2] === 'runtimes') return ok(JSON.stringify({ runtimes: options.runtimes ?? [] }))
     if (args[1] === 'list' && options.listErrors) {
       options.listErrors--
@@ -93,7 +106,8 @@ function setup(
       sourceWidth: 1206,
       sourceHeight: 2622
     }),
-    emitState: (state) => emitted.push(state)
+    emitState: (state) => emitted.push(state),
+    ...(options.monotonic ? { monotonic: () => options.monotonic?.t ?? 0 } : {})
   })
   const boot = new SimulatorBoot({
     manager,
@@ -107,7 +121,8 @@ function setup(
     ...(clock ? { now: () => clock.t } : {}),
     ...(options.timeoutMs ? { timeoutMs: options.timeoutMs } : {})
   })
-  return { boot, manager, calls, emitted }
+  const release = () => held.splice(0).forEach((resolve) => resolve())
+  return { boot, manager, calls, emitted, release }
 }
 
 /** Appareils du faux `simctl`, par runtime (état modifiable en cours d'essai). */
@@ -401,9 +416,71 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     expect(state.device?.udid).toBe('PRO')
     expect(state.screen).toBeNull()
     expect(state.boot).toBeUndefined()
-    // Une seule mesure en cours, même relu plusieurs fois (relecture de 3 s de l'onglet).
+    // Une seule mesure en cours, même relue plusieurs fois (relecture de 3 s de l'onglet).
+    const captures = () => calls.filter((c) => c.includes('simctl io')).length
+    await vi.waitFor(() => expect(captures()).toBe(1))
     await manager.state('c1')
-    expect(calls.filter((c) => c.includes('simctl io')).length).toBeLessThanOrEqual(1)
+    await manager.state('c1')
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(captures()).toBe(1)
+  })
+
+  it('deux conversations sur le même appareil pendant la mesure : les deux reçoivent la taille (revue 324-onglets-2, M-A)', async () => {
+    const devices: DeviceList = structuredClone(DEVICES)
+    setState(devices, 'PRO', 'Booted')
+    const { manager, emitted, calls, release } = setup({ devices, screenshotHeld: true })
+    manager.select('c1', 'PRO')
+    manager.select('c2', 'PRO')
+    await manager.state('c1')
+    await vi.waitFor(() => expect(calls.filter((c) => c.includes('simctl io')).length).toBe(1))
+    await manager.state('c2')
+    release()
+    await vi.waitFor(() => {
+      const measured = (id: string) =>
+        emitted.some((e) => e.conversationId === id && e.screen !== null)
+      expect([measured('c1'), measured('c2')]).toEqual([true, true])
+    })
+    expect(calls.filter((c) => c.includes('simctl io')).length).toBe(1)
+  })
+
+  it('mesure ratée : retenue, l’onglet le sait ; pas de nouvelle tentative avant 5 s (horloge monotone), puis une (revue 324-onglets-2, M-A, m-1, m-2)', async () => {
+    const devices: DeviceList = structuredClone(DEVICES)
+    setState(devices, 'PRO', 'Booted')
+    const clock = { t: 1000 }
+    const { manager, emitted, calls } = setup({ devices, screenshotFails: true, monotonic: clock })
+    manager.select('c1', 'PRO')
+    const captures = () => calls.filter((c) => c.includes('simctl io')).length
+    await manager.state('c1')
+    await vi.waitFor(() => expect(emitted.at(-1)?.screenUnreadable).toBe(true))
+    expect(captures()).toBe(1)
+    // Relu tout de suite (relecture de l'onglet) : l'échec est retenu, pas de nouvelle capture.
+    clock.t += 4999
+    expect((await manager.state('c1')).screenUnreadable).toBe(true)
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(captures()).toBe(1)
+    // Après le délai : une nouvelle tentative.
+    clock.t += 1
+    await manager.state('c1')
+    await vi.waitFor(() => expect(captures()).toBe(2))
+  })
+
+  it('mesure ratée : le main la retente seul après le délai, sans relecture de l’onglet (revue 324-onglets-2, m-3)', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    try {
+      const devices: DeviceList = structuredClone(DEVICES)
+      setState(devices, 'PRO', 'Booted')
+      const clock = { t: 0 }
+      const { manager, calls } = setup({ devices, screenshotFails: true, monotonic: clock })
+      manager.select('c1', 'PRO')
+      const captures = () => calls.filter((c) => c.includes('simctl io')).length
+      await manager.state('c1')
+      await vi.waitFor(() => expect(captures()).toBe(1))
+      clock.t += 5000
+      await vi.advanceTimersByTimeAsync(5000)
+      await vi.waitFor(() => expect(captures()).toBe(2))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('écran mesuré en arrière-plan : l’onglet reçoit l’état avec sa taille, gardée ensuite', async () => {

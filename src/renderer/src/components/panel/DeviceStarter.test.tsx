@@ -698,3 +698,33 @@ describe('onglet Android rouvert (fiche 324, revue 324-onglets)', () => {
     expect(await screen.findByTestId('device-loading')).toBeTruthy()
   })
 })
+
+describe('zone de l’écran sans image encore (fiche 324, revue 324-onglets-2)', () => {
+  const booted: SimulatorState = {
+    ...EMPTY,
+    device: { udid: 'U2', name: 'iPhone 17 Pro', state: 'Booted', runtime: 'iOS 26.5' },
+    screen: null,
+    touch: false
+  }
+
+  it('écran pas encore mesuré : la roue dans la zone, sous la barre de l’appareil (m-7)', async () => {
+    const app = main({ state: booted })
+    app.simulator.screenshot.mockImplementation(() => new Promise(() => {}))
+    show()
+    await screen.findByTestId('simulator-tab')
+    expect(
+      screen.getByTestId('simulator-tab').querySelector('[data-testid=device-loading]')
+    ).toBeTruthy()
+    expect(screen.queryByTestId('device-unreadable')).toBeNull()
+  })
+
+  it('mesure ratée : une phrase courte à la place de la roue (m-1)', async () => {
+    const app = main({ state: { ...booted, screenUnreadable: true } })
+    app.simulator.screenshot.mockRejectedValue(new Error('Timeout waiting for screen surfaces'))
+    show()
+    const note = await screen.findByTestId('device-unreadable')
+    expect(flat(note.textContent)).toBe('L’écran ne répond pas encore.')
+    expect(note.getAttribute('role')).toBe('status')
+    expect(screen.queryByTestId('device-loading')).toBeNull()
+  })
+})

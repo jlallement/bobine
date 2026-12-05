@@ -466,3 +466,14 @@
     animation: none;
   }
 }
+
+/* Mesure de l'écran ratée : une phrase grise, pas de roue (revue 324-onglets-2, m-1). */
+.device-unreadable {
+  margin: 0;
+  max-width: 280px;
+  padding: 0 16px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: balance;
+}

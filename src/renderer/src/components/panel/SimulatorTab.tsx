@@ -2,7 +2,12 @@ import { Circle, Lock } from 'lucide-react'
 import type { ImageAttachment } from '@shared/attachments'
 import { AttachImageButton, screenAttachment } from './AttachImageButton'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DeviceStarter, DeviceTabLoading, useStarterHandoff } from './DeviceStarter'
+import {
+  DeviceScreenWaiting,
+  DeviceStarter,
+  DeviceTabLoading,
+  useStarterHandoff
+} from './DeviceStarter'
 import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
 import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { SimulatorState } from '@shared/simulator'
@@ -265,7 +270,9 @@ export function SimulatorTab({
         />
       )}
       {/* Ni image ni taille encore (simulateur qui ne dessine pas encore) : l'attente, pas un vide. */}
-      {!showVideo && !shot && !screen && <DeviceTabLoading />}
+      {!showVideo && !shot && !screen && (
+        <DeviceScreenWaiting unreadable={state.screenUnreadable === true} />
+      )}
     </>
   )
   const homeSize = 44

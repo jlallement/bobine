@@ -2787,6 +2787,7 @@
     "unknown": "No “{{name}}” server running for this folder"
   },
   "deviceStart": {
+    "screenUnreadable": "The screen isn’t responding yet.",
     "loading": "Reading the device…",
     "noSimulator": "No simulator running",
     "noAndroid": "No Android device ready",
