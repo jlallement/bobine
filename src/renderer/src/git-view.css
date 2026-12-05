@@ -255,9 +255,16 @@ span.git-section-title {
   color: var(--warn);
   background: var(--warn-soft);
 }
-.git-pill.since {
-  color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+/* Fichier apparu pendant la relecture (E3) : un point plein à l'accent, « nouveau » au survol (lot de
+   la fiche 327, décision de Jérôme). Un rond, quand la barre n'a que des cases : lisible par la forme
+   et la luminosité (accent ≥ 3:1 sur les fonds, aussi en protanopie), pas par la seule teinte. */
+.git-new {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
 }
 /* Chiffres sur la ligne à partir de 400 px de panneau (fiche 327, inc. 2) ; sinon dans l'infobulle de
    la ligne. */
@@ -357,6 +364,10 @@ span.git-section-title {
   .git-bar i:not(.a):not(.d) {
     forced-color-adjust: none;
     background: GrayText;
+  }
+  .git-new {
+    forced-color-adjust: none;
+    background: CanvasText;
   }
 }
 
@@ -594,10 +605,6 @@ span.git-section-title {
   margin: 0 0 8px;
   gap: 0;
 }
-/* F : « apparu depuis » au-dessus de 4,5:1 dans les trois thèmes. */
-.git-pill.since {
-  color: color-mix(in srgb, var(--accent) 70%, var(--text));
-}
 /* G : le pupitre qui défile le montre en bas (classe posée par la mesure). */
 .git-dock.more::after {
   content: '';
@@ -705,6 +712,15 @@ span.git-section-title {
   z-index: 1;
   background: var(--surface-2);
   border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  /* Le haut du cadre du diff (haut, gauche, droite), d'un seul tenant avec lui (lot de la fiche 327,
+     maquette A) ; sans prendre de place, les cases restent alignées. */
+  box-shadow:
+    inset 1px 1px 0 var(--border),
+    inset -1px 0 0 var(--border);
+}
+/* Le diff sous la ligne ouverte : angles droits en haut, collé à la ligne ; arrondi en bas. */
+.changes-diff.git-diff > .diff {
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
 .git-name {
   display: inline-flex;

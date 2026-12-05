@@ -256,6 +256,21 @@ export async function fiveHundred(scheme) {
           `fiche 327 : 497 fichiers, rendu en ${render} images, « Tout cocher » en ${all}, 20 × ↓ en ${down} ; ${tips} groupe de boutons monté`
         )
         await ui.shot('327-cinq-cents')
+        // Défilé jusqu'au bout : la dernière ligne entière au-dessus du pupitre (lot de la fiche 327).
+        await ui.ev(
+          `(() => { const t = document.querySelector('.changes-tab'); t.scrollTop = t.scrollHeight; return true })()`
+        )
+        await ui.frames()
+        const end = await ui.ev(`(() => {
+          const rows = document.querySelectorAll('[data-testid=changes-file]')
+          const last = rows[rows.length - 1].querySelector('.git-row').getBoundingClientRect()
+          const dock = document.querySelector('.git-dock').getBoundingClientRect()
+          return { last: Math.round(last.bottom), dock: Math.round(dock.top) }
+        })()`)
+        check(
+          end.last <= end.dock,
+          `fiche 327 : au bout de la liste, la dernière ligne finit à ${end.last}, au-dessus du pupitre (${end.dock})`
+        )
       },
       undefined,
       'demo',

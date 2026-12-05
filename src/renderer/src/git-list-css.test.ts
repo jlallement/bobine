@@ -103,3 +103,32 @@ describe('la ligne (fiche 327, inc. 2)', () => {
     expect(body('.changes-diff.git-diff')).not.toMatch(/margin-left: 22px/)
   })
 })
+
+describe('fichier nouveau : un point (lot de la fiche 327)', () => {
+  it('un rond plein à la couleur d’accent, distinct des cases carrées de la barre', () => {
+    const dot = body('.git-new')
+    expect(dot).toContain('border-radius: var(--radius-pill)')
+    expect(dot).toContain('background: var(--accent)')
+    expect(dot).toMatch(/width: [67]px/)
+    expect(dot).toContain('flex-shrink: 0')
+  })
+
+  it('en couleurs forcées, un rond plein du texte du système', () => {
+    expect(css).toMatch(
+      /@media \(forced-colors: active\) \{[^@]*\.git-new \{[^}]*background: CanvasText/
+    )
+  })
+})
+
+describe('cadre du diff d’un seul tenant avec la ligne ouverte (lot de la fiche 327)', () => {
+  it('la ligne ouverte porte le haut du cadre, le diff ses angles du bas, droits en haut', () => {
+    const row = body('.git-file.open > .git-row')
+    expect(row).toContain('border-radius: var(--radius-sm) var(--radius-sm) 0 0')
+    // Bords haut, gauche et droit du cadre, sans prendre de place (comme la maquette A).
+    expect(row.replace(/\s+/g, ' ')).toContain(
+      'box-shadow: inset 1px 1px 0 var(--border), inset -1px 0 0 var(--border)'
+    )
+    const frame = body('.changes-diff.git-diff > .diff')
+    expect(frame).toContain('border-radius: 0 0 var(--radius-sm) var(--radius-sm)')
+  })
+})

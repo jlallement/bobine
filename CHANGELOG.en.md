@@ -25,6 +25,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
   worktree goes through git alone: a modified or locked worktree stays, and a branch git calls
   unmerged is kept with its commits. Worktrees with no conversation are still listed in Settings ›
   Data, with “Open the terminal”. Bobine never deletes or forces anything on a remote.
+- **Git view**: a file that appears while you review has a small dot, “new” on hover, instead of a
+  label and a paragraph; it is still never checked for you. An open diff forms one frame with its
+  row.
 
 ### Fixes
 
@@ -32,7 +35,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Commit message**: Bobine’s or the agent’s proposal arrives selected; what you type replaces it
   instead of sticking to it, and ⌘Z brings it back. “Written by…” no longer shows under a message
   you replaced.
-- A file in conflict after a merge is no longer marked “appeared since”, nor said to have “no
+- A file in conflict after a merge is no longer marked “new”, nor said to have “no
   changes”.
 - During a reply, the mode, model and agent chips say why they are greyed out.
 - **Built-in browser on Linux**: after picking a device with the same proportions in the “Device” bar, the page is no longer drawn shrunk with a white strip on the right and at the bottom.
