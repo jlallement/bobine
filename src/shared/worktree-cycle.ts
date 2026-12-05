@@ -62,6 +62,8 @@ export interface WorktreeCycleView {
    * celle vraiment extraite, `from` celle que Bobine a créée.
    */
   moved?: { from: string; gone?: true }
+  /** Fiche 329 : une consigne de fusion pour ce worktree attend ou suit son tour (main). */
+  asked?: true
   /** Fiche 316 : la tête du worktree n'est sur aucune branche ; pas de fusion à demander. */
   headDetached?: true
   /** Commits faits sur cette tête détachée, sur aucune branche (revue C, H3). */

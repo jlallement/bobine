@@ -9,7 +9,7 @@ import type { ConversationManager } from '../conversations/manager'
 import type { CycleTarget } from './worktree-cycle'
 import { t } from 'i18next'
 
-export type AskMergeHost = Pick<ConversationManager, 'state' | 'worktreeOf' | 'prompt'>
+export type AskMergeHost = Pick<ConversationManager, 'state' | 'worktreeOf' | 'prompt' | 'post'>
 
 export interface AskMergeBranch {
   title: string
@@ -42,24 +42,38 @@ export function askMergeText(
 }
 
 /**
- * Envoie la consigne ; refuse sans rien envoyer si aucune de ces conversations n'a de worktree.
+ * Envoie la consigne et rend la main aussitôt : `prompt` ne se résout qu'à la fin du tour de
+ * l'agent (comme `children.ts`), un échec est dit dans le fil visé. Refuse sans rien envoyer si
+ * aucune de ces conversations n'a de worktree, ou si une consigne pour l'un de ces worktrees est
+ * encore en cours (`pending` : chemins des worktrees, jusqu'à la fin du tour qui la traite).
  * `base` : la branche de base de chaque worktree (lue par le cycle, comme pour son état).
  */
 export async function askMerge(
   host: AskMergeHost,
   base: (target: CycleTarget) => Promise<string>,
-  ids: readonly string[]
+  ids: readonly string[],
+  pending: Set<string> = new Set()
 ): Promise<void> {
   const targets = ids.flatMap((id) => host.worktreeOf(id) ?? [])
   const first = targets[0]
   if (!first) throw new Error(t('worktreeCycle.error.noWorktree'))
+  const paths = targets.map((target) => target.worktree.path)
+  if (paths.some((path) => pending.has(path))) throw new Error(t('askMerge.alreadySent'))
+  // Retenus avant la première attente : deux clics rapprochés ne passent pas tous les deux.
+  for (const path of paths) pending.add(path)
+  const release = () => {
+    for (const path of paths) pending.delete(path)
+  }
   const branches = await Promise.all(
     targets.map(async (target) => ({
       title: target.title,
       branch: target.worktree.branch,
       base: await base(target)
     }))
-  )
+  ).catch((error: unknown) => {
+    release()
+    throw error
+  })
   const all = host.state().conversations
   const motherId = all.find((c) => c.id === first.id)?.startedFrom?.id
   const mother = motherId ? all.find((c) => c.id === motherId) : undefined
@@ -67,7 +81,19 @@ export async function askMerge(
   // Une consigne de Bobine, dite comme telle dans le fil (fiche 301) : demandée depuis ce travail,
   // ou depuis la mère pour plusieurs.
   const from = targets.length === 1 || !mother ? first : mother
-  await host.prompt(to, askMergeText(branches, first.worktree.root, !mother), [], {
-    from: { kind: 'merge', id: from.id, title: from.title }
-  })
+  void host
+    .prompt(to, askMergeText(branches, first.worktree.root, !mother), [], {
+      from: { kind: 'merge', id: from.id, title: from.title }
+    })
+    .catch((error: unknown) => {
+      host.post(to, {
+        type: 'notice',
+        level: 'error',
+        message: {
+          key: 'askMerge.failed',
+          params: { error: error instanceof Error ? error.message : String(error) }
+        }
+      })
+    })
+    .finally(release)
 }

@@ -1,7 +1,7 @@
 # 329 — Git light : Bobine voit, committe et crée le worktree d'une fille ; le reste va à l'agent
 
-- **Statut** : à faire (décision de Jérôme du 2026-12-05 : « fais le ménage », sur l'inventaire
-  `inventaire-git.md` hors dépôt). Décision : [ADR-0085](../adr/0085-git-light.md).
+- **Statut** : fait, en relecture du tech lead (décision de Jérôme du 2026-12-05 : « fais le
+  ménage », sur l'inventaire `inventaire-git.md` hors dépôt). Décision : [ADR-0085](../adr/0085-git-light.md).
 - **Dépend de** : 327 (vue Git sobre, fusionnée dans 1.4 d'abord)
 - **Agents** : les deux. Ce qui disparaît est générique ; le remplacement passe par l'agent de la
   conversation (ADR-0011).
@@ -284,3 +284,32 @@ Ordre retenu : la 327 finit et entre dans 1.4 ; la 329 part d'origin/1.4 après 
   0036, 0037, 0056, 0061, 0072, 0082, 0083, 0084) et sur les fiches listées plus haut, index
   compris. En passant : `worktrees.nested` ne conseille plus « nettoyez », mots de recherche des
   orphelins sans « nettoyer ».
+- Revue indépendante (À CORRIGER, 0 bloquant, 2 majeurs), corrigée :
+  - **M1** : « Demander à l'agent de fusionner » attendait la fin du tour de l'agent (`prompt` se
+    résout à la fin du tour). La consigne part désormais sans attendre, comme les filles
+    (`children.ts`), et l'IPC rend aussitôt : la barre n'est plus occupée et « Committer » reste
+    possible. Une consigne en cours pour un worktree en refuse une seconde (`askMerge.alreadySent`),
+    y compris après un changement de conversation (`worktree:info` rend `asked`). Un échec d'envoi
+    est dit dans le fil visé (`askMerge.failed`). Essais : `prompt` qui ne se résout jamais.
+  - **M2** : la boîte de suppression ne dit plus « perdus » pour ce que git garde. Un worktree
+    modifié est gardé (git le refuse) : « gardé : le worktree… », rien d'annoncé comme perdu.
+    Les commits de la branche sont gardés par `branch -d` : « gardée : la branche… ». Seuls les
+    commits hors de toute branche et les fichiers ignorés restent des pertes. Le refus de git est
+    dit par l'app, sans son conseil `--force` (`worktrees.keptModified`, `keptByGit`, `refusalOf`).
+    Une branche gardée après la suppression est dite (`conversations.notice.branchKept`). Essais
+    unitaires pour chaque cas, plus `worktree-holding.test.ts`. `refusalOf` perdait la raison de
+    git quand le conseil était sur la même ligne : corrigé, et essayé.
+  - Mineurs : `askMerge.label` nomme l’agent de la conversation d’origine ; `symbolic-ref` n'est permis
+    qu'en lecture (`[-q|--quiet] [--short] <ref>`, une seule référence) ; `git-light.test.ts`
+    couvre les modules et préfixes manquants, les actions des orphelins, les chaînes entre
+    guillemets ou accents graves, ainsi que `e2e/`, `scripts/` et `.github/` (fichiers retirés,
+    `fake-gh`, `pr-repo`, job `invariants`). Preuve : un nom retiré planté dans `e2e/suites/` et un
+    `["push"]` dans `src/main/` rendent deux essais rouges ; retirés, verts.
+  - Restent en suite (mineurs, non bloquants) : `askMergeText` ne donne qu'un dossier pour toutes
+    les branches (et nomme seulement la première sans mère) ; la carte de groupe et « Sous-tâches »
+    n'empêchent pas la consigne quand une fille a des modifications non commitées ;
+    `reduceLegacyMerge` plante sur un ancien évènement sans `merge` (déjà le cas avant).
+- Bilan (contre `3786c692`, base de la branche) : 393 fichiers, ≈ +3 600 / −44 300 lignes.
+- Essais : suite e2e complète sur l'incrément 8, 257/258 vertes ; `tour-de-table-vie` clair rouge
+  (contrôle du défilement « ↓ près du bas », sans lien avec git), vert relancé seul (clair et
+  sombre, même build).

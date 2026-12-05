@@ -91,7 +91,9 @@ describe('supprimer une conversation en worktree (fiche 036)', () => {
         onConfirm={vi.fn()}
       />
     )
-    await screen.findByTestId('delete-worktree-losses')
+    // Revue M2 : la branche, git la garde ; dit à part, pas comme une perte.
+    expect((await screen.findByTestId('delete-worktree-kept')).textContent).toContain('la branche')
+    expect(screen.queryByTestId('delete-worktree-losses')).toBeNull()
     expect((screen.getByTestId('delete-worktree') as HTMLInputElement).checked).toBe(false)
     unmount()
     open({ dirty: 0, ahead: 0, ignored: 1, ignoredNames: ['.env.local'] } as never)
@@ -102,9 +104,12 @@ describe('supprimer une conversation en worktree (fiche 036)', () => {
     expect((screen.getByTestId('delete-worktree') as HTMLInputElement).checked).toBe(false)
   })
 
-  it('travail non commité : pas coché, ce qui serait perdu est dit', async () => {
+  it('travail non commité : pas coché ; git garde le worktree, dit sans « perdus » (revue M2)', async () => {
     const onConfirm = open({ dirty: 2, ahead: 1 })
-    await screen.findByTestId('delete-worktree-losses')
+    const kept = await screen.findByTestId('delete-worktree-kept')
+    expect(kept.textContent).toContain('git ne supprime pas un dossier modifié')
+    expect(kept.textContent).toContain('2 fichiers non commités')
+    expect(screen.queryByTestId('delete-worktree-losses')).toBeNull()
     expect((screen.getByTestId('delete-worktree') as HTMLInputElement).checked).toBe(false)
     fireEvent.click(screen.getByTestId('delete-confirm'))
     expect(onConfirm).toHaveBeenCalledWith({ fromAgent: false, removeWorktree: false })
@@ -127,7 +132,7 @@ describe('supprimer une conversation en worktree : commits annoncés (fiche 301)
 
   it('2 commits annoncés, l’utilisateur coche « supprimer le worktree » : le compte part avec', async () => {
     const onConfirm = open({ dirty: 0, ahead: 2, print: 'abcdef12' })
-    await screen.findByTestId('delete-worktree-losses')
+    await screen.findByTestId('delete-worktree-kept')
     fireEvent.click(screen.getByTestId('delete-worktree'))
     fireEvent.click(screen.getByTestId('delete-confirm'))
     expect(onConfirm).toHaveBeenCalledWith({
@@ -162,7 +167,7 @@ describe('supprimer une conversation en worktree : commits annoncés (fiche 301)
 
   it('annoncés mais pas cochée : aucun compte transmis', async () => {
     const onConfirm = open({ dirty: 0, ahead: 2, print: 'abcdef12' })
-    await screen.findByTestId('delete-worktree-losses')
+    await screen.findByTestId('delete-worktree-kept')
     fireEvent.click(screen.getByTestId('delete-confirm'))
     expect(onConfirm).toHaveBeenCalledWith({ fromAgent: false, removeWorktree: false })
   })
@@ -329,8 +334,11 @@ describe('boîte de suppression, revue C v3 (D4)', () => {
 
   it('branche renommée : aucune branche nommée, « aucune branche supprimée »', async () => {
     open({ branchGone: true, ahead: 1 })
-    await screen.findByTestId('delete-worktree-losses')
-    const label = plainText(screen.getByTestId('delete-worktree').closest('label') as HTMLElement)
+    const label = plainText(
+      (await screen.findByTestId('delete-worktree')).closest('label') as HTMLElement
+    )
+    // Ce n'est plus notre branche : rien n'est dit gardé à son nom.
+    expect(screen.queryByTestId('delete-worktree-kept')).toBeNull()
     expect(label).toContain('aucune branche supprimée')
     expect(label).not.toContain('bobine/essai')
   })
@@ -348,7 +356,10 @@ describe('boîte de suppression, revue C v3 (D4)', () => {
       }
     })
     const losses = plainText(await screen.findByTestId('delete-worktree-losses'))
-    expect(losses).toContain('1 commit gardé nulle part ailleurs')
+    // Revue M2 : les commits de la branche, git les garde (`branch -d`) ; seuls ceux hors de toute
+    // branche sont perdus.
+    expect(losses).not.toContain('gardé nulle part ailleurs')
+    expect(plainText(screen.getByTestId('delete-worktree-kept'))).toContain('1 commit')
     expect(losses).toContain('2 commits hors de toute branche')
     expect(losses).toContain('régénérables effacés aussi (node_modules/, dist/)')
     expect((screen.getByTestId('delete-worktree') as HTMLInputElement).checked).toBe(false)

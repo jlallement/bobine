@@ -11,7 +11,7 @@ import { nativeGitPath, samePath } from '../git/git-platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gitCommand, queuedGit } from '../git/git-queue'
 import type { Run } from '../simulator/run'
-import { Worktrees, type WorktreeInfo } from './worktrees'
+import { refusalOf, Worktrees, type WorktreeInfo } from './worktrees'
 
 /**
  * Les commandes git lancées par `Worktrees`, encore en vol : le nettoyage de l'essai ne doit pas
@@ -107,7 +107,13 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
     expect(existsSync(join(info.path, 'brouillon.txt'))).toBe(true)
     // Vus, mais jamais `--force` : git refuse, le travail reste.
     const seen = (await worktrees.status(info)).print
-    await expect(worktrees.remove(info, { seen })).rejects.toThrow(/modified or untracked/)
+    // Revue M2 : dit par l'app, sans le conseil de git de forcer.
+    const refused = await worktrees.remove(info, { seen }).then(
+      () => '',
+      (error: unknown) => (error instanceof Error ? error.message : String(error))
+    )
+    expect(refused).toMatch(/git ne supprime pas un dossier modifié/)
+    expect(refused).not.toMatch(/--force|-f/)
     expect(existsSync(join(info.path, 'brouillon.txt'))).toBe(true)
     expect(branchExists(root, info.branch)).toBe(true)
   })
@@ -118,7 +124,7 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
     const info = await made(worktrees, root)
     commit(info.path, 'a.txt')
     git(root, 'merge', '-q', '--ff-only', info.branch)
-    await worktrees.remove(info)
+    expect(await worktrees.remove(info)).toEqual({})
     expect(existsSync(info.path)).toBe(false)
     expect(branchExists(root, info.branch)).toBe(false)
   })
@@ -129,7 +135,8 @@ describe('suppression d’un worktree : ce qui marchait avant (caractérisation)
     const tagged = await made(worktrees, root)
     commit(tagged.path, 't.txt')
     git(root, 'tag', 'v-essai', tagged.branch)
-    await worktrees.remove(tagged)
+    // Revue M2 : la branche gardée est rendue, pour que l'app le dise.
+    expect(await worktrees.remove(tagged)).toEqual({ branchKept: tagged.branch })
     expect(existsSync(tagged.path)).toBe(false)
     // Fiche 329 : non fusionnée pour git, la branche reste (jamais `-D`).
     expect(branchExists(root, tagged.branch)).toBe(true)
@@ -220,7 +227,9 @@ describe('garde-fou : aucun commit perdu sans le dire (fiche 301)', () => {
     commit(info.path, 'a.txt')
     commit(info.path, 'b.txt')
     const tip = git(info.path, 'rev-parse', 'HEAD')
-    await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
+    expect(await worktrees.remove(info, { seen: (await worktrees.status(info)).print })).toEqual({
+      branchKept: info.branch
+    })
     expect(existsSync(info.path)).toBe(false)
     expect(git(root, 'rev-parse', info.branch)).toBe(tip)
   })
@@ -431,5 +440,27 @@ describe('commande `archive` avant la suppression (fiche 175, D6 ; fiche 301)', 
     const info = await made(worktrees, root)
     await worktrees.remove(info)
     expect(existsSync(info.path)).toBe(false)
+  })
+})
+
+describe('refusalOf : le refus de git sans ses conseils de forcer (revue M2)', () => {
+  it('retire `fatal:` et `use --force`', () => {
+    expect(
+      refusalOf(
+        new Error(
+          "fatal: '/d/.worktrees/w' contains modified or untracked files, use --force to delete it"
+        )
+      )
+    ).toBe("'/d/.worktrees/w' contains modified or untracked files")
+  })
+
+  it('retire la ligne qui conseille `remove -f -f` ; garde la raison', () => {
+    const text = refusalOf(
+      new Error(
+        "fatal: cannot remove a locked working tree, lock reason: x\nuse 'remove -f -f' to override or unlock first"
+      )
+    )
+    expect(text).toBe('cannot remove a locked working tree, lock reason: x')
+    expect(text).not.toMatch(/-f/)
   })
 })

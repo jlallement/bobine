@@ -72,25 +72,38 @@ export function DeleteDialog({
     (worktree.ignored ?? 0) === 0 &&
     !detailLoses(detail)
   const remove = removeWorktree ?? safe
-  const losses = worktree
-    ? [
-        worktree.dirty > 0 && t('deleteDialog.loss.dirty', { count: worktree.dirty }),
-        // Revue C v3 D4 : gardés nulle part ailleurs, et à part ceux hors de toute branche.
-        worktree.ahead > 0 && t('deleteDialog.loss.ahead', { count: worktree.ahead }),
-        !!worktree.offBranch && t('deleteDialog.loss.offBranch', { count: worktree.offBranch }),
-        (worktree.ignored ?? 0) > 0 &&
-          t('deleteDialog.loss.ignored', {
-            count: worktree.ignored ?? 0,
-            files: shortNames(worktree.ignoredNames ?? [])
-          }),
-        // Dans la phrase de la boîte : sans majuscule ni point (revue C v3, captures).
-        ...lossDetailLines(detail, t).map((line) =>
-          line.id === 'regenerable'
-            ? t('deleteDialog.loss.regenerable', { names: shortNames(detail?.regenerable ?? []) })
-            : line.text
-        )
-      ].filter(Boolean)
-    : []
+  // Revue M2 (fiche 329) : git garde un worktree modifié (rien n'est alors supprimé) et une branche
+  // qu'il dit non fusionnée ; dit à part, jamais comme une perte.
+  const keptAll = !!worktree && worktree.dirty > 0
+  const kept = !worktree
+    ? undefined
+    : keptAll
+      ? t('deleteDialog.kept.modified', { count: worktree.dirty })
+      : // Branche renommée : ce n'est plus la nôtre que git garde, rien à nommer ici.
+        !worktree.branchGone && (worktree.ahead > 0 || (detail?.prOnly ?? 0) > 0)
+        ? t('deleteDialog.kept.branch', { count: worktree.ahead + (detail?.prOnly ?? 0) })
+        : undefined
+  const losses =
+    worktree && !keptAll
+      ? [
+          !!worktree.offBranch && t('deleteDialog.loss.offBranch', { count: worktree.offBranch }),
+          (worktree.ignored ?? 0) > 0 &&
+            t('deleteDialog.loss.ignored', {
+              count: worktree.ignored ?? 0,
+              files: shortNames(worktree.ignoredNames ?? [])
+            }),
+          // Dans la phrase de la boîte : sans majuscule ni point (revue C v3, captures).
+          ...lossDetailLines(detail, t)
+            .filter((line) => line.id !== 'pr')
+            .map((line) =>
+              line.id === 'regenerable'
+                ? t('deleteDialog.loss.regenerable', {
+                    names: shortNames(detail?.regenerable ?? [])
+                  })
+                : line.text
+            )
+        ].filter(Boolean)
+      : []
   // Chaque conversation supprimée l'est chez son propre agent (fiche 228).
   const deleted = [conversation, ...(withChildren ? family : [])]
   const agents = agentsOf(deleted)
@@ -176,6 +189,12 @@ export function DeleteDialog({
                     values={{ branch: conversation.branch }}
                     components={{ code: <code /> }}
                   />
+                )}
+                {kept && (
+                  <span className="worktree-kept-inline" data-testid="delete-worktree-kept">
+                    {' '}
+                    {kept}
+                  </span>
                 )}
                 {losses.length > 0 && (
                   <span className="worktree-loss-inline" data-testid="delete-worktree-losses">

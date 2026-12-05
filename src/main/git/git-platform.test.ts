@@ -131,7 +131,7 @@ describe('worktree verrouillé sous Windows (fiches 229, 329)', () => {
   const LOCKED = "error: failed to delete '/depot/.worktrees/w': Permission denied"
 
   it.each(['windows', 'posix'] as const)(
-    '%s : une seule tentative, sans `--force`, le refus de git passe tel quel',
+    '%s : une seule tentative, sans `--force`, le refus de git dit par l’app, sans `--force`',
     async (system) => {
       const calls: string[] = []
       const run: Run = async (_file, args) => {

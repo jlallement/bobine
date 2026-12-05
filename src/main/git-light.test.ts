@@ -52,6 +52,8 @@ const REMOVED_MODULES = [
   'forge-gitlab.ts',
   'forge-resolver.ts',
   'forge.ts',
+  'folder-push-ipc.ts',
+  'git-text.ts',
   'git-push.ts',
   'main-stash.ts',
   'merge-conclude.ts',
@@ -64,40 +66,99 @@ const REMOVED_MODULES = [
   'pr-watch.ts',
   'push-redirect.ts',
   'stash-rollback.ts',
+  'undo-commit.ts',
   'usePrTrack.ts',
   'usePush.ts',
   'work-group-fold.css',
   'worktree-aside-ipc.ts',
   'worktree-invariants.harness.ts',
   'worktree-invariants-push.harness.ts',
+  'worktree-invariants-paths.ts',
   'worktree-purge.ts'
 ]
 
 /** Groupes de traduction des gestes retirés : aucune clé ne doit commencer ainsi. */
 const REMOVED_KEY_PREFIXES = [
   'appTools.recommend_merge',
+  'changes.dock.turnPush',
   'changes.push.',
   'childrenMerge.',
   'launchLine.commit',
   'prTrack.',
+  'repoQueue.waitingPush',
   'sessionTab.pr',
   'workCard.dirty',
   'workCard.from',
+  'workGroup.count.merged',
   'workGroup.fold.',
   'workGroup.merge.',
   'workGroup.verdict.',
   'workMerge.',
+  'worktreeCycle.commit.undo',
   'worktreeCycle.mainDirty.',
   'worktreeCycle.merge.',
   'worktreeCycle.mr.',
   'worktreeCycle.pr.',
   'worktrees.leftAside',
   'worktrees.locked',
-  'worktrees.orphanHeld'
+  'worktrees.orphanHeld',
+  // Orphelins en lecture seule : plus aucune action de Bobine dessus.
+  ...[
+    'clean',
+    'detail_',
+    'erasing',
+    'homeFree',
+    'homeTaken',
+    'ignoredNamed_',
+    'keep',
+    'purge',
+    'restore',
+    'resume',
+    'reveal',
+    'setAside'
+  ].map((action) => `settings.data.orphans.${action}`)
 ]
+
+/** Essais, scripts et CI retirés (fichiers sous `e2e/`, `scripts/`, `.github/`). */
+const REMOVED_OUTSIDE_SRC = [
+  'commit-choisi.mjs',
+  'fake-gh.mjs',
+  'fake-glab.mjs',
+  'filles-fusion-redemarrage.mjs',
+  'filles-fusion.mjs',
+  'filles-retouches.mjs',
+  'gitlab.mjs',
+  'pr-ci-sans-ci.mjs',
+  'pr-ci.mjs',
+  'pr-repo.mjs',
+  'screens-commit-choisi.mjs',
+  'screens-filles-worktree.mjs'
+]
+/** Noms qui ne doivent plus être cités par les essais, les scripts ni la CI. */
+const REMOVED_NAMES = [
+  'fake-gh',
+  'fake-glab',
+  'pr-repo',
+  'worktree-invariants',
+  'filles-fusion',
+  'filles-retouches',
+  'pr-ci',
+  ...REMOVED_MODULES.filter((name) => name.endsWith('.ts') || name.endsWith('.tsx'))
+]
+const OUTSIDE = ['e2e', 'scripts', '.github'].flatMap((dir) =>
+  // Sans les captures ni les caches locaux ignorés par git (`e2e/.durations.json`).
+  files(join(ROOT, dir)).filter(
+    (path) => !path.startsWith('e2e/captures/') && !path.startsWith('e2e/.')
+  )
+)
 
 /** Clés de « Nettoyer » encore lues par la boîte de suppression (fichiers régénérables, partagé). */
 const CLEANUP_KEPT = new Set(['worktreeCycle.cleanup.regenerable', 'worktreeCycle.cleanup.shared'])
+
+/** Les chaînes littérales d'un texte, entre apostrophes, guillemets ou accents graves. */
+function wordsOf(text: string): string[] {
+  return [...text.matchAll(/(['"`])([^'"`\n]*)\1/g)].map((m) => m[2] ?? '')
+}
 
 function keys(value: unknown, prefix = ''): string[] {
   if (typeof value !== 'object' || value === null) return [prefix]
@@ -145,9 +206,10 @@ describe('git light : rien de retiré ne revient (fiche 329)', () => {
       const text = readFileSync(join(ROOT, path), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/^\s*\/\/.*$/gm, '')
-      // Un tableau de chaînes (sur une ou plusieurs lignes) qui contient un mot interdit.
+      // Un tableau de chaînes (sur une ou plusieurs lignes) qui contient un mot interdit, entre
+      // apostrophes, guillemets ou accents graves.
       for (const array of text.matchAll(/\[[^[\]]*\]/g)) {
-        const words = [...array[0].matchAll(/'([^'\n]*)'/g)].map((m) => m[1] ?? '')
+        const words = wordsOf(array[0])
         const bad = words.find((word) => FORBIDDEN_GIT.has(word))
         if (bad) found.push(`${path} : '${bad}'`)
       }
@@ -159,12 +221,24 @@ describe('git light : rien de retiré ne revient (fiche 329)', () => {
     expect(found).toEqual([])
   })
 
+  it('aucun essai, script ni job de CI retiré ne revient, ni n’est cité', () => {
+    const names = new Set(OUTSIDE.map((path) => path.split('/').at(-1) ?? ''))
+    expect(REMOVED_OUTSIDE_SRC.filter((name) => names.has(name))).toEqual([])
+    const cited = OUTSIDE.filter((path) =>
+      /\.(m?[jt]s|ya?ml|json|sh)$|\/[^./]+$/.test(path)
+    ).flatMap((path) => {
+      const text = readFileSync(join(ROOT, path), 'utf8')
+      return REMOVED_NAMES.filter((name) => text.includes(name)).map((name) => `${path} : ${name}`)
+    })
+    expect(cited).toEqual([])
+    const ci = readFileSync(join(ROOT, '.github/workflows/e2e.yml'), 'utf8')
+    expect(ci).not.toMatch(/^\s+invariants:/m)
+  })
+
   it('la garde voit vraiment ce qu’elle cherche (essai de la garde)', () => {
     const array = `run('git', [\n  ...LITERAL,\n  'merge',\n  '--no-ff'\n])`
-    const words = [...(array.match(/\[[^[\]]*\]/)?.[0] ?? '').matchAll(/'([^'\n]*)'/g)].map(
-      (m) => m[1]
-    )
-    expect(words).toContain('merge')
+    expect(wordsOf(array.match(/\[[^[\]]*\]/)?.[0] ?? '')).toContain('merge')
+    expect(wordsOf('["push", `fetch`]')).toEqual(['push', 'fetch'])
     expect("spawn('gh', ['pr'])".match(/['"`](gh|glab)['"`\s]/)?.[1]).toBe('gh')
   })
 })

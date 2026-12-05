@@ -101,7 +101,8 @@ export function WorktreeBar({
         busy={busy}
         ask={{
           reason: askReason(info, t),
-          sent: note?.kind === 'asked',
+          // Relu du main : toujours « envoyée » en revenant à la conversation (fiche 329).
+          sent: note?.kind === 'asked' || info.asked === true,
           onClick: () => void askMerge(),
           onOffer: offerReview
         }}

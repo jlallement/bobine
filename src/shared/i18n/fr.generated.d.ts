@@ -969,6 +969,7 @@ export type FrResources = {
       readonly revertedTurn: 'Modification annulée : {{file}} est revenu à son état d’avant ce tour.'
       readonly revertedCreatedTurn: 'Modification annulée : {{file}}, créé par l’agent pendant ce tour, a été supprimé.'
       readonly reopenFolderGone: '« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique.'
+      readonly branchKept: '« {{title}} » est à la corbeille ; son worktree est supprimé, mais la branche {{branch}} est gardée : git la dit pas fusionnée.'
     }
     readonly branchSuffix: 'branche'
     readonly saveFailedDiskFull: 'Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.'
@@ -1052,6 +1053,14 @@ export type FrResources = {
     readonly fromAgentKeeping_other: '{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.'
     readonly fromAgentKeeping_many: '{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.'
     readonly worktreeNoBranch: 'Supprimer aussi le worktree (aucune branche supprimée : celle de Bobine a été renommée)'
+    readonly kept: {
+      readonly modified_one: '— gardé : le worktree, git ne supprime pas un dossier modifié ({{count}} fichier non commité)'
+      readonly modified_other: '— gardé : le worktree, git ne supprime pas un dossier modifié ({{count}} fichiers non commités)'
+      readonly modified_many: '— gardé : le worktree, git ne supprime pas un dossier modifié ({{count}} fichiers non commités)'
+      readonly branch_one: '— gardée : la branche, git la dit pas fusionnée ({{count}} commit)'
+      readonly branch_other: '— gardée : la branche, git la dit pas fusionnée ({{count}} commits)'
+      readonly branch_many: '— gardée : la branche, git la dit pas fusionnée ({{count}} commits)'
+    }
   }
   readonly modelMenu: {
     readonly search: 'Rechercher un modèle…'
@@ -4065,6 +4074,10 @@ export type FrResources = {
     readonly stillWriting_one: 'Ce fichier vient d’être modifié, un programme l’écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
     readonly stillWriting_other: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
     readonly stillWriting_many: 'Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}'
+    readonly keptModified_one: 'git ne supprime pas un dossier modifié ({{count}} fichier non commité) ; committez-le ou retirez-le dans le terminal'
+    readonly keptModified_many: 'git ne supprime pas un dossier modifié ({{count}} fichiers non commités) ; committez-les ou retirez-les dans le terminal'
+    readonly keptModified_other: 'git ne supprime pas un dossier modifié ({{count}} fichiers non commités) ; committez-les ou retirez-les dans le terminal'
+    readonly keptByGit: 'git refuse de le supprimer ({{reason}})'
   }
   readonly sessionList: {
     readonly exited: 'L’agent s’est arrêté ({{status}}).'
@@ -6756,7 +6769,7 @@ export type FrResources = {
   readonly askMerge: {
     readonly action: 'Demander à l’agent de fusionner'
     readonly sent: 'Consigne envoyée à l’agent'
-    readonly label: 'Bobine ne fusionne rien : une consigne part à l’agent de la conversation, qui fusionne et vous dit ce qu’il a fait.'
+    readonly label: 'Bobine ne fusionne rien : une consigne part à l’agent de la conversation d’origine (ou de celle-ci, s’il n’y en a pas), qui fusionne et vous dit ce qu’il a fait.'
     readonly legacy_one: 'Fusion faite par une ancienne version de Bobine : {{count}} branche dans {{base}}.'
     readonly legacy_other: 'Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.'
     readonly legacy_many: 'Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.'
@@ -6771,5 +6784,7 @@ export type FrResources = {
       readonly dirty_many: 'Committez d’abord : {{count}} modifications non commitées.'
       readonly nothing: 'Rien à fusionner : {{base}} a déjà tout.'
     }
+    readonly alreadySent: 'Consigne déjà envoyée : l’agent y travaille.'
+    readonly failed: 'La consigne de fusion n’a pas pu partir ({{error}}).'
   }
 }

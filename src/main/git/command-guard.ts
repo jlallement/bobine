@@ -88,8 +88,10 @@ const GIT_COMMANDS: Record<string, Rule> = {
   show: true,
   'show-ref': true,
   status: true,
+  // Lecture seule (`symbolic-ref [-q] [--short] HEAD`) : jamais l'écriture `symbolic-ref HEAD <ref>`.
   'symbolic-ref': (rest) =>
-    !rest.some((arg) => arg === '-d' || arg === '--delete') && rest.length <= 3,
+    rest.filter((arg) => !arg.startsWith('-')).length === 1 &&
+    rest.every((arg) => !arg.startsWith('-') || ['-q', '--quiet', '--short'].includes(arg)),
   worktree: worktreeForm,
   config: (rest) => ['--get', '--get-all', '--get-regexp', '--list', '-l'].includes(rest[0] ?? ''),
   submodule: (rest) => rest[0] === 'status'

@@ -86,6 +86,7 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
       ['git', ['branch', '--list', 'bobine/*', '--format=%(refname:short)']],
       ['git', ['branch', '--contains', 'abc']],
       ['git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]],
+      ['git', ['symbolic-ref', '--quiet', '--short', 'HEAD']],
       ['node', ['-e', 'push --force']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).not.toThrow()
@@ -132,6 +133,8 @@ describe('git light : ce que Bobine ne fait plus est refusé (fiche 329, ADR-008
       ['worktree', 'move', '/a', '/b'],
       ['worktree', 'add', '--force', '-b', branch, '/r/w', 'abc'],
       ['symbolic-ref', '--delete', 'HEAD'],
+      ['symbolic-ref', 'HEAD', 'refs/heads/main'],
+      ['symbolic-ref', '-m', 'x', 'HEAD', 'refs/heads/main'],
       ['remote', '-v'],
       ['remote', 'get-url', 'origin']
     ]) {

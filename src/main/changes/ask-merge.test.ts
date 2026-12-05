@@ -10,8 +10,12 @@ const target = (id: string, title: string, branch: string): CycleTarget =>
     worktree: { root: '/depot', path: `/depot/.bobine/${id}`, branch, base: 'abc' }
   }) as CycleTarget
 
-function host(conversations: { id: string; title?: string; startedFrom?: { id: string } }[]) {
-  const prompt = vi.fn(async () => {})
+function host(
+  conversations: { id: string; title?: string; startedFrom?: { id: string } }[],
+  turn: () => Promise<void> = async () => {}
+) {
+  const prompt = vi.fn(turn)
+  const post = vi.fn(() => true)
   const worktrees: Record<string, CycleTarget> = {
     f1: target('f1', 'Tri', 'bobine/tri'),
     f2: target('f2', 'Tests', 'bobine/tests'),
@@ -20,9 +24,10 @@ function host(conversations: { id: string; title?: string; startedFrom?: { id: s
   const fake = {
     state: () => ({ conversations }),
     worktreeOf: (id: string) => worktrees[id] ?? null,
-    prompt
+    prompt,
+    post
   } as unknown as AskMergeHost
-  return { fake, prompt }
+  return { fake, prompt, post }
 }
 
 describe('askMerge (fiche 329)', () => {
@@ -69,5 +74,45 @@ describe('askMerge (fiche 329)', () => {
   it('la consigne ne demande jamais de pousser ni de forcer', () => {
     const text = askMergeText([{ title: 'T', branch: 'b', base: 'main' }], '/d', true)
     expect(text).not.toMatch(/git push|--force|-D\b/)
+  })
+
+  it('revue M1 : rend la main dès l’envoi, pas à la fin du tour ; un second envoi est refusé jusque-là', async () => {
+    let finish: () => void = () => {}
+    const { fake, prompt } = host(
+      [
+        { id: 'mere', title: 'Mère' },
+        { id: 'f1', startedFrom: { id: 'mere' } }
+      ],
+      () => new Promise<void>((resolve) => (finish = resolve))
+    )
+    const pending = new Set<string>()
+    // Le tour de la mère ne finit pas : l'appel rend quand même.
+    await askMerge(fake, async () => 'main', ['f1'], pending)
+    expect(prompt).toHaveBeenCalledTimes(1)
+    expect(pending.has('/depot/.bobine/f1')).toBe(true)
+    // Deuxième clic (ou retour à la conversation) pendant que la mère fusionne : rien ne part.
+    await expect(askMerge(fake, async () => 'main', ['f1', 'f2'], pending)).rejects.toThrow()
+    expect(prompt).toHaveBeenCalledTimes(1)
+    // Tour fini : une nouvelle demande est possible.
+    finish()
+    await vi.waitFor(() => expect(pending.size).toBe(0))
+    await askMerge(fake, async () => 'main', ['f1'], pending)
+    expect(prompt).toHaveBeenCalledTimes(2)
+  })
+
+  it('revue M1 : un envoi qui échoue est dit dans le fil visé, et libère le worktree', async () => {
+    const { fake, post } = host([{ id: 'seule' }], async () => {
+      throw new Error('agent arrêté')
+    })
+    const pending = new Set<string>()
+    await askMerge(fake, async () => 'main', ['seule'], pending)
+    await vi.waitFor(() => expect(pending.size).toBe(0))
+    expect(post).toHaveBeenCalledWith(
+      'seule',
+      expect.objectContaining({
+        type: 'notice',
+        message: { key: 'askMerge.failed', params: { error: 'agent arrêté' } }
+      })
+    )
   })
 })

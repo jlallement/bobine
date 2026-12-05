@@ -65,7 +65,8 @@ function setup(
             : null
     ),
     worktreePaths: vi.fn(() => [{ ...target.worktree }, { ...target.worktree }]),
-    prompt: vi.fn(async () => {}),
+    prompt: vi.fn(async (): Promise<void> => {}),
+    post: vi.fn(() => true),
     state: vi.fn(() => ({
       activeId: 'c1',
       conversations: [
@@ -262,6 +263,21 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     const mother = setup({ others: [{ ...inside, workspace: '/repo' }] })
     await mother.handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
     expect(mother.cycle.commit).toHaveBeenCalled()
+  })
+
+  it('revue M1 : la consigne partie, l’IPC rend la main ; la vue la dit envoyée jusqu’à la fin du tour', async () => {
+    const { handlers, conversations } = setup()
+    let finish: () => void = () => {}
+    conversations.prompt.mockImplementation(() => new Promise<void>((r) => (finish = r)))
+    await handlers['worktree:askMerge'](['c1'])
+    expect(await handlers['worktree:info']('c1')).toMatchObject({ asked: true })
+    // Rien d'occupé : « Committer » passe pendant que l'agent fusionne.
+    await handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
+    await expect(handlers['worktree:askMerge'](['c1'])).rejects.toThrow()
+    finish()
+    await vi.waitFor(async () =>
+      expect((await handlers['worktree:info']('c1'))?.asked).toBeUndefined()
+    )
   })
 
   it('indisponible : chaque canal le dit', () => {

@@ -195,9 +195,19 @@ export class Worktrees {
       (error: unknown) => {
         throw String(error).includes(TIMED_OUT)
           ? new Error(t('worktrees.removeTimedOut', { name: basename(info.path) }))
-          : error
+          : new Error(t('worktrees.keptByGit', { reason: refusalOf(error) }))
       }
     )
+  }
+
+  /** La branche existe-t-elle encore (après un `branch -d` refusé) ? */
+  private async branchExists(repo: string, branch: string): Promise<boolean> {
+    const result = await this.run(
+      this.git,
+      ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`],
+      { cwd: repo, timeoutMs: 30_000 }
+    )
+    return result.code === 0
   }
 
   private async exec(cwd: string, args: string[], timeoutMs = 30_000): Promise<string> {
@@ -449,7 +459,7 @@ export class Worktrees {
    * les seuls refus de git — `worktree remove` sans `--force`, `branch -d` (jamais `-D`) : une
    * branche que git dit non fusionnée reste, avec ses commits.
    */
-  async remove(info: WorktreeInfo, options: RemoveGuard = {}): Promise<void> {
+  async remove(info: WorktreeInfo, options: RemoveGuard = {}): Promise<{ branchKept?: string }> {
     const repo = storageRepo(info)
     if (!isInside(join(repo, WORKTREES_DIR), info.path)) {
       throw new Error(t('worktrees.outside', { root: WORKTREES_DIR, path: info.path }))
@@ -459,12 +469,16 @@ export class Worktrees {
     // Fiche 316 (intégration de la 312) : la suppression dans la file du dépôt, après un commit en
     // cours ; tours et worktrees tenus relus là, au moment même.
     const git = (args: string[]) => this.run(this.git, args, { cwd: repo })
-    await repoQueue.inRepo(git, repo, async () => {
+    return repoQueue.inRepo(git, repo, async () => {
       options.idle?.()
       // `archive` a pu durer : remesuré, et toujours identique à ce qui a été vu (revue B, P2-3).
       const again = await this.assertRemovable(info, options)
       if (again.print !== loss.print) {
         throw new Error(await lossMessage(this.gitAt, info, again, options.seen !== undefined))
+      }
+      // Revue M2 : un dossier modifié, git le refuserait ; dit par l'app, sans son conseil `--force`.
+      if (again.changes.length > 0) {
+        throw new Error(t('worktrees.keptModified', { count: again.changes.length }))
       }
       // Déjà désinscrit (une suppression précédente) : rien à demander à git pour le dossier. Chemins
       // résolus : git écrit `/private/var/…` là où le dossier temporaire dit `/var/…` (macOS).
@@ -472,9 +486,15 @@ export class Worktrees {
       if ((await this.listed(info)).some((path) => samePath(resolved(path), self))) {
         await this.removeWorktree(info)
       }
-      await this.exec(repo, ['branch', '-d', info.branch]).catch((error: unknown) => {
-        log.warn(`Branche ${info.branch} gardée :`, error)
-      })
+      // `-d` : une branche que git dit non fusionnée reste, et c'est rendu (revue M2).
+      const kept = await this.exec(repo, ['branch', '-d', info.branch]).then(
+        () => false,
+        (error: unknown) => {
+          log.warn(`Branche ${info.branch} gardée :`, error)
+          return this.branchExists(repo, info.branch)
+        }
+      )
+      return kept ? { branchKept: info.branch } : {}
     })
   }
 
@@ -573,4 +593,23 @@ function resolved(path: string): string {
       return path
     }
   }
+}
+
+/**
+ * Le refus de git, sans ses conseils de forcer (`use --force`, `remove -f -f`) : Bobine ne force
+ * jamais (fiche 329). Une ligne, sans le préfixe `fatal:`.
+ */
+export function refusalOf(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  return text
+    .split('\n')
+    .map((line) =>
+      line
+        .replace(/^(fatal|error):\s*/i, '')
+        // Le conseil en fin de ligne (« …, use --force to delete it ») : la raison reste.
+        .replace(/,?\s*use --force to delete it\.?/i, '')
+        .trim()
+    )
+    .filter((line) => line && !/--force|-f -f|\buse '?remove/i.test(line))
+    .join(' ; ')
 }

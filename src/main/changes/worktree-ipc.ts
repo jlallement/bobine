@@ -21,7 +21,7 @@ import { assertIdle, busyIn } from './folder-busy'
 /** Ce que le cycle demande au gestionnaire de conversations. */
 export type WorktreeHost = Pick<
   ConversationManager,
-  'worktreeOf' | 'worktreePaths' | 'prompt' | 'state' | 'workspaceOf'
+  'worktreeOf' | 'worktreePaths' | 'prompt' | 'post' | 'state' | 'workspaceOf'
 >
 
 export interface WorktreeCycleDeps {
@@ -73,6 +73,8 @@ export function worktreeHandlers(
     if (!deps) throw new Error(t('ipc.unavailable.worktree'))
     return deps
   }
+  /** Worktrees dont la consigne de fusion attend ou suit son tour (fiche 329) : une seule à la fois. */
+  const asking = new Set<string>()
   const target = (id: unknown): CycleTarget => {
     const found = available().conversations.worktreeOf(str(id, 'id'))
     if (!found) throw new Error(t('worktreeCycle.error.noWorktree'))
@@ -129,7 +131,11 @@ export function worktreeHandlers(
           const turn = busy
             ? { turn: true as const, ...(busy.id !== found.id ? { turnBy: busy.title } : {}) }
             : {}
-          return { ...view, ...turn }
+          return {
+            ...view,
+            ...turn,
+            ...(asking.has(found.worktree.path) ? { asked: true as const } : {})
+          }
         })
     },
     'worktree:commit': (id, request) => {
@@ -150,7 +156,8 @@ export function worktreeHandlers(
       await askMerge(
         conversations,
         (found) => cycle.baseBranch(found),
-        ids.map((id) => str(id, 'id'))
+        ids.map((id) => str(id, 'id')),
+        asking
       )
       return undefined
     },

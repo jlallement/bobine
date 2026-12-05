@@ -982,7 +982,8 @@
       "worktreeKeptRunning": "« {{title}} » est à la corbeille, mais son worktree est gardé : son agent ne s’est pas arrêté à temps, et aurait pu y écrire encore. Pour le relire : Réglages › Données › Corbeille › Restaurer.",
       "revertedTurn": "Modification annulée : {{file}} est revenu à son état d’avant ce tour.",
       "revertedCreatedTurn": "Modification annulée : {{file}}, créé par l’agent pendant ce tour, a été supprimé.",
-      "reopenFolderGone": "« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique."
+      "reopenFolderGone": "« {{title}} » n’a pas été rouverte : son dossier « {{folder}} » est introuvable. Elle reste dans l’historique.",
+      "branchKept": "« {{title}} » est à la corbeille ; son worktree est supprimé, mais la branche {{branch}} est gardée : git la dit pas fusionnée."
     },
     "branchSuffix": "branche",
     "saveFailedDiskFull": "Impossible d’enregistrer {{what}} : le disque est plein. Libérez de la place : Bobine réessaie à la prochaine écriture, et en quittant.",
@@ -1065,7 +1066,15 @@
     "fromAgentKeeping_one": "{{agents}} ne sait pas supprimer une session : celles de ses conversations y restent.",
     "fromAgentKeeping_other": "{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.",
     "fromAgentKeeping_many": "{{agents}} ne savent pas supprimer une session : celles de leurs conversations y restent.",
-    "worktreeNoBranch": "Supprimer aussi le worktree (aucune branche supprimée : celle de Bobine a été renommée)"
+    "worktreeNoBranch": "Supprimer aussi le worktree (aucune branche supprimée : celle de Bobine a été renommée)",
+    "kept": {
+      "modified_one": "— gardé : le worktree, git ne supprime pas un dossier modifié ({{count}} fichier non commité)",
+      "modified_other": "— gardé : le worktree, git ne supprime pas un dossier modifié ({{count}} fichiers non commités)",
+      "modified_many": "— gardé : le worktree, git ne supprime pas un dossier modifié ({{count}} fichiers non commités)",
+      "branch_one": "— gardée : la branche, git la dit pas fusionnée ({{count}} commit)",
+      "branch_other": "— gardée : la branche, git la dit pas fusionnée ({{count}} commits)",
+      "branch_many": "— gardée : la branche, git la dit pas fusionnée ({{count}} commits)"
+    }
   },
   "modelMenu": {
     "search": "Rechercher un modèle…",
@@ -4234,7 +4243,11 @@
     "lossUnseen": "Rien n’a été supprimé : ceci serait perdu sans vous avoir été montré.",
     "stillWriting_one": "Ce fichier vient d’être modifié, un programme l’écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
     "stillWriting_other": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
-    "stillWriting_many": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}"
+    "stillWriting_many": "Ces fichiers viennent d’être modifiés, un programme les écrit peut-être encore (arrêtez-le, puis relisez) : {{files}}",
+    "keptModified_one": "git ne supprime pas un dossier modifié ({{count}} fichier non commité) ; committez-le ou retirez-le dans le terminal",
+    "keptModified_many": "git ne supprime pas un dossier modifié ({{count}} fichiers non commités) ; committez-les ou retirez-les dans le terminal",
+    "keptModified_other": "git ne supprime pas un dossier modifié ({{count}} fichiers non commités) ; committez-les ou retirez-les dans le terminal",
+    "keptByGit": "git refuse de le supprimer ({{reason}})"
   },
   "sessionList": {
     "exited": "L’agent s’est arrêté ({{status}}).",
@@ -6985,7 +6998,7 @@
   "askMerge": {
     "action": "Demander à l’agent de fusionner",
     "sent": "Consigne envoyée à l’agent",
-    "label": "Bobine ne fusionne rien : une consigne part à l’agent de la conversation, qui fusionne et vous dit ce qu’il a fait.",
+    "label": "Bobine ne fusionne rien : une consigne part à l’agent de la conversation d’origine (ou de celle-ci, s’il n’y en a pas), qui fusionne et vous dit ce qu’il a fait.",
     "legacy_one": "Fusion faite par une ancienne version de Bobine : {{count}} branche dans {{base}}.",
     "legacy_other": "Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.",
     "legacy_many": "Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.",
@@ -6999,6 +7012,8 @@
       "dirty_other": "Committez d’abord : {{count}} modifications non commitées.",
       "dirty_many": "Committez d’abord : {{count}} modifications non commitées.",
       "nothing": "Rien à fusionner : {{base}} a déjà tout."
-    }
+    },
+    "alreadySent": "Consigne déjà envoyée : l’agent y travaille.",
+    "failed": "La consigne de fusion n’a pas pu partir ({{error}})."
   }
 }

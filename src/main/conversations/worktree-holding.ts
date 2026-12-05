@@ -87,7 +87,7 @@ export async function removeDeletedWorktree(
   }
   const seen = context.options.worktreeSeen
   try {
-    await context.worktrees.remove(worktree, {
+    const removed = await context.worktrees.remove(worktree, {
       ...(seen ? { seen } : {}),
       by: conversation.record.id,
       // Fiche 316 : relu dans la file du dépôt, juste avant de supprimer — une autre conversation
@@ -103,6 +103,13 @@ export async function removeDeletedWorktree(
         if (title) throw new Error(t('worktreeCycle.error.turnRunning', { title }))
       }
     })
+    // Revue M2 : la branche que git dit non fusionnée reste, et c'est dit.
+    if (removed.branchKept) {
+      return {
+        key: 'conversations.notice.branchKept',
+        params: { title: conversation.record.title, branch: removed.branchKept }
+      }
+    }
     return undefined
   } catch (error) {
     log.warn('Worktree non supprimé :', error)

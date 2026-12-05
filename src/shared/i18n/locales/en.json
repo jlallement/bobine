@@ -926,7 +926,8 @@
       "worktreeKeptRunning": "“{{title}}” is in the trash, but its worktree is kept: its agent did not stop in time and could still have written to it. To review it: Settings › Data › Trash › Restore.",
       "revertedTurn": "Change undone: {{file}} is back to how it was before this turn.",
       "revertedCreatedTurn": "Change undone: {{file}}, created by the agent during this turn, was deleted.",
-      "reopenFolderGone": "“{{title}}” was not reopened: its folder “{{folder}}” cannot be found. It is still in your history."
+      "reopenFolderGone": "“{{title}}” was not reopened: its folder “{{folder}}” cannot be found. It is still in your history.",
+      "branchKept": "“{{title}}” is in the trash; its worktree is deleted, but branch {{branch}} is kept: git says it is not merged."
     },
     "branchSuffix": "branch",
     "saveFailedDiskFull": "Couldn’t save {{what}}: the disk is full. Free up some space: Bobine tries again at the next save, and when quitting.",
@@ -1000,7 +1001,13 @@
     "fromAgents": "Also delete in {{agent}} <muted>(permanent: these conversations can’t be resumed anymore)</muted>",
     "fromAgentKeeping_one": "{{agents}} can’t delete a session: its conversations’ sessions stay there.",
     "fromAgentKeeping_other": "{{agents}} can’t delete a session: their conversations’ sessions stay there.",
-    "worktreeNoBranch": "Also delete the worktree (no branch deleted: Bobine’s branch was renamed)"
+    "worktreeNoBranch": "Also delete the worktree (no branch deleted: Bobine’s branch was renamed)",
+    "kept": {
+      "modified_one": "— kept: the worktree, git does not delete a modified folder ({{count}} uncommitted file)",
+      "modified_other": "— kept: the worktree, git does not delete a modified folder ({{count}} uncommitted files)",
+      "branch_one": "— kept: the branch, git says it is not merged ({{count}} commit)",
+      "branch_other": "— kept: the branch, git says it is not merged ({{count}} commits)"
+    }
   },
   "modelMenu": {
     "search": "Search models…",
@@ -4082,7 +4089,10 @@
     "lossRepo_other": "The git repository {{path}} (not declared) and its {{count}} commits, erased with it",
     "lossUnseen": "Nothing was deleted: this would be lost without having been shown to you.",
     "stillWriting_one": "This file was just modified; a program may still be writing it (stop it, then review): {{files}}",
-    "stillWriting_other": "These files were just modified; a program may still be writing them (stop it, then review): {{files}}"
+    "stillWriting_other": "These files were just modified; a program may still be writing them (stop it, then review): {{files}}",
+    "keptModified_one": "git does not delete a modified folder ({{count}} uncommitted file); commit or remove it in the terminal",
+    "keptModified_other": "git does not delete a modified folder ({{count}} uncommitted files); commit or remove them in the terminal",
+    "keptByGit": "git refuses to delete it ({{reason}})"
   },
   "sessionList": {
     "exited": "The agent stopped ({{status}}).",
@@ -6712,7 +6722,7 @@
   "askMerge": {
     "action": "Ask the agent to merge",
     "sent": "Instructions sent to the agent",
-    "label": "Bobine doesn’t merge anything: instructions go to the conversation’s agent, which merges and tells you what it did.",
+    "label": "Bobine merges nothing: an instruction goes to the agent of the original conversation (or of this one, if there is none), which merges and tells you what it did.",
     "legacy_one": "Merged by an earlier version of Bobine: {{count}} branch into {{base}}.",
     "legacy_other": "Merged by an earlier version of Bobine: {{count}} branches into {{base}}.",
     "blocked": {
@@ -6724,6 +6734,8 @@
       "dirty_one": "Commit first: {{count}} uncommitted change.",
       "dirty_other": "Commit first: {{count}} uncommitted changes.",
       "nothing": "Nothing to merge: {{base}} already has everything."
-    }
+    },
+    "alreadySent": "Instruction already sent: the agent is working on it.",
+    "failed": "The merge instruction could not be sent ({{error}})."
   }
 }

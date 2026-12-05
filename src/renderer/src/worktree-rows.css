@@ -5,6 +5,11 @@
   color: var(--warn);
 }
 
+/* Ce que git gardera (revue M2, fiche 329) : un fait, pas une perte, dans le ton du texte. */
+.worktree-kept-inline {
+  color: var(--muted);
+}
+
 /*
  * Ligne d'un worktree orphelin (Réglages › Données, revue C v3 D3, D9 ; fiche 329) : le nom reste
  * entier (passe à la ligne s'il le faut), « dossier absent » dessous, en gris.
