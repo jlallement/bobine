@@ -75,7 +75,7 @@ La liste :
   - Le compte de l'onglet « Git » passe en sourdine.
 
 Le pupitre (message du commit) :
-- [ ] **Le champ a toujours l'air d'un champ**, agent connecté ou non et même quand rien n'est
+- [x] **Le champ a toujours l'air d'un champ**, agent connecté ou non et même quand rien n'est
       coché : étiquette « Message du commit », bordure, texte d'exemple, et le champ toujours
       actif.
   - Focalisé : un seul anneau. L'anneau de focus remplace la bordure, sans s'y ajouter.
@@ -87,16 +87,16 @@ Le pupitre (message du commit) :
     (décision de Jérôme, contre la relecture 2).
   - Seul « Committer » se grise, avec la raison en infobulle.
   - La phrase « Cochez les fichiers à committer… » disparaît.
-- [ ] **L'agent aide sans prendre la place** : l'action libellée « ✦ Rédiger » (« ✦ Rédiger à
+- [x] **L'agent aide sans prendre la place** : l'action libellée « ✦ Rédiger » (« ✦ Rédiger à
       nouveau » après une réponse).
   - Pendant la rédaction, le texte arrive dans le champ, en lecture seule (`aria-busy`), avec
     l'indicateur et « Arrêter » dessous.
   - Sans agent, « ✦ Rédiger » est grisé, la raison en infobulle (« Bob n'est pas connecté »).
   - La ligne « Rédigé par … » et le long avis « Agent factice demande une action… » disparaissent
     du pupitre.
-- [ ] **Pas de jeton de format** (« type: ») dans le pupitre : le format se règle dans Réglages ›
+- [x] **Pas de jeton de format** (« type: ») dans le pupitre : le format se règle dans Réglages ›
       Général (décision de Jérôme, 2026-12-05).
-- [ ] `⌘↩` dans « Committer » sans opacité : contraste ≥ 4,5:1 en clair et en sombre (bouton mesuré
+- [x] `⌘↩` dans « Committer » sans opacité : contraste ≥ 4,5:1 en clair et en sombre (bouton mesuré
       dans la maquette : 4,81 et 6,08).
 
 Le diff :
@@ -536,4 +536,29 @@ l'app.
     lecteur d'écran.
   - **m11, à décider par Jérôme** : le repli au choix a disparu avec les chevrons (maquette) ; en
     mode Dossier à 500 fichiers, plus rien ne se replie.
+- 2026-12-05, **incrément 3** (le pupitre, maquette A, scène 5) :
+  - **Toujours un champ** : étiquette « Message du commit », puis `GitBranch` et la branche (police
+    d'interface, coupée avec « … », entière en infobulle, une ligne à 320 px), texte d'exemple ; le
+    champ est là même rien de coché, jamais grisé. Un seul anneau au focus, qui remplace la bordure.
+  - **« ✦ Rédiger »**, puis « ✦ Rédiger à nouveau » après une réponse. Pendant la rédaction, le
+    sujet de l'agent arrive dans le champ, en lecture seule (`aria-busy`), avec l'indicateur et
+    « Arrêter » ; un message déjà retouché reste modifiable, la réponse attend un clic.
+  - **Le flux** : le main envoie le sujet reçu jusqu'ici à chaque morceau qui le change
+    (`commit:draftText`, `draftSoFar`) ; scénario factice `message-commit-flux` (un mot toutes les
+    600 ms).
+  - **« Committer ⌘↩ »**, sans nombre ; ⌘↩ sans opacité, mesuré à 4,81:1 dans l'e2e. Seul
+    « Committer » se grise, sa raison en infobulle (rien de coché, l'agent rédige, message vide…).
+  - **Plus de jeton « type: »** ; le format reste dans Réglages. « Rédigé par… » et les longs avis
+    de l'agent quittent le pupitre : la raison d'un échec, ou des cases changées depuis la réponse,
+    est dans l'infobulle de « ✦ Rédiger à nouveau ».
+  - **Sans agent connecté** (état `needs-action`, `error`, `read-only`) : un vrai champ, « ✦ Rédiger »
+    grisé avec « Agent factice n'est pas connecté. », aucune rédaction ne part ; un message écrit à
+    la main se committe (e2e `commit-redige`, scénario `connexion-terminal`).
+  - **La branche** quitte la rangée Conversation | Git : dans l'étiquette du pupitre (la barre du
+    worktree la montre déjà).
+  - **Écarts** : le « ↪ » de suite, prévu ici, est fait à l'incrément 2. L'étape « message à la main
+    sans agent » est dans `commit-redige` plutôt que dans `auth` ou un `parcours-*`.
+  - **Essais** : `CommitDockSober.test.tsx` (11, rouges avant le code), le flux côté main (rouge
+    sur l'ancien service), `git-dock-css.test.ts` (rouges sur l'ancienne feuille), le scénario
+    factice ; 31 mutants (`327-inc3/mut/mut8.py`), tous tués après trois essais de plus.
 
