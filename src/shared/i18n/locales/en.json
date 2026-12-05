@@ -6735,6 +6735,7 @@
       "dirty_other": "Commit first: {{count}} uncommitted changes.",
       "nothing": "Nothing to merge: {{base}} already has everything."
     },
+    "blockedWork": "“{{title}}”: {{reason}}",
     "alreadySent": "Instruction already sent: the agent is working on it.",
     "failed": "The merge instruction could not be sent ({{error}})."
   }

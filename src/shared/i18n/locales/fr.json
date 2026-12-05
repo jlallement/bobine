@@ -7013,6 +7013,7 @@
       "dirty_many": "Committez d’abord : {{count}} modifications non commitées.",
       "nothing": "Rien à fusionner : {{base}} a déjà tout."
     },
+    "blockedWork": "« {{title}} » : {{reason}}",
     "alreadySent": "Consigne déjà envoyée : l’agent y travaille.",
     "failed": "La consigne de fusion n’a pas pu partir ({{error}})."
   }

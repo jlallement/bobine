@@ -7,9 +7,34 @@
  */
 import type { ConversationManager } from '../conversations/manager'
 import type { CycleTarget } from './worktree-cycle'
+import { mergeBlocker, type WorktreeCycleView } from '@shared/worktree-cycle'
 import { t } from 'i18next'
 
 export type AskMergeHost = Pick<ConversationManager, 'state' | 'worktreeOf' | 'prompt' | 'post'>
+
+/**
+ * Ce que la consigne doit savoir d'un worktree, lu au moment du clic (chasse rc.1) : sa base, et ce
+ * qui empêcherait de le fusionner — les mêmes refus que la barre du worktree (`mergeBlocker`).
+ */
+export type AskMergeState = { base: string } & Pick<WorktreeCycleView, 'dirty' | 'ahead'> &
+  Partial<
+    Pick<WorktreeCycleView, 'turn' | 'baseMissing' | 'detachedStart' | 'headDetached' | 'branch'>
+  >
+
+/** Pourquoi ce worktree ne peut pas être fusionné maintenant, dit comme la barre le dit. */
+function blockedText(title: string, state: AskMergeState): string | undefined {
+  const blocker = mergeBlocker(state)
+  if (!blocker || blocker === 'nothing') return undefined
+  const reason =
+    blocker === 'dirty'
+      ? t('askMerge.blocked.dirty', { count: state.dirty })
+      : blocker === 'baseMissing'
+        ? t('askMerge.blocked.baseMissing', { base: state.base })
+        : blocker === 'headDetached'
+          ? t('askMerge.blocked.headDetached', { branch: state.branch ?? '' })
+          : t(`askMerge.blocked.${blocker}`)
+  return t('askMerge.blockedWork', { title, reason })
+}
 
 export interface AskMergeBranch {
   title: string
@@ -46,11 +71,13 @@ export function askMergeText(
  * l'agent (comme `children.ts`), un échec est dit dans le fil visé. Refuse sans rien envoyer si
  * aucune de ces conversations n'a de worktree, ou si une consigne pour l'un de ces worktrees est
  * encore en cours (`pending` : chemins des worktrees, jusqu'à la fin du tour qui la traite).
- * `base` : la branche de base de chaque worktree (lue par le cycle, comme pour son état).
+ * `state` : la base de chaque worktree et ce qui le bloque (lus par le cycle, comme pour sa barre).
+ * Chasse rc.1 : un worktree bloqué (modifications non commitées, tour en cours…) refuse toute la
+ * consigne, en le nommant ; un worktree sans rien à fusionner n'y entre pas ; aucun : refus.
  */
 export async function askMerge(
   host: AskMergeHost,
-  base: (target: CycleTarget) => Promise<string>,
+  state: (target: CycleTarget) => Promise<AskMergeState>,
   ids: readonly string[],
   pending: Set<string> = new Set()
 ): Promise<void> {
@@ -64,16 +91,27 @@ export async function askMerge(
   const release = () => {
     for (const path of paths) pending.delete(path)
   }
-  const branches = await Promise.all(
-    targets.map(async (target) => ({
-      title: target.title,
-      branch: target.worktree.branch,
-      base: await base(target)
-    }))
+  const read = await Promise.all(
+    targets.map(async (target) => ({ target, state: await state(target) }))
   ).catch((error: unknown) => {
     release()
     throw error
   })
+  const blocked = read.flatMap(({ target, state }) => blockedText(target.title, state) ?? [])
+  const wanted = read.filter(({ state }) => mergeBlocker(state) !== 'nothing')
+  if (blocked.length > 0 || wanted.length === 0) {
+    release()
+    throw new Error(
+      blocked.length > 0
+        ? blocked.join('\n')
+        : t('askMerge.blocked.nothing', { base: read[0]?.state.base ?? '' })
+    )
+  }
+  const branches = wanted.map(({ target, state }) => ({
+    title: target.title,
+    branch: target.worktree.branch,
+    base: state.base
+  }))
   const all = host.state().conversations
   const motherId = all.find((c) => c.id === first.id)?.startedFrom?.id
   const mother = motherId ? all.find((c) => c.id === motherId) : undefined

@@ -6784,6 +6784,7 @@ export type FrResources = {
       readonly dirty_many: 'Committez d’abord : {{count}} modifications non commitées.'
       readonly nothing: 'Rien à fusionner : {{base}} a déjà tout.'
     }
+    readonly blockedWork: '« {{title}} » : {{reason}}'
     readonly alreadySent: 'Consigne déjà envoyée : l’agent y travaille.'
     readonly failed: 'La consigne de fusion n’a pas pu partir ({{error}}).'
   }
