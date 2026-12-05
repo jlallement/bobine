@@ -36,7 +36,7 @@ import type { FileTarget } from '@shared/files'
 import { noteTarget } from '../../file-notes'
 import { ElsewhereNotes } from '../files/FilesParts'
 import { useFileRootPaths, workDone } from '../files/useFilesTab'
-import { ChildrenView, type ChildWorktreesMerge } from './ChildrenView'
+import { ChildrenView } from './ChildrenView'
 import { ReviewNotes, useReviewImport } from './ReviewNotes'
 import { ReviewFileDiff } from './ReviewFileDiff'
 import type { DiffTarget } from '@shared/review'
@@ -51,8 +51,6 @@ type View = ChangesView
 /** Filles directes de la conversation (fiche 161) : la vue « Filles », seulement s'il y en a. */
 export interface ChildWorktrees {
   rows: ChildRow[]
-  /** Fusion des filles (fiche 120) : la vue dit « Fusionnée » comme la carte (fiche 258, D11). */
-  merge?: ChildWorktreesMerge
   onOpen: (id: string) => void
   /** « Faire relire… » une fille (fiche 177). */
   onReview?: (id: string) => void

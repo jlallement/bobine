@@ -8,8 +8,8 @@
  *   conversation d'une place relancée.
  *
  * Exclus : des nouvelles jointes à l'agent de la mère (`childContext`), du réveil groupé
- * (`children-wake.ts`) et des outils de la mère (`children()` : `child_status`, `message_child`,
- * `recommend_merge`). Leurs comptes rendus restent dans le fil : la carte du tour s'en sert.
+ * (`children-wake.ts`) et des outils de la mère (`children()` : `child_status`, `message_child`).
+ * Leurs comptes rendus restent dans le fil : la carte du tour s'en sert.
  */
 import { participantIds } from '@shared/roundtable'
 import type { TranscriptItem } from '@shared/transcript'

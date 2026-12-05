@@ -8,8 +8,8 @@ import { L, check, sleep, withApp } from '../lib.mjs'
  * Message de commit rédigé par l'agent (fiche 246, ADR-0056), dans un dépôt git jetable, contre
  * l'agent factice :
  * 1. « Committer » dans la vue Git d'une mère : le message est rédigé par l'agent (session à part,
- *    rien dans le fil), modifiable ; puis D4 : « Committer puis fusionner » depuis la carte du
- *    travail (fiche 264) — la vue Git ouverte se relit d'elle-même, sans « Actualiser ».
+ *    rien dans le fil), modifiable ; puis D4 : « Committer » — la vue Git ouverte et la puce de
+ *    branche se relisent d'elles-mêmes, sans « Actualiser » (fiche 329 : plus de fusion).
  * 2. Agent qui ne répond pas (`MOCK_AGENT_COMMIT=message-commit-lent`, délai raccourci) :
  *    « Rédaction par… », puis le repli en anglais déduit des fichiers et sa raison ; « Réessayer »
  *    relance un agent, qui tombe à son tour au délai.
@@ -18,7 +18,7 @@ import { L, check, sleep, withApp } from '../lib.mjs'
  */
 export async function commitRedigeSuite(scheme) {
   console.log(`\n— Message de commit rédigé par l’agent (${scheme})`)
-  await withMergeCard(scheme)
+  await withChildCard(scheme)
   await withStreamedDraft(scheme)
   await withoutAgent(scheme)
 }
@@ -253,7 +253,7 @@ async function openGitView(ui) {
   await ui.click(ui.$('changes-view-git'))
 }
 
-async function withMergeCard(scheme) {
+async function withChildCard(scheme) {
   const { workspace, git, work, pids } = repo('bob-e2e-commit-redige-')
   try {
     await withApp(
@@ -267,7 +267,7 @@ async function withMergeCard(scheme) {
         await ui.ev(
           `window.api.conversations.startChild('${mother}', ${JSON.stringify({ title: 'Page d’aide', text: '/scenario echo Page d’aide' })}).then(() => true)`
         )
-        // Sa carte seule (fiche 264) : « Fusionner dans main » s'y fera.
+        // Sa carte seule (fiche 264).
         await ui.waitFor(
           `document.querySelector('[data-testid=work-card]')?.dataset.state === 'replied'`,
           60000
@@ -313,18 +313,10 @@ async function withMergeCard(scheme) {
           `${ui.$('changes-commit-message')}?.value === '' && ${ui.$('changes-commit-confirm')}.disabled`
         )
 
-        // D4 : « Committer puis fusionner » depuis la carte, la vue Git restant ouverte. Le dossier
-        // principal est modifié : la carte refuse la fusion d'avance (fiche 123).
-        await ui.waitFor(`!!${ui.$('main-dirty')}`, 20000)
-        await ui.reveal(ui.$('main-dirty-commit'))
-        await ui.click(ui.$('main-dirty-commit'))
-        await ui.click(ui.$('main-dirty-commit-check-all'))
-        await ui.waitFor(`${ui.$('main-dirty-commit-draft')}?.dataset.state === 'agent'`, 15000)
-        await ui.click(ui.$('main-dirty-commit-confirm'))
-        await ui.waitFor(
-          `document.querySelector('[data-testid=work-merge-result]')?.dataset.state === 'merged'`,
-          30000
-        )
+        // D4 : « Committer » depuis la vue Git (fiche 329 : plus de « Committer puis fusionner »).
+        await ui.ev(`${quick}.forEach((b) => b.click()), true`)
+        await ui.waitFor(`${ui.$('changes-commit-form')}?.dataset.draft === 'agent'`, 15000)
+        await ui.click(ui.$('changes-commit-confirm'))
         // Sans « Actualiser » : la vue Git se relit d'elle-même (évènement `changes:gitChanged`).
         await ui.waitFor(`!document.querySelector('[data-testid=changes-file]')`, 10000)
         // La puce de branche sous la saisie aussi : plus de point « non commité ».
@@ -336,7 +328,7 @@ async function withMergeCard(scheme) {
             ) &&
             (await ui.ev(`!document.querySelector('[data-testid=changes-file]')`)) &&
             (await ui.ev(`${ui.$('git-branch')}?.dataset.dirty !== 'true'`)),
-          'D4 : après « Committer puis fusionner », la vue Git et la puce de branche sont à jour sans « Actualiser »'
+          'D4 : après « Committer », la vue Git et la puce de branche sont à jour sans « Actualiser »'
         )
         await ui.shot('246-vue-git-a-jour')
       },

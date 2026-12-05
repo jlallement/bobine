@@ -225,7 +225,7 @@ export async function fillesSuite(scheme) {
         await ui.click(ui.$('delete-children'))
         await ui.waitFor(`!${ui.$('delete-children')}.checked`)
         // Appels vers une conversation que le main n'a plus, quel que soit le canal (git:status,
-        // commands:project, children:mergePlan, conversation:appTools… : chasses rc.4).
+        // commands:project, conversation:appTools… : chasses rc.4).
         const unknownReads = () =>
           ui
             .output()

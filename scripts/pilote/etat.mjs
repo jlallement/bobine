@@ -57,13 +57,12 @@ export function toolsLine(tools) {
   return `Outils du tour : ${total} (${kinds})${lastText}`
 }
 
-/** Carte de groupe (fiche 264) : son titre et ses comptes, ses lignes, sa fusion. */
+/** Carte de groupe (fiche 264) : son titre et ses comptes, ses lignes, ses boutons. */
 export function groupLines(group) {
   const lines = [`Carte de groupe : ${join([group.title, group.counts], ' · ')}`]
   for (const row of group.rows) {
-    lines.push(`  ${join([row.name, row.state, row.merge], ' — ')}`)
+    lines.push(`  ${join([row.name, row.state], ' — ')}`)
   }
-  if (group.merge) lines.push(`  Fusion : ${excerpt(group.merge, 300)}`)
   if (group.buttons.length) lines.push(`  Boutons : ${buttonsLine(group.buttons)}`)
   return lines
 }

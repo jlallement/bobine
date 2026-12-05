@@ -3295,11 +3295,6 @@ export type FrResources = {
       readonly one: 'Regarde où en est « {{value}} »'
       readonly default: 'Regarde où en sont ses travaux'
     }
-    readonly recommend_merge: {
-      readonly ready: 'Recommande de fusionner « {{value}} »'
-      readonly notReady: 'Ne recommande pas encore de fusionner « {{value}} »'
-      readonly default: 'Donne son avis sur une fusion'
-    }
     readonly message_parent: {
       readonly value: 'Écrit à sa conversation d’origine : {{value}}'
       readonly default: 'Écrit à sa conversation d’origine'
@@ -4204,10 +4199,6 @@ export type FrResources = {
   }
   readonly children: {
     readonly recommendation: {
-      readonly ready: 'Recommandé'
-      readonly notReady: 'Pas encore recommandé'
-      readonly stale: 'À revoir'
-      readonly staleHint: 'Le travail a refait un tour depuis cette recommandation.'
       readonly itemReady: 'L’agent recommande de fusionner « {{title}} »'
       readonly itemNotReady: 'L’agent ne recommande pas encore de fusionner « {{title}} »'
     }
@@ -4589,139 +4580,6 @@ export type FrResources = {
       readonly startDetail: 'Demandez à l’agent de fusionner ces commits dans la branche voulue ; « Nettoyer » range ensuite la conversation (ce qui serait perdu est dit avant).'
       readonly sharedLead: 'Ce worktree sert aussi à « {{title}} » (même dossier, même branche) : ce que fait l’une se voit dans l’autre.'
     }
-  }
-  readonly childrenMerge: {
-    readonly recommended: {
-      readonly action_one: 'Fusionner le travail recommandé dans {{base}}'
-      readonly action_other: 'Fusionner les {{count}} travaux recommandés dans {{base}}'
-      readonly action_many: 'Fusionner les {{count}} travaux recommandés dans {{base}}'
-      readonly others_one: 'Inclure l’autre…'
-      readonly others_other: 'Inclure les {{count}} autres…'
-      readonly others_many: 'Inclure les {{count}} autres…'
-      readonly confirm_one: 'L’agent ne recommande pas {{titles}}. Fusionner quand même ?'
-      readonly confirm_other: 'L’agent ne recommande pas {{titles}}. Fusionner quand même ?'
-      readonly confirm_many: 'L’agent ne recommande pas {{titles}}. Fusionner quand même ?'
-      readonly confirmAction_one: 'Fusionner les {{count}} quand même'
-      readonly confirmAction_other: 'Fusionner les {{count}} quand même'
-      readonly confirmAction_many: 'Fusionner les {{count}} quand même'
-      readonly cancel: 'Annuler'
-      readonly only_one: 'L’agent recommande {{titles}} ; l’autre attend son avis.'
-      readonly only_other: 'L’agent recommande {{titles}} ; les {{count}} autres attendent son avis.'
-      readonly only_many: 'L’agent recommande {{titles}} ; les {{count}} autres attendent son avis.'
-      readonly none: 'L’agent ne recommande encore aucun travail.'
-    }
-    readonly summary: {
-      readonly all_one: 'Le travail à fusionner a répondu.'
-      readonly all_other: 'Les {{count}} travaux à fusionner ont répondu.'
-      readonly all_many: 'Les {{count}} travaux à fusionner ont répondu.'
-      readonly disjoint_one: 'Le travail à fusionner a répondu.'
-      readonly disjoint_other: 'Les {{count}} travaux à fusionner ont répondu et ne touchent pas les mêmes fichiers.'
-      readonly disjoint_many: 'Les {{count}} travaux à fusionner ont répondu et ne touchent pas les mêmes fichiers.'
-      readonly some_one: '{{count}} travail à fusionner a répondu ; {{first}}.'
-      readonly some_other: '{{count}} travaux à fusionner ont répondu ; {{first}}.'
-      readonly some_many: '{{count}} travaux à fusionner ont répondu ; {{first}}.'
-      readonly someTwo_one: '{{count}} travail à fusionner a répondu ; {{first}}, {{second}}.'
-      readonly someTwo_other: '{{count}} travaux à fusionner ont répondu ; {{first}}, {{second}}.'
-      readonly someTwo_many: '{{count}} travaux à fusionner ont répondu ; {{first}}, {{second}}.'
-      readonly working_one: '{{titles}} travaille encore'
-      readonly working_other: '{{titles}} travaillent encore'
-      readonly working_many: '{{titles}} travaillent encore'
-      readonly waiting_one: '{{titles}} attend un accord'
-      readonly waiting_other: '{{titles}} attendent un accord'
-      readonly waiting_many: '{{titles}} attendent un accord'
-      readonly overlap: 'Les branches {{titles}} touchent {{files}} toutes les deux : la seconde pourra entrer en conflit.'
-      readonly dirty_one: '{{titles}} a des modifications non commitées : à committer depuis sa vue Git.'
-      readonly dirty_other: '{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.'
-      readonly dirty_many: '{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.'
-      readonly baseElsewhere: 'La branche {{base}} est extraite dans un autre worktree ({{path}}) : fusionnez-la de là.'
-    }
-    readonly quote: '« {{title}} »'
-    readonly action_one: 'Fusionner dans {{base}}'
-    readonly action_other: 'Fusionner les {{count}} dans {{base}}'
-    readonly action_many: 'Fusionner les {{count}} dans {{base}}'
-    readonly cleanup: 'Puis nettoyer'
-    readonly cleanupHint: 'Archiver la conversation de chaque travail fusionné, puis supprimer son dossier de travail et sa branche'
-    readonly stop: 'Arrêter'
-    readonly progress_one: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} fait. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
-    readonly progress_other: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
-    readonly progress_many: 'Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
-    readonly stopping: 'Arrêt après la fusion en cours…'
-    readonly result: {
-      readonly done_one: '{{count}} travail fusionné dans {{base}} en {{duration}}.'
-      readonly done_other: '{{count}} travaux fusionnés dans {{base}} en {{duration}}.'
-      readonly done_many: '{{count}} travaux fusionnés dans {{base}} en {{duration}}.'
-      readonly upToDate_one: '{{count}} déjà à jour.'
-      readonly upToDate_other: '{{count}} déjà à jour.'
-      readonly upToDate_many: '{{count}} déjà à jour.'
-      readonly cleaned_one: 'Conversation archivée, dossier de travail et branche supprimés.'
-      readonly cleaned_other: 'Conversations archivées, dossiers de travail et branches supprimés.'
-      readonly cleaned_many: 'Conversations archivées, dossiers de travail et branches supprimés.'
-      readonly stopped_one: 'Fusion arrêtée : {{count}} travail fusionné dans {{base}}, les autres restent en attente.'
-      readonly stopped_other: 'Fusion arrêtée : {{count}} travaux fusionnés dans {{base}}, les autres restent en attente.'
-      readonly stopped_many: 'Fusion arrêtée : {{count}} travaux fusionnés dans {{base}}, les autres restent en attente.'
-      readonly interrupted_one: 'Fusion interrompue par la fermeture de l’app : {{count}} travail fusionné dans {{base}}.'
-      readonly interrupted_other: 'Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.'
-      readonly interrupted_many: 'Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.'
-      readonly conflict: 'Fusion arrêtée sur {{title}} : il reste des conflits dans {{files}}.'
-      readonly failed: 'Fusion arrêtée sur {{title}} : {{error}}'
-      readonly review: '{{title}} : conflit dans {{files}} résolu, à relire avant de fusionner. Rien n’en est entré dans {{base}}.'
-      readonly reviewMerged_one: 'Déjà dans {{base}} : {{count}} travail fusionné ; les autres attendent.'
-      readonly reviewMerged_other: 'Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.'
-      readonly reviewMerged_many: 'Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.'
-      readonly reviewGone: '{{title}} : son dossier de travail ou sa branche n’existe plus ; sa résolution ne peut plus être relue ni fusionnée.'
-    }
-    readonly retry: 'Réessayer'
-    readonly abort: 'Abandonner'
-    readonly showConflict: 'Voir le conflit'
-    readonly row: {
-      readonly pending: 'en attente'
-      readonly merging: 'fusion en cours'
-      readonly resolving: 'l’agent résout le conflit'
-      readonly merged: 'fusionné'
-      readonly upToDate: 'déjà à jour'
-      readonly conflict: 'conflit'
-      readonly dirty: 'non commité'
-      readonly failed: 'échec'
-      readonly cleaned: 'nettoyé'
-      readonly resolved: 'conflit résolu · à relire'
-    }
-    readonly duration: {
-      readonly seconds: '{{count}} s'
-      readonly minutes: '{{minutes}} min {{seconds}} s'
-    }
-    readonly error: {
-      readonly running: 'Une fusion des travaux est déjà en cours ici.'
-      readonly none: 'Aucun travail à fusionner.'
-      readonly gone: 'Un travail a été supprimé, archivé ou n’est plus dans son dossier de travail : relisez la carte des travaux.'
-      readonly prompt: 'la consigne de résolution n’a pas pu partir ({{error}})'
-      readonly mainDirty_one: 'Le dossier principal a une modification non commitée ({{files}}) : committez-la ou mettez-la de côté avant de fusionner.'
-      readonly mainDirty_other: 'Le dossier principal a {{count}} modifications non commitées ({{files}}) : committez-les ou mettez-les de côté avant de fusionner.'
-      readonly mainDirty_many: 'Le dossier principal a {{count}} modifications non commitées ({{files}}) : committez-les ou mettez-les de côté avant de fusionner.'
-      readonly busy: '« {{title}} » travaille encore ou attend un accord : attendez sa réponse pour le fusionner.'
-      readonly cleanupSkipped: 'Fusionné, mais pas nettoyé : « {{title}} » a changé depuis la fusion (nouveaux commits, modifications ou travail en cours) ; sa branche et son dossier restent.'
-      readonly reviewing: '« {{title}} » est en cours de relecture : attendez la fin de la relecture pour le fusionner.'
-      readonly notResolved: '« {{title}} » n’a plus de fusion en cours et sa branche n’a pas reçu {{base}} (fusion abandonnée ?) : rien n’a été fusionné.'
-      readonly undone: '« {{title}} » : sa branche n’est plus celle que son agent devait résoudre (tête d’alors : {{head}}, à retrouver avec git branch <nom> {{head}}) ; rien n’a été fusionné. Un nouveau clic fusionne la branche telle qu’elle est.'
-      readonly enteredBase: '« {{title}} » est entré dans {{base}} pendant la résolution de son conflit, hors de cette fusion : rien n’en a été relu. Vérifiez {{base}}.'
-    }
-    readonly stashKept_one: 'Votre modification est mise de côté le temps de la fusion.'
-    readonly stashKept_other: 'Vos {{count}} modifications sont mises de côté le temps de la fusion.'
-    readonly stashKept_many: 'Vos {{count}} modifications sont mises de côté le temps de la fusion.'
-    readonly why: {
-      readonly running: 'Une fusion est déjà en cours ici : celle-ci attend sa fin.'
-      readonly baseElsewhere: '{{base}} est extraite dans un autre worktree ({{path}}) : fusionnez de là.'
-      readonly working_one: '{{titles}} répond encore : la fusion attend la fin de son tour.'
-      readonly working_other: '{{titles}} répondent encore : la fusion attend la fin de leur tour.'
-      readonly working_many: '{{titles}} répondent encore : la fusion attend la fin de leur tour.'
-      readonly waiting_one: '{{titles}} attend votre accord : la fusion attend sa réponse.'
-      readonly waiting_other: '{{titles}} attendent votre accord : la fusion attend leur réponse.'
-      readonly waiting_many: '{{titles}} attendent votre accord : la fusion attend leur réponse.'
-      readonly dirty_one: '{{titles}} a des modifications non commitées : à committer depuis sa vue Git.'
-      readonly dirty_other: '{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.'
-      readonly dirty_many: '{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.'
-      readonly nothing: 'Rien à fusionner : aucune branche n’a de commit que {{base}} n’a pas.'
-    }
-    readonly showResolution: 'Voir la résolution'
   }
   readonly handover: {
     readonly error: {
@@ -6731,9 +6589,6 @@ export type FrResources = {
       readonly done_one: '{{count}} a répondu'
       readonly done_other: '{{count}} ont répondu'
       readonly done_many: '{{count}} ont répondu'
-      readonly merged_one: '{{count}} fusionné'
-      readonly merged_other: '{{count}} fusionnés'
-      readonly merged_many: '{{count}} fusionnés'
       readonly stopped_one: '{{count}} arrêté'
       readonly stopped_other: '{{count}} arrêtés'
       readonly stopped_many: '{{count}} arrêtés'
@@ -6758,9 +6613,6 @@ export type FrResources = {
       readonly started_one: '{{count}} lancé'
       readonly started_other: '{{count}} lancés'
       readonly started_many: '{{count}} lancés'
-      readonly review_one: '{{count}} à relire'
-      readonly review_other: '{{count}} à relire'
-      readonly review_many: '{{count}} à relire'
     }
     readonly startAll: 'Tout lancer'
     readonly startAllLabel: 'Lancer chaque travail encore proposé, avec l’agent et le modèle choisis sur sa ligne'
@@ -6792,68 +6644,6 @@ export type FrResources = {
       readonly error: 'en erreur'
       readonly gone: 'conversation supprimée'
     }
-    readonly merge: {
-      readonly action_one: 'Fusionner le travail prêt dans {{base}}'
-      readonly action_other: 'Fusionner les {{count}} prêts dans {{base}}'
-      readonly action_many: 'Fusionner les {{count}} prêts dans {{base}}'
-      readonly recommended: {
-        readonly action_one: 'Fusionner le travail recommandé dans {{base}}'
-        readonly action_other: 'Fusionner les {{count}} travaux recommandés dans {{base}}'
-        readonly action_many: 'Fusionner les {{count}} travaux recommandés dans {{base}}'
-        readonly others_one: 'Inclure l’autre…'
-        readonly others_other: 'Inclure les {{count}} autres…'
-        readonly others_many: 'Inclure les {{count}} autres…'
-        readonly confirm_one: 'L’agent ne recommande pas {{titles}}. Fusionner quand même ?'
-        readonly confirm_other: 'L’agent ne recommande pas {{titles}}. Fusionner quand même ?'
-        readonly confirm_many: 'L’agent ne recommande pas {{titles}}. Fusionner quand même ?'
-        readonly confirmAction_one: 'Fusionner les {{count}} quand même'
-        readonly confirmAction_other: 'Fusionner les {{count}} quand même'
-        readonly confirmAction_many: 'Fusionner les {{count}} quand même'
-        readonly none: 'L’agent ne recommande encore aucun travail.'
-      }
-      readonly progress_one: 'Fusion dans {{base}} : {{count}} sur {{total}}…'
-      readonly progress_other: 'Fusion dans {{base}} : {{count}} sur {{total}}…'
-      readonly progress_many: 'Fusion dans {{base}} : {{count}} sur {{total}}…'
-      readonly result: {
-        readonly done_one: '{{count}} travail fusionné dans {{base}} en {{duration}}.'
-        readonly done_other: '{{count}} travaux fusionnés dans {{base}} en {{duration}}.'
-        readonly done_many: '{{count}} travaux fusionnés dans {{base}} en {{duration}}.'
-        readonly doneInSteps_one: '{{count}} travail fusionné dans {{base}} en {{merges}} fois.'
-        readonly doneInSteps_other: '{{count}} travaux fusionnés dans {{base}} en {{merges}} fois.'
-        readonly doneInSteps_many: '{{count}} travaux fusionnés dans {{base}} en {{merges}} fois.'
-        readonly stopped_one: 'Fusion arrêtée : {{count}} travail fusionné dans {{base}}, les autres restent en attente.'
-        readonly stopped_other: 'Fusion arrêtée : {{count}} travaux fusionnés dans {{base}}, les autres restent en attente.'
-        readonly stopped_many: 'Fusion arrêtée : {{count}} travaux fusionnés dans {{base}}, les autres restent en attente.'
-        readonly interrupted_one: 'Fusion interrompue par la fermeture de l’app : {{count}} travail fusionné dans {{base}}.'
-        readonly interrupted_other: 'Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.'
-        readonly interrupted_many: 'Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.'
-      }
-      readonly row: {
-        readonly pending: 'en attente'
-        readonly merging: 'fusion en cours'
-        readonly resolving: 'résout le conflit'
-        readonly merged: 'fusionné'
-        readonly upToDate: 'déjà à jour'
-        readonly conflict: 'conflit'
-        readonly dirty: 'non commité'
-        readonly failed: 'échec'
-        readonly cleaned: 'branche supprimée'
-        readonly resolved: 'conflit résolu · à relire'
-      }
-      readonly cleanup: 'Puis nettoyer (archiver, supprimer les branches)'
-      readonly resolving: 'Conflit : le travail concerné le résout, puis la fusion s’arrête pour votre relecture.'
-      readonly advice: {
-        readonly recommended: 'L’agent recommande {{titles}}'
-        readonly notReady_one: '{{titles}} n’est pas encore recommandé'
-        readonly notReady_other: '{{titles}} ne sont pas encore recommandés'
-        readonly unadvised_one: '{{titles}} n’a pas encore d’avis de l’agent'
-        readonly unadvised_other: '{{titles}} n’ont pas encore d’avis de l’agent'
-        readonly notReady_many: '{{titles}} ne sont pas encore recommandés'
-        readonly unadvised_many: '{{titles}} n’ont pas encore d’avis de l’agent'
-        readonly separator: ' ; '
-        readonly end: '.'
-      }
-    }
     readonly outcome: {
       readonly start: 'Lancé'
       readonly here: 'Fait ici'
@@ -6861,48 +6651,10 @@ export type FrResources = {
       readonly expired: 'Expiré'
     }
     readonly expiredHint: 'L’agent a redémarré entre-temps : « Lancer » lance ce travail comme « Lancer en parallèle… », sans réveil de l’agent.'
-    readonly verdict: {
-      readonly ready: 'Recommandé'
-      readonly notReady: 'Pas encore recommandé'
-      readonly stale: 'À revoir'
-      readonly staleHint: 'Le travail a refait un tour depuis cette recommandation.'
-    }
     readonly changes: 'Voir les modifications'
     readonly relayPending: 'Réponses pas encore transmises à {{agent}} — elles le seront avec votre prochain message'
     readonly relayPendingWake: 'Réponses pas encore transmises à {{agent}} — elles le seront quand ses travaux auront tous répondu, ou avec votre prochain message'
     readonly relayDone: 'Réponses transmises à {{agent}}'
-    readonly fold: {
-      readonly show_one: 'Afficher le travail'
-      readonly show_other: 'Afficher les {{count}} travaux'
-      readonly show_many: 'Afficher les {{count}} travaux'
-      readonly hide: 'Replier'
-      readonly clean: 'Nettoyer'
-    }
-  }
-  readonly workMerge: {
-    readonly action: 'Fusionner dans {{base}}'
-    readonly step: {
-      readonly merging: 'Fusion de {{branch}} dans {{base}}…'
-      readonly conflict: 'Conflit dans {{files}}'
-      readonly resolving: '{{name}} résout le conflit…'
-      readonly pending: 'En attente : une autre fusion passe avant.'
-    }
-    readonly state: 'fusion…'
-    readonly done: 'Fusionné dans {{base}}'
-    readonly doneCleaned: 'Fusionné dans {{base}} · branche supprimée'
-    readonly upToDate: 'Déjà dans {{base}} : rien à fusionner.'
-    readonly archived: 'Sa conversation est archivée ; « Ouvrir sa conversation » la montre toujours.'
-    readonly cleanupFailed: 'La branche n’a pas pu être supprimée : {{error}}'
-    readonly conflict: 'Il reste des conflits dans {{files}} : la fusion s’est arrêtée.'
-    readonly failed: 'La fusion n’a pas abouti : {{error}}'
-    readonly dirty: 'Des modifications non commitées sont apparues dans sa branche : elle n’a pas été fusionnée.'
-    readonly stopped: 'Fusion arrêtée avant ce travail.'
-    readonly interrupted: 'Fusion interrompue par la fermeture de l’app.'
-    readonly busy: 'Une autre fusion est en cours ici : ce travail pourra être fusionné ensuite.'
-    readonly stateMerged: 'fusionné · {{time}}'
-    readonly commit: 'commit {{commit}}'
-    readonly reviewing: 'En relecture : la fusion attend la fin du Code reviewer.'
-    readonly resolved: 'Conflit dans {{files}} résolu par {{name}}, à relire avant de fusionner. Rien n’en est entré dans {{base}}.'
   }
   readonly controlCategory: {
     readonly model: 'Modèle'
@@ -7183,5 +6935,20 @@ export type FrResources = {
   readonly repoQueue: {
     readonly waitingPush: 'En attente : une poussée est en cours sur ce dépôt, l’opération demandée passe juste après.'
     readonly waitingOther: 'En attente : une autre opération git est en cours sur ce dépôt, l’opération demandée passe juste après.'
+  }
+  readonly childrenMerge: {
+    readonly error: {
+      readonly notResolved: '« {{title}} » n’a plus de fusion en cours et sa branche n’a pas reçu {{base}} (fusion abandonnée ?) : rien n’a été fusionné.'
+      readonly undone: '« {{title}} » : sa branche n’est plus celle que son agent devait résoudre (tête d’alors : {{head}}, à retrouver avec git branch <nom> {{head}}) ; rien n’a été fusionné. Un nouveau clic fusionne la branche telle qu’elle est.'
+      readonly enteredBase: '« {{title}} » est entré dans {{base}} pendant la résolution de son conflit, hors de cette fusion : rien n’en a été relu. Vérifiez {{base}}.'
+    }
+  }
+  readonly askMerge: {
+    readonly action: 'Demander à l’agent de fusionner'
+    readonly sent: 'Consigne envoyée à l’agent'
+    readonly label: 'Bobine ne fusionne rien : une consigne part à l’agent de la conversation, qui fusionne et vous dit ce qu’il a fait.'
+    readonly legacy_one: 'Fusion faite par une ancienne version de Bobine : {{count}} branche dans {{base}}.'
+    readonly legacy_other: 'Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.'
+    readonly legacy_many: 'Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.'
   }
 }

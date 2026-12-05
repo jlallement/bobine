@@ -3,12 +3,13 @@
  * lance des filles, leur écrit et suit leur état ; l'agent d'une fille écrit à sa mère.
  *
  * - Une mère possible (dossier dans un dépôt git) reçoit `start_child`, `message_child`,
- *   `child_status` et `recommend_merge` ; une fille, seulement `message_parent` (un seul niveau) ;
+ *   et `child_status` ; une fille, seulement `message_parent` (un seul niveau) ;
  *   un relecteur (fiche 177), seulement `report_findings` (`review-tools.ts`).
  *   Le rôle se lit au début de la session.
  * - La mère est un tech lead (fiche 160) : elle choisit agent et modèle de chaque fille (validés
  *   ici, présélectionnés sur la carte), lit des comptes rendus courts, vérifie elle-même, renvoie
- *   des corrections et recommande la fusion. Aucun outil ne fusionne : c'est l'utilisateur.
+ *   des corrections et dit à l'utilisateur ce qui est prêt. Aucun outil ne fusionne : l'agent fusionne
+ *   à la demande de l'utilisateur (« Demander à l'agent de fusionner », fiche 329).
  * - Autorisés d'office : ils n'agissent que dans l'app, et `start_child` demande lui-même l'accord
  *   de l'utilisateur pour chaque fille (carte « Tâches proposées », fiche 112 : Lancer, Faire ici,
  *   Refuser ; agent et modèle au choix).
@@ -53,7 +54,6 @@ export type ChildTools = Pick<
   | 'messageChild'
   | 'messageParent'
   | 'choices'
-  | 'recommend'
   | 'rolesFor'
   | 'findRole'
   | 'uncommitted'
@@ -81,7 +81,8 @@ const START_CHILD =
   'and model that fit each task (`agent`, `model`, `why`; omit them to keep yours), the user ' +
   'confirms or changes them. A report is a short note, never the diff, and not proof: check the ' +
   'branch yourself (git, risky files, project checks) or with a sub-agent, send fixes with ' +
-  'message_child, then call recommend_merge. Never merge a branch yourself: the user merges. ' +
+  'message_child, then tell the user which branches are ready to merge. Merge a branch only ' +
+  'when the user asks you to. ' +
   'A child cannot start children. Your own sub-agents are not child conversations: never call ' +
   'them that.'
 
@@ -91,13 +92,6 @@ const MESSAGE_CHILD =
   "keeps its context: say what to change, not the whole task again). It is queued and read when the child's current reply " +
   'ends (at once if it is idle), marked as coming from you. You are woken up again when it has ' +
   'finished its turn.'
-
-const RECOMMEND_MERGE =
-  "Give your verdict on a child conversation's branch, shown to the user on the child's row: " +
-  'ready to merge (`ready: true`, with what you checked) or not yet (`ready: false`, with what is ' +
-  'missing). Only call it after checking the work yourself or with a sub-agent: the report is ' +
-  'not proof. This does not merge anything: the user merges, from the Subtasks card. Never merge ' +
-  'the branch yourself. A new turn of the child makes your verdict outdated: check again.'
 
 const CHILD_STATUS =
   'List the child conversations started from this conversation: id, title, state (working, ' +
@@ -312,40 +306,12 @@ function motherTools(
       },
       [],
       async (args) => childStatus(host, id, args)
-    ),
-    tool(
-      'recommend_merge',
-      RECOMMEND_MERGE,
-      {
-        child: { type: 'string', description: 'Id (or exact title) of the child conversation.' },
-        ready: {
-          type: 'boolean',
-          description: 'true: ready to merge; false: not yet (say what is missing in `note`).'
-        },
-        note: {
-          type: 'string',
-          description: 'One or two sentences for the user: what you checked, or what is missing.'
-        }
-      },
-      ['child', 'ready', 'note'],
-      async (args) => {
-        const found = findChild(host, id, text(args, 'child'))
-        if (typeof found === 'string') return textResult(found, true)
-        const ready = args['ready']
-        if (typeof ready !== 'boolean') throw new Error('`ready`: true or false expected')
-        host.recommend(id, found, ready, text(args, 'note'))
-        return textResult(
-          ready
-            ? `Recorded: "${found.title}" is recommended for merging, on its row for the user. The user merges it; do not merge it yourself. Tell the user in your reply.`
-            : `Recorded: "${found.title}" is not ready to merge, on its row for the user. Send the fixes with message_child if you have not already.`
-        )
-      }
     )
   ])
 }
 
 /** Outils dont l'argument `child` désigne une fille (par son identifiant ou son titre). */
-const NAMES_CHILD = new Set(['message_child', 'child_status', 'recommend_merge'])
+const NAMES_CHILD = new Set(['message_child', 'child_status'])
 
 /**
  * Leur carte cite la fille par son titre, jamais par son identifiant (fiche 258, D18) : le titre

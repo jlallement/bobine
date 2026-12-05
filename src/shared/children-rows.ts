@@ -4,7 +4,7 @@
  */
 import type { ConversationSummary } from './agent'
 import type { AttentionState } from './attention'
-import { childRecommendations, childState, type ChildState, type ChildVerdict } from './children'
+import { childState, type ChildState } from './children'
 import type { TranscriptItem } from './transcript'
 
 export type ChildReport = Extract<TranscriptItem, { kind: 'child-report' }>
@@ -14,8 +14,6 @@ export interface ChildRow {
   state: ChildState
   /** Dernier compte rendu reçu par la mère. */
   report?: ChildReport
-  /** Recommandation de fusion de la mère (fiche 160). */
-  verdict?: ChildVerdict
 }
 
 /** Filles directes de `motherId` parmi `conversations` (ni les autres, ni les petites-filles). */
@@ -37,19 +35,16 @@ export function childRows(
     const index = launched.indexOf(id)
     return index === -1 ? launched.length : index
   }
-  const verdicts = childRecommendations(items)
   return [...children]
     .sort((a, b) => rank(a.id) - rank(b.id))
     .map((child) => {
       const report = items.findLast(
         (i): i is ChildReport => i.kind === 'child-report' && i.childId === child.id
       )
-      const verdict = verdicts.get(child.id)
       return {
         child,
         state: childState(child, attention[child.id]),
-        ...(report ? { report } : {}),
-        ...(verdict ? { verdict } : {})
+        ...(report ? { report } : {})
       }
     })
 }

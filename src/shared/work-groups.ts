@@ -19,13 +19,7 @@
  *   « Sous-tâches ». Leur carte est retrouvée par leur conversation (`seat.childId`), pas par la clé
  *   de carte du lancement (tous les participants d'un tour partagent la même).
  */
-import {
-  childProposalGroups,
-  childRecommendations,
-  type ChildProposalItem,
-  type ChildVerdict
-} from './children'
-import { lastChildrenMerge, type ChildrenMerge } from './children-merge'
+import { childProposalGroups, type ChildProposalItem } from './children'
 import { workCards, type RoleRequestItem, type WorkCardData, type WorkCards } from './role-request'
 import type { RoundtableItem, RoundtableLetter } from './roundtable'
 import type { TranscriptItem } from './transcript'
@@ -71,10 +65,6 @@ export interface WorkLayout {
   toolCallIds: ReadonlySet<string>
   /** Travaux rangés dans une carte : ni ligne dans « Sous-tâches », ni compte rendu séparé. */
   childIds: ReadonlySet<string>
-  /** Recommandation de fusion de l'agent pour chaque travail (fiche 160), lue une fois. */
-  verdicts: ReadonlyMap<string, ChildVerdict>
-  /** Dernière fusion qui touche chaque travail, lue une fois. */
-  merges: ReadonlyMap<string, ChildrenMerge>
   /** Relectures de chaque travail rangé (fiche 265), dans l'ordre du fil. */
   reviews: ReadonlyMap<string, WorkReviewEntry[]>
   /** Cartes des tours de table (fiche 285), par id de leur élément `roundtable`. */
@@ -135,8 +125,6 @@ export function workLayout(items: readonly TranscriptItem[]): WorkLayout {
     hidden,
     toolCallIds: proposed.toolCallIds,
     childIds: seats.size ? new Set([...cards.childIds, ...seats.keys()]) : cards.childIds,
-    verdicts: childRecommendations(items),
-    merges: mergesByWork(items),
     reviews: reviewsByWork(items, cards, hidden),
     roundtables
   }
@@ -240,17 +228,6 @@ function reviewsByWork(
   return reviews
 }
 
-/** Dernière fusion de chaque travail, dans l'ordre du fil. */
-function mergesByWork(items: readonly TranscriptItem[]): Map<string, ChildrenMerge> {
-  const merges = new Map<string, ChildrenMerge>()
-  for (const item of items) {
-    if (item.kind !== 'children-merge') continue
-    const { kind: _kind, id: _id, ...merge } = item
-    for (const row of item.rows) merges.set(row.childId, merge)
-  }
-  return merges
-}
-
 /**
  * Les travaux lancés dans l'ordre de leur lancement (revue UX : celui de la barre latérale et de la
  * fusion), à la place des lignes lancées ; les lignes non lancées gardent la leur.
@@ -266,21 +243,3 @@ function inLaunchOrder(rows: WorkGroupRow[]): WorkGroupRow[] {
 /** Travaux d'une carte de groupe (lancés). */
 export const groupWorkIds = (group: WorkGroupData): string[] =>
   group.rows.flatMap((row) => (row.work ? [row.work.childId] : []))
-
-/**
- * Dernière fusion qui touche ces travaux (fiche 264) : chaque carte montre la sienne, pas celle
- * d'une autre carte. `ids` absent : la dernière du fil (anciennes conversations, fiche 120).
- */
-export function lastMergeFor(
-  items: readonly TranscriptItem[],
-  ids?: readonly string[]
-): ChildrenMerge | undefined {
-  if (!ids) return lastChildrenMerge(items)
-  const wanted = new Set(ids)
-  const item = items.findLast(
-    (i) => i.kind === 'children-merge' && i.rows.some((r) => wanted.has(r.childId))
-  )
-  if (item?.kind !== 'children-merge') return undefined
-  const { kind: _kind, id: _id, ...merge } = item
-  return merge
-}

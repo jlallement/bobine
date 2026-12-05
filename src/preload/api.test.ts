@@ -17,7 +17,7 @@ describe('conversations en cours de suppression (chasse rc.4)', () => {
   it('aucun appel vers elles ne part au main, sauf la suppression ; libérées, de nouveau', async () => {
     const { api, invoke } = setup()
     api.conversations.removing(['m', 'f'], true)
-    await expect(api.children.mergePlan('m')).rejects.toThrow('m')
+    await expect(api.worktree.askMerge(['m'])).rejects.toThrow('m')
     await expect(api.conversations.appTools('f')).rejects.toThrow('f')
     await expect(api.git.status('m')).rejects.toThrow()
     await api.conversations.delete('m', { children: 'delete' })

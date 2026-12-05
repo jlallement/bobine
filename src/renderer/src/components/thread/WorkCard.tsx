@@ -13,9 +13,7 @@ import {
 import { useContext, useEffect, useState, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import type { ConversationSummary } from '@shared/agent'
-import type { ChildVerdict } from '@shared/children'
-import { mergeActive } from '@shared/children-merge'
-import { useWorkFacts, WorkLayoutContext } from './work-layout-context'
+import { WorkLayoutContext } from './work-layout-context'
 import { ReviewChanged } from './WorkReview'
 import { WorkWaiting } from './WorkBlocked'
 import type { RoleRequestItem, WorkCardData } from '@shared/role-request'
@@ -30,17 +28,8 @@ import { AnswerFacts, RoleMention, WorkSteps } from './WorkAnswer'
 import { WorkFoot } from './WorkFoot'
 import i18next from 'i18next'
 import { MessageTime } from './MessageTime'
-import { VerdictBadge, type SubtasksInfo } from './Subtasks'
-import {
-  askedAbout,
-  branchChanges,
-  currentReport,
-  exchangeStart,
-  workState,
-  type WorkState
-} from './work-card'
-import type { ChildrenMergePlan } from '@shared/children-merge'
-import { useWorkMerge, WorkMergeBox, type WorkMergeControl } from './WorkMerge'
+import type { SubtasksInfo } from './Subtasks'
+import { askedAbout, currentReport, exchangeStart, workState, type WorkState } from './work-card'
 import '../../work-card.css'
 
 /**
@@ -123,26 +112,6 @@ export function workAgent(
   return info?.profiles?.find((p) => p.id === child?.profileId)?.label ?? info?.agentLabel
 }
 
-/**
- * Fichiers et lignes de sa branche contre sa base (fiche 264) : ce que la fusion apportera ; lus
- * par sa carte (seule) ou par sa carte de groupe. Sans branche ni fusion : sa dernière réponse.
- */
-function cardChanges(
-  childId: string,
-  child: ConversationSummary | undefined,
-  read: { plan?: ChildrenMergePlan | undefined; merged: boolean } | WorkMergeControl | undefined
-) {
-  const control = read && 'state' in read ? read : undefined
-  const plan = control ? control.state.plan : read && 'merged' in read ? read.plan : undefined
-  const merged = control
-    ? control.row?.state === 'merged' && control.candidate?.state !== 'ready'
-    : read && 'merged' in read
-      ? read.merged
-      : false
-  const changes = branchChanges(plan, childId, merged)
-  return child?.branch || changes === null ? changes : undefined
-}
-
 export { workName } from './work-name'
 import { workName } from './work-name'
 
@@ -189,9 +158,6 @@ export function WorkCard({
   items,
   info,
   inGroup = false,
-  plan,
-  merged = false,
-  merging = false,
   nested = false,
   hostFix = false
 }: {
@@ -203,11 +169,6 @@ export function WorkCard({
   nested?: boolean
   /** Rangée dans une carte seule, qui porte « Faire corriger » (fiche 265, revue UX). */
   hostFix?: boolean
-  /** Dans un groupe : les branches lues par sa carte, et si ce travail a été fusionné (fiche 264). */
-  plan?: ChildrenMergePlan | undefined
-  merged?: boolean
-  /** Dans un groupe : sa fusion avance (ni « Répondre », ni « Relancer », ni « Arrêter » du tour). */
-  merging?: boolean
 }) {
   const { t } = useTranslation()
   const child = info?.children.find((c) => c.id === card.childId)
@@ -223,21 +184,7 @@ export function WorkCard({
   if (busy !== (state === 'running')) setBusy(state === 'running')
   const style = useRoleStyle(card.role?.color ?? AGENT_BADGE.color)
   const report = currentReport(card)
-  // Recommandation de fusion de l'agent (fiche 160) : sa seule mention, la pastille (fiche 264) ;
-  // lue dans le rangement du fil, une fois pour toutes les cartes (revue QA).
-  const facts = useWorkFacts(card.childId)
-  // Pendant la résolution d'un conflit, le travail « travaille » : sa fusion reste dite (revue QA).
-  const resolving = !!facts.merge && mergeActive(facts.merge)
-  const merge = useWorkMerge(
-    card,
-    child,
-    info,
-    items,
-    !inGroup && (state !== 'running' || resolving)
-  )
-  const mergeBusy = inGroup ? merging : !!merge?.active
   const agent = info?.agentLabel ?? t('workCard.mainAgent')
-  const changes = cardChanges(card.childId, child, inGroup ? { plan, merged } : merge)
   const showFile = reviewShow(card, info)
   const layout = useContext(WorkLayoutContext)
   return (
@@ -256,16 +203,7 @@ export function WorkCard({
       {...reviewData(card)}
     >
       {!inGroup && (
-        <WorkHead
-          card={card}
-          child={child}
-          info={info}
-          state={state}
-          now={now}
-          report={report}
-          verdict={facts.verdict}
-          merge={merge}
-        />
+        <WorkHead card={card} child={child} info={info} state={state} now={now} report={report} />
       )}
       <LeftBehindLine card={card} />
       <WorkSteps
@@ -273,17 +211,15 @@ export function WorkCard({
         items={items}
         state={state}
         agent={agent}
-        changes={changes}
         onShowFile={showFile}
         requested={!!askedAbout(card, items)}
         folded={!!layout?.reviews.get(card.childId)?.length}
       />
       <ReviewChanged review={card.review} />
-      {(state === 'running' || state === 'waiting') &&
-        !mergeBusy &&
-        card.steps.at(-1)?.kind !== 'report' && <WorkLive childId={child?.id} state={state} />}
+      {(state === 'running' || state === 'waiting') && card.steps.at(-1)?.kind !== 'report' && (
+        <WorkLive childId={child?.id} state={state} />
+      )}
       <NoAnswerLine state={state} agent={agent} />
-      {merge && <WorkMergeBox control={merge} card={card} name={workName(card)} />}
       <WorkFoot
         card={card}
         child={child}
@@ -291,8 +227,6 @@ export function WorkCard({
         state={state}
         report={report}
         items={items}
-        mergeBusy={mergeBusy}
-        {...(merge ? { merge } : {})}
         onShowDiff={showFile && (() => showFile(firstTarget(card)))}
         nested={nested}
         hostFix={hostFix}
@@ -402,9 +336,7 @@ function WorkHead({
   info,
   state,
   now,
-  report,
-  verdict,
-  merge
+  report
 }: {
   card: WorkCardData
   child: ConversationSummary | undefined
@@ -412,11 +344,8 @@ function WorkHead({
   state: WorkState
   now: number
   report: Report | undefined
-  verdict: ChildVerdict | undefined
-  merge: WorkMergeControl | undefined
 }) {
   const { t } = useTranslation()
-  const merged = merge?.row?.state === 'merged' && merge.candidate?.state !== 'ready'
   const agent = card.role ? undefined : workAgent(child, info)
   return (
     <div className="work-head">
@@ -428,17 +357,9 @@ function WorkHead({
         </span>
       )}
       <WorkPlace card={card} child={child} info={info} />
-      {verdict && !merge?.row && <VerdictBadge verdict={verdict} works />}
       <span className="grow" />
       <span className="work-state" data-testid="work-state" data-state={state}>
-        {merge?.active ? (
-          <>
-            <LoaderCircle size={13} className="spin" aria-hidden />
-            {t('workMerge.state')}
-          </>
-        ) : merged && merge.state.merge?.endedAt ? (
-          t('workMerge.stateMerged', { time: messageTime(merge.state.merge.endedAt) })
-        ) : state === 'running' ? (
+        {state === 'running' ? (
           <>
             <LoaderCircle size={13} className="spin" aria-hidden />
             <span

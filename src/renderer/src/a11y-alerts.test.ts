@@ -15,8 +15,6 @@ const sources = import.meta.glob(['./components/**/*.tsx', '!./components/**/*.t
 const ERRORS: [string, string][] = [
   ['./components/panel/git/CommitDock.tsx', 'data-testid="changes-commit-error"'],
   ['./components/panel/WorktreeBar.tsx', 'data-testid="worktree-error"'],
-  ['./components/thread/WorkMerge.tsx', 'data-testid="work-merge-error"'],
-  ['./components/thread/SubtasksMerge.tsx', 'data-testid="subtasks-merge-error"'],
   ['./components/settings/ApiKeys.tsx', 'data-testid="api-key-error"'],
   ['./components/settings/AppToolsTab.tsx', 'data-testid="app-tools-error"'],
   ['./components/dialogs/InstallDialog.tsx', 'data-testid="install-error"'],
@@ -30,7 +28,6 @@ const ERRORS: [string, string][] = [
   ['./components/panel/ChildrenView.tsx', 'className="browser-error"'],
   // `WorktreeCleaned.tsx` retiré par la fiche 316 (ADR-0083 : plus de suppression distante, plus
   // d'erreur de suppression distante à dire).
-  ['./components/thread/WorkGroupFold.tsx', 'data-testid="work-group-fold-error"'],
   ['./components/panel/ChangesList.tsx', 'className="browser-error"'],
   ['./components/panel/ReviewFileDiff.tsx', 'className="browser-error"'],
   ['./components/settings/ProvidersSettings.tsx', 'data-testid="providers-file-error"'],

@@ -14,8 +14,6 @@ import {
   childReport,
   childState,
   originContext,
-  childRecommendations,
-  recommendedIds,
   replyRecap,
   recapLead,
   LEAD_CHARS,
@@ -157,8 +155,8 @@ describe('conversations filles (fiche 097)', () => {
     expect(text).toContain('Start of its last reply:\n  > Les tests passent.')
     // Le compte rendu n'est pas une preuve (fiche 160).
     expect(text).toContain('not proof')
-    expect(text).toContain('recommend_merge')
-    expect(text).toContain('the user merges')
+    expect(text).toContain('which branches are ready to merge')
+    expect(text).toContain('only when the user asks you to')
     expect(text).toContain('ended its turn with an error. No files changed so far.')
     expect(text).toContain('Error:\n  > Boom')
     expect(text?.endsWith('</child_conversations>')).toBe(true)
@@ -281,7 +279,7 @@ describe('mère tech lead (fiche 160)', () => {
     expect(text.length).toBeLessThan(REPORT_CHARS + 1000)
   })
 
-  it('recommandations : la dernière par fille, caduque après un nouveau tour', () => {
+  it('anciennes recommandations : relues telles quelles (fiche 329)', () => {
     const recommend = (id: number, childId: string, ready: boolean) =>
       ({
         kind: 'child-recommendation',
@@ -299,11 +297,8 @@ describe('mère tech lead (fiche 160)', () => {
       { kind: 'child-report', id: 4, ...report, childId: 'f2' },
       recommend(5, 'f3', false)
     ]
-    const verdicts = childRecommendations(items)
-    expect(verdicts.get('f1')).toMatchObject({ ready: true, note: 'Vérifiée', stale: false })
-    expect(verdicts.get('f2')).toMatchObject({ ready: true, stale: true })
-    expect(verdicts.get('f3')).toMatchObject({ ready: false, stale: false })
-    expect([...recommendedIds(verdicts)]).toEqual(['f1'])
+    expect(items.filter((i) => i.kind === 'child-recommendation')).toHaveLength(4)
+    // Anciens fils (fiche 329 : l'outil est retiré) : l'évènement relu reste un élément du fil.
     // Par le réducteur : l'évènement devient un élément du fil.
     const state = reduceTranscript(emptyTranscript, {
       type: 'child-recommendation',
@@ -312,11 +307,11 @@ describe('mère tech lead (fiche 160)', () => {
     expect(state.items.at(-1)).toMatchObject({ kind: 'child-recommendation', ready: true })
   })
 
-  it('réveil et contexte de session : vérifier, recommander, ne jamais fusionner soi-même', () => {
+  it('réveil et contexte de session : vérifier, dire ce qui est prêt, fusionner sur demande', () => {
     const session = capabilitiesContext('whenFitting') ?? ''
     expect(session).toContain('tech lead')
-    expect(session).toContain('recommend_merge')
-    expect(session).toContain('Never merge a branch yourself')
+    expect(session).not.toContain('recommend_merge')
+    expect(session).toContain('Merge a branch only when the user asks you to')
   })
 })
 

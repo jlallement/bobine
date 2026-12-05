@@ -158,19 +158,13 @@ function readScreen(main) {
       r.dataset.testid === 'work-row'
         ? {
             name: text($('[data-testid=work-row-name]', r)),
-            state: r.dataset.state ?? '',
-            merge: text($('[data-testid=subtask-merge-state]', r))
+            state: r.dataset.state ?? ''
           }
-        : { name: r.dataset.title ?? '', state: `proposé:${r.dataset.outcome ?? ''}`, merge: '' }
+        : { name: r.dataset.title ?? '', state: `proposé:${r.dataset.outcome ?? ''}` }
     ),
-    merge: text($('[data-testid=subtasks-merge-progress], [data-testid=subtasks-merge-result]', g)),
-    buttons: buttons($('.work-group-foot, .work-group-merge', g) ?? document.createElement('i'))
+    buttons: buttons($('.work-group-foot, .work-group-actions', g) ?? document.createElement('i'))
   }))
   if (workGroups.length) shot.groups = workGroups
-  // Une fusion avance (carte de groupe ou de travail, « Sous-tâches ») : `attendre` attend.
-  shot.merging = !!$(
-    '[data-testid=subtasks-merge][data-status=running], [data-testid=subtasks-merge][data-status=stopping], [data-testid=work-merge][data-status=running]'
-  )
   if (lastUser) shot.lastUser = text(lastUser).slice(0, 120)
 
   const agentMessages = sinceUser($$('.msg-agent'))

@@ -88,8 +88,11 @@ export function createApi(
   const removing = new Map<string, number>()
   const invoke = ((channel, ...args) => {
     const [first] = args as unknown[]
-    if (channel !== 'conversation:delete' && typeof first === 'string' && removing.has(first)) {
-      return Promise.reject(new Error(`Conversation being deleted: ${first}`))
+    // Une liste (`worktree:askMerge`) est refusée dès qu'une de ses conversations part.
+    const ids = typeof first === 'string' ? [first] : Array.isArray(first) ? first : []
+    const gone = ids.find((id): id is string => typeof id === 'string' && removing.has(id))
+    if (channel !== 'conversation:delete' && gone) {
+      return Promise.reject(new Error(`Conversation being deleted: ${gone}`))
     }
     return ipc(channel, ...args)
   }) as Invoke
@@ -546,20 +549,10 @@ export function createApi(
       orphans: () => invoke('worktree:orphans'),
       removeOrphan: (orphan: OrphanRef) => invoke('worktree:removeOrphan', orphan),
       aside: (orphan: OrphanRef, action: AsideAction) => invoke('worktree:aside', orphan, action),
+      /** « Demander à l'agent de fusionner » (fiche 329) : une consigne à l'agent, rien de fusionné ici. */
+      askMerge: (ids: string[]) => invoke('worktree:askMerge', ids),
       /** Corbeille changée : la liste des worktrees orphelins est à relire (fiche 228). */
       onOrphansChanged: (listener: () => void) => subscribe('worktree:orphansChanged', listener)
-    },
-    /** Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120). */
-    children: {
-      mergePlan: (motherId: string, ids?: string[]) =>
-        invoke('children:mergePlan', motherId, ...(ids ? [ids] : [])),
-      merge: (
-        motherId: string,
-        ids: string[],
-        options: { cleanup: boolean; stash?: boolean; commit?: CommitRequest }
-      ) => invoke('children:merge', motherId, ids, options),
-      mergeStop: (motherId: string, runId?: string) =>
-        invoke('children:mergeStop', motherId, ...(runId ? [runId] : []))
     },
     /** Aparté : question à côté, hors du fil (fiche 180). */
     /** Accueil du premier lancement (fiche 188). */

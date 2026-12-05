@@ -1,7 +1,6 @@
 import { t } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
-import type { ChildrenMerge } from '@shared/children-merge'
 import type { MergeOutcome } from '@shared/worktree-cycle'
 import { emptyTranscript, reduceTranscript, type TranscriptState } from '@shared/transcript'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
@@ -70,6 +69,7 @@ function setup(
     commitIn: vi.fn(async () => ({ hash: 'beef456', short: 'beef456' })),
     inRepoQueue: vi.fn(<T>(_cwd: string, action: () => Promise<T>) => action()),
     top: vi.fn(async () => undefined),
+    baseBranch: vi.fn(async () => 'main'),
     merge: vi.fn(async () => ({ status: 'nothing' as const, base: 'main' })),
     mergeContinue: vi.fn(async (): Promise<MergeOutcome> => ({
       status: 'merged',
@@ -139,7 +139,6 @@ function setup(
     post: vi.fn((id: string, event: AgentEvent) => {
       if (id !== 'm') return false
       mother = reduceTranscript(mother, event)
-      if (event.type === 'children-merge') posted.push(event.merge)
       return true
     }),
     workspaceOf: vi.fn((id: string) => (id === 'c2' ? '/autre/app' : target.workspace))
@@ -162,7 +161,6 @@ function setup(
   }
   /** Fil de la mère « m » de c1 : les fusions faites depuis l'onglet Git y sont dites (fiche 287). */
   let mother: TranscriptState = emptyTranscript
-  const posted: ChildrenMerge[] = []
   const deps = {
     cycle,
     conversations,
@@ -176,7 +174,6 @@ function setup(
     conversations,
     worktrees,
     target,
-    posted,
     extra
   }
 }
@@ -207,7 +204,7 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
   })
 
   it('laisser l’agent résoudre : marque, consigne, tour attendu, puis conclusion « à relire » ; rien dans la base (fiche 289)', async () => {
-    const { handlers, cycle, conversations, posted } = setup({ merging: ['README.md', 'src/a.ts'] })
+    const { handlers, cycle, conversations } = setup({ merging: ['README.md', 'src/a.ts'] })
     const order: string[] = []
     cycle.markAgentResolution.mockImplementation(async () => {
       order.push('mark')
@@ -240,17 +237,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       [],
       { from: { kind: 'merge', id: 'c1', title: 'Essai' } }
     ])
-    expect(posted.at(-1)).toMatchObject({
-      status: 'review',
-      base: 'main',
-      rows: [{ childId: 'c1', state: 'resolved', files: ['README.md', 'src/a.ts'] }]
-    })
-    // La vue Git relue après le commit de la résolution : plus de fusion en cours.
-    const { merging: _merging, ...settled } = await cycle.info()
-    cycle.info.mockResolvedValueOnce(settled)
-    expect(await handlers['worktree:info']('c1')).toMatchObject({
-      review: { files: ['README.md', 'src/a.ts'] }
-    })
     // Sans conflit en cours (résolu à la main) : ni marque ni consigne, la fusion reprend.
     const quiet = setup()
     await quiet.handlers['worktree:resolveWithAgent']('c1')
@@ -775,63 +761,7 @@ describe('fusion depuis l’onglet Git pendant un tour dans le dossier principal
   })
 })
 
-describe('fusion et nettoyage depuis l’onglet Git, dits chez la mère (fiche 287)', () => {
-  it('fusionnée : une ligne « fusionné » chez la mère ; nettoyée : la même ligne, nettoyée', async () => {
-    const env = setup()
-    env.cycle.merge.mockImplementationOnce(
-      async () => ({ status: 'merged', kind: 'fast-forward', base: 'main' }) as never
-    )
-    await env.handlers['worktree:merge']('c1')
-    expect(env.posted).toHaveLength(1)
-    const merged = env.posted[0] as ChildrenMerge
-    expect(merged).toMatchObject({ base: 'main', status: 'done', cleanup: false })
-    expect(merged.rows).toEqual([
-      {
-        childId: 'c1',
-        title: 'Essai',
-        branch: 'bobine/x',
-        state: 'merged',
-        commit: 'f00ba12',
-        fileCount: 2,
-        added: 5,
-        removed: 1
-      }
-    ])
-    await env.handlers['worktree:cleanup']('c1')
-    expect(env.posted).toHaveLength(2)
-    const cleaned = env.posted[1] as ChildrenMerge
-    expect(cleaned.runId).toBe(merged.runId)
-    expect(cleaned.rows[0]).toMatchObject({ state: 'merged', cleaned: true })
-  })
-
-  it('rien à fusionner, conflit : rien n’est dit chez la mère', async () => {
-    const env = setup()
-    await env.handlers['worktree:merge']('c1')
-    env.cycle.merge.mockImplementationOnce(
-      async () => ({ status: 'conflicts', files: ['a'] }) as never
-    )
-    await env.handlers['worktree:merge']('c1')
-    expect(env.posted).toHaveLength(0)
-  })
-
-  it('nettoyée sans fusion dite (faite hors de Bobine) : fusionnée et nettoyée', async () => {
-    const inBase = setup({ merged: true })
-    await inBase.handlers['worktree:cleanup']('c1')
-    expect(inBase.posted).toHaveLength(1)
-    expect(inBase.posted[0]?.rows[0]).toMatchObject({
-      childId: 'c1',
-      state: 'merged',
-      cleaned: true,
-      commit: 'f00ba12'
-    })
-  })
-
-  it('nettoyée sans être fusionnée : rien n’est inventé', async () => {
-    const env = setup()
-    await env.handlers['worktree:cleanup']('c1')
-    expect(env.posted).toHaveLength(0)
-  })
-
+describe('nettoyage depuis l’onglet Git (fiche 301)', () => {
   it('revue B v4 N3 : deux « Nettoyer » du même worktree à la fois : le second est refusé', async () => {
     const env = setup()
     let release: () => void = () => {}

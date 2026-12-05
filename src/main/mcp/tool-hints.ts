@@ -34,8 +34,7 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set([
 export const APP_ONLY_TOOLS: ReadonlySet<string> = new Set([
   'start_child',
   'message_child',
-  'message_parent',
-  'recommend_merge'
+  'message_parent'
 ])
 
 /** Définition envoyée à l'agent (`tools/list`), avec ses indices. */

@@ -2,42 +2,23 @@ import { Code, FolderOpen, FolderTree, ScanSearch } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ChildRow } from '@shared/children-rows'
-import type { TranscriptItem } from '@shared/transcript'
 import { ipcErrorText } from '../../ipc-errors'
 import { useEditorAction } from '../../useEditor'
 import { ConversationStateIcon } from '../common/ConversationState'
 import { Tip } from '../common/Menus'
-import { Branch, FileStats, MergeOrVerdict, rowMerge } from '../thread/Subtasks'
-import {
-  useChildrenMerge,
-  type ChildrenMergeActions,
-  type ChildrenMergeState
-} from '../thread/SubtasksMerge'
-
-/** Ce qu'il faut pour lire la fusion des filles comme la carte « Sous-tâches » (fiche 258). */
-export interface ChildWorktreesMerge {
-  motherId: string
-  /** Fil de la mère : la dernière fusion y est posée (élément `children-merge`). */
-  items: readonly TranscriptItem[]
-  actions: ChildrenMergeActions
-}
-
-const NO_ITEMS: readonly TranscriptItem[] = []
+import { Branch, FileStats } from '../thread/Subtasks'
 
 /**
  * Vue « Filles » de l'onglet Modifications (fiche 161) : les worktrees des filles directes de la
- * conversation, avec ce que dit la carte « Sous-tâches » (état, compte rendu, recommandation).
+ * conversation, avec ce que dit la carte « Sous-tâches » (état, compte rendu).
  */
 export function ChildrenView({
   rows,
-  merge,
   onOpen,
   onReview,
   onBrowse
 }: {
   rows: ChildRow[]
-  /** Absent : pas d'état de fusion (la recommandation seule, comme avant). */
-  merge?: ChildWorktreesMerge | undefined
   onOpen: (id: string) => void
   /** « Faire relire… » une fille (fiche 177). */
   onReview?: ((id: string) => void) | undefined
@@ -45,8 +26,6 @@ export function ChildrenView({
   onBrowse?: ((id: string) => void) | undefined
 }) {
   const [error, setError] = useState<string | null>(null)
-  // Même lecture que la carte (fiche 258, D11) : « fusionnée » vient de là, pas d'une copie.
-  const merging = useChildrenMerge(merge?.motherId, merge?.actions, rows, merge?.items ?? NO_ITEMS)
   return (
     <div className="children-view" data-testid="children-view">
       {error && (
@@ -58,8 +37,6 @@ export function ChildrenView({
         <ChildWorktree
           key={row.child.id}
           row={row}
-          merging={merging}
-          items={merge?.items}
           onOpen={onOpen}
           onBrowse={onBrowse}
           onError={setError}
@@ -72,18 +49,13 @@ export function ChildrenView({
 }
 
 function ChildWorktree({
-  row: { child, state, report, verdict },
-  merging,
-  items,
+  row: { child, state, report },
   onOpen,
   onBrowse,
   onError,
   onReview
 }: {
   row: ChildRow
-  merging: ChildrenMergeState
-  /** Fil de la mère : chaque ligne y lit la dernière fusion qui la touche (fiche 264). */
-  items: readonly TranscriptItem[] | undefined
   onOpen: (id: string) => void
   onBrowse?: ((id: string) => void) | undefined
   onError: (message: string | null) => void
@@ -110,7 +82,6 @@ function ChildWorktree({
         <span className="subtask-meta">
           {child.branch && <Branch name={child.branch} />}
           {report && <FileStats report={report} />}
-          <MergeOrVerdict {...rowMerge(merging, child.id, items)} verdict={verdict} />
         </span>
       </span>
       <Tip label={t(`children.state.${state}`)}>

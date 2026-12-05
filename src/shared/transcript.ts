@@ -50,7 +50,7 @@ import {
   turnLimitCard,
   type TurnLimitCard
 } from './turn-limit'
-import { reduceChildrenMerge, type ChildrenMerge } from './children-merge'
+import { reduceLegacyMerge, type LegacyChildrenMerge } from './legacy-merge'
 import { reduceReview } from './review'
 import { reduceRoundtableItem } from './roundtable'
 import { userMessageFields } from './user-message'
@@ -227,10 +227,10 @@ export type TranscriptItem =
   /** Préparation du worktree (fiche 175) : un seul élément, remplacé à chaque étape. */
   | ({ kind: 'worktree-setup'; id: number } & WorktreeSetup)
   /**
-   * Fusion enchaînée des filles (fiche 120) : un seul élément par fusion, remplacé à chaque étape ;
-   * pas affiché à sa place, la carte « Sous-tâches » le lit.
+   * Ancienne fusion des filles (fiche 120, retirée par la 329) : relue des anciens fils, une ligne
+   * inerte ; un seul élément par fusion.
    */
-  | ({ kind: 'children-merge'; id: number } & ChildrenMerge)
+  | ({ kind: 'children-merge'; id: number } & LegacyChildrenMerge)
   /** Relecture de ce travail par une autre conversation (fiche 177) : une carte, remplacée. */
   | ({ kind: 'review'; id: number } & import('./review').Review)
   /** Plafond de coût franchi (fiche 157) : « Continuer » ou « Arrêter », puis la réponse. */
@@ -457,7 +457,7 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
     case 'worktree-setup':
       return reduceWorktreeSetup(state, event.setup)
     case 'children-merge':
-      return reduceChildrenMerge(state, event.merge)
+      return reduceLegacyMerge(state, event.merge)
     case 'review':
       return reduceReview(state, event.review)
     case 'memory-proposal':

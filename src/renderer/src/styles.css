@@ -8892,77 +8892,6 @@ select.settings-input:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Fusion de toutes les filles (fiche 120) : état sur chaque ligne, pied de carte. */
-.subtask-merge-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.subtask-merge-state.merged {
-  color: var(--ok);
-}
-.subtask-merge-state.merging,
-.subtask-merge-state.resolving {
-  color: var(--accent);
-}
-.subtask-merge-state.conflict,
-.subtask-merge-state.failed {
-  color: var(--err);
-}
-.subtask-merge-state.dirty,
-.subtask-merge-state.resolved {
-  color: var(--warn);
-}
-.subtasks-merge {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 10px 10px 14px;
-  border-top: 1px solid var(--border);
-  background: var(--surface-2);
-  font-size: 13px;
-}
-.subtasks-merge-text,
-.subtasks-merge-result {
-  flex: 1 1 280px;
-  min-width: 0;
-  color: var(--text-2);
-}
-.subtasks-merge-result {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  flex-basis: 100%;
-}
-.subtasks-merge-result svg {
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-.subtasks-merge-result.ok svg {
-  color: var(--ok);
-}
-.subtasks-merge-result.err svg {
-  color: var(--err);
-}
-/* Fiche 289 : conflit résolu par son agent, à relire avant de fusionner. */
-.subtasks-merge-result.warn svg {
-  color: var(--warn);
-}
-.subtasks-merge-actions {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
-  flex-shrink: 0;
-}
-.subtasks-merge .btn.merge-cleanup.on {
-  border-color: var(--text-2);
-}
-.subtasks-merge .browser-error {
-  flex-basis: 100%;
-}
 .subtask-state.waiting {
   color: var(--warn);
 }
@@ -10837,8 +10766,7 @@ html.about-page body {
 /* ===== Fusion refusée : dossier principal non commité (fiche 123) ===== */
 
 /* Erreurs de git sur plusieurs lignes (fichiers en cause, « Please commit… ») : gardées telles. */
-.git-error,
-.subtasks-merge-result span {
+.git-error {
   white-space: pre-line;
   /* Revue finale C de la 316 (F1) : un chemin long ne déborde pas de la boîte. */
   overflow-wrap: anywhere;
@@ -11739,27 +11667,6 @@ html.about-page body {
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-}
-/* Recommandation de fusion de la mère (fiche 160). */
-.subtask-recommendation {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex-shrink: 0;
-  color: var(--muted);
-}
-.subtask-recommendation.ready {
-  color: var(--ok);
-}
-.subtask-recommendation.not-ready {
-  color: var(--warn);
-}
-.subtasks-merge-confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  flex-basis: 100%;
 }
 .child-recommendation {
   display: flex;

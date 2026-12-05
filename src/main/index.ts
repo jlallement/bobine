@@ -30,7 +30,6 @@ import { fileOpeners } from './file-openers'
 import { projectCommands } from './user-commands'
 import { connectWorktreePreparation, preparedWorktrees } from './changes/worktree-setup-wiring'
 import { worktreeCycleDeps } from './changes/worktree-ipc'
-import { childrenMerger } from './conversations/children-merge-ipc'
 import { CostCapGuard } from './conversations/cost-cap'
 import { NOTIFICATION_SETTINGS, SystemNotifier } from './notifications/system-notifier'
 import { searchWorkspaceFiles } from './workspace-files'
@@ -988,13 +987,6 @@ async function start(): Promise<void> {
         commands: { project: projectCommands },
         changes: { git: new GitChangesReader(gitRun), ...fileOpeners() },
         worktree: worktreeCycleDeps(gitRun, conversations, worktrees, settings, send, profile),
-        childrenMerge: childrenMerger(
-          gitRun,
-          conversations,
-          worktrees,
-          () => attention.state(),
-          (id) => void gitChanged.notify(id)
-        ),
         // Aparté (fiche 180) : une session à part du même agent, hors du fil.
         asides: conversations,
         // Message de commit rédigé par l'agent (fiche 246) ; vues Git relues (D4).

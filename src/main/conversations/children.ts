@@ -27,11 +27,9 @@ import {
   childReport,
   childState,
   childWork,
-  clip,
   cutReplyChars,
   keptReply,
   lastReply,
-  RECOMMENDATION_NOTE_CHARS,
   replyRecap,
   WAKE_TEXT,
   type ChildCapacity,
@@ -629,23 +627,6 @@ export class ChildConversations {
       })),
       ...(model ? { model } : {})
     }
-  }
-
-  /**
-   * `recommend_merge` (fiche 160) : la recommandation de la mère, posée dans son fil, s'affiche
-   * sur la ligne de la fille. Rien n'est fusionné : c'est l'utilisateur qui fusionne.
-   */
-  recommend(motherId: string, child: ConversationSummary, ready: boolean, note: string): void {
-    this.conversations.post(motherId, {
-      type: 'child-recommendation',
-      recommendation: {
-        childId: child.id,
-        title: child.title,
-        ready,
-        note: clip(note.trim(), RECOMMENDATION_NOTE_CHARS),
-        at: Date.now()
-      }
-    })
   }
 
   /** `message_parent` : le message entre dans la file de la mère, marqué « De la conversation fille ». */

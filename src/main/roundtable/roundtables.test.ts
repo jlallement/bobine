@@ -159,7 +159,7 @@ describe('tour de table : lancer et recueillir (fiche 285, lot 1)', () => {
     const { env, mother } = await setup({ lead: 'echo' })
     await env.roundtables.start(mother, { question: QUESTION, participants: [FAST, PRECISE] })
     await env.waitFor(() => env.rt(mother).phase === 'synthesized', 'synthèse rendue')
-    // `child_status`, `message_child`, `recommend_merge` : aucun participant.
+    // `child_status`, `message_child` : aucun participant.
     expect(env.children.children(mother)).toEqual([])
     expect(env.children.status(mother)).toEqual([])
     await env.manager.prompt(mother, 'Et maintenant ?')

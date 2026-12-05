@@ -3418,11 +3418,6 @@
       "one": "Regarde où en est « {{value}} »",
       "default": "Regarde où en sont ses travaux"
     },
-    "recommend_merge": {
-      "ready": "Recommande de fusionner « {{value}} »",
-      "notReady": "Ne recommande pas encore de fusionner « {{value}} »",
-      "default": "Donne son avis sur une fusion"
-    },
     "message_parent": {
       "value": "Écrit à sa conversation d’origine : {{value}}",
       "default": "Écrit à sa conversation d’origine"
@@ -4376,10 +4371,6 @@
   },
   "children": {
     "recommendation": {
-      "ready": "Recommandé",
-      "notReady": "Pas encore recommandé",
-      "stale": "À revoir",
-      "staleHint": "Le travail a refait un tour depuis cette recommandation.",
       "itemReady": "L’agent recommande de fusionner « {{title}} »",
       "itemNotReady": "L’agent ne recommande pas encore de fusionner « {{title}} »"
     },
@@ -4761,139 +4752,6 @@
       "startDetail": "Demandez à l’agent de fusionner ces commits dans la branche voulue ; « Nettoyer » range ensuite la conversation (ce qui serait perdu est dit avant).",
       "sharedLead": "Ce worktree sert aussi à « {{title}} » (même dossier, même branche) : ce que fait l’une se voit dans l’autre."
     }
-  },
-  "childrenMerge": {
-    "recommended": {
-      "action_one": "Fusionner le travail recommandé dans {{base}}",
-      "action_other": "Fusionner les {{count}} travaux recommandés dans {{base}}",
-      "action_many": "Fusionner les {{count}} travaux recommandés dans {{base}}",
-      "others_one": "Inclure l’autre…",
-      "others_other": "Inclure les {{count}} autres…",
-      "others_many": "Inclure les {{count}} autres…",
-      "confirm_one": "L’agent ne recommande pas {{titles}}. Fusionner quand même ?",
-      "confirm_other": "L’agent ne recommande pas {{titles}}. Fusionner quand même ?",
-      "confirm_many": "L’agent ne recommande pas {{titles}}. Fusionner quand même ?",
-      "confirmAction_one": "Fusionner les {{count}} quand même",
-      "confirmAction_other": "Fusionner les {{count}} quand même",
-      "confirmAction_many": "Fusionner les {{count}} quand même",
-      "cancel": "Annuler",
-      "only_one": "L’agent recommande {{titles}} ; l’autre attend son avis.",
-      "only_other": "L’agent recommande {{titles}} ; les {{count}} autres attendent son avis.",
-      "only_many": "L’agent recommande {{titles}} ; les {{count}} autres attendent son avis.",
-      "none": "L’agent ne recommande encore aucun travail."
-    },
-    "summary": {
-      "all_one": "Le travail à fusionner a répondu.",
-      "all_other": "Les {{count}} travaux à fusionner ont répondu.",
-      "all_many": "Les {{count}} travaux à fusionner ont répondu.",
-      "disjoint_one": "Le travail à fusionner a répondu.",
-      "disjoint_other": "Les {{count}} travaux à fusionner ont répondu et ne touchent pas les mêmes fichiers.",
-      "disjoint_many": "Les {{count}} travaux à fusionner ont répondu et ne touchent pas les mêmes fichiers.",
-      "some_one": "{{count}} travail à fusionner a répondu ; {{first}}.",
-      "some_other": "{{count}} travaux à fusionner ont répondu ; {{first}}.",
-      "some_many": "{{count}} travaux à fusionner ont répondu ; {{first}}.",
-      "someTwo_one": "{{count}} travail à fusionner a répondu ; {{first}}, {{second}}.",
-      "someTwo_other": "{{count}} travaux à fusionner ont répondu ; {{first}}, {{second}}.",
-      "someTwo_many": "{{count}} travaux à fusionner ont répondu ; {{first}}, {{second}}.",
-      "working_one": "{{titles}} travaille encore",
-      "working_other": "{{titles}} travaillent encore",
-      "working_many": "{{titles}} travaillent encore",
-      "waiting_one": "{{titles}} attend un accord",
-      "waiting_other": "{{titles}} attendent un accord",
-      "waiting_many": "{{titles}} attendent un accord",
-      "overlap": "Les branches {{titles}} touchent {{files}} toutes les deux : la seconde pourra entrer en conflit.",
-      "dirty_one": "{{titles}} a des modifications non commitées : à committer depuis sa vue Git.",
-      "dirty_other": "{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.",
-      "dirty_many": "{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.",
-      "baseElsewhere": "La branche {{base}} est extraite dans un autre worktree ({{path}}) : fusionnez-la de là."
-    },
-    "quote": "« {{title}} »",
-    "action_one": "Fusionner dans {{base}}",
-    "action_other": "Fusionner les {{count}} dans {{base}}",
-    "action_many": "Fusionner les {{count}} dans {{base}}",
-    "cleanup": "Puis nettoyer",
-    "cleanupHint": "Archiver la conversation de chaque travail fusionné, puis supprimer son dossier de travail et sa branche",
-    "stop": "Arrêter",
-    "progress_one": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} fait. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.",
-    "progress_other": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.",
-    "progress_many": "Fusion dans {{base}}, l’un après l’autre : {{count}} sur {{total}} faits. Au premier conflit, le travail concerné le résout, puis la fusion s’arrête pour votre relecture.",
-    "stopping": "Arrêt après la fusion en cours…",
-    "result": {
-      "done_one": "{{count}} travail fusionné dans {{base}} en {{duration}}.",
-      "done_other": "{{count}} travaux fusionnés dans {{base}} en {{duration}}.",
-      "done_many": "{{count}} travaux fusionnés dans {{base}} en {{duration}}.",
-      "upToDate_one": "{{count}} déjà à jour.",
-      "upToDate_other": "{{count}} déjà à jour.",
-      "upToDate_many": "{{count}} déjà à jour.",
-      "cleaned_one": "Conversation archivée, dossier de travail et branche supprimés.",
-      "cleaned_other": "Conversations archivées, dossiers de travail et branches supprimés.",
-      "cleaned_many": "Conversations archivées, dossiers de travail et branches supprimés.",
-      "stopped_one": "Fusion arrêtée : {{count}} travail fusionné dans {{base}}, les autres restent en attente.",
-      "stopped_other": "Fusion arrêtée : {{count}} travaux fusionnés dans {{base}}, les autres restent en attente.",
-      "stopped_many": "Fusion arrêtée : {{count}} travaux fusionnés dans {{base}}, les autres restent en attente.",
-      "interrupted_one": "Fusion interrompue par la fermeture de l’app : {{count}} travail fusionné dans {{base}}.",
-      "interrupted_other": "Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.",
-      "interrupted_many": "Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.",
-      "conflict": "Fusion arrêtée sur {{title}} : il reste des conflits dans {{files}}.",
-      "failed": "Fusion arrêtée sur {{title}} : {{error}}",
-      "review": "{{title}} : conflit dans {{files}} résolu, à relire avant de fusionner. Rien n’en est entré dans {{base}}.",
-      "reviewMerged_one": "Déjà dans {{base}} : {{count}} travail fusionné ; les autres attendent.",
-      "reviewMerged_other": "Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.",
-      "reviewMerged_many": "Déjà dans {{base}} : {{count}} travaux fusionnés ; les autres attendent.",
-      "reviewGone": "{{title}} : son dossier de travail ou sa branche n’existe plus ; sa résolution ne peut plus être relue ni fusionnée."
-    },
-    "retry": "Réessayer",
-    "abort": "Abandonner",
-    "showConflict": "Voir le conflit",
-    "row": {
-      "pending": "en attente",
-      "merging": "fusion en cours",
-      "resolving": "l’agent résout le conflit",
-      "merged": "fusionné",
-      "upToDate": "déjà à jour",
-      "conflict": "conflit",
-      "dirty": "non commité",
-      "failed": "échec",
-      "cleaned": "nettoyé",
-      "resolved": "conflit résolu · à relire"
-    },
-    "duration": {
-      "seconds": "{{count}} s",
-      "minutes": "{{minutes}} min {{seconds}} s"
-    },
-    "error": {
-      "running": "Une fusion des travaux est déjà en cours ici.",
-      "none": "Aucun travail à fusionner.",
-      "gone": "Un travail a été supprimé, archivé ou n’est plus dans son dossier de travail : relisez la carte des travaux.",
-      "prompt": "la consigne de résolution n’a pas pu partir ({{error}})",
-      "mainDirty_one": "Le dossier principal a une modification non commitée ({{files}}) : committez-la ou mettez-la de côté avant de fusionner.",
-      "mainDirty_other": "Le dossier principal a {{count}} modifications non commitées ({{files}}) : committez-les ou mettez-les de côté avant de fusionner.",
-      "mainDirty_many": "Le dossier principal a {{count}} modifications non commitées ({{files}}) : committez-les ou mettez-les de côté avant de fusionner.",
-      "busy": "« {{title}} » travaille encore ou attend un accord : attendez sa réponse pour le fusionner.",
-      "cleanupSkipped": "Fusionné, mais pas nettoyé : « {{title}} » a changé depuis la fusion (nouveaux commits, modifications ou travail en cours) ; sa branche et son dossier restent.",
-      "reviewing": "« {{title}} » est en cours de relecture : attendez la fin de la relecture pour le fusionner.",
-      "notResolved": "« {{title}} » n’a plus de fusion en cours et sa branche n’a pas reçu {{base}} (fusion abandonnée ?) : rien n’a été fusionné.",
-      "undone": "« {{title}} » : sa branche n’est plus celle que son agent devait résoudre (tête d’alors : {{head}}, à retrouver avec git branch <nom> {{head}}) ; rien n’a été fusionné. Un nouveau clic fusionne la branche telle qu’elle est.",
-      "enteredBase": "« {{title}} » est entré dans {{base}} pendant la résolution de son conflit, hors de cette fusion : rien n’en a été relu. Vérifiez {{base}}."
-    },
-    "stashKept_one": "Votre modification est mise de côté le temps de la fusion.",
-    "stashKept_other": "Vos {{count}} modifications sont mises de côté le temps de la fusion.",
-    "stashKept_many": "Vos {{count}} modifications sont mises de côté le temps de la fusion.",
-    "why": {
-      "running": "Une fusion est déjà en cours ici : celle-ci attend sa fin.",
-      "baseElsewhere": "{{base}} est extraite dans un autre worktree ({{path}}) : fusionnez de là.",
-      "working_one": "{{titles}} répond encore : la fusion attend la fin de son tour.",
-      "working_other": "{{titles}} répondent encore : la fusion attend la fin de leur tour.",
-      "working_many": "{{titles}} répondent encore : la fusion attend la fin de leur tour.",
-      "waiting_one": "{{titles}} attend votre accord : la fusion attend sa réponse.",
-      "waiting_other": "{{titles}} attendent votre accord : la fusion attend leur réponse.",
-      "waiting_many": "{{titles}} attendent votre accord : la fusion attend leur réponse.",
-      "dirty_one": "{{titles}} a des modifications non commitées : à committer depuis sa vue Git.",
-      "dirty_other": "{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.",
-      "dirty_many": "{{titles}} ont des modifications non commitées : à committer depuis leur vue Git.",
-      "nothing": "Rien à fusionner : aucune branche n’a de commit que {{base}} n’a pas."
-    },
-    "showResolution": "Voir la résolution"
   },
   "handover": {
     "error": {
@@ -6960,9 +6818,6 @@
       "done_one": "{{count}} a répondu",
       "done_other": "{{count}} ont répondu",
       "done_many": "{{count}} ont répondu",
-      "merged_one": "{{count}} fusionné",
-      "merged_other": "{{count}} fusionnés",
-      "merged_many": "{{count}} fusionnés",
       "stopped_one": "{{count}} arrêté",
       "stopped_other": "{{count}} arrêtés",
       "stopped_many": "{{count}} arrêtés",
@@ -6986,10 +6841,7 @@
       "expired_many": "{{count}} expirés",
       "started_one": "{{count}} lancé",
       "started_other": "{{count}} lancés",
-      "started_many": "{{count}} lancés",
-      "review_one": "{{count}} à relire",
-      "review_other": "{{count}} à relire",
-      "review_many": "{{count}} à relire"
+      "started_many": "{{count}} lancés"
     },
     "startAll": "Tout lancer",
     "startAllLabel": "Lancer chaque travail encore proposé, avec l’agent et le modèle choisis sur sa ligne",
@@ -7021,68 +6873,6 @@
       "error": "en erreur",
       "gone": "conversation supprimée"
     },
-    "merge": {
-      "action_one": "Fusionner le travail prêt dans {{base}}",
-      "action_other": "Fusionner les {{count}} prêts dans {{base}}",
-      "action_many": "Fusionner les {{count}} prêts dans {{base}}",
-      "recommended": {
-        "action_one": "Fusionner le travail recommandé dans {{base}}",
-        "action_other": "Fusionner les {{count}} travaux recommandés dans {{base}}",
-        "action_many": "Fusionner les {{count}} travaux recommandés dans {{base}}",
-        "others_one": "Inclure l’autre…",
-        "others_other": "Inclure les {{count}} autres…",
-        "others_many": "Inclure les {{count}} autres…",
-        "confirm_one": "L’agent ne recommande pas {{titles}}. Fusionner quand même ?",
-        "confirm_other": "L’agent ne recommande pas {{titles}}. Fusionner quand même ?",
-        "confirm_many": "L’agent ne recommande pas {{titles}}. Fusionner quand même ?",
-        "confirmAction_one": "Fusionner les {{count}} quand même",
-        "confirmAction_other": "Fusionner les {{count}} quand même",
-        "confirmAction_many": "Fusionner les {{count}} quand même",
-        "none": "L’agent ne recommande encore aucun travail."
-      },
-      "progress_one": "Fusion dans {{base}} : {{count}} sur {{total}}…",
-      "progress_other": "Fusion dans {{base}} : {{count}} sur {{total}}…",
-      "progress_many": "Fusion dans {{base}} : {{count}} sur {{total}}…",
-      "result": {
-        "done_one": "{{count}} travail fusionné dans {{base}} en {{duration}}.",
-        "done_other": "{{count}} travaux fusionnés dans {{base}} en {{duration}}.",
-        "done_many": "{{count}} travaux fusionnés dans {{base}} en {{duration}}.",
-        "doneInSteps_one": "{{count}} travail fusionné dans {{base}} en {{merges}} fois.",
-        "doneInSteps_other": "{{count}} travaux fusionnés dans {{base}} en {{merges}} fois.",
-        "doneInSteps_many": "{{count}} travaux fusionnés dans {{base}} en {{merges}} fois.",
-        "stopped_one": "Fusion arrêtée : {{count}} travail fusionné dans {{base}}, les autres restent en attente.",
-        "stopped_other": "Fusion arrêtée : {{count}} travaux fusionnés dans {{base}}, les autres restent en attente.",
-        "stopped_many": "Fusion arrêtée : {{count}} travaux fusionnés dans {{base}}, les autres restent en attente.",
-        "interrupted_one": "Fusion interrompue par la fermeture de l’app : {{count}} travail fusionné dans {{base}}.",
-        "interrupted_other": "Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}.",
-        "interrupted_many": "Fusion interrompue par la fermeture de l’app : {{count}} travaux fusionnés dans {{base}}."
-      },
-      "row": {
-        "pending": "en attente",
-        "merging": "fusion en cours",
-        "resolving": "résout le conflit",
-        "merged": "fusionné",
-        "upToDate": "déjà à jour",
-        "conflict": "conflit",
-        "dirty": "non commité",
-        "failed": "échec",
-        "cleaned": "branche supprimée",
-        "resolved": "conflit résolu · à relire"
-      },
-      "cleanup": "Puis nettoyer (archiver, supprimer les branches)",
-      "resolving": "Conflit : le travail concerné le résout, puis la fusion s’arrête pour votre relecture.",
-      "advice": {
-        "recommended": "L’agent recommande {{titles}}",
-        "notReady_one": "{{titles}} n’est pas encore recommandé",
-        "notReady_other": "{{titles}} ne sont pas encore recommandés",
-        "unadvised_one": "{{titles}} n’a pas encore d’avis de l’agent",
-        "unadvised_other": "{{titles}} n’ont pas encore d’avis de l’agent",
-        "notReady_many": "{{titles}} ne sont pas encore recommandés",
-        "unadvised_many": "{{titles}} n’ont pas encore d’avis de l’agent",
-        "separator": " ; ",
-        "end": "."
-      }
-    },
     "outcome": {
       "start": "Lancé",
       "here": "Fait ici",
@@ -7090,48 +6880,10 @@
       "expired": "Expiré"
     },
     "expiredHint": "L’agent a redémarré entre-temps : « Lancer » lance ce travail comme « Lancer en parallèle… », sans réveil de l’agent.",
-    "verdict": {
-      "ready": "Recommandé",
-      "notReady": "Pas encore recommandé",
-      "stale": "À revoir",
-      "staleHint": "Le travail a refait un tour depuis cette recommandation."
-    },
     "changes": "Voir les modifications",
     "relayPending": "Réponses pas encore transmises à {{agent}} — elles le seront avec votre prochain message",
     "relayPendingWake": "Réponses pas encore transmises à {{agent}} — elles le seront quand ses travaux auront tous répondu, ou avec votre prochain message",
-    "relayDone": "Réponses transmises à {{agent}}",
-    "fold": {
-      "show_one": "Afficher le travail",
-      "show_other": "Afficher les {{count}} travaux",
-      "show_many": "Afficher les {{count}} travaux",
-      "hide": "Replier",
-      "clean": "Nettoyer"
-    }
-  },
-  "workMerge": {
-    "action": "Fusionner dans {{base}}",
-    "step": {
-      "merging": "Fusion de {{branch}} dans {{base}}…",
-      "conflict": "Conflit dans {{files}}",
-      "resolving": "{{name}} résout le conflit…",
-      "pending": "En attente : une autre fusion passe avant."
-    },
-    "state": "fusion…",
-    "done": "Fusionné dans {{base}}",
-    "doneCleaned": "Fusionné dans {{base}} · branche supprimée",
-    "upToDate": "Déjà dans {{base}} : rien à fusionner.",
-    "archived": "Sa conversation est archivée ; « Ouvrir sa conversation » la montre toujours.",
-    "cleanupFailed": "La branche n’a pas pu être supprimée : {{error}}",
-    "conflict": "Il reste des conflits dans {{files}} : la fusion s’est arrêtée.",
-    "failed": "La fusion n’a pas abouti : {{error}}",
-    "dirty": "Des modifications non commitées sont apparues dans sa branche : elle n’a pas été fusionnée.",
-    "stopped": "Fusion arrêtée avant ce travail.",
-    "interrupted": "Fusion interrompue par la fermeture de l’app.",
-    "busy": "Une autre fusion est en cours ici : ce travail pourra être fusionné ensuite.",
-    "stateMerged": "fusionné · {{time}}",
-    "commit": "commit {{commit}}",
-    "reviewing": "En relecture : la fusion attend la fin du Code reviewer.",
-    "resolved": "Conflit dans {{files}} résolu par {{name}}, à relire avant de fusionner. Rien n’en est entré dans {{base}}."
+    "relayDone": "Réponses transmises à {{agent}}"
   },
   "controlCategory": {
     "model": "Modèle",
@@ -7412,5 +7164,20 @@
   "repoQueue": {
     "waitingPush": "En attente : une poussée est en cours sur ce dépôt, l’opération demandée passe juste après.",
     "waitingOther": "En attente : une autre opération git est en cours sur ce dépôt, l’opération demandée passe juste après."
+  },
+  "childrenMerge": {
+    "error": {
+      "notResolved": "« {{title}} » n’a plus de fusion en cours et sa branche n’a pas reçu {{base}} (fusion abandonnée ?) : rien n’a été fusionné.",
+      "undone": "« {{title}} » : sa branche n’est plus celle que son agent devait résoudre (tête d’alors : {{head}}, à retrouver avec git branch <nom> {{head}}) ; rien n’a été fusionné. Un nouveau clic fusionne la branche telle qu’elle est.",
+      "enteredBase": "« {{title}} » est entré dans {{base}} pendant la résolution de son conflit, hors de cette fusion : rien n’en a été relu. Vérifiez {{base}}."
+    }
+  },
+  "askMerge": {
+    "action": "Demander à l’agent de fusionner",
+    "sent": "Consigne envoyée à l’agent",
+    "label": "Bobine ne fusionne rien : une consigne part à l’agent de la conversation, qui fusionne et vous dit ce qu’il a fait.",
+    "legacy_one": "Fusion faite par une ancienne version de Bobine : {{count}} branche dans {{base}}.",
+    "legacy_other": "Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}.",
+    "legacy_many": "Fusion faite par une ancienne version de Bobine : {{count}} branches dans {{base}}."
   }
 }

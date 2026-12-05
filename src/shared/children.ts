@@ -71,8 +71,8 @@ export interface ChildInstruction {
 }
 
 /**
- * Recommandation de fusion d'une fille par l'agent de sa mère (`recommend_merge`, fiche 160) :
- * prête à fusionner, ou ce qui manque. La fusion reste un geste de l'utilisateur.
+ * Recommandation de fusion d'une fille par l'agent de sa mère (ancien `recommend_merge`, fiche
+ * 160) : retirée par la fiche 329, relue des anciens fils et affichée telle quelle.
  */
 export interface ChildRecommendation {
   childId: string
@@ -82,9 +82,6 @@ export interface ChildRecommendation {
   note: string
   at: number
 }
-
-/** Note d'une recommandation gardée : au-delà, coupée. */
-export const RECOMMENDATION_NOTE_CHARS = 300
 
 /** Issue d'un tour de fille : fini, arrêté par l'utilisateur, ou en erreur. */
 export type ChildOutcome = 'done' | 'stopped' | 'error'
@@ -442,13 +439,13 @@ function findingsLines(items: readonly TranscriptItem[], report: ChildReport): s
 
 /**
  * Le compte rendu n'est pas une preuve (fiche 160) : la mère vérifie elle-même avant de
- * recommander une fusion, et c'est l'utilisateur qui fusionne.
+ * dire qu'une branche est prête ; l'agent ne fusionne qu'à la demande de l'utilisateur (fiche 329).
  */
 const REPORT_IS_NOT_PROOF = [
-  'A report is a short note, not proof (it never holds the diff): before recommending a merge,',
+  'A report is a short note, not proof (it never holds the diff): before saying a branch is ready,',
   'check the work yourself (git log / git diff on the branch, the risky files, the project',
-  'checks) or have one of your sub-agents review it, send fixes with message_child, then use',
-  'recommend_merge. Never merge a branch yourself: the user merges.'
+  'checks) or have one of your sub-agents review it, send fixes with message_child, then tell the',
+  'user which branches are ready to merge. Merge a branch only when the user asks you to.'
 ]
 
 /**
@@ -588,8 +585,8 @@ export function sameOrigin(a?: MessageOrigin, b?: MessageOrigin): boolean {
 export const WAKE_TEXT =
   'All the child conversations you started or messaged have finished their turn: their reports ' +
   'are above. A report is not proof: check the work on each branch yourself (or with a ' +
-  'sub-agent), send fixes with message_child, then give your verdict with recommend_merge. ' +
-  'Never merge yourself: tell the user which branches you recommend, the user merges them.'
+  'sub-agent), send fixes with message_child, then tell the user which branches are ready to ' +
+  'merge. Merge a branch only when the user asks you to.'
 
 /**
  * Contexte joint après un message venu d'une autre conversation (fiche 125) : l'agent sait qu'il ne vient pas
@@ -818,8 +815,8 @@ export function capabilitiesContext(
     'proposing, end your turn with a short summary: you are told what the user decided, and woken',
     'up when the children have finished, with a short report each (never the diff: not proof).',
     'Check their work yourself (git on the branch, the risky files, the project checks) or with a',
-    'sub-agent, send fixes with message_child, then give your verdict with recommend_merge.',
-    'Never merge a branch yourself: the user merges.',
+    'sub-agent, send fixes with message_child, then tell the user which branches are ready.',
+    'Merge a branch only when the user asks you to.',
     ...(roles.length ? ['', ...rolesParagraph(roles)] : []),
     '</bobine_capabilities>'
   ].join('\n')
@@ -891,32 +888,6 @@ export const CHILDREN_REQUEST = [
   'you proposed.',
   '</child_conversations_request>'
 ].join('\n')
-
-/** Recommandation en vigueur pour une fille ; `stale` : la fille a refait un tour depuis. */
-export type ChildVerdict = ChildRecommendation & { stale: boolean }
-
-/**
- * Dernière recommandation de la mère pour chaque fille (fiche 160). Un compte rendu posé après
- * elle la rend caduque : la fille a retravaillé, la mère doit revoir.
- */
-export function childRecommendations(items: readonly TranscriptItem[]): Map<string, ChildVerdict> {
-  const verdicts = new Map<string, ChildVerdict>()
-  for (const item of items) {
-    if (item.kind === 'child-recommendation') {
-      const { id: _id, kind: _kind, ...recommendation } = item
-      verdicts.set(item.childId, { ...recommendation, stale: false })
-    } else if (item.kind === 'child-report') {
-      const verdict = verdicts.get(item.childId)
-      if (verdict) verdict.stale = true
-    }
-  }
-  return verdicts
-}
-
-/** Filles à fusionner d'abord (fiche 160) : recommandées, recommandation à jour. */
-export function recommendedIds(verdicts: ReadonlyMap<string, ChildVerdict>): Set<string> {
-  return new Set([...verdicts.values()].filter((v) => v.ready && !v.stale).map((v) => v.childId))
-}
 
 /** Une descendante d'une conversation (fiche 228), telle que la confirmation de suppression la nomme. */
 export interface FamilyMember {

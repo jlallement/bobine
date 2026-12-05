@@ -4,27 +4,18 @@ import { workToolText } from '@shared/tool-label'
 import { Fragment, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ConversationSummary } from '@shared/agent'
-import type { ChildVerdict } from '@shared/children'
-import { mergeActive } from '@shared/children-merge'
 import type { WorkCardData } from '@shared/role-request'
 import type { TranscriptItem } from '@shared/transcript'
 import { RoleAvatar, useRoleStyle } from '../roles/RoleAvatar'
 import type { ChildTool } from '../roles/RoleWork'
-import { FileStats, MergeOrVerdict, rowMerge, type SubtasksInfo } from './Subtasks'
-import type { ChildrenMergeState } from './SubtasksMerge'
+import { FileStats, type SubtasksInfo } from './Subtasks'
 import { AGENT_BADGE, AVATAR, elapsedText, useNow, WorkCard, WorkReviews } from './WorkCard'
-import {
-  branchChanges,
-  currentReport,
-  exchangeStart,
-  type WorkChanges,
-  type WorkState
-} from './work-card'
+import { currentReport, exchangeStart, type WorkChanges, type WorkState } from './work-card'
 
 /**
  * Ligne lancée d'une carte de groupe (fiche 264, revue UX) : le titre seul en gras ; dessous, une
  * méta en texte gris séparée par « · » (rôle, ce qu'il fait ou sa branche, ses fichiers) ; une
- * seule colonne d'état à droite — la fusion, sinon la recommandation, sinon l'état — ; dépliable sur
+ * seule colonne d'état à droite ; dépliable sur
  * la carte-réponse du travail.
  */
 
@@ -52,32 +43,18 @@ export function LaunchedRow({
   work,
   items,
   info,
-  merging,
-  verdict,
   activity
 }: {
   work: RowWork
   items: readonly TranscriptItem[]
   info: SubtasksInfo | undefined
-  merging: ChildrenMergeState
-  verdict: ChildVerdict | undefined
   activity: ChildTool | undefined
 }) {
   const { t } = useTranslation()
   const { card, child, state } = work
   const [open, setOpen] = useState(false)
   const style = useRoleStyle(card.role?.color ?? AGENT_BADGE.color)
-  // Fiche 287 : la dernière fusion qui touche ce travail (une fusion faite depuis l'onglet Git
-  // d'un autre travail ne cache pas la sienne).
-  const { mergeState } = rowMerge(merging, card.childId, items)
   const report = currentReport(card)
-  const merged = mergeState === 'merged'
-  // Sa fusion avance : ni « Répondre », ni « Relancer », ni l'« Arrêter » du tour (revue QA).
-  const mergeBusy =
-    !!merging.merge &&
-    mergeActive(merging.merge) &&
-    (mergeState === 'pending' || mergeState === 'merging' || mergeState === 'resolving')
-  const changes = branchChanges(child?.branch ? merging.plan : undefined, card.childId, merged)
   const stateKey = state === 'unknown' ? undefined : STATE_KEYS[state]
   return (
     <div
@@ -114,7 +91,6 @@ export function LaunchedRow({
                 state={state}
                 report={report}
                 activity={activity}
-                changes={changes}
               />
             </span>
           </span>
@@ -124,16 +100,12 @@ export function LaunchedRow({
           data-testid="work-row-state"
           data-state={state}
           title={
-            state === 'pending' && !mergeState
+            state === 'pending'
               ? t('workCard.pendingLine', { agent: info?.agentLabel ?? t('workCard.mainAgent') })
               : undefined
           }
         >
-          {mergeState || (verdict && state === 'replied') ? (
-            // La fusion (« fusionné »), sinon la recommandation, remplacent « a répondu ».
-            <MergeOrVerdict mergeState={mergeState} cleaned={false} verdict={verdict} works />
-          ) : (
-            stateKey &&
+          {stateKey &&
             (state === 'waiting' && refusedModel(child) ? (
               // Bloqué par un modèle refusé (fiche 267) : l'alerte, pas « attend votre accord ».
               <>
@@ -145,21 +117,12 @@ export function LaunchedRow({
                 {state === 'running' && <LoaderCircle size={13} className="spin" aria-hidden />}
                 {t(stateKey)}
               </>
-            ))
-          )}
+            ))}
         </span>
       </div>
       {open && (
         <div className="work-group-open" data-testid="work-row-open">
-          <WorkCard
-            card={card}
-            items={items}
-            info={info}
-            inGroup
-            plan={merging.plan}
-            merged={merged}
-            merging={mergeBusy}
-          />
+          <WorkCard card={card} items={items} info={info} inGroup />
         </div>
       )}
       {/* Ses relectures (fiche 265) : juste sous sa ligne, dépliée ou non. */}
@@ -200,7 +163,7 @@ function RowMeta({
   report: ReturnType<typeof currentReport>
   activity: ChildTool | undefined
   /** Sa branche contre sa base (fiche 264) ; `null` : rien à dire ; absent : sa dernière réponse. */
-  changes: WorkChanges | null | undefined
+  changes?: WorkChanges | null | undefined
 }) {
   const { t } = useTranslation()
   const now = useNow(state === 'running')

@@ -2,14 +2,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { L, check, sleep, withApp } from '../lib.mjs'
+import { check, sleep, withApp } from '../lib.mjs'
 
 /**
  * La mère tech lead (fiche 160), dans un dépôt git jetable. Scénario `filles-tech-lead` : un agent
  * inconnu refusé, puis « Import CSV » proposée avec un modèle et une raison (présélectionnés sur la
  * carte) ; au réveil, correction par `message_child` et « pas prête » ; au réveil suivant,
- * « prête », la pastille sur sa ligne de la carte de groupe (fiche 264). Une deuxième fille,
- * lancée à la main, a sa propre carte : la fusion de la carte de groupe ne prend que la sienne.
+ * « prête », dit dans le fil. Une deuxième fille, lancée à la main, a sa propre carte :
+ * « Demander à l'agent de fusionner » sur la carte de groupe ne nomme que la sienne (fiche 329).
  * Puis `filles-bavarde` : le compte rendu reçu par la mère reste borné.
  */
 export async function fillesTechLeadSuite(scheme) {
@@ -60,14 +60,10 @@ export async function fillesTechLeadSuite(scheme) {
         await ui.click(`${pending}.querySelector('[data-testid=proposal-start]')`)
         await ui.waitFor(`!${pending}`)
 
-        // Deux réveils : la correction, puis la recommandation ; aucune fusion par l'agent. Une
-        // seule mention de la recommandation (fiche 264) : la pastille de la ligne de la carte.
+        // Deux réveils : la correction, puis son avis dans le fil ; aucune fusion par l'agent
+        // (fiche 329 : il fusionne si on le lui demande).
         const row = `document.querySelector('[data-testid=work-group] [data-testid=work-row]')`
-        await ui.waitFor(
-          `${row}?.querySelector('[data-testid=subtask-recommendation]')?.dataset.state === 'ready'`,
-          90000
-        )
-        await ui.waitFor(`document.body.innerText.includes('à toi de la fusionner')`, 30000)
+        await ui.waitFor(`document.body.innerText.includes('prête à fusionner')`, 90000)
         await ui.ready()
         await ui.reveal(`${row}.querySelector('[data-testid=work-row-toggle]')`)
         await ui.click(`${row}.querySelector('[data-testid=work-row-toggle]')`)
@@ -96,31 +92,32 @@ export async function fillesTechLeadSuite(scheme) {
         await ui.waitFor(
           `document.querySelector('.history-item.active')?.dataset.id === '${mother}'`
         )
-        // Le plan relu : la carte montre d'abord le dernier plan lu (avant les commits, « 3
-        // modifications non commitées »), le temps de relire les branches. L'essai attend le plan
-        // de ces commits, pas seulement le bouton (Linux, fiche 250).
-        const recommended = L('workGroup.merge.recommended.action', { count: 1, base: 'main' })
-        await ui.waitFor(
-          `${ui.$('subtasks-merge-start')}?.innerText === ${JSON.stringify(recommended)}`,
-          30000
-        )
-        await ui.waitFor(`!!${solo}?.querySelector('[data-testid=work-merge-start]')`, 30000)
-        check(
-          (await ui.ev(`${ui.$('subtasks-merge-start')}.innerText`)) === recommended &&
-            !(await ui.ev(`!!${ui.$('subtasks-merge-others')}`)),
-          'carte de groupe : pastille « Recommandée », le recommandé proposé ; l’autre travail a sa carte'
-        )
+        // Fiche 329 : « Demander à l'agent de fusionner » sur la carte de groupe : son travail
+        // seulement, une consigne à l'agent ; Bobine ne touche pas à main.
+        const ask = `document.querySelector('[data-testid=work-group-merge] [data-testid=ask-merge]')`
+        await ui.waitFor(`!!${ask}`, 30000)
+        await ui.waitFor(`!!${solo}?.querySelector('[data-testid=ask-merge]')`, 30000)
+        const mainBefore = git(workspace, 'rev-parse', 'main')
         await ui.reveal(ui.$('work-group'))
-        await ui.shot('filles-tech-lead-2-recommandee')
-        await ui.click(ui.$('subtasks-merge-start'))
-        await ui.waitFor(`!!${ui.$('subtasks-merge-result')}`, 60000)
-        check(
-          git(workspace, 'log', '--format=%s', 'main').includes('feat: import CSV') &&
-            !git(workspace, 'log', '--format=%s', 'main').includes('docs: notes'),
-          'fusion depuis la carte : son travail seulement'
+        await ui.shot('filles-tech-lead-2-prete')
+        await ui.click(ask)
+        await ui.waitFor(`${ask}?.dataset.state === 'sent'`, 15000)
+        await ui.waitFor(
+          `[...document.querySelectorAll('[data-testid=merge-instruction]')].some((m) => m.textContent.includes('Please merge'))`,
+          15000
         )
-        await ui.reveal(ui.$('subtasks-merge-result'))
-        await ui.shot('filles-tech-lead-4-fusionnee')
+        await ui.ready()
+        const sent = await ui.ev(
+          `[...document.querySelectorAll('[data-testid=merge-instruction]')].map((m) => m.textContent).find((t) => t.includes('Please merge'))`
+        )
+        check(
+          sent.includes('Import CSV') &&
+            !sent.includes('"Notes"') &&
+            git(workspace, 'rev-parse', 'main') === mainBefore,
+          'demander la fusion depuis la carte : son travail seulement, main intact'
+        )
+        await ui.reveal(ask)
+        await ui.shot('filles-tech-lead-4-demande-fusion')
       },
       undefined,
       'filles-tech-lead',

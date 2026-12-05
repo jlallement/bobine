@@ -30,7 +30,6 @@ import type { TerminalsChange, TerminalTabInfo } from './terminal'
 import type { AttentionDetails, AttentionState, NotificationStatus } from './attention'
 import type { ChildCapacity, ChildLaunchState, ChildStartRequest, FamilyMember } from './children'
 import type { LaunchFolderState } from './launch-folder'
-import type { ChildrenMerge, ChildrenMergePlan } from './children-merge'
 import type { CustomAgentDraft } from './custom-agents'
 import type { ConversationCap } from './cost-cap'
 import type { HandoverTarget } from './handover'
@@ -642,25 +641,10 @@ export interface IpcInvokeContract
    */
   'worktree:cleanup': { args: [id: string, options?: { seen?: string }]; result: WorktreeCleanup }
   /**
-   * Fusion de toutes les filles finies depuis la carte « Sous-tâches » (fiche 120) : ce que le pied
-   * de carte montre (filles dans l'ordre de lancement, état git, recouvrements, refus).
+   * « Demander à l'agent de fusionner » (fiche 329) : une consigne part à l'agent de la mère de ces
+   * conversations (à la conversation elle-même, sans mère) ; Bobine ne fusionne rien elle-même.
    */
-  'children:mergePlan': { args: [motherId: string, ids?: string[]]; result: ChildrenMergePlan }
-  /**
-   * Lance la fusion enchaînée de ces filles dans la base, l'une après l'autre ; son état suit
-   * dans le fil de la mère (élément `children-merge`). `cleanup` : « Puis nettoyer » ; `commit` :
-   * « Committer puis fusionner » (fiches 123, 287), commité seulement si rien ne refuse la fusion.
-   */
-  'children:merge': {
-    args: [
-      motherId: string,
-      ids: string[],
-      options: { cleanup: boolean; stash?: boolean; commit?: CommitRequest }
-    ]
-    result: ChildrenMerge
-  }
-  /** « Arrêter » : la fusion en cours finit, les autres filles restent en attente. */
-  'children:mergeStop': { args: [motherId: string, runId?: string]; result: undefined }
+  'worktree:askMerge': { args: [ids: string[]]; result: undefined }
   /**
    * Aparté (fiche 180) : question posée au même agent dans une session à part, hors du fil ; la
    * réponse suit par `aside:changed`. `aside:view` : l'aparté ouvert de cette conversation.
@@ -1026,9 +1010,7 @@ export const IPC_CHANNELS = [
   'worktree:pickSide',
   'worktree:resolveWithAgent',
   'worktree:cleanup',
-  'children:mergePlan',
-  'children:merge',
-  'children:mergeStop',
+  'worktree:askMerge',
   'aside:ask',
   'aside:close',
   'aside:view',

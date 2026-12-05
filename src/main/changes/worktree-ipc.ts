@@ -7,6 +7,7 @@
 import { appNotice } from '../app-notices'
 import type { Message } from '@shared/i18n/message'
 import { t } from 'i18next'
+import { askMerge } from './ask-merge'
 import type { IpcEventContract, IpcHandlers } from '@shared/ipc'
 import {
   conflictPrompt,
@@ -15,7 +16,6 @@ import {
   type OrphanRef,
   type ResolveOutcome
 } from '@shared/worktree-cycle'
-import { ChildMergeRecorder, type MergedFacts } from '../conversations/child-merge-record'
 import type { ConversationManager } from '../conversations/manager'
 import { agentLog } from '../log'
 import type { ConversationTrash } from '../conversations/trash'
@@ -65,6 +65,7 @@ export interface WorktreeCycleDeps {
     | 'shortHead'
     | 'commitIn'
     | 'top'
+    | 'baseBranch'
     | 'inRepoQueue'
     | 'merge'
     | 'mergeContinue'
@@ -236,42 +237,13 @@ export function worktreeHandlers(
     assertOwnIdle(now)
     assertIdle(conversations.state().conversations, now.worktree.path, id)
   }
-  /**
-   * Fusion d'une fille depuis son onglet Git (fiche 287) : réussie, elle est dite dans le fil de sa
-   * mère, comme une fusion faite depuis la carte. Fiche 289 : une résolution de l'agent arrêtée « à
-   * relire » y est dite aussi, puis la marque passe au stade relu.
-   */
+  /** Fiche 289 : une résolution de l'agent arrêtée « à relire » passe au stade relu. */
   const recorded = async (
     found: CycleTarget,
     merge: () => Promise<MergeOutcome>
   ): Promise<MergeOutcome> => {
-    const { cycle, conversations } = available()
-    const recorder = new ChildMergeRecorder(conversations)
-    const child = !!recorder.motherOf(found.id)
-    const before = child ? await cycle.branchState(found).catch(() => undefined) : undefined
     const outcome = await merge()
-    if (outcome.status === 'resolved') {
-      if (child) {
-        recorder.resolved(found.id, {
-          base: outcome.base,
-          branch: found.worktree.branch,
-          files: outcome.files
-        })
-      }
-      await cycle.markReviewed(found)
-    }
-    if (child && outcome.status === 'merged') {
-      const commit = await cycle.shortHead(found, outcome.base).catch(() => undefined)
-      recorder.merged(found.id, {
-        base: outcome.base,
-        // Fiche 316 : la branche vraiment fusionnée (l'agent a pu en changer).
-        branch: before?.branch ?? found.worktree.branch,
-        ...(commit ? { commit } : {}),
-        ...(before
-          ? { fileCount: before.files.length, added: before.added, removed: before.removed }
-          : {})
-      })
-    }
+    if (outcome.status === 'resolved') await available().cycle.markReviewed(found)
     return withTitle(found.id, outcome)
   }
   /** Fusion refusée d'avance : le titre de la mère, d'où proposer le message de commit. */
@@ -290,7 +262,7 @@ export function worktreeHandlers(
     found: ReturnType<WorktreeHost['worktreeOf']>,
     options: unknown
   ) {
-    const { conversations, worktrees, cycle } = available()
+    const { conversations, worktrees } = available()
     // Fiche 301 : tout ce qui refuserait le nettoyage est vérifié avant d'y toucher — un tour
     // dans ce worktree (fiche 316 : de toute conversation qui le partage), des commits, des
     // modifications ou des fichiers ignorés au-delà de ce que l'utilisateur a vu.
@@ -307,10 +279,6 @@ export function worktreeHandlers(
       // ailleurs refuse l'archivage) ? Vérifié avant toute suppression ; `remove` vérifie le reste.
       conversations.canLeaveWorktree(conversation)
     }
-    // Fiche 287 : lu avant que la fille soit archivée et sa branche supprimée.
-    const recorder = new ChildMergeRecorder(conversations)
-    const motherId = recorder.motherOf(conversation)
-    const merged = motherId && found ? await mergedFacts(cycle, found, false) : undefined
     // Revue A D4 : supprimé d'abord ; la conversation ne quitte son worktree qu'en cas de succès
     // (un refus de git la laisse telle quelle). ADR-0083 : rien sur le distant.
     if (found && !shared) await worktrees.remove(found.worktree, guard)
@@ -328,7 +296,6 @@ export function worktreeHandlers(
       const notify = available().appNotice ?? appNotice
       notify(message)
     }
-    recorder.cleaned(conversation, motherId, merged)
     return { state: conversations.state() }
   }
 
@@ -340,7 +307,6 @@ export function worktreeHandlers(
       return available()
         .cycle.info(found)
         .then((view) => {
-          const review = new ChildMergeRecorder(available().conversations).review(found.id)
           const busy = ownTurn(found)
           // Revue C F4 : nommer l'autre conversation dont le tour retient la fusion.
           const turn = busy
@@ -349,9 +315,7 @@ export function worktreeHandlers(
           // Revue C M6 : « Nettoyer » grisé d'avance quand une conversation part de ce worktree.
           const dependents = dependentTitles(found)
           const extra = { ...turn, ...(dependents.length ? { dependents } : {}) }
-          return review && !view.merged && !view.merging
-            ? { ...view, review, ...extra }
-            : { ...view, ...extra }
+          return { ...view, ...extra }
         })
     },
     'worktree:commit': (id, request) => {
@@ -440,6 +404,16 @@ export function worktreeHandlers(
         }
       )
       return recorded(found, () => cycle.concludeAgent(found))
+    },
+    'worktree:askMerge': async (ids) => {
+      if (!Array.isArray(ids) || ids.length === 0) throw new Error('Paramètre invalide : ids')
+      const { conversations, cycle } = available()
+      await askMerge(
+        conversations,
+        (found) => cycle.baseBranch(found),
+        ids.map((id) => str(id, 'id'))
+      )
+      return undefined
     },
     'worktree:cleanup': async (id, options) => {
       const conversation = str(id, 'id')
@@ -530,29 +504,6 @@ const isConfirmed = (options: unknown): boolean =>
   typeof options === 'object' &&
   options !== null &&
   (options as { confirmed?: unknown }).confirmed === true
-
-/**
- * Branche d'une fille au moment de la nettoyer (fiche 287) : déjà dans la base, ou sa PR
- * fusionnée (`prMerged`) ; `undefined` sinon, ou illisible.
- */
-async function mergedFacts(
-  cycle: Pick<WorktreeCycle, 'branchState' | 'shortHead'>,
-  found: CycleTarget,
-  prMerged: boolean
-): Promise<(MergedFacts & { title: string }) | undefined> {
-  const state = await cycle.branchState(found).catch(() => undefined)
-  const inBase = !!state && state.sinceBase > 0 && state.ahead === 0
-  if (!state || !(inBase || prMerged)) return undefined
-  const commit = inBase
-    ? await cycle.shortHead(found, state.base).catch(() => undefined)
-    : undefined
-  return {
-    title: found.title,
-    base: state.base,
-    branch: found.worktree.branch,
-    ...(commit ? { commit } : {})
-  }
-}
 
 /** « Committer puis fusionner » (fiche 287) : le commit demandé avec la fusion, vérifié. */
 const commitOf = (options: unknown): { message: string; files: string[] } | undefined => {

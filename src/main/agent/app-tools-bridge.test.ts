@@ -60,7 +60,7 @@ describe('AppToolsBridge (fiche 047)', () => {
       about,
       tools: () => [
         {
-          definition: { name: 'recommend_merge', description: 'Recommend', inputSchema: {} },
+          definition: { name: 'message_child', description: 'Message', inputSchema: {} },
           autoAllow: true,
           labelContext: () => {
             if (throws) throw new Error('liste illisible')
@@ -78,16 +78,19 @@ describe('AppToolsBridge (fiche 047)', () => {
       connected: () => true,
       tellAgent: () => {}
     })
-    const tool = bridge.sessionTools().find((t) => t.definition.name === 'recommend_merge')
+    const tool = bridge.sessionTools().find((t) => t.definition.name === 'message_child')
     const labels = () =>
       events.flatMap((e) => (e.type === 'tool-app' ? [e.appTool.message?.params] : []))
-    bridge.noteToolCall({ toolCallId: 'call_1', title: 'Running Recommend Merge (bobine)' })
-    await tool?.call({ child: 'ddb49019', ready: true })
+    bridge.noteToolCall({ toolCallId: 'call_1', title: 'Running Message Child (bobine)' })
+    await tool?.call({ child: 'ddb49019', message: 'Ajoute le test' })
     // Un supplément qui lève ne coûte que lui : le libellé garde ce que l'agent a donné.
     throws = true
-    bridge.noteToolCall({ toolCallId: 'call_2', title: 'Running Recommend Merge (bobine)' })
-    await tool?.call({ child: 'ddb49019', ready: true })
-    expect(labels()).toEqual([{ value: 'README' }, { value: 'ddb49019' }])
+    bridge.noteToolCall({ toolCallId: 'call_2', title: 'Running Message Child (bobine)' })
+    await tool?.call({ child: 'ddb49019', message: 'Ajoute le test' })
+    expect(labels()).toEqual([
+      { title: 'README', value: 'Ajoute le test' },
+      { value: 'Ajoute le test' }
+    ])
   })
 
   it('autorisé d’office seulement pour un titre au format connu ; un titre forgé est signalé (fiche 071)', () => {

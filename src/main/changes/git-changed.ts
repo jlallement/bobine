@@ -23,7 +23,6 @@ export const REPO_CHANGING_CHANNELS = [
   'changes:commit',
   'changes:revert',
   // « Committer puis fusionner » (fiche 287) : le commit de la mère part avec la fusion.
-  'children:merge',
   'conversation:commitForChildren'
 ] as const satisfies readonly IpcChannel[]
 
