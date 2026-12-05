@@ -77,7 +77,6 @@ describe('withGitChanged', () => {
         'children:merge',
         'conversation:commitForChildren',
         'worktree:merge',
-        'worktree:undoCommit',
         'worktree:cleanup',
         'changes:revert'
       ])

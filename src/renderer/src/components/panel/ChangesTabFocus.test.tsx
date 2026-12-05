@@ -36,7 +36,7 @@ describe('ChangesTab : le focus à l’ouverture de la vue Git, pas à sa remont
           if (next instanceof Error) throw next
           return next
         },
-        pushState: async () => null
+        folderTurn: async () => null
       },
       worktree: { ...api.worktree, info: async () => null },
       settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
@@ -74,7 +74,7 @@ describe('ChangesTab : le focus à l’ouverture de la vue Git, pas à sa remont
           if (next instanceof Error) throw next
           return next
         },
-        pushState: async () => null
+        folderTurn: async () => null
       },
       worktree: { ...api.worktree, info: async () => null },
       settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
@@ -99,7 +99,7 @@ describe('ChangesTab : le focus à l’ouverture de la vue Git, pas à sa remont
   it('choisir « Git » est une ouverture : depuis son onglet, la liste reprend le clavier', async () => {
     window.api = {
       ...api,
-      changes: { ...api.changes, git: async () => REPO, pushState: async () => null },
+      changes: { ...api.changes, git: async () => REPO, folderTurn: async () => null },
       worktree: { ...api.worktree, info: async () => null },
       settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
     } as unknown as Window['api']
@@ -129,7 +129,7 @@ const mkApi = (answers: (GitChanges | Error)[]) => {
         if (next instanceof Error) throw next
         return next
       },
-      pushState: async () => null
+      folderTurn: async () => null
     },
     worktree: { ...api.worktree, info: async () => null },
     settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }

@@ -2441,64 +2441,6 @@ export type FrResources = {
     readonly someBinary_one: '{{count}} binaire'
     readonly someBinary_many: '{{count}} binaires'
     readonly someBinary_other: '{{count}} binaires'
-    readonly push: {
-      readonly error: {
-        readonly nothing: 'Plus rien à pousser : la branche n’est plus suivie, ou elle est déjà à jour.'
-        readonly changed: 'La branche ou ses dépôts distants ont changé : rien n’a été publié. Actualisez la vue.'
-        readonly confirm: '{{branch}} est une branche principale : la publication demande une confirmation.'
-        readonly worktree: 'Dans un worktree, la barre du cycle pousse la branche avec sa PR.'
-        readonly redirected: 'Cette branche ne se pousse pas d’ici : elle suit une autre branche que la sienne, ou un dépôt réglé à part. Rien n’a été envoyé. Actualisez la vue pour la commande à copier.'
-      }
-      readonly button: 'Pousser'
-      readonly ahead_one: '{{count}} commit à pousser vers <mono>{{upstream}}</mono>'
-      readonly ahead_many: '{{count}} commits à pousser vers <mono>{{upstream}}</mono>'
-      readonly ahead_other: '{{count}} commits à pousser vers <mono>{{upstream}}</mono>'
-      readonly busy: 'Envoi vers <mono>{{upstream}}</mono>…'
-      readonly pushed: 'Poussé vers <mono>{{upstream}}</mono>'
-      readonly published: 'Publiée : <mono>{{upstream}}</mono>, suivie désormais'
-      readonly noUndo: 'Après la poussée, « Défaire » n’est plus possible.'
-      readonly behind_one: 'En retard d’un commit sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.'
-      readonly behind_many: 'En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.'
-      readonly behind_other: 'En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.'
-      readonly copy: 'Copier'
-      readonly openTerminal: 'Ouvrir le terminal'
-      readonly manual: 'Pas de branche suivie, et plusieurs dépôts distants : publiez au terminal, sur celui que vous choisissez.'
-      readonly publish: {
-        readonly untracked: '<mono>{{branch}}</mono> n’est suivie sur aucun dépôt distant'
-        readonly existing: '<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie'
-        readonly button: 'Publier sur {{remote}}'
-        readonly follow: 'Suivre {{remote}}/{{branch}} et pousser'
-        readonly note: 'Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code/>).'
-        readonly noteExisting: '<code/>.'
-        readonly confirm: '<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront.'
-        readonly confirmButton: 'Publier {{branch}}'
-        readonly confirmExisting: '<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits.'
-        readonly confirmButtonExisting: 'Pousser {{branch}}'
-        readonly noUndoPublish: 'Après la publication, « Défaire » n’est plus possible.'
-        readonly noUndoLater: '« Défaire » ne sera plus possible.'
-      }
-      readonly what: { readonly push: 'Poussée'; readonly publish: 'Publication' }
-      readonly refusal: {
-        readonly behind: '<strong>{{what}} refusée</strong> : <mono>{{upstream}}</mono> a des commits que ce dossier n’a pas. Récupérez-les dans votre éditeur ou au terminal, réglez les conflits s’il y en a, puis poussez à nouveau.'
-        readonly remote: '<strong>{{what}} refusée</strong> par le serveur (branche protégée, règle du dépôt). Sa réponse, en entier :'
-        readonly auth: '<strong>{{what}} refusée</strong> : git n’a pas pu s’authentifier. Bobine ne demande jamais d’identifiants ; poussez une fois depuis votre éditeur ou un terminal connecté.'
-        readonly ssh: '<strong>{{what}} refusée</strong> : le serveur a refusé la clé SSH. Poussez une fois depuis votre éditeur ou un terminal où la clé est chargée.'
-        readonly hook: '<strong>{{what}} arrêtée</strong> par le crochet <code>pre-push</code> du dépôt. Sa sortie, telle quelle :'
-        readonly network: '<strong>{{what}} impossible</strong> : le dépôt distant ne répond pas. Vérifiez la connexion, puis réessayez.'
-        readonly timeout: '<strong>{{what}} arrêtée</strong> au bout de 3 minutes, sans réponse du dépôt distant.'
-        readonly other: '<strong>{{what}} refusée</strong>. La réponse de git, en entier :'
-        readonly local: '<strong>{{what}} refusée</strong> par git avant tout envoi. Sa réponse, en entier :'
-      }
-      readonly redirected: 'Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, avec la commande qui la reprend, écrite en entier.'
-      readonly redirectedPublish: 'Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.'
-      readonly configUnsafe: 'Votre configuration de git (<code>{{key}}</code>) forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas. Pour envoyer cette branche seule :'
-      readonly configUnsafeAny: 'Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas.'
-      readonly configProgram: 'Votre configuration de git (<code>{{key}}</code>) lance un programme à chaque poussée : Bobine ne pousse pas ainsi. Si vous lui faites confiance, poussez au terminal :'
-      readonly configElsewhere: 'Votre configuration de git (<code>{{key}}</code>) envoie cette poussée à une autre adresse que celle du dépôt distant : Bobine ne pousse pas ainsi. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.'
-      readonly rawSummary_one: 'Sortie de git ({{count}} ligne)'
-      readonly rawSummary_many: 'Sortie de git ({{count}} lignes)'
-      readonly rawSummary_other: 'Sortie de git ({{count}} lignes)'
-    }
     readonly git: {
       readonly mode: {
         readonly label: 'Ranger'
@@ -2570,7 +2512,6 @@ export type FrResources = {
       readonly secret_many: '{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.'
       readonly secret_other: '{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.'
       readonly turnCommit: '{{name}} travaille encore dans ce dossier : committez à la fin de son tour.'
-      readonly turnPush: '{{name}} travaille encore dans ce dossier : poussez à la fin de son tour.'
       readonly extra_one: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.'
       readonly extra_many: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
       readonly extra_other: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
@@ -4435,14 +4376,9 @@ export type FrResources = {
     readonly error: {
       readonly emptyMessage: 'Le message de commit est vide.'
       readonly noFile: 'Aucun fichier coché.'
-      readonly notLast: 'Ce commit n’est plus le dernier : rien n’a été défait.'
-      readonly alreadyMerged: 'Ce commit est déjà dans la branche de base : rien n’a été défait.'
       readonly mainDirty: 'La branche de base n’a pas pu avancer dans le dépôt principal : {{detail}}'
       readonly baseElsewhere: 'La branche de base est extraite dans un autre worktree ({{path}}) : fusionnez-la de là.'
-      readonly emptyTitle: 'Le titre de la PR est vide.'
       readonly noWorktree: 'Cette conversation n’est pas dans un worktree.'
-      readonly pushed: 'Ce commit est déjà poussé : il ne peut plus être défait ici.'
-      readonly emptyTitle_mr: 'Le titre de la MR est vide.'
       readonly turnRunning: '« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour.'
       readonly mainChanged_one: 'Le dossier principal a changé depuis votre choix : {{count}} autre fichier modifié ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
       readonly mainChanged_other: 'Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.'
@@ -4457,12 +4393,6 @@ export type FrResources = {
       readonly abortResolution: 'La résolution de cette fusion a commencé : « Abandonner » la perdrait. Confirmez pour abandonner quand même.'
       readonly ignoredInTheWay: 'La fusion écraserait des fichiers ignorés par git du dossier principal ({{files}}) : rien n’a été fusionné. Déplacez-les ou renommez-les, puis recommencez.'
       readonly ignoredInWorktree: 'La fusion écraserait des fichiers ignorés par git de ce worktree ({{files}}) : rien n’a été fusionné. Demandez à l’agent de les déplacer ou de les renommer, puis recommencez.'
-      readonly rootCommit: 'C’est le tout premier commit du dépôt : il ne peut pas être défait ici.'
-      readonly mergeCommit: 'C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait.'
-    }
-    readonly pr: {
-      readonly elsewhere: 'Votre configuration de git ({{key}}) enverrait cette poussée à une autre adresse que celle du dépôt distant : Bobine n’a rien poussé. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.'
-      readonly redirected: 'Votre configuration de git ({{key}}) lancerait un programme du dépôt pendant la poussée : Bobine n’a rien poussé. Si vous lui faites confiance, poussez au terminal : {{command}}'
     }
     readonly start: {
       readonly from: 'Départ : {{branch}} à {{hash}} · {{date}}'
@@ -4501,8 +4431,6 @@ export type FrResources = {
       readonly cancel: 'Annuler'
       readonly select: 'Committer {{path}}'
       readonly done: 'Commit {{hash}} fait.'
-      readonly undo: 'Défaire'
-      readonly undone: 'Commit défait : ses modifications sont de nouveau à committer.'
       readonly draft: {
         readonly drafting: 'Rédaction par {{agent}}…'
         readonly seconds: '{{count}} s'

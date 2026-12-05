@@ -1,28 +1,18 @@
 /**
  * Contre-revue v3 de la fiche 312 : un même dépôt, quelle que soit l'écriture de son chemin (lien
  * symbolique, autre casse sous macOS, mère ouverte par un lien contre ses filles), n'a qu'une file ;
- * rien n'est annoncé « committé en plus » à tort ; la poussée n'envoie que la branche ; « Défaire »
- * ne vise que le commit que la vue a fait.
+ * rien n'est annoncé « committé en plus » à tort ; le commit dit est celui que la vue a fait.
  */
 import { execFileSync } from 'node:child_process'
-import {
-  chmodSync,
-  existsSync,
-  mkdtempSync,
-  realpathSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync
-} from 'node:fs'
+import { chmodSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 // Fiche 316 : les commandes de l'essai passent par le lanceur gardé (barrière, réglages imposés).
 import { gitCommand as runCommand } from '../git/git-queue'
 import type { Run } from '../simulator/run'
-import { ignoresCase } from './folder-push-ipc'
-import { madeCommit } from './undo-commit'
-import { FolderPush } from './folder-push'
+import { ignoresCase } from './folder-busy'
+import { madeCommit } from './commit-made'
 import { WorktreeCycle } from './worktree-cycle'
 import { worktreeHandlers, type WorktreeCycleDeps } from './worktree-ipc'
 
@@ -76,10 +66,6 @@ function setup(spelling: (work: string) => string | undefined) {
   const cycle = new WorktreeCycle(run)
   const handlers = worktreeHandlers({
     cycle,
-    push: new FolderPush(run, {
-      env: ENV,
-      queue: (cwd, action) => cycle.inRepoQueue(cwd, action)
-    }),
     conversations: {
       worktreeOf: () => null,
       workspaceOf: (id: string) => conversations.find((c) => c.id === id)?.workspace ?? '',
@@ -91,50 +77,7 @@ function setup(spelling: (work: string) => string | undefined) {
   return { origin, work, other, cycle, handlers }
 }
 
-/** c2 committe ; c1 pousse (crochet lent) ; pendant le crochet, c2 clique « Défaire ». */
-async function undoWhilePushing(ctx: ReturnType<typeof setup>) {
-  const { work, other, origin, handlers } = ctx
-  const marker = join(work, '.git', 'pushing')
-  const hook = join(work, '.git', 'hooks', 'pre-push')
-  writeFileSync(hook, `#!/bin/sh\ntouch '${marker}'\nsleep 2\n`)
-  chmodSync(hook, 0o755)
-  writeFileSync(join(other, 'b.txt'), 'b\n')
-  const mine = await handlers['changes:commit']('c2', { message: 'feat: b', files: ['b.txt'] })
-  const pushing = handlers['changes:push']('c1')
-  await vi.waitFor(() => expect(existsSync(marker)).toBe(true), { timeout: 10_000 })
-  const undoCommit = handlers['changes:undoCommit']
-  if (!undoCommit) throw new Error('canal changes:undoCommit absent')
-  const undo = await Promise.resolve(undoCommit('c2', mine.hash)).then(
-    () => 'défait',
-    () => 'refusé'
-  )
-  expect(await pushing).toMatchObject({ ok: true })
-  return { undo, local: git(work, 'rev-parse', 'main'), remote: git(origin, 'rev-parse', 'main') }
-}
-
 describe('une seule file par dépôt, quelle que soit l’écriture du chemin (contre-revue v3, 1)', () => {
-  it.skipIf(!unix)(
-    'par un lien : « Défaire » attend la poussée, puis est refusé',
-    async () => {
-      const r = await undoWhilePushing(setup(linked))
-      expect(r).toMatchObject({ undo: 'refusé' })
-      expect(r.local).toBe(r.remote)
-    },
-    20_000
-  )
-
-  it.skipIf(!unix)(
-    'dans une autre casse (volume insensible) : de même',
-    async () => {
-      const ctx = setup(otherCase)
-      if (ctx.other === ctx.work) return // volume sensible à la casse : deux dossiers distincts
-      const r = await undoWhilePushing(ctx)
-      expect(r).toMatchObject({ undo: 'refusé' })
-      expect(r.local).toBe(r.remote)
-    },
-    20_000
-  )
-
   it('une mère ouverte par un lien et sa fille en worktree partagent la file', async () => {
     const { work, cycle } = setup(() => undefined)
     const daughter = join(tmp('bob-fille-'), 'f')
@@ -175,70 +118,29 @@ describe('« committé en plus » et écriture du chemin (contre-revue v3, 2)', 
   })
 })
 
-describe('la poussée n’envoie que la branche (contre-revue v3, 3)', () => {
-  it('`push.followTags` : ni « Pousser » ni « Publier » n’envoient d’étiquette', async () => {
-    const { work, origin, handlers } = setup(() => undefined)
-    git(work, 'config', 'push.followTags', 'true')
-    writeFileSync(join(work, 'b.txt'), 'b\n')
-    git(work, 'add', '.')
-    git(work, 'commit', '-qm', 'b')
-    git(work, 'tag', '-a', 'v1', '-m', 'v1')
-    expect(await handlers['changes:push']('c1')).toMatchObject({ ok: true })
-    git(work, 'switch', '-q', '-c', 'branche')
-    writeFileSync(join(work, 'c.txt'), 'c\n')
-    git(work, 'add', '.')
-    git(work, 'commit', '-qm', 'c')
-    git(work, 'tag', '-a', 'v2', '-m', 'v2')
-    expect(
-      await handlers['changes:publish']('c1', { remote: 'origin', branch: 'branche' })
-    ).toMatchObject({ ok: true })
-    expect(git(origin, 'tag', '--list')).toBe('')
-    expect(git(origin, 'rev-parse', 'branche')).toBe(git(work, 'rev-parse', 'HEAD'))
-  })
-})
-
-describe('« Défaire » ne vise que le commit de la vue (contre-revue v3, 4)', () => {
-  it.skipIf(!unix)(
-    'un crochet post-commit committe derrière : le hash est le nôtre, « Défaire » n’est pas proposé',
-    async () => {
-      const { work, handlers } = setup(() => undefined)
-      const hook = join(work, '.git', 'hooks', 'post-commit')
-      const once = join(work, '.git', 'post-commit-done')
-      writeFileSync(
-        hook,
-        `#!/bin/sh\n[ -e '${once}' ] && exit 0\ntouch '${once}'\necho x > x.txt\ngit add x.txt\ngit commit -qm 'chore: from hook'\n`
-      )
-      chmodSync(hook, 0o755)
-      const before = git(work, 'rev-parse', 'HEAD')
-      writeFileSync(join(work, 'b.txt'), 'b\n')
-      const done = await handlers['changes:commit']('c1', { message: 'feat: b', files: ['b.txt'] })
-      expect(git(work, 'rev-parse', `${done.hash}^`)).toBe(before)
-      expect(git(work, 'log', '-1', '--format=%s', done.hash)).toBe('feat: b')
-      expect(done.undoable).toBe(false)
-    }
-  )
-
-  it('le cas ordinaire : le commit fait est HEAD, « Défaire » proposé', async () => {
+describe('le commit dit est celui de la vue (contre-revue v3, 4)', () => {
+  it.skipIf(!unix)('un crochet post-commit committe derrière : le hash est le nôtre', async () => {
     const { work, handlers } = setup(() => undefined)
+    const hook = join(work, '.git', 'hooks', 'post-commit')
+    const once = join(work, '.git', 'post-commit-done')
+    writeFileSync(
+      hook,
+      `#!/bin/sh\n[ -e '${once}' ] && exit 0\ntouch '${once}'\necho x > x.txt\ngit add x.txt\ngit commit -qm 'chore: from hook'\n`
+    )
+    chmodSync(hook, 0o755)
+    const before = git(work, 'rev-parse', 'HEAD')
     writeFileSync(join(work, 'b.txt'), 'b\n')
     const done = await handlers['changes:commit']('c1', { message: 'feat: b', files: ['b.txt'] })
-    expect(done.hash).toBe(git(work, 'rev-parse', 'HEAD'))
-    expect(done.undoable).toBeUndefined()
+    expect(git(work, 'rev-parse', `${done.hash}^`)).toBe(before)
+    expect(git(work, 'log', '-1', '--format=%s', done.hash)).toBe('feat: b')
   })
 
-  it('la tête d’avant introuvable sur la lignée de HEAD : « Défaire » n’est pas proposé (contre-revue v4)', async () => {
+  it('la tête d’avant introuvable sur la lignée de HEAD : le commit dit est HEAD (contre-revue v4)', async () => {
     const { work } = setup(() => undefined)
     const head = git(work, 'rev-parse', 'HEAD')
     const gitIn = (args: string[]) => run('git', args, { cwd: work })
     // Une tête d'avant qui n'est le parent d'aucun commit de la lignée : la tête a bougé avant le
     // commit (un autre a committé entre la lecture et le nôtre).
-    const done = await madeCommit(gitIn, '0'.repeat(40), [], head)
-    expect(done).toMatchObject({ hash: head, undoable: false })
-    // La tête d'avant retrouvée, et le commit est HEAD : défaisable.
-    writeFileSync(join(work, 'b.txt'), 'b\n')
-    git(work, 'add', '.')
-    git(work, 'commit', '-qm', 'b')
-    const next = git(work, 'rev-parse', 'HEAD')
-    expect(await madeCommit(gitIn, head, [], next)).not.toHaveProperty('undoable')
+    expect(await madeCommit(gitIn, '0'.repeat(40), [], head)).toMatchObject({ hash: head })
   })
 })

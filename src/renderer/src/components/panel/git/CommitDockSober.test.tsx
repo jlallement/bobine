@@ -56,10 +56,7 @@ function setup(options: { status?: string; git?: GitChanges } = {}) {
     ...api,
     changes: {
       commit,
-      undoCommit: vi.fn(),
-      pushState: vi.fn(async () => null),
-      push: vi.fn(),
-      publish: vi.fn(),
+      folderTurn: vi.fn(async () => null),
       commitCheck: vi.fn(async () => ({ unmerged: [], markers: [] }))
     },
     commit: {
@@ -83,7 +80,7 @@ function setup(options: { status?: string; git?: GitChanges } = {}) {
         onAct={vi.fn()}
         dock
         agentBusy={false}
-        handoff={{ editor: null, onShowTerminal: vi.fn() }}
+        editor={null}
         onChanged={vi.fn()}
         empty={<p />}
       />

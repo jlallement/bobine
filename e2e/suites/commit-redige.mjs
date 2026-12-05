@@ -171,7 +171,7 @@ async function withoutAgent(scheme) {
         await ui.waitFor(`!${ui.$('changes-commit-confirm')}.disabled`)
         await ui.shot('327-pupitre-sans-agent')
         await ui.click(ui.$('changes-commit-confirm'))
-        await ui.waitFor(`!!${ui.$('changes-commit-undo')}`, 15000)
+        await ui.waitFor(`!!${ui.$('changes-commit-note')}`, 15000)
         check(
           git(workspace, 'log', '-1', '--format=%s') === 'docs: écrit à la main',
           'fiche 327 : sans agent, le message écrit à la main est committé'

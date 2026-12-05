@@ -28,10 +28,7 @@ function setup(files: GitFileChange[], extra: Partial<GitChanges> = {}, busy = f
     ...api,
     changes: {
       commit: vi.fn(),
-      undoCommit: vi.fn(),
-      pushState: vi.fn(async () => null),
-      push: vi.fn(),
-      publish: vi.fn(),
+      folderTurn: vi.fn(async () => null),
       commitCheck: vi.fn(async () => ({ unmerged: [], markers: [] }))
     },
     commit: { draft: vi.fn(async () => ({ source: 'fallback', message: '' })), stop: vi.fn() }
@@ -48,7 +45,7 @@ function setup(files: GitFileChange[], extra: Partial<GitChanges> = {}, busy = f
         onAct={vi.fn()}
         dock
         agentBusy={busy}
-        handoff={{ editor: null, onShowTerminal: vi.fn() }}
+        editor={null}
         onChanged={vi.fn()}
         empty={<p />}
       />
@@ -161,7 +158,7 @@ describe('m1 : la hauteur du pupitre pour le défilement au clavier', () => {
     window.api = {
       ...api,
       changes: {
-        pushState: vi.fn(async () => null),
+        folderTurn: vi.fn(async () => null),
         commitCheck: vi.fn(async () => ({ unmerged: [], markers: [] }))
       },
       commit: { draft: vi.fn(async () => ({ source: 'fallback', message: '' })), stop: vi.fn() }
@@ -179,7 +176,7 @@ describe('m1 : la hauteur du pupitre pour le défilement au clavier', () => {
             onAct={vi.fn()}
             dock
             agentBusy={false}
-            handoff={{ editor: null, onShowTerminal: vi.fn() }}
+            editor={null}
             onChanged={vi.fn()}
             empty={<p />}
           />

@@ -47,10 +47,7 @@ function setup(git: GitChanges = repo(), open: ReadonlySet<string> = new Set(), 
     ...api,
     changes: {
       commit: vi.fn(),
-      undoCommit: vi.fn(),
-      pushState: vi.fn(async () => null),
-      push: vi.fn(),
-      publish: vi.fn(),
+      folderTurn: vi.fn(async () => null),
       commitCheck: vi.fn(async () => ({ unmerged: [], markers: [] }))
     },
     commit: { draft: vi.fn(async () => ({ source: 'fallback', message: '' })), stop: vi.fn() }
@@ -69,7 +66,7 @@ function setup(git: GitChanges = repo(), open: ReadonlySet<string> = new Set(), 
         onAct={onAct}
         dock
         agentBusy={busy}
-        handoff={{ editor: null, onShowTerminal: vi.fn() }}
+        editor={null}
         onChanged={vi.fn()}
         empty={<p data-testid="empty">vide</p>}
       />

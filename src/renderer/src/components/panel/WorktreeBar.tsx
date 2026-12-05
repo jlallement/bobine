@@ -27,8 +27,7 @@ import { identityKey, shownOutcome, type Outcome, type StoredOutcome } from './w
 
 /** Ce que la barre a à dire après une action (note sous les boutons). */
 type Note =
-  | { kind: 'committed'; hash: string; undoable?: false }
-  | { kind: 'undone' }
+  | { kind: 'committed'; hash: string }
   | { kind: 'merged'; base: string; fastForward: boolean; stash?: StashOutcome }
   | { kind: 'nothing'; base: string }
   | { kind: 'dirty'; count: number }
@@ -186,8 +185,7 @@ export function WorktreeBar({
       const done = await run('commit', () => api.commit(conversationId, { message, files }))
       if (!done) return
       setMode(null)
-      const { hash, undoable } = done.value
-      setNote({ kind: 'committed', hash, ...(undoable === false ? { undoable } : {}) })
+      setNote({ kind: 'committed', hash: done.value.hash })
       onChanged()
     },
     resolve: async () =>
@@ -236,18 +234,12 @@ export function WorktreeBar({
     onAborted: actions.aborted
   })
   const abortAsking = mode?.kind === 'conflicts' && abort.asking
-  const undo = async (hash: string) => {
-    if (!(await run('commit', () => api.undoCommit(conversationId, hash)))) return
-    setNote({ kind: 'undone' })
-    onChanged()
-  }
 
   const tips = useTipsContext()
   const offerReview = () => {
     if (tips?.review) tips.offer('review')
   }
-  // Revue finale C (F2) : un commit venu après celui de la note (l'agent) : plus de « Défaire ».
-  const shownNote = undoableHere(noteOrReview(note, info), info)
+  const shownNote = noteOrReview(note, info)
   const mergeHint = mergeReason(info, t)
 
   const close = () => setMode(null)
@@ -352,7 +344,7 @@ export function WorktreeBar({
           <CommandText text={error} />
         </div>
       )}
-      {shownNote && <WorktreeNote note={shownNote} busy={busy} onUndo={undo} />}
+      {shownNote && <WorktreeNote note={shownNote} />}
     </div>
   )
 }
@@ -593,23 +585,13 @@ function noteOrReview(note: Note | null, info: WorktreeCycleView): Note | null {
   return { kind: 'resolved', files: info.review.files, base: info.baseBranch }
 }
 
-/** Ce que la dernière action a donné ; un commit peut être défait tant qu'il est le dernier. */
-function WorktreeNote({
-  note,
-  busy,
-  onUndo
-}: {
-  note: Note
-  busy: Busy
-  onUndo: (hash: string) => void
-}) {
+/** Ce que la dernière action a donné. */
+function WorktreeNote({ note }: { note: Note }) {
   const { t } = useTranslation()
   const text = () => {
     switch (note.kind) {
       case 'committed':
         return t('worktreeCycle.commit.done', { hash: note.hash.slice(0, 7) })
-      case 'undone':
-        return t('worktreeCycle.commit.undone')
       case 'merged': {
         const merged = t(
           note.fastForward ? 'worktreeCycle.merge.fastForward' : 'worktreeCycle.merge.merge',
@@ -642,17 +624,6 @@ function WorktreeNote({
         <CircleCheck size={13} />
       )}
       <span>{text()}</span>
-      {/* Un autre commit est venu derrière : « Défaire » viserait le sien (contre-revue v3, 4). */}
-      {note.kind === 'committed' && note.undoable !== false && (
-        <button
-          className="btn small ghost"
-          disabled={busy !== null}
-          onClick={() => onUndo(note.hash)}
-          data-testid="worktree-commit-undo"
-        >
-          {t('worktreeCycle.commit.undo')}
-        </button>
-      )}
     </div>
   )
 }
@@ -678,10 +649,4 @@ function useWorktreeOutcome(conversationId: string, info: WorktreeCycleView, res
     setError: (text: string | null) => store(text ? { kind: 'error', text } : null),
     current: () => now.current.identity
   }
-}
-
-/** La note d'un commit fait ici ne propose « Défaire » que s'il est encore la tête relue. */
-function undoableHere<N extends Note | null | undefined>(note: N, info: WorktreeCycleView): N {
-  if (note?.kind !== 'committed' || !info.head || info.head === note.hash) return note
-  return { ...note, undoable: false } as N
 }

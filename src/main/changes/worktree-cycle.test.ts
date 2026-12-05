@@ -120,11 +120,6 @@ describe('cycle d’un worktree (fiche 110)', () => {
     expect(git(target.worktree.path, 'show', '--name-only', '--format=', 'HEAD')).toBe('README.md')
     info = await cycle.info(target)
     expect(info).toMatchObject({ dirty: 1, ahead: 1, commits: ['feat: version 2'] })
-
-    // Annuler le commit : les modifications reviennent à committer ; une seconde fois, refus.
-    await cycle.undoCommit(target, done.hash)
-    expect(await cycle.info(target)).toMatchObject({ dirty: 2 })
-    await expect(cycle.undoCommit(target, done.hash)).rejects.toThrow()
   })
 
   it('fusion fast-forward : la base avance dans le dépôt principal', async () => {
@@ -763,7 +758,7 @@ describe('« Committer » hors worktree (fiche 123)', () => {
     return { root, place: { id: 'c1', workspace: root, cwd: root } }
   }
 
-  it('fichiers cochés seulement, puis « Défaire » tant que c’est le dernier', async () => {
+  it('fichiers cochés seulement', async () => {
     const { root, place } = plain()
     const cycle = new WorktreeCycle(gitCommand)
     writeFileSync(join(root, 'README.md'), '# Démo\n\nVersion 2\n')
@@ -771,10 +766,7 @@ describe('« Committer » hors worktree (fiche 123)', () => {
     const done = await cycle.commitIn(place, { message: 'feat: v2', files: ['README.md'] })
     expect(git(root, 'show', '--name-only', '--format=%s', 'HEAD')).toBe('feat: v2\n\nREADME.md')
     expect(git(root, 'status', '--porcelain')).toBe('?? nouveau.txt')
-    await cycle.undoCommitIn(place, done.hash)
-    expect(git(root, 'log', '--format=%s')).toBe('init')
-    expect(git(root, 'status', '--porcelain')).toBe('M  README.md\n?? nouveau.txt')
-    await expect(cycle.undoCommitIn(place, done.hash)).rejects.toThrow()
+    expect(done.hash).toBe(git(root, 'rev-parse', 'HEAD'))
   })
 
   it('dossier dans un sous-dossier du dépôt : chemins relatifs au dossier', async () => {
@@ -788,23 +780,6 @@ describe('« Committer » hors worktree (fiche 123)', () => {
       { message: 'feat: a', files: ['a.txt'] }
     )
     expect(git(root, 'show', '--name-only', '--format=', 'HEAD')).toBe('app/a.txt')
-  })
-
-  it('« Défaire » refusé une fois le commit poussé', async () => {
-    const { root, place } = plain()
-    const bare = realpathSync(mkdtempSync(join(tmpdir(), 'bob-commit-bare-')))
-    dirs.push(bare)
-    git(bare, 'init', '-q', '--bare', '-b', 'main')
-    git(root, 'remote', 'add', 'origin', bare)
-    git(root, 'push', '-q', '-u', 'origin', 'main')
-    const cycle = new WorktreeCycle(gitCommand)
-    writeFileSync(join(root, 'a.txt'), 'a\n')
-    const done = await cycle.commitIn(place, { message: 'feat: a', files: ['a.txt'] })
-    git(root, 'push', '-q')
-    await expect(cycle.undoCommitIn(place, done.hash)).rejects.toThrow(
-      t('worktreeCycle.error.pushed')
-    )
-    expect(git(root, 'rev-parse', 'HEAD')).toBe(done.hash)
   })
 })
 

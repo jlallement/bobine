@@ -2374,64 +2374,6 @@
     "someNoTotals_other": "{{count}} without line counts",
     "someBinary_one": "{{count}} binary",
     "someBinary_other": "{{count}} binary",
-    "push": {
-      "error": {
-        "nothing": "Nothing left to push: the branch is no longer tracked, or it is already up to date.",
-        "changed": "The branch or its remotes changed: nothing was published. Refresh the view.",
-        "confirm": "{{branch}} is a main branch: publishing it needs a confirmation.",
-        "worktree": "In a worktree, the cycle bar pushes the branch with its PR.",
-        "redirected": "This branch can’t be pushed from here: it tracks a branch other than its own, or a remote set up separately. Nothing was sent. Refresh the view for the command to copy."
-      },
-      "button": "Push",
-      "ahead_one": "{{count}} commit to push to <mono>{{upstream}}</mono>",
-      "ahead_other": "{{count}} commits to push to <mono>{{upstream}}</mono>",
-      "busy": "Pushing to <mono>{{upstream}}</mono>…",
-      "pushed": "Pushed to <mono>{{upstream}}</mono>",
-      "published": "Published: <mono>{{upstream}}</mono>, now tracked",
-      "noUndo": "After the push, “Undo” is no longer possible.",
-      "behind_one": "One commit behind {{upstream}} at the last fetch: the push will probably be refused.",
-      "behind_other": "{{count}} commits behind {{upstream}} at the last fetch: the push will probably be refused.",
-      "copy": "Copy",
-      "openTerminal": "Open the terminal",
-      "manual": "No tracked branch, and several remotes: publish from a terminal, to the one you choose.",
-      "publish": {
-        "untracked": "<mono>{{branch}}</mono> isn’t tracked on any remote",
-        "existing": "<mono>{{remote}}/{{branch}}</mono> exists, but isn’t tracked",
-        "button": "Publish to {{remote}}",
-        "follow": "Track {{remote}}/{{branch}} and push",
-        "note": "Sends <mono>{{branch}}</mono> to <mono>{{remote}}</mono> and tracks it (<code/>).",
-        "noteExisting": "<code/>.",
-        "confirm": "<strong>Publish <mono>{{branch}}</mono> to <mono>{{remote}}</mono>?</strong> It’s a main branch: everyone using this repository will see it.",
-        "confirmButton": "Publish {{branch}}",
-        "confirmExisting": "<strong>Push <mono>{{branch}}</mono> to <mono>{{remote}}/{{branch}}</mono>?</strong> It’s a main branch: everyone using this repository will see your commits.",
-        "confirmButtonExisting": "Push {{branch}}",
-        "noUndoPublish": "After publishing, “Undo” is no longer possible.",
-        "noUndoLater": "“Undo” will no longer be possible."
-      },
-      "what": {
-        "push": "Push",
-        "publish": "Publish"
-      },
-      "refusal": {
-        "behind": "<strong>{{what}} refused</strong>: <mono>{{upstream}}</mono> has commits this folder doesn’t have. Get them in your editor or a terminal, resolve any conflicts, then push again.",
-        "remote": "<strong>{{what}} refused</strong> by the server (protected branch, repository rule). Its full reply:",
-        "auth": "<strong>{{what}} refused</strong>: git couldn’t authenticate. Bobine never asks for credentials; push once from your editor or a signed-in terminal.",
-        "ssh": "<strong>{{what}} refused</strong>: the server rejected the SSH key. Push once from your editor or a terminal where the key is loaded.",
-        "hook": "<strong>{{what}} stopped</strong> by the repository’s <code>pre-push</code> hook. Its output, as is:",
-        "network": "<strong>{{what}} impossible</strong>: the remote doesn’t answer. Check the connection, then try again.",
-        "timeout": "<strong>{{what}} stopped</strong> after 3 minutes, with no answer from the remote.",
-        "other": "<strong>{{what}} refused</strong>. Git’s full reply:",
-        "local": "<strong>{{what}} refused</strong> by git before sending anything. Its full reply:"
-      },
-      "redirected": "Your git configuration sends this branch somewhere other than its tracked branch: push from a terminal, with the command that follows it, written out in full.",
-      "redirectedPublish": "Your git configuration says where to publish this branch: publish from a terminal, with the command that follows it, written out in full.",
-      "configUnsafe": "Your git configuration (<code>{{key}}</code>) would force this push or send it elsewhere: Bobine doesn’t follow it. To send this branch alone:",
-      "configUnsafeAny": "Your git configuration would force this push or send it elsewhere: Bobine doesn’t follow it.",
-      "configProgram": "Your git configuration (<code>{{key}}</code>) runs a program on every push: Bobine doesn’t push this way. If you trust it, push from a terminal:",
-      "configElsewhere": "Your git configuration (<code>{{key}}</code>) sends this push to another address than the remote’s: Bobine doesn’t push this way. Any `git push` command would follow it too: check this setting before pushing.",
-      "rawSummary_one": "git output ({{count}} line)",
-      "rawSummary_other": "git output ({{count}} lines)"
-    },
     "git": {
       "mode": {
         "label": "Arrange",
@@ -2497,7 +2439,6 @@
       "secret_one": "{{names}} is checked and might contain a secret. Nothing is blocked: check before committing.",
       "secret_other": "{{names}} are checked and might contain secrets. Nothing is blocked: check before committing.",
       "turnCommit": "{{name}} is still working in this folder: commit when its turn ends.",
-      "turnPush": "{{name}} is still working in this folder: push when its turn ends.",
       "extra_one": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
       "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
       "conflict_one": "{{names}} has a conflict: nothing can be committed until it is resolved.",
@@ -4437,14 +4378,9 @@
     "error": {
       "emptyMessage": "The commit message is empty.",
       "noFile": "No file checked.",
-      "notLast": "This commit is no longer the last one: nothing was undone.",
-      "alreadyMerged": "This commit is already in the base branch: nothing was undone.",
       "mainDirty": "The base branch could not move forward in the main repository: {{detail}}",
       "baseElsewhere": "The base branch is checked out in another worktree ({{path}}): merge it from there.",
-      "emptyTitle": "The PR title is empty.",
       "noWorktree": "This conversation is not in a worktree.",
-      "pushed": "This commit is already pushed: it can no longer be undone here.",
-      "emptyTitle_mr": "The MR title is empty.",
       "turnRunning": "“{{title}}” is still replying: nothing was committed or merged. Try again once its turn ends.",
       "mainChanged_one": "The main folder changed since your choice: {{count}} other modified file ({{files}}). Nothing was committed: check the list, then try again.",
       "mainChanged_other": "The main folder changed since your choice: {{count}} other modified files ({{files}}). Nothing was committed: check the list, then try again.",
@@ -4457,13 +4393,7 @@
       "prMoved": "The agent is working on the branch {{branch}}, not on {{from}} that Bobine created: Bobine only opens a PR from its own. Merge here, or ask the agent to go back to {{from}}.",
       "abortResolution": "Resolving this merge has started: “Abort” would lose it. Confirm to abort anyway.",
       "ignoredInTheWay": "The merge would overwrite files ignored by git in the main folder ({{files}}): nothing was merged. Move or rename them, then try again.",
-      "ignoredInWorktree": "The merge would overwrite files ignored by git in this worktree ({{files}}): nothing was merged. Ask the agent to move or rename them, then try again.",
-      "rootCommit": "This is the repository’s very first commit: it can’t be undone here.",
-      "mergeCommit": "This is a merge commit: undoing it would lose the merged branch. Nothing was undone."
-    },
-    "pr": {
-      "elsewhere": "Your git configuration ({{key}}) would send this push to another address than the remote’s: Bobine pushed nothing. Any `git push` command would follow it too: check this setting before pushing.",
-      "redirected": "Your git configuration ({{key}}) would run a program from the repository during the push: Bobine pushed nothing. If you trust it, push from a terminal: {{command}}"
+      "ignoredInWorktree": "The merge would overwrite files ignored by git in this worktree ({{files}}): nothing was merged. Ask the agent to move or rename them, then try again."
     },
     "start": {
       "from": "Started from {{branch}} at {{hash}} · {{date}}",
@@ -4496,8 +4426,6 @@
       "cancel": "Cancel",
       "select": "Commit {{path}}",
       "done": "Commit {{hash}} made.",
-      "undo": "Undo",
-      "undone": "Commit undone: its changes are back to be committed.",
       "draft": {
         "drafting": "{{agent}} is writing the message…",
         "seconds": "{{count}} s",

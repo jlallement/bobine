@@ -50,7 +50,6 @@ function setup(
       ...(options.merging ? { merging: { files: options.merging } } : {})
     })),
     commit: vi.fn(async () => ({ hash: 'deadbeef', short: 'deadbee' })),
-    undoCommit: vi.fn(async () => {}),
     commitMain: vi.fn(async () => ({ hash: 'cafe123', short: 'cafe123' })),
     mainDirty: vi.fn(async () => ({
       root: '/repo',
@@ -70,7 +69,7 @@ function setup(
     shortHead: vi.fn(async () => 'f00ba12'),
     commitIn: vi.fn(async () => ({ hash: 'beef456', short: 'beef456' })),
     inRepoQueue: vi.fn(<T>(_cwd: string, action: () => Promise<T>) => action()),
-    undoCommitIn: vi.fn(async () => {}),
+    top: vi.fn(async () => undefined),
     merge: vi.fn(async () => ({ status: 'nothing' as const, base: 'main' })),
     mergeContinue: vi.fn(async (): Promise<MergeOutcome> => ({
       status: 'merged',
@@ -204,7 +203,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       message: 'm',
       files: ['a']
     })
-    expect(await handlers['worktree:undoCommit']('c1', 'deadbeef')).toBeUndefined()
     expect(await handlers['worktree:mergeAbort']('c1')).toBeUndefined()
   })
 
@@ -430,7 +428,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       () => handlers['worktree:mergeAbort']('c1'),
       () => handlers['worktree:pickSide']('c1', 'a.txt', 'branch'),
       () => handlers['worktree:commit']('c1', { message: 'm', files: ['a.txt'] }),
-      () => handlers['worktree:undoCommit']('c1', 'deadbeef'),
       () => handlers['worktree:resolveWithAgent']('c1')
     ]
     for (const call of calls) expect(await refusal(call)).toContain('répond encore')
@@ -438,7 +435,6 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
     expect(env.cycle.mergeAbort).not.toHaveBeenCalled()
     expect(env.cycle.pickSide).not.toHaveBeenCalled()
     expect(env.cycle.commit).not.toHaveBeenCalled()
-    expect(env.cycle.undoCommit).not.toHaveBeenCalled()
     // La vue le dit : boutons grisés pendant le tour de l'autre.
     expect(await handlers['worktree:info']('c1')).toMatchObject({ turn: true })
   })
@@ -643,15 +639,9 @@ describe('canaux IPC du cycle des worktrees (fiche 110)', () => {
       { id: 'c2', workspace: '/autre/app', cwd: '/autre/app' },
       { message: 'm', files: ['a'] }
     )
-    expect(await handlers['changes:undoCommit']('c2', 'beef456')).toBeUndefined()
-    expect(cycle.undoCommitIn).toHaveBeenCalledWith(
-      { id: 'c2', workspace: '/autre/app', cwd: '/autre/app' },
-      'beef456'
-    )
     expect(() =>
       handlers['changes:commit']('c2', { message: 'm', files: [] as never })
     ).not.toThrow()
-    await expect(handlers['changes:undoCommit']('c2', '')).rejects.toThrow('hash')
   })
 
   it('E1 (fiche 312) : commit refusé pendant un tour qui écrit dans le dossier, rien de commité', async () => {
@@ -748,13 +738,11 @@ describe('fusion depuis l’onglet Git pendant un tour dans le dossier principal
     expect(cycle.mergeContinue).not.toHaveBeenCalled()
   })
 
-  it('ce qui ne touche pas au dossier principal passe : commit, « Défaire », consigne de conflit', async () => {
+  it('ce qui ne touche pas au dossier principal passe : commit, consigne de conflit', async () => {
     const { handlers, cycle, conversations } = setup({ others: [mother], merging: ['README.md'] })
     await handlers['worktree:commit']('c1', { message: 'm', files: ['a'] })
-    await handlers['worktree:undoCommit']('c1', 'deadbeef')
     await handlers['worktree:resolveWithAgent']('c1')
     expect(cycle.commit).toHaveBeenCalledTimes(1)
-    expect(cycle.undoCommit).toHaveBeenCalledTimes(1)
     expect(conversations.prompt).toHaveBeenCalledTimes(1)
   })
 

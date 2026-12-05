@@ -514,12 +514,9 @@ export function createApi(
       /** « Committer » hors worktree (fiche 123), dans le dossier de la conversation. */
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('changes:commit', id, request),
-      undoCommit: (id: string, hash: string) => invoke('changes:undoCommit', id, hash),
-      pushState: (id: string) => invoke('changes:pushState', id),
       commitCheck: (id: string, paths: string[]) => invoke('changes:commitCheck', id, paths),
-      push: (id: string) => invoke('changes:push', id),
-      publish: (id: string, request: { remote: string; branch: string; confirmed?: boolean }) =>
-        invoke('changes:publish', id, request),
+      /** E1 : une autre conversation au travail dans ce dépôt (son titre), ou `null`. */
+      folderTurn: (id: string) => invoke('changes:folderTurn', id),
       /** Un dépôt a changé par une action de Bobine (fiche 246, D4) : vues Git à relire. */
       onGitChanged: (listener: (change: IpcEventContract['changes:gitChanged']) => void) =>
         subscribe('changes:gitChanged', listener)
@@ -532,7 +529,6 @@ export function createApi(
       info: (id: string) => invoke('worktree:info', id),
       commit: (id: string, request: { message: string; files: string[] }) =>
         invoke('worktree:commit', id, request),
-      undoCommit: (id: string, hash: string) => invoke('worktree:undoCommit', id, hash),
       /** `commit` : « Committer puis fusionner », d'un seul geste côté main (fiche 287). */
       merge: (id: string, options?: { stash?: boolean; commit?: CommitRequest }) =>
         invoke('worktree:merge', id, ...(options ? [options] : [])),

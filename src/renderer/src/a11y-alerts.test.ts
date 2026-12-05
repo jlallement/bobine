@@ -14,7 +14,6 @@ const sources = import.meta.glob(['./components/**/*.tsx', '!./components/**/*.t
 /** Fichier, et repère du conteneur d'erreur (son `data-testid` ou sa classe). */
 const ERRORS: [string, string][] = [
   ['./components/panel/git/CommitDock.tsx', 'data-testid="changes-commit-error"'],
-  ['./components/panel/git/PushRow.tsx', 'data-testid="changes-push-error"'],
   ['./components/panel/WorktreeBar.tsx', 'data-testid="worktree-error"'],
   ['./components/thread/WorkMerge.tsx', 'data-testid="work-merge-error"'],
   ['./components/thread/SubtasksMerge.tsx', 'data-testid="subtasks-merge-error"'],

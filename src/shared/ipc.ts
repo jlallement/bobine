@@ -46,7 +46,6 @@ import { DEVICE_BOOT_CHANNELS, type DeviceBootIpcContract } from './device-boot-
 import type { AppInfo, InstalledFonts, UiErrorReport } from './app-info'
 import type { GitChanges, GitFileArgs, GitFileDiff, RevertOutcome } from './changes'
 import type { FileOpenOutcome } from './file-links'
-import type { PushOutcome, PushState } from './git-push'
 import type { EditorInfo, EditorOpenOutcome } from './editors'
 import { FILES_CHANNELS, type FilesIpcContract } from './files-ipc'
 import type { DraggedImage } from './images'
@@ -592,8 +591,6 @@ export interface IpcInvokeContract
     args: [id: string, request: { message: string; files: string[] }]
     result: CommitOutcome
   }
-  /** Défait ce commit, s'il est encore le dernier et pas dans la base (`git reset --soft`). */
-  'worktree:undoCommit': { args: [id: string, hash: string]; result: undefined }
   /**
    * Fusionne la branche dans la base (ADR-0022) : fait, rien à faire, conflits, à committer, ou
    * dossier principal non commité (fiche 123) ; `stash` : « Mettre de côté » le temps de la fusion.
@@ -614,20 +611,11 @@ export interface IpcInvokeContract
     args: [id: string, request: { message: string; files: string[] }]
     result: CommitOutcome
   }
-  /** Défait ce commit du dossier de `id`, s'il est encore le dernier et pas poussé. */
-  'changes:undoCommit': { args: [id: string, hash: string]; result: undefined }
   /**
-   * Fiche 312 (ADR-0081) : ce que la vue Git sait de la branche du dossier de `id`, sans réseau ;
-   * `null` pour une conversation en worktree (la barre du cycle pousse pour la PR).
+   * E1 (fiche 312) : le titre d'une autre conversation dont le tour écrit dans le dépôt du dossier
+   * de `id` (le commit y attend) ; `null` sinon, et pour une conversation en worktree.
    */
-  'changes:pushState': { args: [id: string]; result: PushState | null }
-  /** « Pousser » : la branche vers sa branche suivie, sans forcer ; refus rendu, jamais levé. */
-  'changes:push': { args: [id: string]; result: PushOutcome }
-  /** « Publier la branche » : `git push -u` vers le seul distant ; `confirmed` pour `main`… */
-  'changes:publish': {
-    args: [id: string, request: { remote: string; branch: string; confirmed?: boolean }]
-    result: PushOutcome
-  }
+  'changes:folderTurn': { args: [id: string]; result: string | null }
   /** Abandonne une fusion arrêtée sur des conflits. */
   'worktree:mergeAbort': {
     args: [id: string, options?: { confirmed?: boolean }]
@@ -1030,12 +1018,8 @@ export const IPC_CHANNELS = [
   'git:status',
   'worktree:info',
   'worktree:commit',
-  'worktree:undoCommit',
   'changes:commit',
-  'changes:undoCommit',
-  'changes:pushState',
-  'changes:push',
-  'changes:publish',
+  'changes:folderTurn',
   'worktree:merge',
   'worktree:mergeContinue',
   'worktree:mergeAbort',

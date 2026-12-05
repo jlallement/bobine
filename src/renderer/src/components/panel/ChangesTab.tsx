@@ -508,7 +508,7 @@ export function ChangesTab({
               agentBusy={agentStatus === 'busy' || agentStatus === 'request'}
               turnEndRead={turnEndRead}
               refreshSeq={resets}
-              handoff={{ editor, onShowTerminal }}
+              editor={editor}
               onChanged={refresh}
               opening={claimOpening}
               empty={

@@ -2481,67 +2481,6 @@
     "someBinary_one": "{{count}} binaire",
     "someBinary_many": "{{count}} binaires",
     "someBinary_other": "{{count}} binaires",
-    "push": {
-      "error": {
-        "nothing": "Plus rien à pousser : la branche n’est plus suivie, ou elle est déjà à jour.",
-        "changed": "La branche ou ses dépôts distants ont changé : rien n’a été publié. Actualisez la vue.",
-        "confirm": "{{branch}} est une branche principale : la publication demande une confirmation.",
-        "worktree": "Dans un worktree, la barre du cycle pousse la branche avec sa PR.",
-        "redirected": "Cette branche ne se pousse pas d’ici : elle suit une autre branche que la sienne, ou un dépôt réglé à part. Rien n’a été envoyé. Actualisez la vue pour la commande à copier."
-      },
-      "button": "Pousser",
-      "ahead_one": "{{count}} commit à pousser vers <mono>{{upstream}}</mono>",
-      "ahead_many": "{{count}} commits à pousser vers <mono>{{upstream}}</mono>",
-      "ahead_other": "{{count}} commits à pousser vers <mono>{{upstream}}</mono>",
-      "busy": "Envoi vers <mono>{{upstream}}</mono>…",
-      "pushed": "Poussé vers <mono>{{upstream}}</mono>",
-      "published": "Publiée : <mono>{{upstream}}</mono>, suivie désormais",
-      "noUndo": "Après la poussée, « Défaire » n’est plus possible.",
-      "behind_one": "En retard d’un commit sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.",
-      "behind_many": "En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.",
-      "behind_other": "En retard de {{count}} commits sur {{upstream}} au dernier fetch : la poussée sera sans doute refusée.",
-      "copy": "Copier",
-      "openTerminal": "Ouvrir le terminal",
-      "manual": "Pas de branche suivie, et plusieurs dépôts distants : publiez au terminal, sur celui que vous choisissez.",
-      "publish": {
-        "untracked": "<mono>{{branch}}</mono> n’est suivie sur aucun dépôt distant",
-        "existing": "<mono>{{remote}}/{{branch}}</mono> existe, mais n’est pas suivie",
-        "button": "Publier sur {{remote}}",
-        "follow": "Suivre {{remote}}/{{branch}} et pousser",
-        "note": "Envoie <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> et la suit (<code/>).",
-        "noteExisting": "<code/>.",
-        "confirm": "<strong>Publier <mono>{{branch}}</mono> sur <mono>{{remote}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt la verront.",
-        "confirmButton": "Publier {{branch}}",
-        "confirmExisting": "<strong>Pousser <mono>{{branch}}</mono> vers <mono>{{remote}}/{{branch}}</mono> ?</strong> C’est une branche principale : tous ceux qui utilisent ce dépôt verront vos commits.",
-        "confirmButtonExisting": "Pousser {{branch}}",
-        "noUndoPublish": "Après la publication, « Défaire » n’est plus possible.",
-        "noUndoLater": "« Défaire » ne sera plus possible."
-      },
-      "what": {
-        "push": "Poussée",
-        "publish": "Publication"
-      },
-      "refusal": {
-        "behind": "<strong>{{what}} refusée</strong> : <mono>{{upstream}}</mono> a des commits que ce dossier n’a pas. Récupérez-les dans votre éditeur ou au terminal, réglez les conflits s’il y en a, puis poussez à nouveau.",
-        "remote": "<strong>{{what}} refusée</strong> par le serveur (branche protégée, règle du dépôt). Sa réponse, en entier :",
-        "auth": "<strong>{{what}} refusée</strong> : git n’a pas pu s’authentifier. Bobine ne demande jamais d’identifiants ; poussez une fois depuis votre éditeur ou un terminal connecté.",
-        "ssh": "<strong>{{what}} refusée</strong> : le serveur a refusé la clé SSH. Poussez une fois depuis votre éditeur ou un terminal où la clé est chargée.",
-        "hook": "<strong>{{what}} arrêtée</strong> par le crochet <code>pre-push</code> du dépôt. Sa sortie, telle quelle :",
-        "network": "<strong>{{what}} impossible</strong> : le dépôt distant ne répond pas. Vérifiez la connexion, puis réessayez.",
-        "timeout": "<strong>{{what}} arrêtée</strong> au bout de 3 minutes, sans réponse du dépôt distant.",
-        "other": "<strong>{{what}} refusée</strong>. La réponse de git, en entier :",
-        "local": "<strong>{{what}} refusée</strong> par git avant tout envoi. Sa réponse, en entier :"
-      },
-      "redirected": "Votre configuration de git envoie cette branche ailleurs que sa branche suivie : poussez au terminal, avec la commande qui la reprend, écrite en entier.",
-      "redirectedPublish": "Votre configuration de git dit où publier cette branche : publiez au terminal, avec la commande qui la reprend, écrite en entier.",
-      "configUnsafe": "Votre configuration de git (<code>{{key}}</code>) forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas. Pour envoyer cette branche seule :",
-      "configUnsafeAny": "Votre configuration de git forcerait cette poussée ou l’enverrait ailleurs : Bobine ne la suit pas.",
-      "configProgram": "Votre configuration de git (<code>{{key}}</code>) lance un programme à chaque poussée : Bobine ne pousse pas ainsi. Si vous lui faites confiance, poussez au terminal :",
-      "configElsewhere": "Votre configuration de git (<code>{{key}}</code>) envoie cette poussée à une autre adresse que celle du dépôt distant : Bobine ne pousse pas ainsi. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.",
-      "rawSummary_one": "Sortie de git ({{count}} ligne)",
-      "rawSummary_many": "Sortie de git ({{count}} lignes)",
-      "rawSummary_other": "Sortie de git ({{count}} lignes)"
-    },
     "git": {
       "mode": {
         "label": "Ranger",
@@ -2613,7 +2552,6 @@
       "secret_many": "{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.",
       "secret_other": "{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.",
       "turnCommit": "{{name}} travaille encore dans ce dossier : committez à la fin de son tour.",
-      "turnPush": "{{name}} travaille encore dans ce dossier : poussez à la fin de son tour.",
       "extra_one": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.",
       "extra_many": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
       "extra_other": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
@@ -4610,14 +4548,9 @@
     "error": {
       "emptyMessage": "Le message de commit est vide.",
       "noFile": "Aucun fichier coché.",
-      "notLast": "Ce commit n’est plus le dernier : rien n’a été défait.",
-      "alreadyMerged": "Ce commit est déjà dans la branche de base : rien n’a été défait.",
       "mainDirty": "La branche de base n’a pas pu avancer dans le dépôt principal : {{detail}}",
       "baseElsewhere": "La branche de base est extraite dans un autre worktree ({{path}}) : fusionnez-la de là.",
-      "emptyTitle": "Le titre de la PR est vide.",
       "noWorktree": "Cette conversation n’est pas dans un worktree.",
-      "pushed": "Ce commit est déjà poussé : il ne peut plus être défait ici.",
-      "emptyTitle_mr": "Le titre de la MR est vide.",
       "turnRunning": "« {{title}} » répond encore : rien n’a été commité ni fusionné. Réessayez à la fin de son tour.",
       "mainChanged_one": "Le dossier principal a changé depuis votre choix : {{count}} autre fichier modifié ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
       "mainChanged_other": "Le dossier principal a changé depuis votre choix : {{count}} autres fichiers modifiés ({{files}}). Rien n’a été commité : relisez la liste, puis recommencez.",
@@ -4631,13 +4564,7 @@
       "prMoved": "L’agent travaille sur la branche {{branch}}, pas sur {{from}} que Bobine a créée : Bobine n’ouvre de PR que depuis la sienne. Fusionnez ici, ou demandez à l’agent de revenir sur {{from}}.",
       "abortResolution": "La résolution de cette fusion a commencé : « Abandonner » la perdrait. Confirmez pour abandonner quand même.",
       "ignoredInTheWay": "La fusion écraserait des fichiers ignorés par git du dossier principal ({{files}}) : rien n’a été fusionné. Déplacez-les ou renommez-les, puis recommencez.",
-      "ignoredInWorktree": "La fusion écraserait des fichiers ignorés par git de ce worktree ({{files}}) : rien n’a été fusionné. Demandez à l’agent de les déplacer ou de les renommer, puis recommencez.",
-      "rootCommit": "C’est le tout premier commit du dépôt : il ne peut pas être défait ici.",
-      "mergeCommit": "C’est un commit de fusion : le défaire perdrait la branche fusionnée. Rien n’a été défait."
-    },
-    "pr": {
-      "elsewhere": "Votre configuration de git ({{key}}) enverrait cette poussée à une autre adresse que celle du dépôt distant : Bobine n’a rien poussé. Toute commande `git push` la suivrait aussi : vérifiez ce réglage avant de pousser.",
-      "redirected": "Votre configuration de git ({{key}}) lancerait un programme du dépôt pendant la poussée : Bobine n’a rien poussé. Si vous lui faites confiance, poussez au terminal : {{command}}"
+      "ignoredInWorktree": "La fusion écraserait des fichiers ignorés par git de ce worktree ({{files}}) : rien n’a été fusionné. Demandez à l’agent de les déplacer ou de les renommer, puis recommencez."
     },
     "start": {
       "from": "Départ : {{branch}} à {{hash}} · {{date}}",
@@ -4676,8 +4603,6 @@
       "cancel": "Annuler",
       "select": "Committer {{path}}",
       "done": "Commit {{hash}} fait.",
-      "undo": "Défaire",
-      "undone": "Commit défait : ses modifications sont de nouveau à committer.",
       "draft": {
         "drafting": "Rédaction par {{agent}}…",
         "seconds": "{{count}} s",

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import type { Run } from '../simulator/run'
-import { assertAllowed, CommandRefused, guarded, pushBranch } from './command-guard'
+import { assertAllowed, CommandRefused, guarded } from './command-guard'
 import { gitCommand } from './git-queue'
 
 const refused = (file: string, args: string[]) => () => assertAllowed(file, args)
@@ -49,7 +49,26 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
       ['gh', ['auth', 'status']],
       ['gh', ['pr', 'view', branch, '--json', 'url']],
       ['glab', ['auth', 'status', '--hostname', 'gitlab.com']],
-      ['/opt/homebrew/bin/gh', ['--version']]
+      ['/opt/homebrew/bin/gh', ['--version']],
+      // Git light (ADR-0085) : plus aucune poussée ni lecture du distant, même sous l'ancienne forme.
+      [
+        'git',
+        [
+          '-c',
+          'push.pushOption=',
+          'push',
+          '--porcelain',
+          '--no-follow-tags',
+          '--recurse-submodules=check',
+          '--receive-pack=git-receive-pack',
+          '-u',
+          '--',
+          'origin',
+          `refs/heads/${branch}:refs/heads/${branch}`
+        ]
+      ],
+      ['git', ['fetch', '--quiet', '--no-tags', 'origin', 'a'.repeat(40)]],
+      ['git', ['fetch', 'origin']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).toThrow(CommandRefused)
     }
@@ -57,35 +76,13 @@ describe('barrière à l’exécution : rien n’est supprimé ni forcé sur un 
 
   it('les commandes de l’app passent', () => {
     for (const [file, list] of [
-      ['git', pushBranch('origin', branch)],
       ['git', ['status', '--porcelain']],
       ['git', ['-c', 'user.name=t', 'commit', '-m', 'x']],
       ['git', ['stash', 'push', '--include-untracked', '-m', 'bobine']],
-      ['git', ['fetch', '--quiet', '--no-tags', 'origin', 'a'.repeat(40)]],
       ['node', ['-e', 'push --force']]
     ] as const) {
       expect(refused(file, [...list]), `${file} ${list.join(' ')}`).not.toThrow()
     }
-    // Revue finale B (R1, R2) : la seule forme de poussée, options du dépôt vidées.
-    expect(pushBranch('origin', branch)).toEqual([
-      '-c',
-      'push.pushOption=',
-      'push',
-      '--porcelain',
-      '--no-follow-tags',
-      '--recurse-submodules=check',
-      '--receive-pack=git-receive-pack',
-      '-u',
-      '--',
-      'origin',
-      `refs/heads/${branch}:refs/heads/${branch}`
-    ])
-    // Un distant nommé `-f` reste un nom, après `--` (jamais une option) ; le lanceur gardé exige
-    // en plus qu'il soit configuré (revue finale B, R5).
-    const named = pushBranch('-f', branch)
-    expect(named[named.indexOf('--') + 1]).toBe('-f')
-    expect(() => pushBranch('/tmp/autre.git', branch)).toThrow(CommandRefused)
-    expect(() => pushBranch('origin', 'feature')).toThrow(CommandRefused)
   })
 
   it('le lanceur gardé ne lance jamais une commande refusée', async () => {

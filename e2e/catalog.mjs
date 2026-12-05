@@ -155,7 +155,6 @@ const GIT = [
   `${C}panel/git/`,
   `${R}git-view.css`,
   'src/shared/git-sections.ts',
-  'src/shared/git-push.ts',
   'src/shared/commit-message.ts'
 ]
 /** Conversations gardées et rejouées. */

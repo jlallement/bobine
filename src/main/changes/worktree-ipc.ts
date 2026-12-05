@@ -37,8 +37,7 @@ import type { CommitCheck } from '@shared/commit-check'
 import { inTurn, turnInFolder } from './folder-turn'
 import { WorktreeCycle, type CycleTarget } from './worktree-cycle'
 import { ResolutionStarted } from './merge-guards'
-import { FolderPush } from './folder-push'
-import { assertIdle, folderPushHandlers, type FolderPushChannel } from './folder-push-ipc'
+import { assertIdle, busyIn } from './folder-busy'
 
 /** Ce que le cycle demande au gestionnaire de conversations. */
 export type WorktreeHost = Pick<
@@ -59,14 +58,13 @@ export interface WorktreeCycleDeps {
     WorktreeCycle,
     | 'info'
     | 'commit'
-    | 'undoCommit'
     | 'commitMain'
     | 'mainDirty'
     | 'baseElsewhere'
     | 'branchState'
     | 'shortHead'
     | 'commitIn'
-    | 'undoCommitIn'
+    | 'top'
     | 'inRepoQueue'
     | 'merge'
     | 'mergeContinue'
@@ -101,8 +99,6 @@ export interface WorktreeCycleDeps {
   trashed?: () => WorktreeInfo[]
   /** Retour après coup sans conversation affichée où se poser (avis en haut de la fenêtre). */
   appNotice?: (message: Message) => void
-  /** « Pousser » et « Publier la branche » (fiche 312) ; absent : canaux indisponibles. */
-  push?: Pick<FolderPush, 'state' | 'push' | 'publish' | 'top'>
 }
 
 export function worktreeCycleDeps(
@@ -142,13 +138,8 @@ export function worktreeCycleDeps(
     () => send?.('worktree:orphansChanged', null),
     () => {}
   )
-  const push = new FolderPush(run, {
-    log,
-    queue: (cwd, action) => cycle.inRepoQueue(cwd, action, 'push')
-  })
   return {
     cycle,
-    push,
     checkCommit: (root, paths) => commitCheck(run, 'git', root, paths),
     conversations,
     worktrees,
@@ -158,10 +149,7 @@ export function worktreeCycleDeps(
 }
 
 type WorktreeChannel =
-  | Extract<keyof IpcHandlers, `worktree:${string}`>
-  | 'changes:commit'
-  | 'changes:undoCommit'
-  | FolderPushChannel
+  Extract<keyof IpcHandlers, `worktree:${string}`> | 'changes:commit' | 'changes:folderTurn'
 
 const str = (value: unknown, name: string): string => {
   if (typeof value !== 'string' || !value) throw new Error(`Paramètre invalide : ${name}`)
@@ -378,18 +366,6 @@ export function worktreeHandlers(
         return cycle.commit(found, commit)
       })
     },
-    'worktree:undoCommit': async (id, hash) => {
-      const found = target(id)
-      const commit = str(hash, 'hash')
-      const { cycle, conversations } = available()
-      await cycle.inRepoQueue(found.worktree.path, () => {
-        // E1 (revue A, D3) : pas de « Défaire » pendant un tour qui écrit dans ce worktree.
-        assertIdle(conversations.state().conversations, found.worktree.path, found.id)
-        assertOwnIdle(target(id))
-        return cycle.undoCommit(found, commit)
-      })
-      return undefined
-    },
     'worktree:commitCheckMain': (id, root, paths) =>
       commitCheckMain(available(), str(id, 'id'), str(root, 'root'), paths),
     'worktree:mainDirty': (id) => mainDirtyNow(available(), str(id, 'id')),
@@ -513,12 +489,12 @@ function assertFolderIdle(deps: WorktreeCycleDeps, found: CycleTarget): void {
   if (busy) throw new Error(t('worktreeCycle.error.turnRunning', { title: busy.title }))
 }
 /**
- * Conversation hors worktree (fiches 123, 312) : « Committer », « Défaire », « Pousser » et
- * « Publier », dans la file du dépôt ; un tour dans le dossier, vérifié au moment même, les refuse.
+ * Conversation hors worktree (fiches 123, 312) : « Committer », dans la file du dépôt ; un tour
+ * dans le dossier, vérifié au moment même, le refuse.
  */
 function folderHandlers(
   available: () => WorktreeCycleDeps
-): Pick<IpcHandlers, 'changes:commit' | 'changes:undoCommit' | FolderPushChannel> {
+): Pick<IpcHandlers, 'changes:commit' | 'changes:folderTurn'> {
   /** Dossier d'une conversation ordinaire : où « Committer » hors worktree committe. */
   const folder = (id: unknown) => {
     const conversation = str(id, 'id')
@@ -529,38 +505,23 @@ function folderHandlers(
     'changes:commit': async (id, request) => {
       const place = folder(id)
       const commit = parseCommit(request)
-      const { cycle, conversations, push } = available()
-      const top = (await push?.top(place.cwd)) ?? place.cwd
-      // Fiche 312 (revue B, 2) : dans la file du dépôt, jamais pendant une poussée ; E1 vérifié
-      // là, au moment même : pas de commit pendant un tour qui écrit dans ce dépôt.
+      const { cycle, conversations } = available()
+      const top = (await cycle.top(place.cwd)) ?? place.cwd
+      // E1 vérifié dans la file du dépôt, au moment même : pas de commit pendant un tour qui écrit
+      // dans ce dépôt.
       return cycle.inRepoQueue(place.cwd, async () => {
         assertIdle(conversations.state().conversations, top, place.id)
         return cycle.commitIn(place, commit)
       })
     },
-    'changes:undoCommit': async (id, hash) => {
+    'changes:folderTurn': async (id) => {
       const place = folder(id)
-      const commit = str(hash, 'hash')
-      const { cycle, conversations, push } = available()
-      const top = (await push?.top(place.cwd)) ?? place.cwd
-      // Dans la file : une poussée en cours finit d'abord, et la garde de « Défaire » (commit déjà
-      // dans la branche suivie) lit l'état d'après elle (revue B, 2) ; E1 vérifié là (revue A, D3).
-      await cycle.inRepoQueue(place.cwd, () => {
-        assertIdle(conversations.state().conversations, top, place.id)
-        return cycle.undoCommitIn(place, commit)
-      })
-      return undefined
-    },
-    ...folderPushHandlers(() => {
-      const { push, conversations } = available()
-      if (!push) throw new Error(t('ipc.unavailable.worktree'))
-      return {
-        push,
-        folderOf: (id) =>
-          conversations.worktreeOf(id) ? undefined : conversations.workspaceOf(id) || undefined,
-        conversations: () => conversations.state().conversations
-      }
-    })
+      const { cycle, conversations } = available()
+      // Worktree : sa barre dit le tour de sa conversation ; ici, les conversations ordinaires.
+      if (conversations.worktreeOf(place.id) || !place.cwd) return null
+      const top = (await cycle.top(place.cwd)) ?? place.cwd
+      return busyIn(conversations.state().conversations, top, place.id)?.title ?? null
+    }
   }
 }
 

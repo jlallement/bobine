@@ -94,7 +94,7 @@ describe('la branche (fiche 327, inc. 3)', () => {
       changes: {
         git: async () => REPO,
         gitFile: async () => ({ oldText: '', newText: '' }),
-        pushState: async () => null
+        folderTurn: async () => null
       },
       settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
     } as unknown as Window['api']

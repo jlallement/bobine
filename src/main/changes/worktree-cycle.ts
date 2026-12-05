@@ -24,6 +24,7 @@ import {
 import type { Run, RunResult } from '../simulator/run'
 import { concludeMerge, insideWorkspace, onDisk, parseStatus } from './git'
 import { isDirectory } from '../agent/process-utils'
+import { nativeGitPath } from '../git/git-platform'
 import { gitError, gitErrorLine, redact } from './git-errors'
 import type { WorktreeInfo } from './worktrees'
 import { findOrphans, listWorktrees, removeOrphan } from './worktree-orphans'
@@ -51,7 +52,7 @@ import {
   resolutionStarted,
   writtenByMerge
 } from './merge-guards'
-import { headOf, madeCommit, undoLastCommit, type UndoGuard } from './undo-commit'
+import { headOf, madeCommit } from './commit-made'
 
 /**
  * Chemin relatif tel que git l'écrit (`docs/new.md`) : sous Windows, `relative` rend des `\`, que
@@ -418,6 +419,12 @@ export class WorktreeCycle {
     })
   }
 
+  /** Racine du dépôt de `cwd` (`--show-toplevel`), ou `undefined` hors dépôt. */
+  async top(cwd: string): Promise<string | undefined> {
+    const found = await this.gitRun(cwd, ['rev-parse', '--show-toplevel'])
+    return found.code === 0 ? nativeGitPath(text(found.stdout)) || undefined : undefined
+  }
+
   /** Committe les fichiers cochés (relatifs au dossier), et rien d'autre. */
   async commitIn(
     place: CommitPlace,
@@ -466,25 +473,6 @@ export class WorktreeCycle {
     return parseStatus(status.stdout.toString('utf8'))
       .filter((entry) => entry.from && fromRoot.has(entry.path))
       .map((entry) => resolve(cwd, posix.relative(prefix, entry.from ?? '')))
-  }
-
-  /** Défait le dernier commit du worktree en gardant ses modifications, s'il n'est pas dans la base. */
-  async undoCommit(target: CycleTarget, hash: string): Promise<void> {
-    // Parti d'une HEAD détachée (fiche 316) : la base est le commit de départ.
-    const base = (await this.baseBranch(target)) || target.worktree.base
-    await this.undoCommitIn(this.place(target), hash, {
-      ref: base,
-      error: t('worktreeCycle.error.alreadyMerged')
-    })
-  }
-
-  /**
-   * « Défaire » le dernier commit (`undo-commit.ts`) ; `keep` : la base d'un worktree. La branche
-   * suivie est toujours vérifiée aussi (fiche 316).
-   */
-  undoCommitIn(place: CommitPlace, hash: string, keep?: UndoGuard): Promise<void> {
-    const { cwd, id } = place
-    return undoLastCommit((args) => this.gitRun(cwd, args, id), hash, keep)
   }
 
   /* ----- Dossier principal (fiche 123) ----- */

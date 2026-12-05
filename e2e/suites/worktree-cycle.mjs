@@ -114,16 +114,10 @@ export async function worktreeCycleSuite(scheme) {
           `${ui.$('worktree-note')}?.innerText.includes(${JSON.stringify(Lpart('worktreeCycle.commit.done'))})`
         )
 
-        // Défaire le commit, puis tout committer.
-        await ui.click(ui.$('worktree-commit-undo'))
-        await ui.waitFor(
-          `${ui.$('worktree-note')}?.innerText.includes(${JSON.stringify(L('worktreeCycle.commit.undone'))})`
-        )
-        // Rien de coché après « Défaire » : on coche les deux pour tout committer.
-        await ui.waitFor(`${files}.length === 2`)
-        await ui.click(`${row('README.md')}.querySelector('[data-testid=changes-check]')`)
+        // Puis le reste : on coche le dernier fichier.
+        await ui.waitFor(`${files}.length === 1`)
         await ui.click(`${appJs}.querySelector('[data-testid=changes-check]')`)
-        await ui.waitFor(`${ui.$('worktree-commit')}.innerText.includes('(2)')`)
+        await ui.waitFor(`${ui.$('worktree-commit')}.innerText.includes('(1)')`)
         await ui.click(ui.$('worktree-commit'))
         await ui.waitFor(`!!${ui.$('worktree-commit-form')}`)
         await ui.waitFor(`!${ui.$('worktree-commit-confirm')}.disabled`, 15000)
