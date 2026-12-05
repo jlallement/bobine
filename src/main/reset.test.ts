@@ -83,6 +83,21 @@ describe('réinitialiser Bobine : inventaire (fiche 148)', () => {
 /** Un processus déjà fini : l'assistant n'attend pas. */
 const finishedPid = () => spawnSync('/usr/bin/true').pid ?? 999_999
 
+/**
+ * La relance part détachée : attendre qu'elle ait **écrit** son marqueur, pas seulement qu'il
+ * existe (`echo ok > f` crée le fichier avant d'y écrire ; lu entre les deux, il est vide). Même
+ * plafond qu'avant (50 × 50 ms), condition réelle (fiche 326, suite).
+ */
+const relaunched = (marker: string): Promise<string> =>
+  vi.waitFor(
+    () => {
+      const text = existsSync(marker) ? readFileSync(marker, 'utf8') : ''
+      expect(text.trim()).toBe('ok')
+      return text.trim()
+    },
+    { timeout: 2_500, interval: 50 }
+  )
+
 /** Joue l'assistant pour de vrai, comme `launchReset` (sans détacher). */
 function runHelper(job: ResetJob) {
   const header = join(temp('travail-'), 'en-tete.txt')
@@ -149,7 +164,7 @@ describe('réinitialiser Bobine : l’assistant (fiches 148, 187)', () => {
   // L'assistant `sh` lancé pour de vrai : Unix seulement (POSIX_SHELL).
   it.runIf(POSIX_SHELL)(
     'pour de vrai : tout part dans le dossier daté, LISEZ-MOI, puis la relance',
-    () => {
+    async () => {
       const userData = fakeUserData()
       const logs = temp('journaux avec espace é-')
       writeFileSync(join(logs, 'main.log'), 'journal')
@@ -181,16 +196,15 @@ describe('réinitialiser Bobine : l’assistant (fiches 148, 187)', () => {
       expect(readme).toContain(`  <-  ${userData}`)
       expect(readme).toContain(`  <-  ${logs}`)
       expect(existsSync(header)).toBe(false)
-      // La relance part détachée : on l'attend un peu.
-      for (let i = 0; i < 50 && !existsSync(marker); i++) spawnSync('sleep', ['0.05'])
-      expect(readFileSync(marker, 'utf8').trim()).toBe('ok')
+      // La relance part détachée : attendue jusqu'à ce qu'elle ait écrit.
+      expect(await relaunched(marker)).toBe('ok')
     }
   )
 
   // L'assistant `sh` lancé pour de vrai : Unix seulement (POSIX_SHELL).
   it.runIf(POSIX_SHELL)(
     'un déplacement échoue : rien n’est supprimé, tout est remis en place, la raison est gardée',
-    () => {
+    async () => {
       const userData = fakeUserData()
       // Un dossier dont on ne peut pas sortir un élément (parent en lecture seule).
       const locked = temp('verrou-')
@@ -221,8 +235,7 @@ describe('réinitialiser Bobine : l’assistant (fiches 148, 187)', () => {
         // Lu une fois : supprimé.
         expect(takeResetFailure(userData)).toBeUndefined()
         // Relancée quand même, pour dire ce qui s'est passé.
-        for (let i = 0; i < 50 && !existsSync(marker); i++) spawnSync('sleep', ['0.05'])
-        expect(existsSync(marker)).toBe(true)
+        expect(await relaunched(marker)).toBe('ok')
       } finally {
         chmodSync(locked, 0o755)
       }

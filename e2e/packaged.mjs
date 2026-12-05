@@ -290,9 +290,14 @@ async function reset({ trashWritable }) {
   const trash = mkdtempSync(join(tmpdir(), 'bob-packaged-corbeille-'))
   scratch.push(data, trash)
   // Relance : un enregistreur à la place de `open` (jamais le vrai profil), qui garde ses arguments.
+  // Écrit d'un coup (fichier temporaire puis renommage) : `existsSync` plus bas vaut « écrit », pas
+  // « créé, encore vide » (course de `reset.test.ts`, fiche 326).
   const opener = join(trash + '-relance')
   const relaunched = join(data + '-relance.txt')
-  writeFileSync(opener, `#!/bin/sh\nprintf '%s\\n' "$@" > '${relaunched}'\n`)
+  writeFileSync(
+    opener,
+    `#!/bin/sh\nprintf '%s\\n' "$@" > '${relaunched}.tmp' && mv '${relaunched}.tmp' '${relaunched}'\n`
+  )
   chmodSync(opener, 0o755)
   scratch.push(opener, relaunched)
   const env = { BOBINE_TRASH_DIR: trash, BOBINE_RESET_RELAUNCH: opener }
