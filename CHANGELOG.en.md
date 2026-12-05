@@ -27,7 +27,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
   Data, with “Open the terminal”. Bobine never deletes or forces anything on a remote.
 - **Git view**: a file that appears while you review has a small dot, “new” on hover, instead of a
   label and a paragraph; it is still never checked for you. An open diff forms one frame with its
-  row.
+  row, and the list fades out above the desk instead of cutting a row in half.
 
 ### Fixes
 

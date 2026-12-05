@@ -614,8 +614,13 @@ revue de l'incrément 2. Restent :
     surfaces, pour chaque palette et chaque accent, en protanopie et deutéranopie simulées (essai
     dans `themes-diff-colors.test.ts`, vert d'emblée : il garde la couleur existante). Couleurs
     forcées : `CanvasText`.
-  - **Bas de la liste et pupitre** : voir le rapport du lot ; garde e2e ajoutée à l'étape des
-    497 fichiers (la dernière ligne finit au-dessus du pupitre, défilé jusqu'au bout).
+  - **Bas de la liste et pupitre** (vu par le lead sur les captures e2e de `1.4`) : liste longue
+    non défilée, la ligne juste au-dessus du pupitre était coupée net à mi-hauteur. Le pupitre
+    porte maintenant un fondu du fond au-dessus de lui (une ombre `0 -22px 14px -6px var(--bg)`,
+    23 px, opaque sur les 9 derniers) : la ligne coupée s'efface, jamais une demi-ligne nette. La
+    liste laisse 28 px en bas, pour qu'au bout du défilement la dernière ligne finisse au-dessus
+    du fondu (garde e2e à l'étape des 497 fichiers). Écart : en couleurs forcées, les ombres
+    tombent, la coupe redevient nette.
   - **Mineurs en lot** : cadre du diff d'un seul tenant avec la ligne ouverte (fait) ; chiffres
     monospace et anneaux gardés comme la maquette ; m11 toujours à décider par Jérôme.
 

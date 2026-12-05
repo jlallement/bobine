@@ -132,3 +132,18 @@ describe('cadre du diff d’un seul tenant avec la ligne ouverte (lot de la fich
     expect(frame).toContain('border-radius: 0 0 var(--radius-sm) var(--radius-sm)')
   })
 })
+
+describe('bas de la liste au-dessus du pupitre (lot de la fiche 327)', () => {
+  it('un fondu au fond de la vue au-dessus du pupitre : jamais une demi-ligne nette', () => {
+    // Une ombre du fond, pas un pseudo-élément : le pupitre défile (`overflow`) et le rognerait.
+    const dock = body('.git-dock').replace(/\s+/g, ' ')
+    expect(dock).toContain(
+      'box-shadow: 0 -22px 14px -6px var(--bg), var(--touch-card-shadow, var(--shadow))'
+    )
+  })
+
+  it('au bout du défilement, la dernière ligne finit au-dessus du fondu', () => {
+    // Fondu : 16 + 7 = 23 px au-dessus du pupitre ; la liste laisse 28 px.
+    expect(body('.git-list')).toContain('padding: 0 0 28px')
+  })
+})

@@ -31,7 +31,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   un dépôt distant.
 - **Vue Git** : un fichier apparu pendant votre relecture porte un petit point, « nouveau » au
   survol, au lieu d’une étiquette et d’un paragraphe ; il n’est toujours pas coché d’office. Le diff
-  ouvert fait un seul cadre avec sa ligne.
+  ouvert fait un seul cadre avec sa ligne, et la liste s’efface en fondu au-dessus du pupitre au lieu
+  d’y couper une ligne.
 
 ### Corrections
 

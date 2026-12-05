@@ -71,7 +71,8 @@
 /* ----- Zone 3 : sections par état ou par dossier ----- */
 .git-list {
   flex: 1;
-  padding: 0 0 8px;
+  /* Au bout du défilement, la dernière ligne finit au-dessus du fondu du pupitre (23 px). */
+  padding: 0 0 28px;
 }
 /* Titre de groupe (fiche 327, inc. 2) : casse normale, sa case, son compte ; collé en haut au
    défilement, opaque sur toute la largeur, avec un filet et une ombre une fois collé : aucune ligne ne
@@ -387,7 +388,12 @@ span.git-section-title {
   border-radius: var(--radius-md);
   background: var(--surface);
   background-image: var(--touch-card, none);
-  box-shadow: var(--touch-card-shadow, var(--shadow));
+  /* Un fondu du fond juste au-dessus (23 px, opaque sur les 9 derniers) : la ligne que le pupitre
+     coupe s'efface, jamais une demi-ligne nette (lot de la fiche 327). Une ombre, pas un
+     pseudo-élément, que le défilement du pupitre rognerait. Sans ombre en couleurs forcées. */
+  box-shadow:
+    0 -22px 14px -6px var(--bg),
+    var(--touch-card-shadow, var(--shadow));
   display: flex;
   flex-direction: column;
 }

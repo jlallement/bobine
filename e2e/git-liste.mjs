@@ -268,8 +268,8 @@ export async function fiveHundred(scheme) {
           return { last: Math.round(last.bottom), dock: Math.round(dock.top) }
         })()`)
         check(
-          end.last <= end.dock,
-          `fiche 327 : au bout de la liste, la dernière ligne finit à ${end.last}, au-dessus du pupitre (${end.dock})`
+          end.last <= end.dock - 23,
+          `fiche 327 : au bout de la liste, la dernière ligne finit à ${end.last}, au-dessus du fondu du pupitre (${end.dock} − 23)`
         )
       },
       undefined,
