@@ -753,3 +753,10 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
   et de zéro tentative (m-9). L'étape 7 de l'e2e ne prouve pas la nouvelle tentative du main (l'image
   vient de la capture que l'onglet relance chaque seconde) : commentaire corrigé, seul l'essai
   unitaire la prouve (m-10).
+- 2026-12-05 — **Essai M-B instable en CI** (macOS, `1.4` `618a1ae2`, `expected 4 to be 1`) : il
+  comptait toutes les minuteries factices du processus (`vi.getTimerCount()`), dont celles d'autres
+  chemins encore en cours, selon l'ordre. Nouvelle option `scheduleRetry` du gestionnaire (par défaut
+  `setTimeout` sans retenir le processus) : l'essai déclenche lui-même les seules nouvelles
+  tentatives de la mesure, sans minuteries factices. Sonde : 3 minuteries étrangères font rougir
+  l'ancien essai (`expected 4 to be 1`), pas le nouveau ; 50 passages du fichier, 5 en parallèle,
+  verts ; mutants « tentatives sans fin » (N1, N4) et « une seule » (N2) toujours rouges.
