@@ -707,3 +707,49 @@ Rapport au fond réel (parents empilés), pire élément de chaque sorte, `contr
     gestes avant un appel d'outil ne laissent que la dernière ligne (« switched » puis « stopped » :
     « stopped ») ; un appareil arrêté puis redémarré par le panneau est annoncé « switched » (son état
     est perdu).
+- 2026-12-05 — **Recette de Jérôme : état « en cours de démarrage » d'iOS perdu au changement
+  d'onglet** (branche `1.4-324-onglets`, rapport `rapport-324-onglets.md`). Cause : (1) l'onglet iOS
+  prenait « état pas encore lu » pour « aucun appareil » et montrait le choix au remontage (l'onglet
+  Android attendait déjà l'état) ; (2) pendant la fin d'un démarrage (`simctl` dit « Booted »,
+  `bootstatus` pas prêt), `SimulatorManager.state()` mesurait l'écran (AXe puis capture
+  `simctl io`, jusqu'à 15 s) : l'état relu tardait d'autant, et « Démarrer » paraissait sans effet.
+  Le démarrage, lui, vivait bien dans la file du main. Correctif : l'onglet iOS ne rend rien tant
+  que l'état n'est pas lu ; l'écran n'est pas mesuré pendant un démarrage de cet appareil (iOS, et
+  Android par symétrie). Essais rouges puis verts : `simulator-boot.test.ts` (état relu sans
+  capture), `android-boot.test.ts` (même règle), `DeviceStarter.test.tsx` (onglet remonté), e2e
+  `demarrer-appareil-onglets` (iOS → Android → retour iOS, l'inverse, les deux démarrages à la fois),
+  clair et sombre ; captures avant / après dans `324-onglets-captures/`.
+- 2026-12-05 — **Revue de `6248dc2f` (`revue-324-onglets.md`, à corriger)** : M2, l'onglet iOS restait
+  vide 15 s ou plus à chaque retour quand un simulateur démarré ailleurs (Xcode) était « Booted »
+  mais pas prêt (`state()` attendait la mesure de l'écran, et un échec n'était pas gardé). Corrigé à
+  la cause : `state()` n'attend plus jamais la mesure ; la taille connue, sinon `null`, et une mesure
+  en arrière-plan (une à la fois par appareil, retentée après 5 s si elle échoue) qui prévient
+  l'onglet par `simulator:state`. L'onglet rouvert montre une attente sobre (roue grise, après
+  200 ms, texte pour le lecteur d'écran seulement) au lieu d'un vide, iOS et Android ; un appareil
+  sans image encore montre la même attente dans sa zone. M1 : le faux émulateur de l'e2e vit jusqu'à
+  un fichier `fin` posé dans le `finally`. m1 : essais qui tuent les mutants élargissants
+  (`!!shown`, sans `failed`, sans l'id ; `!!boot`, sans `failed`). m2 : l'e2e attend l'écran
+  d'Android. m3 : 1 s de démarrage Android avant de partir. m5 : plus de pause dans l'essai unitaire.
+  E2e : nouveau parcours « simulateur démarré ailleurs, pas prêt ».
+- 2026-12-05 — **Deuxième revue (`revue-324-onglets-2.md`, à corriger)** : `measureLater` mieux
+  prouvé (M-A) — dédoublonnage, délai de nouvelle tentative, échec retenu et deuxième conversation
+  prévenue, chacun tué par un essai (7 mutants, sortie dans le rapport) ; l'assertion vide
+  `toBeLessThanOrEqual(1)` remplacée. Mesure ratée (m-1) : l'onglet est prévenu, la zone de l'écran
+  dit « L'écran ne répond pas encore. » au lieu d'une roue sans fin ; le main retente seul après 5 s,
+  trois fois, puis à la relecture suivante (m-3) ; délai mesuré sur une horloge monotone
+  (`performance.now`, injectable, m-2). E2e : l'étape « démarré ailleurs » prouve par le mécanisme (la
+  capture du faux `simctl` reste bloquée pendant que l'onglet répond, m-5) ; nouvelle étape « mesure
+  ratée », puis reprise. Essai unitaire de la zone (m-7). `origin/1.4` (`698a4ea0`) fusionnée (m-6).
+  - **Suite à donner (m-4)** : sous Android, `AndroidManager.state()` attend encore `wm size`,
+    `wm density` et `dumpsys` (`current`), et `emu avd name` dans `devices()` : un émulateur vu
+    « device » avant la fin de son démarrage, lancé hors de la file (Android Studio), peut retenir
+    l'état. Même remède qu'iOS (mesure en arrière-plan, taille gardée, échec dit), à faire dans un
+    lot à part ; Android prêt sans image n'a pas non plus de roue de zone.
+- 2026-12-05 — **Troisième revue (`revue-324-onglets-3.md`, à corriger)** : borne des nouvelles
+  tentatives prouvée (M-B) — 1 mesure et 3 tentatives du main, puis plus aucune, en minuteries
+  simulées sur 60 s ; la tentative programmée contourne la garde des 5 s (`due`), car un minuteur de
+  Node part parfois quelques dixièmes de ms avant l'échéance (m-8, essai à 4999,5 ms) ; l'échec
+  retenu est oublié quand l'appareil n'est plus « Booted », pour qu'un redémarrage reparte de la roue
+  et de zéro tentative (m-9). L'étape 7 de l'e2e ne prouve pas la nouvelle tentative du main (l'image
+  vient de la capture que l'onglet relance chaque seconde) : commentaire corrigé, seul l'essai
+  unitaire la prouve (m-10).

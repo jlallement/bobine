@@ -1,4 +1,4 @@
-import { Smartphone } from 'lucide-react'
+import { LoaderCircle, Smartphone } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DeviceBoot, DeviceCatalog } from '@shared/device-boot'
@@ -377,4 +377,34 @@ export function useStarterHandoff(
 /** Ce qui identifie l'état d'un démarrage vu ailleurs, pour son renvoi (C10). */
 function dismissKey(boot: DeviceBoot): string {
   return `${boot.origin}:${boot.id}:${boot.status}:${boot.unresponsive ? 1 : 0}`
+}
+
+/**
+ * Onglet rouvert, état pas encore lu (fiche 324, revue 324-onglets) : une roue sobre à la place de
+ * l'état vide, jamais le choix ni un panneau blanc. Elle n'apparaît qu'après 200 ms (CSS) : une
+ * lecture rapide ne fait rien clignoter.
+ */
+/**
+ * Zone de l'écran d'un appareil démarré qui n'a pas encore d'image (fiche 324) : la roue pendant
+ * la mesure, puis, si elle a échoué, une phrase courte au lieu d'une roue sans fin (revue
+ * 324-onglets-2, m-1). Le main retente la mesure et prévient l'onglet.
+ */
+export function DeviceScreenWaiting({ unreadable }: { unreadable: boolean }) {
+  const { t } = useTranslation()
+  if (!unreadable) return <DeviceTabLoading />
+  return (
+    <div className="device-start-zone device-loading" role="status" data-testid="device-unreadable">
+      <p className="device-unreadable">{t('deviceStart.screenUnreadable')}</p>
+    </div>
+  )
+}
+
+export function DeviceTabLoading() {
+  const { t } = useTranslation()
+  return (
+    <div className="device-start-zone device-loading" role="status" data-testid="device-loading">
+      <LoaderCircle size={18} className="spin" aria-hidden="true" />
+      <span className="sr-only">{t('deviceStart.loading')}</span>
+    </div>
+  )
 }

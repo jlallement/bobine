@@ -2,7 +2,12 @@ import { Circle, Lock } from 'lucide-react'
 import type { ImageAttachment } from '@shared/attachments'
 import { AttachImageButton, screenAttachment } from './AttachImageButton'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DeviceStarter, useStarterHandoff } from './DeviceStarter'
+import {
+  DeviceScreenWaiting,
+  DeviceStarter,
+  DeviceTabLoading,
+  useStarterHandoff
+} from './DeviceStarter'
 import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
 import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { SimulatorState } from '@shared/simulator'
@@ -226,12 +231,15 @@ export function SimulatorTab({
   const press = (button: 'home' | 'lock') =>
     report(window.api.simulator.button(conversationId, button))
 
+  // État pas encore lu (onglet rouvert) : l'attente, jamais le choix à la place du démarrage en
+  // cours (recette 2026-12-05) ni un panneau vide (revue 324-onglets, M2).
+  if (!state) return <DeviceTabLoading />
   const announce = (
     <span className="sr-only" aria-live="polite" data-testid="device-start-announce">
       {handoff.announce}
     </span>
   )
-  if (!state?.device || !booted) {
+  if (!state.device || !booted) {
     return (
       <>
         {announce}
@@ -260,6 +268,10 @@ export function SimulatorTab({
           draggable={false}
           data-testid="simulator-screen"
         />
+      )}
+      {/* Ni image ni taille encore (simulateur qui ne dessine pas encore) : l'attente, pas un vide. */}
+      {!showVideo && !shot && !screen && (
+        <DeviceScreenWaiting unreadable={state.screenUnreadable === true} />
       )}
     </>
   )

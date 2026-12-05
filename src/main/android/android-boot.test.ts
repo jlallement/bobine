@@ -161,6 +161,51 @@ describe('démarrer un émulateur depuis le panneau (fiche 324)', () => {
     expect(t.boot.view('c1')).toBeUndefined()
   })
 
+  it('état relu pendant la fin du démarrage (vu par `adb`, pas encore prêt) : l’écran n’est pas mesuré (recette 2026-12-05)', async () => {
+    const t = setup()
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.machine.calls).toContain('launch Medium_Phone_API_37.0'))
+    t.machine.running.push({
+      serial: 'emulator-5554',
+      state: 'device',
+      avd: 'Medium_Phone_API_37.0'
+    })
+    const before = t.machine.calls.length
+    const state = await t.manager.state('c1')
+    expect(state.boot).toMatchObject({ id: 'Medium_Phone_API_37.0', status: 'booting' })
+    expect(state.screen).toBeNull()
+    expect(t.machine.calls.slice(before).some((c) => /dumpsys|wm size|wm density/.test(c))).toBe(
+      false
+    )
+  })
+
+  it('démarrage raté, appareil prêt ailleurs : son écran se mesure (revue 324-onglets, m1)', async () => {
+    const t = setup()
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.children.length).toBe(1))
+    t.children[0]?.emit('exit', 1)
+    expect(await t.boot.queue.wait('Medium_Phone_API_37.0', 2000)).toBe('failed')
+    t.machine.running.push({
+      serial: 'emulator-5554',
+      state: 'device',
+      avd: 'Medium_Phone_API_37.0'
+    })
+    const before = t.machine.calls.length
+    await t.manager.state('c1')
+    expect(t.machine.calls.slice(before).some((c) => /dumpsys|wm size/.test(c))).toBe(true)
+  })
+
+  it('démarrage d’un autre AVD : l’écran de l’appareil prêt de la conversation se mesure (revue 324-onglets, m1)', async () => {
+    const t = setup({ avds: ['Medium_Phone_API_37.0', 'Pixel_9'] })
+    t.machine.running.push({ serial: 'emulator-5556', state: 'device', avd: 'Pixel_9' })
+    await t.boot.start('c1', 'Medium_Phone_API_37.0', 'panel')
+    await vi.waitFor(() => expect(t.machine.calls).toContain('launch Medium_Phone_API_37.0'))
+    const before = t.machine.calls.length
+    const state = await t.manager.state('c1')
+    expect(state.device?.name).toBe('Pixel_9')
+    expect(t.machine.calls.slice(before).some((c) => /dumpsys|wm size/.test(c))).toBe(true)
+  })
+
   it('AVD inconnu : refusé, rien de lancé', async () => {
     const t = setup()
     expect(await t.boot.start('c1', 'Pixel_99', 'panel')).toBeUndefined()

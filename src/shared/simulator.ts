@@ -25,6 +25,8 @@ export interface SimulatorState {
    * cela change (fiche 324, C22 : la relecture toutes les 3 s ne lance que `xcode-select -p`).
    */
   toolsMissing?: true
+  /** La dernière mesure de l'écran a échoué (simulateur qui ne dessine pas encore), fiche 324. */
+  screenUnreadable?: boolean
   /** Taille de l'écran en points (coordonnées des touchers), si connue. */
   screen: { width: number; height: number } | null
   /** AXe utilisable (présent, version suffisante) : touchers, glisser, saisie, lecture, vidéo. */

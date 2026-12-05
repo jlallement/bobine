@@ -864,6 +864,23 @@ export const SUITES = [
     ]
   },
   {
+    // Fiche 324, recette du 2026-12-05 : retour sur l'onglet pendant un démarrage (iOS, Android,
+    // les deux à la fois). Simulateur iOS requis (macOS).
+    name: 'demarrer-appareil-onglets',
+    file: 'demarrer-appareil-onglets.mjs',
+    run: 'demarrerAppareilOngletsSuite',
+    themes: BOTH,
+    needs: ['simulator'],
+    sources: [
+      `${C}panel/SimulatorTab.tsx`,
+      `${C}panel/AndroidTab.tsx`,
+      `${C}panel/DeviceStarter.tsx`,
+      'src/main/simulator/simulator-manager.ts',
+      'src/main/android/android-manager.ts',
+      'src/main/device-boot-queue.ts'
+    ]
+  },
+  {
     // Démarrer un simulateur ou un émulateur depuis le panneau (fiche 324) : iOS sous macOS
     // seulement (capacité `simulator`, sauté ailleurs dans la suite), Android partout.
     name: 'demarrer-appareil',

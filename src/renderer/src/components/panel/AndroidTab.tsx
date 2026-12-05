@@ -2,7 +2,7 @@ import { ChevronLeft, Circle, Smartphone, Square } from 'lucide-react'
 import type { ImageAttachment } from '@shared/attachments'
 import { AttachImageButton, screenAttachment } from './AttachImageButton'
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { DeviceStarter, useStarterHandoff } from './DeviceStarter'
+import { DeviceStarter, DeviceTabLoading, useStarterHandoff } from './DeviceStarter'
 import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
 import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { AndroidState } from '@shared/android'
@@ -258,7 +258,8 @@ export function AndroidTab({
   const press = (key: 'back' | 'home' | 'recents' | SideKey) =>
     report(window.api.android.key(conversationId, key))
 
-  if (!state) return null
+  // État pas encore lu : l'attente, comme l'onglet iOS (revue 324-onglets, M2).
+  if (!state) return <DeviceTabLoading />
   const announce = (
     <span className="sr-only" aria-live="polite" data-testid="device-start-announce">
       {handoff.announce}
