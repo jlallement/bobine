@@ -174,6 +174,13 @@ describe('cases (fiche 312)', () => {
     expect(pruneChecked(checked, [f('a.ts'), f('b.ts')])).toBe(checked)
   })
 
+  it('un fichier en conflit sort des cases : il ne se committe pas (fiche 327, inc. 1)', () => {
+    const checked = setChecked(new Set(), ['a.ts', 'b.ts'], true)
+    expect([...pruneChecked(checked, [f('a.ts'), { ...f('b.ts'), conflict: true }])]).toEqual([
+      'a.ts'
+    ])
+  })
+
   it('un fichier parti puis revenu n’est pas recoché (E3)', () => {
     let checked = setChecked(new Set(), ['a.ts'], true)
     checked = pruneChecked(checked, [])

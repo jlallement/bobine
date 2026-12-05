@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { GitFileChange, GitFileDiff } from '@shared/changes'
 import { bulkAllowed, nameOf, sectionCheck, type GitSection } from '@shared/git-sections'
@@ -134,6 +134,16 @@ export function GitList(props: GitListProps) {
     []
   )
   const first = sections.find((s) => !folded.has(s.key))?.files[0]?.path
+  // Clavier dès l'ouverture (fiche 327, inc. 1) : la première ligne prend le focus dès que la liste
+  // en a une, une seule fois par ouverture de la vue, sauf si l'on écrit déjà dans un champ.
+  const focusedOnce = useRef(false)
+  useEffect(() => {
+    if (focusedOnce.current || !first) return
+    focusedOnce.current = true
+    const active = document.activeElement
+    if (active?.closest('input:not([type="checkbox"]), textarea, [contenteditable="true"]')) return
+    list.current?.querySelector<HTMLElement>('.git-row .changes-check')?.focus()
+  }, [first])
   return (
     <div className="git-list" ref={list} onKeyDown={onKeyDown}>
       <span className="sr-only" aria-live="polite" data-testid="git-said">
@@ -166,7 +176,12 @@ function Section({
   const { checked, onCheck, folded, onFold, truncated } = props
   const isFolded = folded.has(section.key)
   // Les gestes groupés ignorent les fichiers « apparus depuis » (revue B, 4).
-  const bulk = { ...section, files: section.files.filter((f) => !props.appeared.has(f.path)) }
+  // Ni un conflit, qui ne se committe pas (fiche 327, inc. 1).
+  const bulk = {
+    ...section,
+    files: section.files.filter((f) => !props.appeared.has(f.path) && !f.conflict)
+  }
+  const onlyConflicts = section.files.every((f) => f.conflict)
   const state = sectionCheck(bulk, checked)
   // La case dit toute la section (chasse 1.4, F6) : un « apparu » décoché la rend indéterminée,
   // même si tout ce qui se coche d'un geste l'est.
@@ -194,19 +209,24 @@ function Section({
       data-folded={isFolded || undefined}
     >
       <div className="git-section-head">
-        <input
-          type="checkbox"
-          className="changes-check"
-          checked={boxState === 'all'}
-          ref={(el) => {
-            if (el) el.indeterminate = boxState === 'some'
-          }}
-          disabled={!allowed}
-          title={why}
-          aria-label={t('changes.git.checkSection', { name: label })}
-          onChange={() => onCheck(paths, state !== 'all')}
-          data-testid="git-section-check"
-        />
+        {onlyConflicts ? (
+          // « En conflit » : rien à cocher, pas de case (fiche 327, inc. 1).
+          <span className="git-lockspace" aria-hidden />
+        ) : (
+          <input
+            type="checkbox"
+            className="changes-check"
+            checked={boxState === 'all'}
+            ref={(el) => {
+              if (el) el.indeterminate = boxState === 'some'
+            }}
+            disabled={!allowed}
+            title={why}
+            aria-label={t('changes.git.checkSection', { name: label })}
+            onChange={() => onCheck(paths, state !== 'all')}
+            data-testid="git-section-check"
+          />
+        )}
         <button
           type="button"
           className="git-section-toggle"

@@ -3,7 +3,8 @@ import {
   ChevronRight,
   FolderOpen,
   Maximize2,
-  SquareArrowUpRightExit
+  SquareArrowUpRightExit,
+  TriangleAlert
 } from 'lucide-react'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -144,6 +145,12 @@ function RowView({
   const secret = looksSecret(file.path)
   // Nom complet de la case, qui a le clavier (revue C, 3) : le fichier, son état, sa taille, ses
   // repères, et si son diff est déplié.
+  // Une seule case dans l'ordre de tabulation : celle qui a le clavier.
+  const rove = (e: { currentTarget: HTMLElement }) => {
+    const boxes =
+      e.currentTarget.closest('.git-list')?.querySelectorAll('.git-row .changes-check') ?? []
+    boxes.forEach((b) => b.setAttribute('tabindex', b === e.currentTarget ? '0' : '-1'))
+  }
   const label = t('changes.git.rowLabel', {
     path: shown,
     state: t(`changes.badge.${file.status}`),
@@ -166,23 +173,33 @@ function RowView({
       data-checked={on || undefined}
     >
       <div className="git-row" data-path={file.path}>
-        <input
-          type="checkbox"
-          className="changes-check"
-          checked={on}
-          tabIndex={tabbable ? 0 : -1}
-          onFocus={(e) => {
-            // Une seule case dans l'ordre de tabulation : celle qui a le clavier.
-            const boxes =
-              e.currentTarget.closest('.git-list')?.querySelectorAll('.git-row .changes-check') ??
-              []
-            boxes.forEach((b) => b.setAttribute('tabindex', b === e.currentTarget ? '0' : '-1'))
-          }}
-          onChange={(e) => actions.check(file.path, e.target.checked)}
-          aria-label={label}
-          aria-keyshortcuts="ArrowUp ArrowDown Space ArrowRight ArrowLeft"
-          data-testid="changes-check"
-        />
+        {file.conflict ? (
+          // En conflit : pas de case, il ne se committe pas (fiche 327, inc. 1). Le ⚠ garde la
+          // place de la case et le clavier (↑↓ passent dessus), sans rien à cocher.
+          <span
+            className="changes-check git-lock"
+            role="img"
+            tabIndex={tabbable ? 0 : -1}
+            onFocus={rove}
+            aria-label={t('changes.git.lockLabel', { path: shown })}
+            title={t('changes.git.conflictHint')}
+            data-testid="git-conflict-lock"
+          >
+            <TriangleAlert size={13} aria-hidden />
+          </span>
+        ) : (
+          <input
+            type="checkbox"
+            className="changes-check"
+            checked={on}
+            tabIndex={tabbable ? 0 : -1}
+            onFocus={rove}
+            onChange={(e) => actions.check(file.path, e.target.checked)}
+            aria-label={label}
+            aria-keyshortcuts="ArrowUp ArrowDown Space ArrowRight ArrowLeft"
+            data-testid="changes-check"
+          />
+        )}
         <button
           ref={chevron}
           type="button"
@@ -216,7 +233,12 @@ function RowView({
             <span className="git-name-stem">{name}</span>
           )}
         </button>
-        {mode === 'state' ? (
+        {mode === 'state' && file.from ? (
+          // Renommé : l'ancien nom à la place du dossier, le trajet entier en infobulle (inc. 1).
+          <span className="git-dir git-from" title={shown} data-testid="git-renamed-from">
+            {t('changes.git.renamedFrom', { name: nameOf(file.from) })}
+          </span>
+        ) : mode === 'state' ? (
           <MiddleCut className="git-dir" text={dir} testid="changes-dir" drop />
         ) : (
           <span className="git-spacer" />
@@ -234,6 +256,20 @@ function RowView({
           >
             {t('changes.git.conflict')}
           </span>
+        )}
+        {file.conflict && (
+          <Tip label={t('changes.openLabel', { path: file.path })}>
+            <button
+              type="button"
+              className="icon-button small"
+              tabIndex={-1}
+              aria-label={t('changes.openLabel', { path: file.path })}
+              onClick={() => actions.act('open', file.path)}
+              data-testid="git-conflict-open"
+            >
+              <SquareArrowUpRightExit size={13} />
+            </button>
+          </Tip>
         )}
         {marked && (
           <span

@@ -2488,6 +2488,8 @@
       "dropped_one": "{{names}} no longer has changes: unchecked.",
       "dropped_other": "{{names}} no longer have changes: unchecked.",
       "conflict": "conflict",
+      "lockLabel": "{{path}}: in conflict, cannot be committed",
+      "renamedFrom": "← {{name}}",
       "conflictHint": "Unmerged file: resolve the conflict in your editor, then “Refresh”.",
       "checkAll_one": "check the file",
       "checkAll_other": "check all {{count}}",

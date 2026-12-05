@@ -2560,6 +2560,8 @@ export type FrResources = {
       readonly dropped_many: '{{names}} n’ont plus de modification : décochés.'
       readonly dropped_other: '{{names}} n’ont plus de modification : décochés.'
       readonly conflict: 'en conflit'
+      readonly lockLabel: '{{path}} : en conflit, ne se committe pas'
+      readonly renamedFrom: '← {{name}}'
       readonly conflictHint: 'Fichier non fusionné : résolvez le conflit dans votre éditeur, puis « Actualiser ».'
       readonly checkAll_one: 'cocher le fichier'
       readonly checkAll_many: 'cocher les {{count}}'

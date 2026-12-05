@@ -1360,3 +1360,49 @@ describe('« Publier la branche » (fiche 312, D8, S2)', () => {
     expect(screen.queryByTestId('changes-push-manual')).toBeNull()
   })
 })
+
+describe('fiche 327, incrément 1 : renommés, conflits, clavier dès l’ouverture', () => {
+  it('un renommé, en mode État : « ← ancien nom » sur la ligne, l’ancien chemin en infobulle', () => {
+    const renamed: GitFileChange = {
+      ...f('src/lib/formatting.ts'),
+      status: 'renamed',
+      from: 'src/lib/format.ts'
+    }
+    setup({ git: repo([renamed, ...FILES]) })
+    const line = within(row('src/lib/formatting.ts'))
+    expect(plain(line.getByTestId('git-renamed-from').textContent)).toBe('← format.ts')
+    expect(line.getByTestId('git-renamed-from').getAttribute('title')).toBe(
+      'src/lib/format.ts → src/lib/formatting.ts'
+    )
+  })
+
+  it('un conflit n’a pas de case et ne se coche jamais : ni à la ligne, ni par la section, ni par « Tout cocher », ni par ⌘A', async () => {
+    const conflict = { ...f('todo.js'), conflict: true as const }
+    setup({ git: repo([conflict, ...FILES]) })
+    const line = within(row('todo.js'))
+    expect(line.queryByRole('checkbox')).toBeNull()
+    expect(line.getByTestId('git-conflict-lock')).toBeTruthy()
+    expect(line.getByTestId('git-conflict-open')).toBeTruthy()
+    expect(within(section('state:conflict')).queryByTestId('git-section-check')).toBeNull()
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    expect(row('package.json').dataset.checked).toBe('true')
+    expect(row('todo.js').dataset.checked).toBeUndefined()
+    fireEvent.click(screen.getByTestId('git-check-shown'))
+    fireEvent.keyDown(box('package.json'), { key: 'a', metaKey: true })
+    expect(row('package.json').dataset.checked).toBe('true')
+    expect(row('todo.js').dataset.checked).toBeUndefined()
+    // Le message proposé ne parle pas de lui : il n'est pas parmi les cochés.
+    const message = (await screen.findByTestId('changes-commit-message')) as HTMLTextAreaElement
+    expect(message.value).not.toBe('')
+    expect(message.value).not.toContain('todo')
+  })
+
+  it('à l’ouverture, le clavier est sur la première ligne : ↓↓ amène la troisième, sans clic', async () => {
+    setup()
+    const boxes = () => [...document.querySelectorAll<HTMLElement>('.git-row .changes-check')]
+    await waitFor(() => expect(document.activeElement).toBe(boxes()[0]))
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
+    fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(boxes()[2])
+  })
+})
