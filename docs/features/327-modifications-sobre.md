@@ -199,27 +199,43 @@ par `scripts/themes-css.mts` (`themes.generated.css`) :
 
 | jeton | rôle | Clair | Sombre |
 |---|---|---|---|
-| `--add` | case d'ajout pleine, souligné | #419e2e | #c6f6be |
-| `--del` | contour de la case de suppression | #691616 | #d75842 |
-| `--add-text` | chiffres, signe +, icône d'un nouveau | #2f7a20 | #c6f6be |
-| `--del-text` | chiffres, signe −, barré, icône d'un supprimé | #691616 | #ff8f7a |
-| `--diff-new` | fond d'une ligne ajoutée | #e8f5e2 | #284a24 |
+| `--add` | case d'ajout pleine, souligné | #419e2e | #b6f3a8 |
+| `--del` | contour de la case de suppression | #7f1919 | #e0526e |
+| `--add-text` | chiffres, signe +, icône d'un nouveau | #2f7a20 | #b6f3a8 |
+| `--del-text` | chiffres, signe −, barré, icône d'un supprimé | #9b1f1f | #ff94a6 |
+| `--diff-new` | fond d'une ligne ajoutée | #e0f1d8 | #284a24 |
 | `--diff-old` | fond d'une ligne retirée | #f2d9d7 | #3a1d1a |
 
 Mesures (vert contre rouge, cases), de la palette d'aujourd'hui à la nouvelle :
 
 | vision | clair | sombre |
 |---|---|---|
-| normale | 1,02 → 3,56 | 1,26 → 3,23 |
-| protanopie | 1,38 → 4,46 | 1,55 → 4,24 |
-| deutéranopie | 1,16 → 3,10 | 1,11 → 2,77 |
+| normale | 1,02 → 2,99 | 1,26 → 2,92 |
+| protanopie | 1,38 → 3,94 | 1,55 → 3,89 |
+| deutéranopie | 1,16 → 2,54 | 1,11 → 2,48 |
+
+Retouches de la relecture (`relecture-vert-rouge.md`) :
+- le rouge clair (#7f1919 en contour, #9b1f1f en chiffres) se lit rouge et non noir ;
+- le vert sombre #b6f3a8 se lit vert et non blanc ;
+- le rouge sombre #e0526e s'écarte de l'accent orange de l'app : écart de teinte (ΔE CIELAB) de
+  31 en vision normale et de 26 en protanopie, contre 20 et 12 avant.
+
+Prix de ces retouches : l'écart vert / rouge passe un peu sous 3:1 en vision normale et en
+deutéranopie (plancher 2,4). La forme (plein ou contour, + et −) porte alors la distinction.
+L'écart en protanopie, la vision de Jérôme, reste ≈ 3,9.
 
 Cases ≥ 3:1 sur le fond et chiffres ≥ 4,5:1 dans les trois visions. Pour Noir, Fjord, Fjord nuit,
 Aurore et Aurore nuit : mêmes teintes, luminosités recalculées sur le fond de chaque palette par le
 générateur, encadrées par un essai.
 
-**Règle de forme** : une suppression n'est jamais pleine. Case en contour (1,6 px, 1 px sous
-2 dppx), signe −, barré de 2 px en `--del-text`.
+**Règle de forme** : une suppression n'est jamais pleine. Case en contour (1,6 px, 1,5 px au
+moins sous 2 dppx : le contour sombre est au seuil, 3,14 sur le fond en protanopie), signe −,
+barré de 2 px en `--del-text`.
+
+**Couleurs forcées (Windows, contraste élevé)** : `background-color` y est remplacé, et la case
+pleine deviendrait un contour, identique à la suppression. Le plein est donc dessiné en `box-shadow`
+inset (conservé), ou avec `forced-color-adjust: none` et les couleurs système (`CanvasText` plein,
+`GrayText` en contour). Essai e2e sous Windows en couleurs forcées (`@media (forced-colors: active)`).
 
 **Lignes de diff coupées** : le « ↪ » de suite est suivi du signe répété en gris (+ ou −).
 
@@ -240,9 +256,10 @@ remplacer par un glyphe propre à l'état partiel, un carré plein centré.
 **Ce qui ne change pas** :
 - **Succès, erreur, avertissement** (`--ok`, `--err`, `--warn`) : un état est toujours dit par
   une icône (✓, ✕, ⚠) et un mot, la couleur n'y est qu'un renfort. Ce n'est donc pas nécessaire ici.
-- **Exception relevée, à traiter dans une fiche à part** : les voyants ronds sans icône, où seule
-  la couleur parle (`.status-dot` de l'agent, voyants des rôles, des sous-agents, des travaux). Il
-  faut leur donner une forme (plein, anneau, demi-plein) plutôt qu'une teinte.
+- **Exception relevée, à traiter dans sa propre fiche** (proposée : 328, « voyants d'état lisibles
+  sans la couleur ») : les voyants ronds sans icône, où seule la couleur parle (`.status-dot` de
+  l'agent, voyants des rôles, des sous-agents, des travaux). Il faut leur donner une forme (plein,
+  anneau, demi-plein) plutôt qu'une teinte.
 - **Le contenu affiché** : panneau navigateur, écrans du simulateur et d'Android, images, pièces
   jointes, aperçus, fichiers ouverts, captures, artifacts. Aucun filtre global sur la fenêtre ni
   sur un panneau.
@@ -251,11 +268,23 @@ remplacer par un glyphe propre à l'état partiel, un carré plein centré.
 - un essai de cascade, sur le modèle de `diff-lines-css.test.ts` : aucune règle d'ajout ou de
   suppression (sélecteurs `add`, `del`, `added`, `removed`, `addition`, `deletion`, `git-bar`)
   n'utilise plus `--ok`, `--err`, `--ok-soft` ou `--err-soft` ;
-- un essai de `themes.ts` : pour chaque palette, case ≥ 3:1 et chiffre ≥ 4,5:1 sur le fond, et
-  vert contre rouge ≥ 3:1 en protanopie simulée (matrice de Machado dans l'essai) ;
-- un essai de frontière : aucune règle CSS de l'app ne pose de `filter` ni de `backdrop-filter` de
-  couleur sur `body`, `#root`, ni sur les conteneurs de contenu (navigateur, simulateur, aperçus,
-  images).
+- un essai de `themes.ts`, pour chaque palette, en vision normale **et** en protanopie et
+  deutéranopie simulées (matrices de Machado dans l'essai) :
+  - case ≥ 3:1 et chiffre ≥ 4,5:1 sur le fond ;
+  - vert contre rouge ≥ 3,5:1 en protanopie, et plancher de 2,4:1 en deutéranopie et en vision
+    normale ;
+  - écart de teinte (ΔE CIELAB) entre la suppression et l'accent d'au moins 20 en protanopie ;
+  - chiffres ≥ 4,5:1 sur les fonds de diff ;
+- la coloration syntaxique (`--syn-*`) mesurée sur `--diff-new` / `--diff-old` : ≥ 4,5:1 ;
+- un essai de frontière :
+  - aucune règle CSS de l'app ne pose `filter`, `backdrop-filter` ou `mix-blend-mode`, ni un
+    calque teinté (`::before` / `::after` coloré), sur `body`, `#root` ou un conteneur de contenu
+    (navigateur, simulateur, aperçus, images) ;
+  - aucune règle d'ajout ou de suppression ne vise `webview`, `iframe`, `img`, `video`, `canvas` ;
+  - l'aperçu d'une image ajoutée ou supprimée ne reçoit ni fond ni teinte, vérifié au pixel dans
+    l'e2e.
+- états combinés à capturer : ligne de diff survolée, sélectionnée, ligne courante (anneau) avec sa
+  barre de taille, case partielle avec son nouveau glyphe.
 
 e2e : `diff-lines`, et les suites qui vérifient un rendu sombre (catalogue `dark`) ; un fichier de
 thème touché fait jouer le sombre partout (ADR-0071). Captures : les 7 palettes.
@@ -286,3 +315,4 @@ l'app.
 - 2026-12-05 : variante c choisie par Jérôme (bleu et orange, avec la forme) et appliquée à la maquette A ; incrément « couleurs » ajouté au plan (jetons, règle de forme, endroits, essais).
 - 2026-12-05 : couleurs réglées pour la protanopie de Jérôme (relecture indépendante, 4 retouches appliquées) ; signe répété sur les lignes de diff coupées.
 - 2026-12-05 : décision de Jérôme, une seule palette vert et rouge réglée pour sa protanopie (pas de réglage « Couleurs », pas de bleu ni d'orange, pas de nouvel ADR) ; plan et critères mis à jour ; succès et erreur inchangés ; voyants ronds sans icône à revoir à part.
+- 2026-12-05 : relecture vert et rouge, 3 points majeurs pris en compte : rouge clair plus rouge, vert sombre plus vert, rouge sombre écarté de l'accent ; couleurs forcées de Windows, essais en vision simulée et frontière élargie ajoutés au plan.
