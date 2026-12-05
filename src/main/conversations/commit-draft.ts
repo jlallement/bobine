@@ -17,6 +17,7 @@ import type { AgentEvent, AgentStatus } from '@shared/agent'
 import {
   commitDraftPrompt,
   draftFromReply,
+  draftSoFar,
   DRAFT_LIMITS,
   DRAFT_TIMEOUT_MS,
   boundedText,
@@ -72,6 +73,11 @@ export interface CommitDraftsOptions {
    */
   lateCostMs?: number
   now?: () => number
+  /**
+   * Le sujet reçu jusqu'ici, à chaque morceau de la réponse qui le change (fiche 327, inc. 3) : le
+   * pupitre le montre dans le champ pendant la rédaction.
+   */
+  onText?: (id: string, text: string) => void
 }
 
 interface Draft {
@@ -80,6 +86,8 @@ interface Draft {
   profileId: string
   agentLabel: string
   text: string
+  /** Le sujet déjà envoyé au pupitre (`onText`). */
+  shown: string
   /** Fil de la session jetable : son coût (`usage`), comme pour l'aparté. */
   state: TranscriptState
   /** Le tour est allé au bout : le coût peut encore arriver un instant après. */
@@ -221,6 +229,7 @@ export class CommitDrafts {
         profileId: base.profile.id,
         agentLabel: base.profile.label,
         text: '',
+        shown: '',
         state: { items: [], nextId: 1 },
         turnEnded: false,
         lateCost: !!base.profile.costSource,
@@ -284,6 +293,11 @@ export class CommitDrafts {
         const update = event.update
         if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
           draft.text += update.content.text
+          const shown = draftSoFar(draft.text)
+          if (shown !== draft.shown) {
+            draft.shown = shown
+            this.options.onText?.(draft.id, shown)
+          }
         }
         break
       }
