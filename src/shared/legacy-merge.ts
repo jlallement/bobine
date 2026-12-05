@@ -21,13 +21,18 @@ export const legacyMergedCount = (merge: Pick<LegacyChildrenMerge, 'rows'>): num
 /** Élément `children-merge` relu : un seul par fusion (même `runId`), remplacé à chaque étape. */
 export function reduceLegacyMerge(
   state: TranscriptState,
-  merge: LegacyChildrenMerge
+  /** Relu d'un ancien fil : peut manquer ou être d'un autre format (jamais de confiance). */
+  merge: LegacyChildrenMerge | undefined
 ): TranscriptState {
+  // Un ancien évènement sans `merge` (ou abîmé) n'ouvre pas moins la conversation : ignoré.
+  if (typeof merge !== 'object' || merge === null) return state
   const index = state.items.findLastIndex(
     (i) => i.kind === 'children-merge' && i.runId === merge.runId
   )
   const current = state.items[index]
-  const rows = Array.isArray(merge.rows) ? merge.rows : []
+  const rows = Array.isArray(merge.rows)
+    ? merge.rows.filter((row) => typeof row === 'object' && row !== null)
+    : []
   if (!current) {
     const item: TranscriptItem = { ...merge, rows, kind: 'children-merge', id: state.nextId }
     return { ...state, items: [...state.items, item], nextId: state.nextId + 1 }

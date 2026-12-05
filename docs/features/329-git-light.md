@@ -307,8 +307,11 @@ Ordre retenu : la 327 finit et entre dans 1.4 ; la 329 part d'origin/1.4 après 
     `["push"]` dans `src/main/` rendent deux essais rouges ; retirés, verts.
   - Restent en suite (mineurs, non bloquants) : `askMergeText` ne donne qu'un dossier pour toutes
     les branches (et nomme seulement la première sans mère) ; la carte de groupe et « Sous-tâches »
-    n'empêchent pas la consigne quand une fille a des modifications non commitées ;
-    `reduceLegacyMerge` plante sur un ancien évènement sans `merge` (déjà le cas avant).
+    n'empêchent pas la consigne quand une fille a des modifications non commitées.
+  - `reduceLegacyMerge` plantait sur un ancien évènement sans `merge` (déjà le cas avant) : jugé
+    bloquant par le tech lead (une ancienne conversation pourrait ne plus s'ouvrir). Corrigé : un
+    tel évènement est ignoré, des lignes abîmées sont écartées ; `legacy-merge.test.ts` rejoue ces
+    évènements (rouge sans la garde, vert avec).
 - Bilan (contre `3786c692`, base de la branche) : 393 fichiers, ≈ +3 600 / −44 300 lignes.
 - Essais : suite e2e complète sur l'incrément 8, 257/258 vertes ; `tour-de-table-vie` clair rouge
   (contrôle du défilement « ↓ près du bas », sans lien avec git), vert relancé seul (clair et
