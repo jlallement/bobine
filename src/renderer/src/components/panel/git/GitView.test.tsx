@@ -196,9 +196,11 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
       '24 lignes ajoutées, 15 supprimées'
     )
     expect(screen.queryByTestId('changes-summary')).toBeNull()
-    expect(plain(screen.getByTestId('changes-commit-empty').textContent)).toBe(
-      'Cochez les fichiers à committer : Bobine proposera le message.'
-    )
+    // Le pupitre : un champ vide, son texte d'exemple, plus de phrase (fiche 327, inc. 3).
+    expect(screen.queryByTestId('changes-commit-empty')).toBeNull()
+    const empty = screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    expect(empty.value).toBe('')
+    expect(empty.placeholder).toBe('Décrivez la modification, ex. fix: corrige le calcul de la TVA')
     // Pas de lettre M, U, D : la section le dit (défaut 15).
     expect(document.querySelector('.changes-badge')).toBeNull()
   })
@@ -218,17 +220,16 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     )
   })
 
-  it('cocher : la case maîtresse partielle, le sujet seul, « Committer k fichiers »', async () => {
+  it('cocher : la case maîtresse partielle, le sujet seul, « Committer » sans nombre', async () => {
     setup()
     fireEvent.click(box('package.json'))
     fireEvent.click(box('src/calc.js'))
     expect(master().indeterminate).toBe(true)
     const message = screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
     expect(message.value).toBe('feat: add calc.js, update package.json')
-    expect(plain(screen.getByTestId('changes-commit-confirm').textContent)).toBe(
-      'Committer 2 fichiers ⌘↩'
-    )
-    expect(plain(screen.getByTestId('changes-commit-format').textContent)).toBe(' type:')
+    expect(plain(screen.getByTestId('changes-commit-confirm').textContent)).toBe('Committer ⌘↩')
+    // Le format se règle dans Réglages : plus de jeton « type: » (fiche 327, inc. 3).
+    expect(screen.queryByTestId('changes-commit-format')).toBeNull()
   })
 
   it('la case de section coche la section, puis la vide (fiche 327, inc. 2 : plus de « cocher les N »)', () => {
@@ -599,7 +600,7 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     expect(screen.queryByTestId('changes-commit-draft')).toBeNull()
   })
 
-  it('cases changées après la rédaction : la ligne dit que le message suit ; retouché, qu’il peut ne plus (chasse 1.4, F5)', async () => {
+  it('cases changées après la rédaction : « Rédiger à nouveau » dit que le message suit ; retouché, qu’il peut ne plus (chasse 1.4, F5 ; fiche 327, inc. 3)', async () => {
     setup({
       prefs: { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true },
       drafted: { source: 'agent', message: 'feat: tidy the package' }
@@ -608,7 +609,9 @@ describe('pupitre : commit et « Défaire » (fiche 312)', () => {
     const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
     await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
     fireEvent.click(box('src/app.js'))
-    const line = () => plain(screen.getByTestId('changes-commit-draft').textContent)
+    // Plus de ligne sous le champ : la raison est dans l'infobulle de « ✦ Rédiger à nouveau ».
+    const line = () => plain(screen.getByTestId('changes-commit-write').getAttribute('title'))
+    expect(screen.queryByTestId('changes-commit-draft')).toBeNull()
     await waitFor(() =>
       expect(line()).toMatch(/^Les fichiers cochés ont changé : le message est celui de Bobine/)
     )

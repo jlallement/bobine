@@ -70,7 +70,9 @@ export function useCommitMessage(
   files: readonly CommitFile[],
   place: CommitDraftPlace,
   startDelayMs = 0,
-  remember = false
+  remember = false,
+  /** L'agent peut rédiger (fiche 327, inc. 3) : sinon, aucune rédaction ne part d'elle-même. */
+  available = true
 ) {
   const prefs = useCommitPrefs()
   const memory = remember && conversationId ? `${place}:${conversationId}` : undefined
@@ -114,7 +116,7 @@ export function useCommitMessage(
     setResets((n) => n + 1)
     start()
   }
-  const startable = !state && files.length > 0 && !!conversationId && prefs.draft
+  const startable = !state && files.length > 0 && !!conversationId && prefs.draft && available
   useEffect(() => {
     if (!startable) return
     if (startDelayMs <= 0) {
@@ -134,7 +136,9 @@ export function useCommitMessage(
   const agent =
     result?.source === 'agent' && !stale && sameStyle && prefs.draft ? result.message : undefined
   const proposed = files.length > 0 ? (agent ?? proposeCommitMessage(files, prefs.style)) : ''
-  const message = edited ?? proposed
+  // Pendant la rédaction, le sujet reçu jusqu'ici prend la place de la proposition (fiche 327).
+  const streamed = state?.status === 'drafting' && state.text ? state.text : undefined
+  const message = edited ?? streamed ?? proposed
   /** L'agent a répondu après une retouche : son message attend, le texte de l'utilisateur reste. */
   const waiting = edited !== null && !!agent && retouched?.during === true && agent !== edited
   return {

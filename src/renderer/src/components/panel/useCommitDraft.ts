@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { AgentStatus } from '@shared/agent'
 import type { CommitDraftPlace, CommitDraftResult } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
 import { keepDraft, keptDraftOf } from './git/view-memory'
@@ -12,14 +13,51 @@ const agentLabels = new Map<string, string>()
 /** Nom de l'agent d'une conversation (« OpenCode »), ou rien. */
 export const agentLabelOf = (id: string): string | undefined => agentLabels.get(id)
 
-export function rememberAgentLabels(list: readonly { id: string; profileLabel: string }[]): void {
+/**
+ * État de l'agent de chaque conversation (fiche 327, inc. 3) : le pupitre grise « ✦ Rédiger » et ne
+ * lance aucune rédaction quand l'agent n'est pas connecté. Suivi à chaque liste reçue du main.
+ */
+const agentStatuses = new Map<string, AgentStatus | 'stopped'>()
+const statusListeners = new Set<() => void>()
+
+export function rememberAgentLabels(
+  list: readonly { id: string; profileLabel: string; status?: AgentStatus | 'stopped' }[]
+): void {
   agentLabels.clear()
   for (const c of list) agentLabels.set(c.id, c.profileLabel)
+  const before = new Map(agentStatuses)
+  agentStatuses.clear()
+  for (const c of list) if (c.status) agentStatuses.set(c.id, c.status)
+  const changed =
+    before.size !== agentStatuses.size ||
+    [...agentStatuses].some(([id, status]) => before.get(id) !== status)
+  if (changed) statusListeners.forEach((listener) => listener())
+}
+
+/** États où l'agent ne peut pas rédiger : connexion à faire, erreur, conversation en lecture seule. */
+const UNAVAILABLE: ReadonlySet<string> = new Set(['needs-action', 'error', 'read-only'])
+
+/** L'agent de cette conversation peut-il rédiger ? Suivi quand son état change. */
+export function useAgentAvailable(conversationId: string): boolean {
+  const status = useSyncExternalStore(
+    (listener) => {
+      statusListeners.add(listener)
+      return () => statusListeners.delete(listener)
+    },
+    () => agentStatuses.get(conversationId)
+  )
+  return !status || !UNAVAILABLE.has(status)
 }
 
 /** État de la rédaction du message de commit (fiche 246), tel que le formulaire le montre. */
 export type CommitDraftState =
-  | { status: 'drafting'; agentLabel?: string; startedAt: number }
+  | {
+      status: 'drafting'
+      agentLabel?: string
+      startedAt: number
+      /** Le sujet reçu jusqu'ici (fiche 327, inc. 3) : le pupitre le montre dans le champ. */
+      text?: string
+    }
   | {
       status: 'done'
       result: CommitDraftResult
@@ -119,6 +157,17 @@ export function useCommitDraft(
     },
     [conversationId]
   )
+
+  // Le sujet au fil de la réponse (fiche 327, inc. 3), pendant la rédaction seulement.
+  useEffect(() => {
+    if (!drafting) return
+    // Essais de composants sans ce canal : rien à suivre.
+    const on = (window.api.commit as Partial<Window['api']['commit']>).onDraftText
+    return on?.((event) => {
+      if (event.conversationId !== conversationId) return
+      setState((s) => (s?.status === 'drafting' ? { ...s, text: event.text } : s))
+    })
+  }, [drafting, conversationId])
 
   const stale = state?.status === 'done' && state.files !== keyOf(files)
   return { state, round, start, stop, stale, reset }

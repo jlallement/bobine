@@ -2484,19 +2484,16 @@
       "totals": "{{added}} lines added, {{removed}} removed"
     },
     "dock": {
-      "empty": "Check the files to commit: Bobine will suggest the message.",
-      "commit_one": "Commit {{count}} file",
-      "commit_other": "Commit {{count}} files",
+      "placeholder": "Describe the change, e.g. fix: correct the VAT calculation",
+      "write": "✦ Draft",
+      "writeAgain": "✦ Draft again",
+      "drafting": "{{agent}} is writing…",
+      "notConnected": "{{agent}} isn’t connected.",
+      "commit": "Commit",
       "secret_one": "{{names}} is checked and might contain a secret. Nothing is blocked: check before committing.",
       "secret_other": "{{names}} are checked and might contain secrets. Nothing is blocked: check before committing.",
       "turnCommit": "{{name}} is still working in this folder: commit when its turn ends.",
       "turnPush": "{{name}} is still working in this folder: push when its turn ends.",
-      "format": {
-        "title": "Format: {{format}} — Settings › General",
-        "conventional": "Conventional Commits",
-        "gitmoji": "gitmoji",
-        "plain": "plain sentence"
-      },
       "extra_one": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
       "extra_other": "The repository’s pre-commit hook also committed {{files}}, which you hadn’t checked.",
       "conflict_one": "{{names}} has a conflict: nothing can be committed until it is resolved.",
@@ -2512,7 +2509,10 @@
       "why": {
         "conflict": "A file has a conflict: resolve it first.",
         "markers": "Conflict markers: confirm with “Commit anyway”.",
-        "detached": "Detached HEAD: confirm with “Commit anyway”."
+        "detached": "Detached HEAD: confirm with “Commit anyway”.",
+        "nothing": "Check at least one file to commit.",
+        "empty": "Write the commit message.",
+        "drafting": "{{agent}} is writing the message."
       }
     },
     "revertAskTurn": "Put <strong>{{name}}</strong> back to how it was before this turn? Changes from earlier turns stay.",

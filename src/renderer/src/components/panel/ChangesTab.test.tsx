@@ -81,6 +81,41 @@ describe('vue Git de l’onglet Modifications : diff déplié et dépôt relu (0
   })
 })
 
+describe('la branche (fiche 327, inc. 3)', () => {
+  const api = window.api
+  afterEach(() => {
+    cleanup()
+    window.api = api
+  })
+
+  it('plus dans la rangée Conversation | Git : dans l’étiquette du pupitre', async () => {
+    window.api = {
+      ...api,
+      changes: {
+        git: async () => REPO,
+        gitFile: async () => ({ oldText: '', newText: '' }),
+        pushState: async () => null
+      },
+      settings: { get: async () => ({ preferences: {} }), onChanged: () => () => {} }
+    } as unknown as Window['api']
+    const { container } = render(
+      <Tooltip.Provider>
+        <ChangesTab
+          conversationId="c"
+          workspace="/depot"
+          items={[]}
+          initialView="git"
+          initialViewSeq={1}
+        />
+      </Tooltip.Provider>
+    )
+    await waitFor(() =>
+      expect(screen.getByTestId('changes-commit-branch').textContent).toBe('main')
+    )
+    expect(container.querySelector('.changes-bar .changes-branch')).toBeNull()
+  })
+})
+
 describe('vue Git relue après un commit fait hors du panneau (fiche 246, D4)', () => {
   const api = window.api
   afterEach(() => {
@@ -124,9 +159,9 @@ describe('vue Git relue après un commit fait hors du panneau (fiche 246, D4)', 
         />
       </Tooltip.Provider>
     )
-    // Fiche 312 : rien de coché, le pupitre dit une seule phrase.
+    // Rien de coché : le pupitre montre son champ, vide (fiche 327, inc. 3).
     await waitFor(() => expect(screen.getAllByTestId('changes-file')).toHaveLength(2))
-    expect(screen.getByTestId('changes-commit-empty')).toBeTruthy()
+    expect((screen.getByTestId('changes-commit-message') as HTMLTextAreaElement).value).toBe('')
     // Le commit et la fusion se font ailleurs (carte « Sous-tâches ») : le dépôt est propre.
     repo = { ...repo, files: [] }
     // Une autre conversation, d'un autre dépôt : rien n'est relu.

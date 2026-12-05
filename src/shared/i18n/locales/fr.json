@@ -2597,21 +2597,17 @@
       "totals": "{{added}} lignes ajoutées, {{removed}} supprimées"
     },
     "dock": {
-      "empty": "Cochez les fichiers à committer : Bobine proposera le message.",
-      "commit_one": "Committer {{count}} fichier",
-      "commit_many": "Committer {{count}} fichiers",
-      "commit_other": "Committer {{count}} fichiers",
+      "placeholder": "Décrivez la modification, ex. fix: corrige le calcul de la TVA",
+      "write": "✦ Rédiger",
+      "writeAgain": "✦ Rédiger à nouveau",
+      "drafting": "{{agent}} rédige…",
+      "notConnected": "{{agent}} n’est pas connecté.",
+      "commit": "Committer",
       "secret_one": "{{names}} est coché et pourrait contenir un secret. Rien n’est bloqué : vérifiez avant de committer.",
       "secret_many": "{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.",
       "secret_other": "{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.",
       "turnCommit": "{{name}} travaille encore dans ce dossier : committez à la fin de son tour.",
       "turnPush": "{{name}} travaille encore dans ce dossier : poussez à la fin de son tour.",
-      "format": {
-        "title": "Format : {{format}} — Réglages › Général",
-        "conventional": "Conventional Commits",
-        "gitmoji": "gitmoji",
-        "plain": "phrase simple"
-      },
       "extra_one": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.",
       "extra_many": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
       "extra_other": "Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.",
@@ -2630,7 +2626,10 @@
       "why": {
         "conflict": "Un fichier est en conflit : résolvez-le d’abord.",
         "markers": "Des marqueurs de conflit : confirmez par « Committer quand même ».",
-        "detached": "HEAD détachée : confirmez par « Committer quand même »."
+        "detached": "HEAD détachée : confirmez par « Committer quand même ».",
+        "nothing": "Cochez au moins un fichier à committer.",
+        "empty": "Écrivez le message du commit.",
+        "drafting": "{{agent}} rédige le message."
       }
     },
     "revertAskTurn": "Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.",

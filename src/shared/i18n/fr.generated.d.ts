@@ -2554,21 +2554,17 @@ export type FrResources = {
       readonly totals: '{{added}} lignes ajoutées, {{removed}} supprimées'
     }
     readonly dock: {
-      readonly empty: 'Cochez les fichiers à committer : Bobine proposera le message.'
-      readonly commit_one: 'Committer {{count}} fichier'
-      readonly commit_many: 'Committer {{count}} fichiers'
-      readonly commit_other: 'Committer {{count}} fichiers'
+      readonly placeholder: 'Décrivez la modification, ex. fix: corrige le calcul de la TVA'
+      readonly write: '✦ Rédiger'
+      readonly writeAgain: '✦ Rédiger à nouveau'
+      readonly drafting: '{{agent}} rédige…'
+      readonly notConnected: '{{agent}} n’est pas connecté.'
+      readonly commit: 'Committer'
       readonly secret_one: '{{names}} est coché et pourrait contenir un secret. Rien n’est bloqué : vérifiez avant de committer.'
       readonly secret_many: '{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.'
       readonly secret_other: '{{names}} sont cochés et pourraient contenir des secrets. Rien n’est bloqué : vérifiez avant de committer.'
       readonly turnCommit: '{{name}} travaille encore dans ce dossier : committez à la fin de son tour.'
       readonly turnPush: '{{name}} travaille encore dans ce dossier : poussez à la fin de son tour.'
-      readonly format: {
-        readonly title: 'Format : {{format}} — Réglages › Général'
-        readonly conventional: 'Conventional Commits'
-        readonly gitmoji: 'gitmoji'
-        readonly plain: 'phrase simple'
-      }
       readonly extra_one: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas coché.'
       readonly extra_many: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
       readonly extra_other: 'Le crochet pre-commit du dépôt a aussi committé {{files}}, que vous n’aviez pas cochés.'
@@ -2588,6 +2584,9 @@ export type FrResources = {
         readonly conflict: 'Un fichier est en conflit : résolvez-le d’abord.'
         readonly markers: 'Des marqueurs de conflit : confirmez par « Committer quand même ».'
         readonly detached: 'HEAD détachée : confirmez par « Committer quand même ».'
+        readonly nothing: 'Cochez au moins un fichier à committer.'
+        readonly empty: 'Écrivez le message du commit.'
+        readonly drafting: '{{agent}} rédige le message.'
       }
     }
     readonly revertAskTurn: 'Remettre <strong>{{name}}</strong> dans son état d’avant ce tour ? Les modifications des tours précédents restent.'

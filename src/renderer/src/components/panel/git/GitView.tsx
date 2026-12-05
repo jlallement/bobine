@@ -289,6 +289,8 @@ export function GitView({
           ref={dockRef}
           conversationId={conversationId}
           files={chosen}
+          listed={files.length > 0}
+          branch={git.branch}
           busy={busy}
           blocked={turnName ? t('changes.dock.turnCommit', { name: turnName }) : undefined}
           committed={committed}

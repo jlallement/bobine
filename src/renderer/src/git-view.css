@@ -362,26 +362,81 @@ span.git-section-title {
   flex-direction: column;
   gap: 8px;
 }
+/* L'étiquette du champ, puis la branche (fiche 327, inc. 3) : écrite comme la pastille du haut
+   (icône `GitBranch`, police d'interface), un peu plus contrastée que l'étiquette, sans gras ; un nom
+   long se coupe avec « … », la ligne ne casse jamais. */
+.git-compose-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.git-compose-label {
+  flex-shrink: 0;
+  color: var(--text-2);
+}
+.git-compose-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text);
+}
+.git-compose-branch > svg {
+  flex-shrink: 0;
+}
+.git-compose-branch .git-branch-name {
+  max-width: none;
+  min-width: 0;
+}
+/* Le champ a toujours l'air d'un champ : bordure, texte d'exemple, jamais grisé. */
 .git-subject {
   width: 100%;
   field-sizing: content;
-  min-height: 1.5em;
-  max-height: 8em;
-  border: 0;
-  background: transparent;
+  min-height: calc(3 * 1.5em + 12px);
+  max-height: 10em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
   color: var(--text);
   font-family: var(--font-mono);
   font-variant-ligatures: var(--code-ligatures, none);
   font-size: 12px;
   line-height: 1.5;
-  padding: 2px;
+  padding: 6px 8px;
   resize: none;
   outline: none;
 }
-.git-placeholder {
-  margin: 0;
+.git-subject::placeholder {
   color: var(--muted);
+}
+/* Pendant la rédaction : le texte de l'agent arrive, en lecture seule. */
+.git-subject:read-only {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.git-write {
   font-size: 12.5px;
+  white-space: nowrap;
+}
+.git-write:disabled {
+  color: var(--muted);
+  cursor: default;
+  text-decoration: none;
+}
+.git-drafting {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+.git-drafting > svg {
+  flex-shrink: 0;
+  color: var(--muted);
 }
 .git-warn {
   display: flex;
@@ -410,22 +465,7 @@ span.git-section-title {
   color: inherit;
   border-color: color-mix(in srgb, currentColor 35%, transparent);
   background: transparent;
-  opacity: 0.85;
-}
-.git-format {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  border: 0;
-  font: inherit;
-  font-size: 11.5px;
-  color: var(--text-2);
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  background-image: var(--touch-pill, none);
-  white-space: nowrap;
-  cursor: pointer;
+  /* Sans opacité (fiche 327, inc. 3) : ⌘↩ au contraste du libellé (≥ 4,5:1). */
 }
 .git-reason {
   margin: 0;
@@ -590,17 +630,14 @@ span.git-section-title {
   margin-top: 6px;
 }
 
-/* Focus visible dans le champ du message (revue C, 4) : `outline: none` y est remplacé. */
+/* Focus visible dans le champ du message (revue C, 4) : `outline: none` y est remplacé. Un seul
+   anneau (fiche 327, inc. 3) : il remplace la bordure (posé dessus), sans s'y ajouter. */
 .git-compose .git-subject:focus-visible,
 .git-compose .git-subject:focus {
-  /* Un seul anneau (revue C, M), celui de tous les contrôles (`--focus-ring`, fiche 321). */
+  /* Celui de tous les contrôles (`--focus-ring`, fiche 321). */
+  border-color: transparent;
   outline: 2px solid var(--focus-ring);
-  outline-offset: 0;
-  border-radius: var(--radius-xs);
-}
-/* La branche cède la place, mais jamais à deux lettres (revue C, 11) : masquée sous 6ch. */
-.changes-tab:has(.git-view) .changes-branch {
-  min-width: 6ch;
+  outline-offset: -1px;
 }
 .changes-tab:has(.git-view) {
   container: changestab / inline-size;
@@ -608,8 +645,7 @@ span.git-section-title {
      jamais par-dessus la poignée qui redimensionne le panneau (fiche 327, inc. 2). */
   isolation: isolate;
 }
-/* La branche reste dans la barre à toutes les largeurs (chasse 1.4, F3) : la ligne du compte où elle
-   passait a disparu (fiche 327, inc. 2) ; elle ira dans le pupitre à l'incrément 3. */
+/* La branche est dans l'étiquette du pupitre (fiche 327, inc. 3), plus dans la barre. */
 /* « Réduire les animations » (revue C, 9) : les roues de la poussée s'arrêtent. */
 @media (prefers-reduced-motion: reduce) {
   .git-push .spin {
