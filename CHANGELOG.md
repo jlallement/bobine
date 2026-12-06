@@ -2,6 +2,25 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Modifications › Travaux** : les participants d’un tour de table ne sont plus comptés ni
+  listés ; ils n’ont ni worktree ni modification (« Travaux 2 », plus « Travaux 4 »).
+- **Mon activité** : le panneau de la dernière conversation ne reste plus ouvert à côté de la page,
+  comme pour Tâches planifiées ; il revient en rouvrant la conversation.
+- **Navigateur intégré** : l’adresse s’affiche sans « http:// », pour que l’hôte et le port
+  restent lisibles dans un panneau étroit ; l’adresse entière reste au survol et en saisie.
+- **Discussion › Documents** : l’aperçu d’un document Markdown (`.md`) est mis en forme, comme
+  dans le fil, au lieu d’être affiché en texte brut.
+- **Accueil** : chaque agent trouvé a sa ligne sous son nom ; OpenCode dit que ses messages vont au
+  fournisseur du modèle choisi.
+- **Accueil et barre latérale** : tant qu’aucun dossier n’est choisi, le pied de la barre dit
+  « Dossier à choisir » au lieu d’« Action requise ».
+- **Onglet Fichiers** : plus de point sur les fichiers modifiés par la conversation ; la vue
+  Modifications le dit déjà.
+
 ## 1.4.0-rc.2 — 6 décembre 2026
 
 ### Corrections
