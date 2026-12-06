@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## 1.4.0-rc.2 — December 6, 2026
+
+### Fixes
+
+- **Security**: Electron 45.6.1 (Chromium and V8 fixes) and up-to-date libraries.
+
 ## 1.4.0-rc.1 — December 6, 2026
 
 ### New

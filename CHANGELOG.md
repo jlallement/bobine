@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## 1.4.0-rc.2 — 6 décembre 2026
+
+### Corrections
+
+- **Sécurité** : Electron 45.6.1 (correctifs de Chromium et V8) et librairies à jour.
+
 ## 1.4.0-rc.1 — 6 décembre 2026
 
 ### Nouveautés
