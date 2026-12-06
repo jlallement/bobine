@@ -10,21 +10,21 @@ app, next to Bobine's `LICENSE` and `NOTICE`: `Bobine.app/Contents/Resources/lic
 
 ## Electron and Chromium
 
-Bobine runs on [Electron](https://www.electronjs.org) 45.5.0 (MIT, license text
+Bobine runs on [Electron](https://www.electronjs.org) 45.6.1 (MIT, license text
 [T1](#t1)), which embeds Chromium, Node.js and their components. Their licenses are in
 `LICENSES.chromium.html`, shipped with the app in `licenses/electron/` together with Electron's
 `LICENSE`.
 
 ## npm packages shipped in the app
 
-188 packages, copied into the app by the build (`out/`: main process,
+187 packages, copied into the app by the build (`out/`: main process,
 interface) or added by the packager (production dependencies, `app.asar`). Development tools
 that ship nothing (compilers, test runners, linters, the packager itself) are not listed; Vite
 and Rolldown are, for the small runtime helpers they add to the build output.
 
 | Package | Version | License | Used by | License text |
 |---|---|---|---|---|
-| [@agentclientprotocol/sdk](https://github.com/agentclientprotocol/typescript-sdk) | 2.12.0 | Apache-2.0 | main process | [T2](#t2) |
+| [@agentclientprotocol/sdk](https://github.com/agentclientprotocol/typescript-sdk) | 2.12.1 | Apache-2.0 | main process | [T2](#t2) |
 | [@braintree/sanitize-url](https://github.com/braintree/sanitize-url) | 7.1.2 | MIT | interface | [T3](#t3) |
 | [@chevrotain/gast](https://github.com/Chevrotain/chevrotain) | 13.2.0 | Apache-2.0 | interface | [T4](#t4) |
 | [@chevrotain/regexp-to-ast](https://github.com/Chevrotain/chevrotain) | 13.2.0 | Apache-2.0 | interface | [T4](#t4) |
@@ -35,181 +35,180 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [@floating-ui/utils](https://github.com/floating-ui/floating-ui) | 0.2.12 | MIT | interface | [T5](#t5) |
 | [@iconify/utils](https://github.com/iconify/iconify) | 3.1.7 | MIT | interface | [T6](#t6) |
 | [@mermaid-js/parser](https://github.com/mermaid-js/mermaid) | 2.0.1 | MIT | interface | [T7](#t7) |
-| [@radix-ui/primitive](https://github.com/radix-ui/primitives) | 1.2.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-collection](https://github.com/radix-ui/primitives) | 1.2.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-compose-refs](https://github.com/radix-ui/primitives) | 1.1.5 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-context](https://github.com/radix-ui/primitives) | 1.3.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-dialog](https://github.com/radix-ui/primitives) | 1.3.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-direction](https://github.com/radix-ui/primitives) | 1.2.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-dismissable-layer](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-dropdown-menu](https://github.com/radix-ui/primitives) | 2.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-focus-guards](https://github.com/radix-ui/primitives) | 1.2.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-focus-scope](https://github.com/radix-ui/primitives) | 1.3.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-id](https://github.com/radix-ui/primitives) | 1.1.4 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-menu](https://github.com/radix-ui/primitives) | 2.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-popover](https://github.com/radix-ui/primitives) | 1.3.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-popper](https://github.com/radix-ui/primitives) | 1.4.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-portal](https://github.com/radix-ui/primitives) | 1.2.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-presence](https://github.com/radix-ui/primitives) | 1.1.11 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-primitive](https://github.com/radix-ui/primitives) | 2.2.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-roving-focus](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-slot](https://github.com/radix-ui/primitives) | 1.5.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-tooltip](https://github.com/radix-ui/primitives) | 1.4.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-callback-ref](https://github.com/radix-ui/primitives) | 1.1.5 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-controllable-state](https://github.com/radix-ui/primitives) | 1.3.0 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-effect-event](https://github.com/radix-ui/primitives) | 0.0.5 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-is-hydrated](https://github.com/radix-ui/primitives) | 0.1.3 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-layout-effect](https://github.com/radix-ui/primitives) | 1.1.4 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-size](https://github.com/radix-ui/primitives) | 1.1.5 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-visually-hidden](https://github.com/radix-ui/primitives) | 1.2.13 | MIT | interface | [T8](#t8) |
+| [@radix-ui/primitive](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-collection](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-compose-refs](https://github.com/radix-ui/primitives) | 1.1.6 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-context](https://github.com/radix-ui/primitives) | 1.3.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-dialog](https://github.com/radix-ui/primitives) | 1.3.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-direction](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-dismissable-layer](https://github.com/radix-ui/primitives) | 1.2.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-dropdown-menu](https://github.com/radix-ui/primitives) | 2.2.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-focus-guards](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-focus-scope](https://github.com/radix-ui/primitives) | 1.3.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-id](https://github.com/radix-ui/primitives) | 1.1.5 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-menu](https://github.com/radix-ui/primitives) | 2.2.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-popover](https://github.com/radix-ui/primitives) | 1.3.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-popper](https://github.com/radix-ui/primitives) | 1.4.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-portal](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-presence](https://github.com/radix-ui/primitives) | 1.1.12 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-primitive](https://github.com/radix-ui/primitives) | 2.2.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-roving-focus](https://github.com/radix-ui/primitives) | 1.2.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-slot](https://github.com/radix-ui/primitives) | 1.5.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-tooltip](https://github.com/radix-ui/primitives) | 1.4.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-callback-ref](https://github.com/radix-ui/primitives) | 1.1.6 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-controllable-state](https://github.com/radix-ui/primitives) | 1.3.1 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-effect-event](https://github.com/radix-ui/primitives) | 0.0.6 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-is-hydrated](https://github.com/radix-ui/primitives) | 0.1.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-layout-effect](https://github.com/radix-ui/primitives) | 1.1.5 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-size](https://github.com/radix-ui/primitives) | 1.1.6 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-visually-hidden](https://github.com/radix-ui/primitives) | 1.2.14 | MIT | interface | [T8](#t8) |
 | [@ungap/structured-clone](https://github.com/ungap/structured-clone) | 1.4.0 | ISC | interface | [T9](#t9) |
 | [@upsetjs/venn.js](https://github.com/upsetjs/venn.js) | 2.0.0 | MIT | interface | [T10](#t10) |
 | [@xterm/addon-fit](https://github.com/xtermjs/xterm.js/tree/master/addons/addon-fit) | 0.11.0 | MIT | interface | [T11](#t11) |
 | [@xterm/addon-serialize](https://github.com/xtermjs/xterm.js/tree/master/addons/addon-serialize) | 0.14.0 | MIT | app (production dependency) | [T12](#t12) |
 | [@xterm/headless](https://github.com/xtermjs/xterm.js) | 6.0.0 | MIT | app (production dependency) | [T12](#t12) |
 | [@xterm/xterm](https://github.com/xtermjs/xterm.js) | 6.0.0 | MIT | interface | [T12](#t12) |
-| [aria-hidden](https://github.com/theKashey/aria-hidden) | 1.2.6 | MIT | interface | [T13](#t13) |
-| [bail](https://github.com/wooorm/bail) | 2.0.2 | MIT | interface | [T14](#t14) |
-| [ccount](https://github.com/wooorm/ccount) | 2.0.1 | MIT | interface | [T14](#t14) |
+| [bail](https://github.com/wooorm/bail) | 2.0.2 | MIT | interface | [T13](#t13) |
+| [ccount](https://github.com/wooorm/ccount) | 2.0.1 | MIT | interface | [T13](#t13) |
 | [chevrotain](https://github.com/Chevrotain/chevrotain) | 13.2.0 | Apache-2.0 | interface | [T4](#t4) |
-| [comma-separated-tokens](https://github.com/wooorm/comma-separated-tokens) | 2.0.3 | MIT | interface | [T15](#t15) |
-| [cose-base](https://github.com/iVis-at-Bilkent/cose-base) | 1.0.3 | MIT | interface | [T16](#t16) |
-| [cose-base](https://github.com/iVis-at-Bilkent/cose-base) | 2.2.0 | MIT | interface | [T16](#t16) |
-| [cytoscape](https://github.com/cytoscape/cytoscape.js) | 3.34.4 | MIT | interface | [T17](#t17) |
-| [cytoscape-cose-bilkent](https://github.com/cytoscape/cytoscape.js-cose-bilkent) | 4.1.0 | MIT | interface | [T18](#t18) |
-| [cytoscape-fcose](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) | 2.2.0 | MIT | interface | [T19](#t19) |
-| [d3-array](https://github.com/d3/d3-array) | 2.12.1 | BSD-3-Clause | interface | [T20](#t20) |
-| [d3-array](https://github.com/d3/d3-array) | 3.2.4 | ISC | interface | [T21](#t21) |
-| [d3-axis](https://github.com/d3/d3-axis) | 3.0.0 | ISC | interface | [T22](#t22) |
-| [d3-brush](https://github.com/d3/d3-brush) | 3.0.0 | ISC | interface | [T22](#t22) |
-| [d3-color](https://github.com/d3/d3-color) | 3.1.0 | ISC | interface | [T23](#t23) |
-| [d3-dispatch](https://github.com/d3/d3-dispatch) | 3.0.1 | ISC | interface | [T22](#t22) |
-| [d3-ease](https://github.com/d3/d3-ease) | 3.0.1 | BSD-3-Clause | interface | [T24](#t24) |
-| [d3-format](https://github.com/d3/d3-format) | 3.1.2 | ISC | interface | [T25](#t25) |
-| [d3-hierarchy](https://github.com/d3/d3-hierarchy) | 3.1.2 | ISC | interface | [T22](#t22) |
-| [d3-interpolate](https://github.com/d3/d3-interpolate) | 3.0.1 | ISC | interface | [T22](#t22) |
-| [d3-path](https://github.com/d3/d3-path) | 1.0.9 | BSD-3-Clause | interface | [T26](#t26) |
-| [d3-path](https://github.com/d3/d3-path) | 3.1.0 | ISC | interface | [T27](#t27) |
-| [d3-sankey](https://github.com/d3/d3-sankey) | 0.12.3 | BSD-3-Clause | interface | [T28](#t28) |
-| [d3-scale](https://github.com/d3/d3-scale) | 4.0.2 | ISC | interface | [T22](#t22) |
-| [d3-scale-chromatic](https://github.com/d3/d3-scale-chromatic) | 3.1.0 | ISC | interface | [T29](#t29) |
-| [d3-selection](https://github.com/d3/d3-selection) | 3.0.0 | ISC | interface | [T22](#t22) |
-| [d3-shape](https://github.com/d3/d3-shape) | 1.3.7 | BSD-3-Clause | interface | [T30](#t30) |
-| [d3-shape](https://github.com/d3/d3-shape) | 3.2.0 | ISC | interface | [T23](#t23) |
-| [d3-time](https://github.com/d3/d3-time) | 3.1.0 | ISC | interface | [T23](#t23) |
-| [d3-time-format](https://github.com/d3/d3-time-format) | 4.1.0 | ISC | interface | [T22](#t22) |
-| [d3-timer](https://github.com/d3/d3-timer) | 3.0.1 | ISC | interface | [T22](#t22) |
-| [d3-transition](https://github.com/d3/d3-transition) | 3.0.1 | ISC | interface | [T22](#t22) |
-| [d3-zoom](https://github.com/d3/d3-zoom) | 3.0.0 | ISC | interface | [T22](#t22) |
-| [dagre-d3-es](https://github.com/tbo47/dagre-es) | 7.0.14 | MIT | interface | [T31](#t31) |
-| [dayjs](https://github.com/iamkun/dayjs) | 1.11.23 | MIT | interface | [T32](#t32) |
-| [decode-named-character-reference](https://github.com/wooorm/decode-named-character-reference) | 1.3.0 | MIT | interface | [T33](#t33) |
-| [devlop](https://github.com/wooorm/devlop) | 1.1.0 | MIT | interface | [T34](#t34) |
-| [diff](https://github.com/kpdecker/jsdiff) | 9.0.0 | BSD-3-Clause | main process, interface | [T35](#t35) |
+| [comma-separated-tokens](https://github.com/wooorm/comma-separated-tokens) | 2.0.3 | MIT | interface | [T14](#t14) |
+| [cose-base](https://github.com/iVis-at-Bilkent/cose-base) | 1.0.3 | MIT | interface | [T15](#t15) |
+| [cose-base](https://github.com/iVis-at-Bilkent/cose-base) | 2.2.0 | MIT | interface | [T15](#t15) |
+| [cytoscape](https://github.com/cytoscape/cytoscape.js) | 3.34.4 | MIT | interface | [T16](#t16) |
+| [cytoscape-cose-bilkent](https://github.com/cytoscape/cytoscape.js-cose-bilkent) | 4.1.0 | MIT | interface | [T17](#t17) |
+| [cytoscape-fcose](https://github.com/iVis-at-Bilkent/cytoscape.js-fcose) | 2.2.0 | MIT | interface | [T18](#t18) |
+| [d3-array](https://github.com/d3/d3-array) | 2.12.1 | BSD-3-Clause | interface | [T19](#t19) |
+| [d3-array](https://github.com/d3/d3-array) | 3.2.4 | ISC | interface | [T20](#t20) |
+| [d3-axis](https://github.com/d3/d3-axis) | 3.0.0 | ISC | interface | [T21](#t21) |
+| [d3-brush](https://github.com/d3/d3-brush) | 3.0.0 | ISC | interface | [T21](#t21) |
+| [d3-color](https://github.com/d3/d3-color) | 3.1.0 | ISC | interface | [T22](#t22) |
+| [d3-dispatch](https://github.com/d3/d3-dispatch) | 3.0.1 | ISC | interface | [T21](#t21) |
+| [d3-ease](https://github.com/d3/d3-ease) | 3.0.1 | BSD-3-Clause | interface | [T23](#t23) |
+| [d3-format](https://github.com/d3/d3-format) | 3.1.2 | ISC | interface | [T24](#t24) |
+| [d3-hierarchy](https://github.com/d3/d3-hierarchy) | 3.1.2 | ISC | interface | [T21](#t21) |
+| [d3-interpolate](https://github.com/d3/d3-interpolate) | 3.0.1 | ISC | interface | [T21](#t21) |
+| [d3-path](https://github.com/d3/d3-path) | 1.0.9 | BSD-3-Clause | interface | [T25](#t25) |
+| [d3-path](https://github.com/d3/d3-path) | 3.1.0 | ISC | interface | [T26](#t26) |
+| [d3-sankey](https://github.com/d3/d3-sankey) | 0.12.3 | BSD-3-Clause | interface | [T27](#t27) |
+| [d3-scale](https://github.com/d3/d3-scale) | 4.0.2 | ISC | interface | [T21](#t21) |
+| [d3-scale-chromatic](https://github.com/d3/d3-scale-chromatic) | 3.1.0 | ISC | interface | [T28](#t28) |
+| [d3-selection](https://github.com/d3/d3-selection) | 3.0.0 | ISC | interface | [T21](#t21) |
+| [d3-shape](https://github.com/d3/d3-shape) | 1.3.7 | BSD-3-Clause | interface | [T29](#t29) |
+| [d3-shape](https://github.com/d3/d3-shape) | 3.2.0 | ISC | interface | [T22](#t22) |
+| [d3-time](https://github.com/d3/d3-time) | 3.1.0 | ISC | interface | [T22](#t22) |
+| [d3-time-format](https://github.com/d3/d3-time-format) | 4.1.0 | ISC | interface | [T21](#t21) |
+| [d3-timer](https://github.com/d3/d3-timer) | 3.0.1 | ISC | interface | [T21](#t21) |
+| [d3-transition](https://github.com/d3/d3-transition) | 3.0.1 | ISC | interface | [T21](#t21) |
+| [d3-zoom](https://github.com/d3/d3-zoom) | 3.0.0 | ISC | interface | [T21](#t21) |
+| [dagre-d3-es](https://github.com/tbo47/dagre-es) | 7.0.14 | MIT | interface | [T30](#t30) |
+| [dayjs](https://github.com/iamkun/dayjs) | 1.11.23 | MIT | interface | [T31](#t31) |
+| [decode-named-character-reference](https://github.com/wooorm/decode-named-character-reference) | 1.3.0 | MIT | interface | [T32](#t32) |
+| [devlop](https://github.com/wooorm/devlop) | 1.1.0 | MIT | interface | [T33](#t33) |
+| [diff](https://github.com/kpdecker/jsdiff) | 9.0.0 | BSD-3-Clause | main process, interface | [T34](#t34) |
 | [dompurify](https://github.com/cure53/DOMPurify) | 3.4.17 | Apache-2.0 | interface | [T4](#t4) |
-| [elkjs](https://github.com/kieler/elkjs) | 0.12.1 | EPL-2.0 | interface | [T36](#t36) |
-| [es-toolkit](https://github.com/toss/es-toolkit) | 1.52.0 | MIT | interface | [T37](#t37) |
-| [escape-string-regexp](https://github.com/sindresorhus/escape-string-regexp) | 5.0.0 | MIT | interface | [T38](#t38) |
-| [estree-util-is-identifier-name](https://github.com/syntax-tree/estree-util-is-identifier-name) | 3.0.0 | MIT | interface | [T39](#t39) |
-| [extend](https://github.com/justmoon/node-extend) | 3.0.2 | MIT | interface | [T40](#t40) |
-| [get-nonce](git@github.com:theKashey/get-nonce) | 1.0.1 | MIT | interface | [T41](#t41) |
-| [hast-util-is-element](https://github.com/syntax-tree/hast-util-is-element) | 3.0.0 | MIT | interface | [T15](#t15) |
-| [hast-util-to-jsx-runtime](https://github.com/syntax-tree/hast-util-to-jsx-runtime) | 2.3.6 | MIT | interface | [T33](#t33) |
-| [hast-util-to-text](https://github.com/syntax-tree/hast-util-to-text) | 4.0.2 | MIT | interface | [T42](#t42) |
-| [hast-util-whitespace](https://github.com/syntax-tree/hast-util-whitespace) | 3.0.0 | MIT | interface | [T15](#t15) |
-| [highlight.js](https://github.com/highlightjs/highlight.js) | 11.11.2 | BSD-3-Clause | interface | [T43](#t43) |
-| [html-parse-stringify](https://github.com/i18next/html-parse-stringify) | 4.0.1 | MIT | interface | [T44](#t44) |
-| [html-url-attributes](https://github.com/rehypejs/rehype-minify/tree/main/packages/html-url-attributes) | 3.0.1 | MIT | interface | [T45](#t45) |
-| [i18next](https://github.com/i18next/i18next) | 27.2.10 | MIT | main process, interface | [T46](#t46) |
-| [ignore](https://github.com/kaelzhang/node-ignore) | 7.0.16 | MIT | main process | [T47](#t47) |
-| [inline-style-parser](https://github.com/remarkablemark/inline-style-parser) | 0.2.7 | MIT | interface | [T48](#t48) |
-| [internmap](https://github.com/mbostock/internmap) | 2.0.3 | ISC | interface | [T49](#t49) |
-| [is-plain-obj](https://github.com/sindresorhus/is-plain-obj) | 4.1.0 | MIT | interface | [T38](#t38) |
-| [jsonc-parser](https://github.com/microsoft/node-jsonc-parser) | 3.3.1 | MIT | app (production dependency) | [T50](#t50) |
-| [katex](https://github.com/KaTeX/KaTeX) | 0.18.10 | MIT | interface | [T51](#t51) |
-| [khroma](https://github.com/fabiospampinato/khroma) | 2.1.0 | MIT | interface | [T52](#t52) |
-| [layout-base](https://github.com/iVis-at-Bilkent/layout-base) | 1.0.2 | MIT | interface | [T53](#t53) |
-| [layout-base](https://github.com/iVis-at-Bilkent/layout-base) | 2.0.1 | MIT | interface | [T53](#t53) |
-| [lodash-es](https://github.com/lodash/lodash) | 4.18.1 | MIT | interface | [T54](#t54) |
-| [longest-streak](https://github.com/wooorm/longest-streak) | 3.1.0 | MIT | interface | [T55](#t55) |
-| [lowlight](https://github.com/wooorm/lowlight) | 3.3.0 | MIT | interface | [T33](#t33) |
-| [lucide-react](https://github.com/lucide-icons/lucide) | 1.84.0 | ISC | interface | [T56](#t56) |
-| [markdown-table](https://github.com/wooorm/markdown-table) | 3.0.4 | MIT | interface | [T33](#t33) |
-| [marked](https://github.com/markedjs/marked) | 16.4.2 | MIT | interface | [T57](#t57) |
-| [mdast-util-find-and-replace](https://github.com/syntax-tree/mdast-util-find-and-replace) | 3.0.3 | MIT | interface | [T33](#t33) |
-| [mdast-util-from-markdown](https://github.com/syntax-tree/mdast-util-from-markdown) | 2.1.0 | MIT | interface | [T33](#t33) |
-| [mdast-util-gfm](https://github.com/syntax-tree/mdast-util-gfm) | 3.1.0 | MIT | interface | [T33](#t33) |
-| [mdast-util-gfm-autolink-literal](https://github.com/syntax-tree/mdast-util-gfm-autolink-literal) | 2.0.1 | MIT | interface | [T39](#t39) |
-| [mdast-util-gfm-footnote](https://github.com/syntax-tree/mdast-util-gfm-footnote) | 2.1.0 | MIT | interface | [T33](#t33) |
-| [mdast-util-gfm-strikethrough](https://github.com/syntax-tree/mdast-util-gfm-strikethrough) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [mdast-util-gfm-table](https://github.com/syntax-tree/mdast-util-gfm-table) | 2.0.0 | MIT | interface | [T39](#t39) |
-| [mdast-util-gfm-task-list-item](https://github.com/syntax-tree/mdast-util-gfm-task-list-item) | 2.0.0 | MIT | interface | [T39](#t39) |
-| [mdast-util-phrasing](https://github.com/syntax-tree/mdast-util-phrasing) | 4.1.0 | MIT | interface | [T58](#t58) |
-| [mdast-util-to-hast](https://github.com/syntax-tree/mdast-util-to-hast) | 13.2.1 | MIT | interface | [T15](#t15) |
-| [mdast-util-to-markdown](https://github.com/syntax-tree/mdast-util-to-markdown) | 2.2.0 | MIT | interface | [T33](#t33) |
-| [mdast-util-to-string](https://github.com/syntax-tree/mdast-util-to-string) | 4.0.0 | MIT | interface | [T14](#t14) |
-| [mermaid](https://github.com/mermaid-js/mermaid) | 12.4.0 | MIT | interface | [T59](#t59) |
-| [micromark](https://github.com/micromark/micromark/tree/main/packages/micromark) | 4.0.3 | MIT | interface | [T33](#t33) |
-| [micromark-core-commonmark](https://github.com/micromark/micromark/tree/main/packages/micromark-core-commonmark) | 2.0.4 | MIT | interface | [T33](#t33) |
-| [micromark-extension-gfm](https://github.com/micromark/micromark-extension-gfm) | 3.0.0 | MIT | interface | [T39](#t39) |
-| [micromark-extension-gfm-autolink-literal](https://github.com/micromark/micromark-extension-gfm-autolink-literal) | 2.1.0 | MIT | interface | [T39](#t39) |
-| [micromark-extension-gfm-footnote](https://github.com/micromark/micromark-extension-gfm-footnote) | 2.1.0 | MIT | interface | [T60](#t60) |
-| [micromark-extension-gfm-strikethrough](https://github.com/micromark/micromark-extension-gfm-strikethrough) | 2.1.0 | MIT | interface | [T39](#t39) |
-| [micromark-extension-gfm-table](https://github.com/micromark/micromark-extension-gfm-table) | 2.1.2 | MIT | interface | [T33](#t33) |
-| [micromark-extension-gfm-task-list-item](https://github.com/micromark/micromark-extension-gfm-task-list-item) | 2.1.0 | MIT | interface | [T39](#t39) |
-| [micromark-factory-destination](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-destination) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-factory-label](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-label) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-factory-space](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-space) | 2.1.0 | MIT | interface | [T33](#t33) |
-| [micromark-factory-title](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-title) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-factory-whitespace](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-whitespace) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-character](https://github.com/micromark/micromark/tree/main/packages/micromark-util-character) | 2.1.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-chunked](https://github.com/micromark/micromark/tree/main/packages/micromark-util-chunked) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-classify-character](https://github.com/micromark/micromark/tree/main/packages/micromark-util-classify-character) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-combine-extensions](https://github.com/micromark/micromark/tree/main/packages/micromark-util-combine-extensions) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-decode-numeric-character-reference](https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-numeric-character-reference) | 2.0.2 | MIT | interface | [T33](#t33) |
-| [micromark-util-decode-string](https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-string) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-edit-map](https://github.com/micromark/micromark/tree/main/packages/micromark-util-edit-map) | 1.0.0 | MIT | interface | [T33](#t33) |
-| [micromark-util-html-tag-name](https://github.com/micromark/micromark/tree/main/packages/micromark-util-html-tag-name) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-normalize-identifier](https://github.com/micromark/micromark/tree/main/packages/micromark-util-normalize-identifier) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-resolve-all](https://github.com/micromark/micromark/tree/main/packages/micromark-util-resolve-all) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-sanitize-uri](https://github.com/micromark/micromark/tree/main/packages/micromark-util-sanitize-uri) | 2.0.1 | MIT | interface | [T33](#t33) |
-| [micromark-util-subtokenize](https://github.com/micromark/micromark/tree/main/packages/micromark-util-subtokenize) | 2.1.0 | MIT | interface | [T33](#t33) |
-| [node-pty](https://github.com/microsoft/node-pty) | 1.1.0 | MIT | app (production dependency) | [T61](#t61) |
-| [property-information](https://github.com/wooorm/property-information) | 7.2.0 | MIT | interface | [T62](#t62) |
-| [react](https://github.com/react/react) | 19.3.1 | MIT | interface | [T63](#t63) |
-| [react-dom](https://github.com/react/react) | 19.3.1 | MIT | interface | [T63](#t63) |
-| [react-i18next](https://github.com/i18next/react-i18next) | 18.0.3 | MIT | interface | [T64](#t64) |
-| [react-markdown](https://github.com/remarkjs/react-markdown) | 10.1.0 | MIT | interface | [T65](#t65) |
-| [react-remove-scroll](https://github.com/theKashey/react-remove-scroll) | 2.7.2 | MIT | interface | [T13](#t13) |
+| [elkjs](https://github.com/kieler/elkjs) | 0.12.1 | EPL-2.0 | interface | [T35](#t35) |
+| [es-toolkit](https://github.com/toss/es-toolkit) | 1.52.0 | MIT | interface | [T36](#t36) |
+| [escape-string-regexp](https://github.com/sindresorhus/escape-string-regexp) | 5.0.0 | MIT | interface | [T37](#t37) |
+| [estree-util-is-identifier-name](https://github.com/syntax-tree/estree-util-is-identifier-name) | 3.0.0 | MIT | interface | [T38](#t38) |
+| [extend](https://github.com/justmoon/node-extend) | 3.0.2 | MIT | interface | [T39](#t39) |
+| [get-nonce](git@github.com:theKashey/get-nonce) | 1.0.1 | MIT | interface | [T40](#t40) |
+| [hast-util-is-element](https://github.com/syntax-tree/hast-util-is-element) | 3.0.0 | MIT | interface | [T14](#t14) |
+| [hast-util-to-jsx-runtime](https://github.com/syntax-tree/hast-util-to-jsx-runtime) | 2.3.6 | MIT | interface | [T32](#t32) |
+| [hast-util-to-text](https://github.com/syntax-tree/hast-util-to-text) | 4.0.2 | MIT | interface | [T41](#t41) |
+| [hast-util-whitespace](https://github.com/syntax-tree/hast-util-whitespace) | 3.0.0 | MIT | interface | [T14](#t14) |
+| [highlight.js](https://github.com/highlightjs/highlight.js) | 11.11.2 | BSD-3-Clause | interface | [T42](#t42) |
+| [html-parse-stringify](https://github.com/i18next/html-parse-stringify) | 4.0.1 | MIT | interface | [T43](#t43) |
+| [html-url-attributes](https://github.com/rehypejs/rehype-minify/tree/main/packages/html-url-attributes) | 3.0.1 | MIT | interface | [T44](#t44) |
+| [i18next](https://github.com/i18next/i18next) | 27.2.11 | MIT | main process, interface | [T45](#t45) |
+| [ignore](https://github.com/kaelzhang/node-ignore) | 7.0.17 | MIT | main process | [T46](#t46) |
+| [inline-style-parser](https://github.com/remarkablemark/inline-style-parser) | 0.2.7 | MIT | interface | [T47](#t47) |
+| [internmap](https://github.com/mbostock/internmap) | 2.0.3 | ISC | interface | [T48](#t48) |
+| [is-plain-obj](https://github.com/sindresorhus/is-plain-obj) | 4.1.0 | MIT | interface | [T37](#t37) |
+| [jsonc-parser](https://github.com/microsoft/node-jsonc-parser) | 3.3.1 | MIT | app (production dependency) | [T49](#t49) |
+| [katex](https://github.com/KaTeX/KaTeX) | 0.18.10 | MIT | interface | [T50](#t50) |
+| [khroma](https://github.com/fabiospampinato/khroma) | 2.1.0 | MIT | interface | [T51](#t51) |
+| [layout-base](https://github.com/iVis-at-Bilkent/layout-base) | 1.0.2 | MIT | interface | [T52](#t52) |
+| [layout-base](https://github.com/iVis-at-Bilkent/layout-base) | 2.0.1 | MIT | interface | [T52](#t52) |
+| [lodash-es](https://github.com/lodash/lodash) | 4.18.1 | MIT | interface | [T53](#t53) |
+| [longest-streak](https://github.com/wooorm/longest-streak) | 3.1.0 | MIT | interface | [T54](#t54) |
+| [lowlight](https://github.com/wooorm/lowlight) | 3.3.0 | MIT | interface | [T32](#t32) |
+| [lucide-react](https://github.com/lucide-icons/lucide) | 1.88.0 | ISC | interface | [T55](#t55) |
+| [markdown-table](https://github.com/wooorm/markdown-table) | 3.0.4 | MIT | interface | [T32](#t32) |
+| [marked](https://github.com/markedjs/marked) | 16.4.2 | MIT | interface | [T56](#t56) |
+| [mdast-util-find-and-replace](https://github.com/syntax-tree/mdast-util-find-and-replace) | 3.0.3 | MIT | interface | [T32](#t32) |
+| [mdast-util-from-markdown](https://github.com/syntax-tree/mdast-util-from-markdown) | 2.1.0 | MIT | interface | [T32](#t32) |
+| [mdast-util-gfm](https://github.com/syntax-tree/mdast-util-gfm) | 3.1.0 | MIT | interface | [T32](#t32) |
+| [mdast-util-gfm-autolink-literal](https://github.com/syntax-tree/mdast-util-gfm-autolink-literal) | 2.0.1 | MIT | interface | [T38](#t38) |
+| [mdast-util-gfm-footnote](https://github.com/syntax-tree/mdast-util-gfm-footnote) | 2.1.0 | MIT | interface | [T32](#t32) |
+| [mdast-util-gfm-strikethrough](https://github.com/syntax-tree/mdast-util-gfm-strikethrough) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [mdast-util-gfm-table](https://github.com/syntax-tree/mdast-util-gfm-table) | 2.0.0 | MIT | interface | [T38](#t38) |
+| [mdast-util-gfm-task-list-item](https://github.com/syntax-tree/mdast-util-gfm-task-list-item) | 2.0.0 | MIT | interface | [T38](#t38) |
+| [mdast-util-phrasing](https://github.com/syntax-tree/mdast-util-phrasing) | 4.1.0 | MIT | interface | [T57](#t57) |
+| [mdast-util-to-hast](https://github.com/syntax-tree/mdast-util-to-hast) | 13.2.1 | MIT | interface | [T14](#t14) |
+| [mdast-util-to-markdown](https://github.com/syntax-tree/mdast-util-to-markdown) | 2.2.0 | MIT | interface | [T32](#t32) |
+| [mdast-util-to-string](https://github.com/syntax-tree/mdast-util-to-string) | 4.0.0 | MIT | interface | [T13](#t13) |
+| [mermaid](https://github.com/mermaid-js/mermaid) | 12.4.1 | MIT | interface | [T58](#t58) |
+| [micromark](https://github.com/micromark/micromark/tree/main/packages/micromark) | 4.0.3 | MIT | interface | [T32](#t32) |
+| [micromark-core-commonmark](https://github.com/micromark/micromark/tree/main/packages/micromark-core-commonmark) | 2.0.4 | MIT | interface | [T32](#t32) |
+| [micromark-extension-gfm](https://github.com/micromark/micromark-extension-gfm) | 3.0.0 | MIT | interface | [T38](#t38) |
+| [micromark-extension-gfm-autolink-literal](https://github.com/micromark/micromark-extension-gfm-autolink-literal) | 2.1.0 | MIT | interface | [T38](#t38) |
+| [micromark-extension-gfm-footnote](https://github.com/micromark/micromark-extension-gfm-footnote) | 2.1.0 | MIT | interface | [T59](#t59) |
+| [micromark-extension-gfm-strikethrough](https://github.com/micromark/micromark-extension-gfm-strikethrough) | 2.1.0 | MIT | interface | [T38](#t38) |
+| [micromark-extension-gfm-table](https://github.com/micromark/micromark-extension-gfm-table) | 2.1.2 | MIT | interface | [T32](#t32) |
+| [micromark-extension-gfm-task-list-item](https://github.com/micromark/micromark-extension-gfm-task-list-item) | 2.1.0 | MIT | interface | [T38](#t38) |
+| [micromark-factory-destination](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-destination) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-factory-label](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-label) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-factory-space](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-space) | 2.1.0 | MIT | interface | [T32](#t32) |
+| [micromark-factory-title](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-title) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-factory-whitespace](https://github.com/micromark/micromark/tree/main/packages/micromark-factory-whitespace) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-character](https://github.com/micromark/micromark/tree/main/packages/micromark-util-character) | 2.1.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-chunked](https://github.com/micromark/micromark/tree/main/packages/micromark-util-chunked) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-classify-character](https://github.com/micromark/micromark/tree/main/packages/micromark-util-classify-character) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-combine-extensions](https://github.com/micromark/micromark/tree/main/packages/micromark-util-combine-extensions) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-decode-numeric-character-reference](https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-numeric-character-reference) | 2.0.2 | MIT | interface | [T32](#t32) |
+| [micromark-util-decode-string](https://github.com/micromark/micromark/tree/main/packages/micromark-util-decode-string) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-edit-map](https://github.com/micromark/micromark/tree/main/packages/micromark-util-edit-map) | 1.0.0 | MIT | interface | [T32](#t32) |
+| [micromark-util-html-tag-name](https://github.com/micromark/micromark/tree/main/packages/micromark-util-html-tag-name) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-normalize-identifier](https://github.com/micromark/micromark/tree/main/packages/micromark-util-normalize-identifier) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-resolve-all](https://github.com/micromark/micromark/tree/main/packages/micromark-util-resolve-all) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-sanitize-uri](https://github.com/micromark/micromark/tree/main/packages/micromark-util-sanitize-uri) | 2.0.1 | MIT | interface | [T32](#t32) |
+| [micromark-util-subtokenize](https://github.com/micromark/micromark/tree/main/packages/micromark-util-subtokenize) | 2.1.0 | MIT | interface | [T32](#t32) |
+| [node-pty](https://github.com/microsoft/node-pty) | 1.1.0 | MIT | app (production dependency) | [T60](#t60) |
+| [property-information](https://github.com/wooorm/property-information) | 7.2.0 | MIT | interface | [T61](#t61) |
+| [react](https://github.com/react/react) | 19.3.1 | MIT | interface | [T62](#t62) |
+| [react-dom](https://github.com/react/react) | 19.3.1 | MIT | interface | [T62](#t62) |
+| [react-i18next](https://github.com/i18next/react-i18next) | 18.0.3 | MIT | interface | [T63](#t63) |
+| [react-markdown](https://github.com/remarkjs/react-markdown) | 10.1.0 | MIT | interface | [T64](#t64) |
+| [react-remove-scroll](https://github.com/theKashey/react-remove-scroll) | 2.7.2 | MIT | interface | [T65](#t65) |
 | [react-remove-scroll-bar](https://github.com/theKashey/react-remove-scroll-bar) | 2.3.8 | MIT | interface | [T66](#t66) |
-| [react-style-singleton](https://github.com/theKashey/react-style-singleton) | 2.2.3 | MIT | interface | [T13](#t13) |
-| [rehype-highlight](https://github.com/rehypejs/rehype-highlight) | 7.0.2 | MIT | interface | [T33](#t33) |
-| [remark-gfm](https://github.com/remarkjs/remark-gfm) | 4.0.1 | MIT | interface | [T33](#t33) |
+| [react-style-singleton](https://github.com/theKashey/react-style-singleton) | 2.2.3 | MIT | interface | [T65](#t65) |
+| [rehype-highlight](https://github.com/rehypejs/rehype-highlight) | 7.0.2 | MIT | interface | [T32](#t32) |
+| [remark-gfm](https://github.com/remarkjs/remark-gfm) | 4.0.1 | MIT | interface | [T32](#t32) |
 | [remark-parse](https://github.com/remarkjs/remark/tree/main/packages/remark-parse) | 11.0.0 | MIT | interface | [T67](#t67) |
-| [remark-rehype](https://github.com/remarkjs/remark-rehype) | 11.1.2 | MIT | interface | [T33](#t33) |
+| [remark-rehype](https://github.com/remarkjs/remark-rehype) | 11.1.2 | MIT | interface | [T32](#t32) |
 | [rolldown](https://github.com/rolldown/rolldown) | 1.3.4 | MIT | main process, interface | [T68](#t68) |
 | [roughjs](https://github.com/pshihn/rough) | 4.6.6 | MIT | interface | [T69](#t69) |
-| [scheduler](https://github.com/react/react) | 0.28.0 | MIT | interface | [T63](#t63) |
-| [space-separated-tokens](https://github.com/wooorm/space-separated-tokens) | 2.0.2 | MIT | interface | [T15](#t15) |
+| [scheduler](https://github.com/react/react) | 0.28.0 | MIT | interface | [T62](#t62) |
+| [space-separated-tokens](https://github.com/wooorm/space-separated-tokens) | 2.0.2 | MIT | interface | [T14](#t14) |
 | [style-to-js](https://github.com/remarkablemark/style-to-js) | 1.1.21 | MIT | interface | [T70](#t70) |
 | [style-to-object](https://github.com/remarkablemark/style-to-object) | 1.0.14 | MIT | interface | [T71](#t71) |
 | [stylis](https://github.com/thysultan/stylis.js) | 4.4.0 | MIT | interface | [T72](#t72) |
-| [trim-lines](https://github.com/wooorm/trim-lines) | 3.0.1 | MIT | interface | [T55](#t55) |
+| [trim-lines](https://github.com/wooorm/trim-lines) | 3.0.1 | MIT | interface | [T54](#t54) |
 | [trough](https://github.com/wooorm/trough) | 2.2.0 | MIT | interface | [T73](#t73) |
 | [ts-dedent](https://github.com/tamino-martinius/node-ts-dedent) | 2.3.0 | MIT | interface | [T74](#t74) |
 | [tslib](https://github.com/Microsoft/tslib) | 2.8.1 | 0BSD | interface | [T75](#t75) |
 | [unified](https://github.com/unifiedjs/unified) | 11.0.5 | MIT | interface | [T76](#t76) |
-| [unist-util-find-after](https://github.com/syntax-tree/unist-util-find-after) | 5.0.0 | MIT | interface | [T14](#t14) |
+| [unist-util-find-after](https://github.com/syntax-tree/unist-util-find-after) | 5.0.0 | MIT | interface | [T13](#t13) |
 | [unist-util-is](https://github.com/syntax-tree/unist-util-is) | 6.0.1 | MIT | interface | [T77](#t77) |
-| [unist-util-position](https://github.com/syntax-tree/unist-util-position) | 5.0.0 | MIT | interface | [T14](#t14) |
-| [unist-util-stringify-position](https://github.com/syntax-tree/unist-util-stringify-position) | 4.0.0 | MIT | interface | [T15](#t15) |
-| [unist-util-visit](https://github.com/syntax-tree/unist-util-visit) | 5.1.0 | MIT | interface | [T14](#t14) |
-| [unist-util-visit-parents](https://github.com/syntax-tree/unist-util-visit-parents) | 6.0.2 | MIT | interface | [T15](#t15) |
-| [use-callback-ref](https://github.com/theKashey/use-callback-ref/) | 1.3.3 | MIT | interface | [T13](#t13) |
-| [use-sidecar](https://github.com/theKashey/use-sidecar) | 1.1.3 | MIT | interface | [T13](#t13) |
+| [unist-util-position](https://github.com/syntax-tree/unist-util-position) | 5.0.0 | MIT | interface | [T13](#t13) |
+| [unist-util-stringify-position](https://github.com/syntax-tree/unist-util-stringify-position) | 4.0.0 | MIT | interface | [T14](#t14) |
+| [unist-util-visit](https://github.com/syntax-tree/unist-util-visit) | 5.1.0 | MIT | interface | [T13](#t13) |
+| [unist-util-visit-parents](https://github.com/syntax-tree/unist-util-visit-parents) | 6.0.2 | MIT | interface | [T14](#t14) |
+| [use-callback-ref](https://github.com/theKashey/use-callback-ref/) | 1.3.3 | MIT | interface | [T65](#t65) |
+| [use-sidecar](https://github.com/theKashey/use-sidecar) | 1.1.3 | MIT | interface | [T65](#t65) |
 | [vfile](https://github.com/vfile/vfile) | 6.0.3 | MIT | interface | [T76](#t76) |
-| [vfile-message](https://github.com/vfile/vfile-message) | 4.0.3 | MIT | interface | [T33](#t33) |
-| [vite](https://github.com/vitejs/vite) | 8.4.0 | MIT | interface | [T78](#t78) |
+| [vfile-message](https://github.com/vfile/vfile-message) | 4.0.3 | MIT | interface | [T32](#t32) |
+| [vite](https://github.com/vitejs/vite) | 8.4.1 | MIT | interface | [T78](#t78) |
 | [yaml](https://github.com/eemeli/yaml) | 2.9.1 | ISC | app (production dependency) | [T79](#t79) |
 | [zod](https://github.com/colinhacks/zod) | 4.6.7 | MIT | main process | [T80](#t80) |
 
@@ -368,7 +367,7 @@ after a `---` line.
 
 ### T1
 
-Used by: electron 45.5.0.
+Used by: electron 45.6.1.
 
 ```text
 Copyright (c) Electron contributors
@@ -396,7 +395,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### T2
 
-Used by: @agentclientprotocol/sdk 2.12.0.
+Used by: @agentclientprotocol/sdk 2.12.1.
 
 ```text
 
@@ -914,7 +913,7 @@ SOFTWARE.
 
 ### T8
 
-Used by: @radix-ui/primitive 1.2.0, @radix-ui/react-collection 1.2.0, @radix-ui/react-compose-refs 1.1.5, @radix-ui/react-context 1.3.0, @radix-ui/react-dialog 1.3.1, @radix-ui/react-direction 1.2.0, @radix-ui/react-dismissable-layer 1.2.1, @radix-ui/react-dropdown-menu 2.2.1, @radix-ui/react-focus-guards 1.2.0, @radix-ui/react-focus-scope 1.3.1, @radix-ui/react-id 1.1.4, @radix-ui/react-menu 2.2.1, @radix-ui/react-popover 1.3.1, @radix-ui/react-popper 1.4.0, @radix-ui/react-portal 1.2.0, @radix-ui/react-presence 1.1.11, @radix-ui/react-primitive 2.2.0, @radix-ui/react-roving-focus 1.2.1, @radix-ui/react-slot 1.5.0, @radix-ui/react-tooltip 1.4.1, @radix-ui/react-use-callback-ref 1.1.5, @radix-ui/react-use-controllable-state 1.3.0, @radix-ui/react-use-effect-event 0.0.5, @radix-ui/react-use-is-hydrated 0.1.3, @radix-ui/react-use-layout-effect 1.1.4, @radix-ui/react-use-size 1.1.5, @radix-ui/react-visually-hidden 1.2.13.
+Used by: @radix-ui/primitive 1.2.1, @radix-ui/react-collection 1.2.1, @radix-ui/react-compose-refs 1.1.6, @radix-ui/react-context 1.3.1, @radix-ui/react-dialog 1.3.2, @radix-ui/react-direction 1.2.1, @radix-ui/react-dismissable-layer 1.2.2, @radix-ui/react-dropdown-menu 2.2.2, @radix-ui/react-focus-guards 1.2.1, @radix-ui/react-focus-scope 1.3.2, @radix-ui/react-id 1.1.5, @radix-ui/react-menu 2.2.2, @radix-ui/react-popover 1.3.2, @radix-ui/react-popper 1.4.1, @radix-ui/react-portal 1.2.1, @radix-ui/react-presence 1.1.12, @radix-ui/react-primitive 2.2.1, @radix-ui/react-roving-focus 1.2.2, @radix-ui/react-slot 1.5.1, @radix-ui/react-tooltip 1.4.2, @radix-ui/react-use-callback-ref 1.1.6, @radix-ui/react-use-controllable-state 1.3.1, @radix-ui/react-use-effect-event 0.0.6, @radix-ui/react-use-is-hydrated 0.1.4, @radix-ui/react-use-layout-effect 1.1.5, @radix-ui/react-use-size 1.1.6, @radix-ui/react-visually-hidden 1.2.14.
 
 ```text
 MIT License
@@ -1047,34 +1046,6 @@ THE SOFTWARE.
 
 ### T13
 
-Used by: aria-hidden 1.2.6, react-remove-scroll 2.7.2, react-style-singleton 2.2.3, use-callback-ref 1.3.3, use-sidecar 1.1.3.
-
-```text
-MIT License
-
-Copyright (c) 2017 Anton Korzunov
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-### T14
-
 Used by: bail 2.0.2, ccount 2.0.1, mdast-util-to-string 4.0.0, unist-util-find-after 5.0.0, unist-util-position 5.0.0, unist-util-visit 5.1.0.
 
 ```text
@@ -1102,7 +1073,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T15
+### T14
 
 Used by: comma-separated-tokens 2.0.3, hast-util-is-element 3.0.0, hast-util-whitespace 3.0.0, mdast-util-to-hast 13.2.1, space-separated-tokens 2.0.2, unist-util-stringify-position 4.0.0, unist-util-visit-parents 6.0.2.
 
@@ -1131,7 +1102,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T16
+### T15
 
 Used by: cose-base 1.0.3, cose-base 2.2.0.
 
@@ -1159,7 +1130,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T17
+### T16
 
 Used by: cytoscape 3.34.4.
 
@@ -1185,7 +1156,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T18
+### T17
 
 Used by: cytoscape-cose-bilkent 4.1.0.
 
@@ -1213,7 +1184,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T19
+### T18
 
 Used by: cytoscape-fcose 2.2.0.
 
@@ -1239,7 +1210,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T20
+### T19
 
 Used by: d3-array 2.12.1.
 
@@ -1273,7 +1244,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### T21
+### T20
 
 Used by: d3-array 3.2.4.
 
@@ -1293,7 +1264,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### T22
+### T21
 
 Used by: d3-axis 3.0.0, d3-brush 3.0.0, d3-dispatch 3.0.1, d3-hierarchy 3.1.2, d3-interpolate 3.0.1, d3-scale 4.0.2, d3-selection 3.0.0, d3-time-format 4.1.0, d3-timer 3.0.1, d3-transition 3.0.1, d3-zoom 3.0.0.
 
@@ -1313,7 +1284,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### T23
+### T22
 
 Used by: d3-color 3.1.0, d3-shape 3.2.0, d3-time 3.1.0.
 
@@ -1333,7 +1304,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### T24
+### T23
 
 Used by: d3-ease 3.0.1.
 
@@ -1368,7 +1339,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### T25
+### T24
 
 Used by: d3-format 3.1.2.
 
@@ -1388,7 +1359,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### T26
+### T25
 
 Used by: d3-path 1.0.9.
 
@@ -1422,7 +1393,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### T27
+### T26
 
 Used by: d3-path 3.1.0.
 
@@ -1442,7 +1413,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### T28
+### T27
 
 Used by: d3-sankey 0.12.3.
 
@@ -1476,7 +1447,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### T29
+### T28
 
 Used by: d3-scale-chromatic 3.1.0.
 
@@ -1511,7 +1482,7 @@ CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 ```
 
-### T30
+### T29
 
 Used by: d3-shape 1.3.7.
 
@@ -1545,7 +1516,7 @@ ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### T31
+### T30
 
 Used by: dagre-d3-es 7.0.14.
 
@@ -1575,7 +1546,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### T32
+### T31
 
 Used by: dayjs 1.11.23.
 
@@ -1603,7 +1574,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T33
+### T32
 
 Used by: decode-named-character-reference 1.3.0, hast-util-to-jsx-runtime 2.3.6, lowlight 3.3.0, markdown-table 3.0.4, mdast-util-find-and-replace 3.0.3, mdast-util-from-markdown 2.1.0, mdast-util-gfm 3.1.0, mdast-util-gfm-footnote 2.1.0, mdast-util-gfm-strikethrough 2.0.1, mdast-util-to-markdown 2.2.0, micromark 4.0.3, micromark-core-commonmark 2.0.4, micromark-extension-gfm-table 2.1.2, micromark-factory-destination 2.0.1, micromark-factory-label 2.0.1, micromark-factory-space 2.1.0, micromark-factory-title 2.0.1, micromark-factory-whitespace 2.0.1, micromark-util-character 2.1.1, micromark-util-chunked 2.0.1, micromark-util-classify-character 2.0.1, micromark-util-combine-extensions 2.0.1, micromark-util-decode-numeric-character-reference 2.0.2, micromark-util-decode-string 2.0.1, micromark-util-edit-map 1.0.0, micromark-util-html-tag-name 2.0.1, micromark-util-normalize-identifier 2.0.1, micromark-util-resolve-all 2.0.1, micromark-util-sanitize-uri 2.0.1, micromark-util-subtokenize 2.1.0, rehype-highlight 7.0.2, remark-gfm 4.0.1, remark-rehype 11.1.2, vfile-message 4.0.3.
 
@@ -1632,7 +1603,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T34
+### T33
 
 Used by: devlop 1.1.0.
 
@@ -1661,7 +1632,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T35
+### T34
 
 Used by: diff 9.0.0.
 
@@ -1697,7 +1668,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### T36
+### T35
 
 Used by: elkjs 0.12.1.
 
@@ -1967,7 +1938,7 @@ in the Eclipse Public License, v. 2.0 are satisfied: GNU General Public License 
 > You may add additional accurate notices of copyright ownership.
 ```
 
-### T37
+### T36
 
 Used by: es-toolkit 1.52.0.
 
@@ -2037,7 +2008,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T38
+### T37
 
 Used by: escape-string-regexp 5.0.0, is-plain-obj 4.1.0.
 
@@ -2053,7 +2024,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T39
+### T38
 
 Used by: estree-util-is-identifier-name 3.0.0, mdast-util-gfm-autolink-literal 2.0.1, mdast-util-gfm-table 2.0.0, mdast-util-gfm-task-list-item 2.0.0, micromark-extension-gfm 3.0.0, micromark-extension-gfm-autolink-literal 2.1.0, micromark-extension-gfm-strikethrough 2.1.0, micromark-extension-gfm-task-list-item 2.1.0.
 
@@ -2082,7 +2053,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T40
+### T39
 
 Used by: extend 3.0.2.
 
@@ -2111,7 +2082,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T41
+### T40
 
 Used by: get-nonce 1.0.1.
 
@@ -2139,7 +2110,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T42
+### T41
 
 Used by: hast-util-to-text 4.0.2.
 
@@ -2168,7 +2139,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T43
+### T42
 
 Used by: highlight.js 11.11.2.
 
@@ -2204,7 +2175,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### T44
+### T43
 
 Used by: html-parse-stringify 4.0.1.
 
@@ -2233,7 +2204,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T45
+### T44
 
 Used by: html-url-attributes 3.0.1.
 
@@ -2261,9 +2232,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### T46
+### T45
 
-Used by: i18next 27.2.10.
+Used by: i18next 27.2.11.
 
 ```text
 The MIT License (MIT)
@@ -2289,9 +2260,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T47
+### T46
 
-Used by: ignore 7.0.16.
+Used by: ignore 7.0.17.
 
 ```text
 Copyright (c) 2013 Kael Zhang <i@kael.me>, contributors
@@ -2317,7 +2288,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T48
+### T47
 
 Used by: inline-style-parser 0.2.7.
 
@@ -2333,7 +2304,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED 'AS IS', WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T49
+### T48
 
 Used by: internmap 2.0.3.
 
@@ -2353,7 +2324,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### T50
+### T49
 
 Used by: jsonc-parser 3.3.1.
 
@@ -2381,7 +2352,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T51
+### T50
 
 Used by: katex 0.18.10.
 
@@ -2409,7 +2380,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T52
+### T51
 
 Used by: khroma 2.1.0.
 
@@ -2437,7 +2408,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### T53
+### T52
 
 Used by: layout-base 1.0.2, layout-base 2.0.1.
 
@@ -2465,7 +2436,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T54
+### T53
 
 Used by: lodash-es 4.18.1.
 
@@ -2519,7 +2490,7 @@ licenses; we recommend you read them, as their terms may differ from the
 terms above.
 ```
 
-### T55
+### T54
 
 Used by: longest-streak 3.1.0, trim-lines 3.0.1.
 
@@ -2548,9 +2519,9 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T56
+### T55
 
-Used by: lucide-react 1.84.0.
+Used by: lucide-react 1.88.0.
 
 ```text
 ISC License
@@ -2598,7 +2569,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T57
+### T56
 
 Used by: marked 16.4.2.
 
@@ -2649,7 +2620,7 @@ Redistribution and use in source and binary forms, with or without modification,
 This software is provided by the copyright holders and contributors “as is” and any express or implied warranties, including, but not limited to, the implied warranties of merchantability and fitness for a particular purpose are disclaimed. In no event shall the copyright owner or contributors be liable for any direct, indirect, incidental, special, exemplary, or consequential damages (including, but not limited to, procurement of substitute goods or services; loss of use, data, or profits; or business interruption) however caused and on any theory of liability, whether in contract, strict liability, or tort (including negligence or otherwise) arising in any way out of the use of this software, even if advised of the possibility of such damage.
 ```
 
-### T58
+### T57
 
 Used by: mdast-util-phrasing 4.1.0.
 
@@ -2679,9 +2650,9 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T59
+### T58
 
-Used by: mermaid 12.4.0.
+Used by: mermaid 12.4.1.
 
 ```text
 The MIT License (MIT)
@@ -2707,7 +2678,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T60
+### T59
 
 Used by: micromark-extension-gfm-footnote 2.1.0.
 
@@ -2736,7 +2707,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T61
+### T60
 
 Used by: node-pty 1.1.0.
 
@@ -2812,7 +2783,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T62
+### T61
 
 Used by: property-information 7.2.0.
 
@@ -2841,7 +2812,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### T63
+### T62
 
 Used by: react 19.3.1, react-dom 19.3.1, scheduler 0.28.0.
 
@@ -2869,7 +2840,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T64
+### T63
 
 Used by: react-i18next 18.0.3.
 
@@ -2897,7 +2868,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### T65
+### T64
 
 Used by: react-markdown 10.1.0.
 
@@ -2905,6 +2876,34 @@ Used by: react-markdown 10.1.0.
 The MIT License (MIT)
 
 Copyright (c) Espen Hovlandsdal
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+### T65
+
+Used by: react-remove-scroll 2.7.2, react-style-singleton 2.2.3, use-callback-ref 1.3.3, use-sidecar 1.1.3.
+
+```text
+MIT License
+
+Copyright (c) 2017 Anton Korzunov
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -3261,7 +3260,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### T78
 
-Used by: vite 8.4.0.
+Used by: vite 8.4.1.
 
 ```text
 # Vite core license
@@ -3291,7 +3290,7 @@ SOFTWARE.
 
 # Licenses of bundled dependencies
 The published Vite artifact additionally contains code with the following licenses:
-BSD-2-Clause, CC0-1.0, ISC, MIT
+Apache-2.0, BSD-2-Clause, CC0-1.0, ISC, MIT
 
 # Bundled dependencies:
 ## @jridgewell/gen-mapping, @jridgewell/remapping, @jridgewell/sourcemap-codec, @jridgewell/trace-mapping
@@ -5319,6 +5318,215 @@ Repository: https://github.com/jshttp/vary
 > CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 > TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 > SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+---------------------------------------
+
+## wasm-feature-detect
+License: Apache-2.0
+By: Surma
+Repository: https://github.com/GoogleChromeLabs/wasm-feature-detect
+
+> Apache License
+>                            Version 2.0, January 2004
+>                         http://www.apache.org/licenses/
+> 
+>    TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+> 
+>    1. Definitions.
+> 
+>       "License" shall mean the terms and conditions for use, reproduction,
+>       and distribution as defined by Sections 1 through 9 of this document.
+> 
+>       "Licensor" shall mean the copyright owner or entity authorized by
+>       the copyright owner that is granting the License.
+> 
+>       "Legal Entity" shall mean the union of the acting entity and all
+>       other entities that control, are controlled by, or are under common
+>       control with that entity. For the purposes of this definition,
+>       "control" means (i) the power, direct or indirect, to cause the
+>       direction or management of such entity, whether by contract or
+>       otherwise, or (ii) ownership of fifty percent (50%) or more of the
+>       outstanding shares, or (iii) beneficial ownership of such entity.
+> 
+>       "You" (or "Your") shall mean an individual or Legal Entity
+>       exercising permissions granted by this License.
+> 
+>       "Source" form shall mean the preferred form for making modifications,
+>       including but not limited to software source code, documentation
+>       source, and configuration files.
+> 
+>       "Object" form shall mean any form resulting from mechanical
+>       transformation or translation of a Source form, including but
+>       not limited to compiled object code, generated documentation,
+>       and conversions to other media types.
+> 
+>       "Work" shall mean the work of authorship, whether in Source or
+>       Object form, made available under the License, as indicated by a
+>       copyright notice that is included in or attached to the work
+>       (an example is provided in the Appendix below).
+> 
+>       "Derivative Works" shall mean any work, whether in Source or Object
+>       form, that is based on (or derived from) the Work and for which the
+>       editorial revisions, annotations, elaborations, or other modifications
+>       represent, as a whole, an original work of authorship. For the purposes
+>       of this License, Derivative Works shall not include works that remain
+>       separable from, or merely link (or bind by name) to the interfaces of,
+>       the Work and Derivative Works thereof.
+> 
+>       "Contribution" shall mean any work of authorship, including
+>       the original version of the Work and any modifications or additions
+>       to that Work or Derivative Works thereof, that is intentionally
+>       submitted to Licensor for inclusion in the Work by the copyright owner
+>       or by an individual or Legal Entity authorized to submit on behalf of
+>       the copyright owner. For the purposes of this definition, "submitted"
+>       means any form of electronic, verbal, or written communication sent
+>       to the Licensor or its representatives, including but not limited to
+>       communication on electronic mailing lists, source code control systems,
+>       and issue tracking systems that are managed by, or on behalf of, the
+>       Licensor for the purpose of discussing and improving the Work, but
+>       excluding communication that is conspicuously marked or otherwise
+>       designated in writing by the copyright owner as "Not a Contribution."
+> 
+>       "Contributor" shall mean Licensor and any individual or Legal Entity
+>       on behalf of whom a Contribution has been received by Licensor and
+>       subsequently incorporated within the Work.
+> 
+>    2. Grant of Copyright License. Subject to the terms and conditions of
+>       this License, each Contributor hereby grants to You a perpetual,
+>       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+>       copyright license to reproduce, prepare Derivative Works of,
+>       publicly display, publicly perform, sublicense, and distribute the
+>       Work and such Derivative Works in Source or Object form.
+> 
+>    3. Grant of Patent License. Subject to the terms and conditions of
+>       this License, each Contributor hereby grants to You a perpetual,
+>       worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+>       (except as stated in this section) patent license to make, have made,
+>       use, offer to sell, sell, import, and otherwise transfer the Work,
+>       where such license applies only to those patent claims licensable
+>       by such Contributor that are necessarily infringed by their
+>       Contribution(s) alone or by combination of their Contribution(s)
+>       with the Work to which such Contribution(s) was submitted. If You
+>       institute patent litigation against any entity (including a
+>       cross-claim or counterclaim in a lawsuit) alleging that the Work
+>       or a Contribution incorporated within the Work constitutes direct
+>       or contributory patent infringement, then any patent licenses
+>       granted to You under this License for that Work shall terminate
+>       as of the date such litigation is filed.
+> 
+>    4. Redistribution. You may reproduce and distribute copies of the
+>       Work or Derivative Works thereof in any medium, with or without
+>       modifications, and in Source or Object form, provided that You
+>       meet the following conditions:
+> 
+>       (a) You must give any other recipients of the Work or
+>           Derivative Works a copy of this License; and
+> 
+>       (b) You must cause any modified files to carry prominent notices
+>           stating that You changed the files; and
+> 
+>       (c) You must retain, in the Source form of any Derivative Works
+>           that You distribute, all copyright, patent, trademark, and
+>           attribution notices from the Source form of the Work,
+>           excluding those notices that do not pertain to any part of
+>           the Derivative Works; and
+> 
+>       (d) If the Work includes a "NOTICE" text file as part of its
+>           distribution, then any Derivative Works that You distribute must
+>           include a readable copy of the attribution notices contained
+>           within such NOTICE file, excluding those notices that do not
+>           pertain to any part of the Derivative Works, in at least one
+>           of the following places: within a NOTICE text file distributed
+>           as part of the Derivative Works; within the Source form or
+>           documentation, if provided along with the Derivative Works; or,
+>           within a display generated by the Derivative Works, if and
+>           wherever such third-party notices normally appear. The contents
+>           of the NOTICE file are for informational purposes only and
+>           do not modify the License. You may add Your own attribution
+>           notices within Derivative Works that You distribute, alongside
+>           or as an addendum to the NOTICE text from the Work, provided
+>           that such additional attribution notices cannot be construed
+>           as modifying the License.
+> 
+>       You may add Your own copyright statement to Your modifications and
+>       may provide additional or different license terms and conditions
+>       for use, reproduction, or distribution of Your modifications, or
+>       for any such Derivative Works as a whole, provided Your use,
+>       reproduction, and distribution of the Work otherwise complies with
+>       the conditions stated in this License.
+> 
+>    5. Submission of Contributions. Unless You explicitly state otherwise,
+>       any Contribution intentionally submitted for inclusion in the Work
+>       by You to the Licensor shall be under the terms and conditions of
+>       this License, without any additional terms or conditions.
+>       Notwithstanding the above, nothing herein shall supersede or modify
+>       the terms of any separate license agreement you may have executed
+>       with Licensor regarding such Contributions.
+> 
+>    6. Trademarks. This License does not grant permission to use the trade
+>       names, trademarks, service marks, or product names of the Licensor,
+>       except as required for reasonable and customary use in describing the
+>       origin of the Work and reproducing the content of the NOTICE file.
+> 
+>    7. Disclaimer of Warranty. Unless required by applicable law or
+>       agreed to in writing, Licensor provides the Work (and each
+>       Contributor provides its Contributions) on an "AS IS" BASIS,
+>       WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+>       implied, including, without limitation, any warranties or conditions
+>       of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+>       PARTICULAR PURPOSE. You are solely responsible for determining the
+>       appropriateness of using or redistributing the Work and assume any
+>       risks associated with Your exercise of permissions under this License.
+> 
+>    8. Limitation of Liability. In no event and under no legal theory,
+>       whether in tort (including negligence), contract, or otherwise,
+>       unless required by applicable law (such as deliberate and grossly
+>       negligent acts) or agreed to in writing, shall any Contributor be
+>       liable to You for damages, including any direct, indirect, special,
+>       incidental, or consequential damages of any character arising as a
+>       result of this License or out of the use or inability to use the
+>       Work (including but not limited to damages for loss of goodwill,
+>       work stoppage, computer failure or malfunction, or any and all
+>       other commercial damages or losses), even if such Contributor
+>       has been advised of the possibility of such damages.
+> 
+>    9. Accepting Warranty or Additional Liability. While redistributing
+>       the Work or Derivative Works thereof, You may choose to offer,
+>       and charge a fee for, acceptance of support, warranty, indemnity,
+>       or other liability obligations and/or rights consistent with this
+>       License. However, in accepting such obligations, You may act only
+>       on Your own behalf and on Your sole responsibility, not on behalf
+>       of any other Contributor, and only if You agree to indemnify,
+>       defend, and hold each Contributor harmless for any liability
+>       incurred by, or claims asserted against, such Contributor by reason
+>       of your accepting any such warranty or additional liability.
+> 
+>    END OF TERMS AND CONDITIONS
+> 
+>    APPENDIX: How to apply the Apache License to your work.
+> 
+>       To apply the Apache License to your work, attach the following
+>       boilerplate notice, with the fields enclosed by brackets "[]"
+>       replaced with your own identifying information. (Don't include
+>       the brackets!)  The text should be enclosed in the appropriate
+>       comment syntax for the file format. We also recommend that a
+>       file or class name and description of purpose be included on the
+>       same "printed page" as the copyright notice for easier
+>       identification within third-party archives.
+> 
+>    Copyright 2017 Google Inc.
+> 
+>    Licensed under the Apache License, Version 2.0 (the "License");
+>    you may not use this file except in compliance with the License.
+>    You may obtain a copy of the License at
+> 
+>        http://www.apache.org/licenses/LICENSE-2.0
+> 
+>    Unless required by applicable law or agreed to in writing, software
+>    distributed under the License is distributed on an "AS IS" BASIS,
+>    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+>    See the License for the specific language governing permissions and
+>    limitations under the License.
 
 ---------------------------------------
 
