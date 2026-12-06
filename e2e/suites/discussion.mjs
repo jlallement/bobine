@@ -74,6 +74,13 @@ export async function discussionSuite(scheme) {
         await ui.waitFor(`document.querySelectorAll('[data-testid=documents-row]').length === 2`)
         await ui.waitFor(`${ui.$('documents-preview')}?.innerText.includes('Synthèse')`)
         check(true, 'panneau « Documents » : deux documents, aperçu du plus récent')
+        // Recette rc.2, D10 : un .md rendu en Markdown (titre), pas en texte brut monospace.
+        check(
+          await ui.ev(
+            `${ui.$('documents-markdown')}?.querySelector('h1')?.textContent === 'Synthèse' && !${ui.$('documents-preview')}.querySelector(':scope > pre')`
+          ),
+          'aperçu de Synthèse.md rendu en Markdown'
+        )
         await ui.shot('discussion-3-documents')
         // Onglet « Session » : « Documents · Cette discussion », jamais l'identifiant de son dossier.
         const sessionTab = `document.querySelector('.side-panel-tab-main[aria-label=${JSON.stringify(L('panel.tab.session'))}]')`

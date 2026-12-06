@@ -6,6 +6,7 @@ import type { DiscussionDocument, DocumentPreview } from '@shared/documents'
 import type { TranscriptItem } from '@shared/transcript'
 import { Tip } from '../common/Menus'
 import { StillImage } from '../common/StillImage'
+import { Markdown } from '../thread/Markdown'
 
 /** Taille lisible : « 24 Ko », « 1,2 Mo ». */
 export function sizeText(bytes: number, language: string): string {
@@ -160,21 +161,32 @@ export function DocumentsPanel({
               </button>
             </Tip>
           </div>
-          <PreviewBody preview={preview} />
+          <PreviewBody name={selected} preview={preview} />
         </div>
       )}
     </div>
   )
 }
 
-function PreviewBody({ preview }: { preview: DocumentPreview | null }) {
+/** Document Markdown : rendu comme un message de l'agent (recette rc.2, D10), pas en source. */
+const MARKDOWN = /\.(md|markdown)$/i
+
+function PreviewBody({ name, preview }: { name: string; preview: DocumentPreview | null }) {
   const { t } = useTranslation()
   if (!preview) return null
   switch (preview.kind) {
     case 'text':
       return (
         <>
-          <pre>{preview.text}</pre>
+          {MARKDOWN.test(name) ? (
+            // Même rendu, donc même sécurité, que les messages : pas de HTML brut (react-markdown
+            // sans rehype-raw), liens ouverts par l'app.
+            <div className="documents-markdown msg-agent" data-testid="documents-markdown">
+              <Markdown text={preview.text} />
+            </div>
+          ) : (
+            <pre>{preview.text}</pre>
+          )}
           {preview.truncated && (
             <p className="documents-note">{t('discussion.documents.truncated')}</p>
           )}
