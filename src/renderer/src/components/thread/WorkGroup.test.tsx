@@ -106,6 +106,13 @@ const child = (id: string, extra: Partial<ConversationSummary> = {}): Conversati
 const withoutBranch = ({ branch: _branch, ...rest }: ConversationSummary): ConversationSummary =>
   rest
 
+/** Travail lancé par l'utilisateur : pas de `by`. */
+const withoutBy = (item: TranscriptItem): TranscriptItem => {
+  if (item.kind !== 'child-started') return item
+  const { by: _by, ...rest } = item
+  return rest
+}
+
 /** Gestes des cartes sur les branches (fiche 329) : ouvrir la vue Git, demander la fusion. */
 const childActions = () => ({ openGit: vi.fn(), askMerge: vi.fn(async () => undefined) })
 
@@ -295,8 +302,9 @@ describe('carte de groupe : en cours et finis (fiche 264, écran D, états 2 et 
     expect(within(card).getByTestId('work-body').textContent).toBe('Réponse entière de b.')
     // Sa consigne, repliée (fiche 150) : sans bulle, c'est ici qu'elle se relit.
     expect(within(card).getByTestId('work-brief-text').textContent).toBe('Consigne b')
-    // Lancé par l'agent : sa réponse lui part à son réveil.
-    expect(plain(within(card).getByTestId('work-relay').textContent)).toContain(
+    // Lancé par l'agent : sa réponse lui part à son réveil ; le pied du groupe le dit, une fois.
+    expect(within(card).queryByTestId('work-relay')).toBeNull()
+    expect(plain(screen.getByTestId('work-group-relay').textContent)).toContain(
       'quand ses travaux auront tous répondu'
     )
     expect(within(card).queryByTestId('work-apply')).toBeNull()
@@ -306,6 +314,44 @@ describe('carte de groupe : en cours et finis (fiche 264, écran D, états 2 et 
 })
 
 describe('revues UX et QA (fiche 264)', () => {
+  it('ligne dépliée, réponse pas encore transmise : l’avis une seule fois, au pied du groupe', async () => {
+    // Lancés par l'utilisateur (sans `by`) : la réponse part avec son prochain message.
+    const byUser = working().map(withoutBy)
+    view(byUser, info([child('a', { status: 'busy' }), child('b', { role: front })]))
+    await act(async () => {})
+    const group = screen.getByTestId('work-group')
+    const row = screen.getAllByTestId('work-row')[1] as HTMLElement
+    fireEvent.click(within(row).getByTestId('work-row-toggle'))
+    expect(within(row).getByTestId('work-card')).toBeTruthy()
+    expect(within(row).queryByTestId('work-relay')).toBeNull()
+    const relay = within(group).getByTestId('work-group-relay')
+    expect(relay.dataset['sent']).toBe('false')
+    expect(plain(relay.textContent)).toBe(
+      'Réponses pas encore transmises à OpenCode — elles le seront avec votre prochain message'
+    )
+    expect(plain(group.textContent).match(/pas encore transmise/gi)).toHaveLength(1)
+  })
+
+  it('sans pied (une ligne encore à lancer) : la ligne dépliée garde sa transmission', async () => {
+    view(
+      [
+        { kind: 'user', id: 1, text: 'Découpe' },
+        proposal(2, 'API', 'k-api'),
+        proposal(3, 'Page', 'k-page', 'pending'),
+        withoutBy(started(4, 'a', 'k-api')),
+        report(5, 'a')
+      ],
+      info([child('a')])
+    )
+    await act(async () => {})
+    expect(screen.queryByTestId('work-group-relay')).toBeNull()
+    const row = screen.getByTestId('work-row')
+    fireEvent.click(within(row).getByTestId('work-row-toggle'))
+    expect(plain(within(row).getByTestId('work-relay').textContent)).toBe(
+      'Pas encore transmise à OpenCode — elle le sera avec votre prochain message'
+    )
+  })
+
   it('réveil posé avant la dernière réponse : il la porte, « Réponses transmises » (revue UX, fiche 266)', async () => {
     const actions = childActions()
     const byAgent = working().map((item) =>

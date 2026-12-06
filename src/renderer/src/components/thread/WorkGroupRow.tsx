@@ -43,12 +43,15 @@ export function LaunchedRow({
   work,
   items,
   info,
-  activity
+  activity,
+  relayInFoot = false
 }: {
   work: RowWork
   items: readonly TranscriptItem[]
   info: SubtasksInfo | undefined
   activity: ChildTool | undefined
+  /** Le pied du groupe dit la transmission des réponses : la ligne dépliée ne la redit pas. */
+  relayInFoot?: boolean
 }) {
   const { t } = useTranslation()
   const { card, child, state } = work
@@ -122,7 +125,7 @@ export function LaunchedRow({
       </div>
       {open && (
         <div className="work-group-open" data-testid="work-row-open">
-          <WorkCard card={card} items={items} info={info} inGroup />
+          <WorkCard card={card} items={items} info={info} inGroup relayInFoot={relayInFoot} />
         </div>
       )}
       {/* Ses relectures (fiche 265) : juste sous sa ligne, dépliée ou non. */}

@@ -104,6 +104,9 @@ export function WorkGroup({
   // Pas de coût sur la carte (fiche 304, avant : fiche 266) : il vit dans le détail de la saisie
   // et Mon activité ; les plafonds protègent.
   const head = groupCounts(group, works)
+  // Pied du groupe (plus rien à lancer) : il dit la transmission des réponses pour toute la carte,
+  // une ligne dépliée ne la redit pas (un seul avis à l'écran).
+  const foot = pending.length === 0 && !!info?.motherId && ids.length > 0
   return (
     <div
       // « Tout lancer » affiché : l'action principale de la carte, les « Lancer » des lignes
@@ -149,6 +152,7 @@ export function WorkGroup({
                 items={items}
                 info={info}
                 activity={activity.get(work.card.childId)}
+                relayInFoot={foot}
               />
             )
           }
@@ -221,7 +225,7 @@ export function WorkGroup({
               )}
             </div>
           )
-        : info?.motherId && ids.length > 0 && <GroupFoot info={info} works={works} items={items} />}
+        : foot && info && <GroupFoot info={info} works={works} items={items} />}
     </div>
   )
 }

@@ -158,6 +158,7 @@ export function WorkCard({
   items,
   info,
   inGroup = false,
+  relayInFoot = false,
   nested = false,
   hostFix = false
 }: {
@@ -165,6 +166,8 @@ export function WorkCard({
   items: readonly TranscriptItem[]
   info: SubtasksInfo | undefined
   inGroup?: boolean
+  /** Dans un groupe dont le pied dit la transmission des réponses : la carte ne la redit pas. */
+  relayInFoot?: boolean
   /** Rangée dans la carte du travail qu'elle relit (Code reviewer, fiche 265). */
   nested?: boolean
   /** Rangée dans une carte seule, qui porte « Faire corriger » (fiche 265, revue UX). */
@@ -230,6 +233,7 @@ export function WorkCard({
         onShowDiff={showFile && (() => showFile(firstTarget(card)))}
         nested={nested}
         hostFix={hostFix}
+        relayInFoot={relayInFoot}
         facts={reviewFacts(card, child, report)}
       />
       {/* Ses relectures, dans sa carte (fiche 265) ; dans un groupe, sous sa ligne. */}

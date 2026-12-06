@@ -348,3 +348,12 @@ Pas de nouvelle dépendance.
   l'agent à donner. La phrase dit ce qu'il a vraiment dit : « … ; « X » n'est pas encore prêt
   selon lui. » (avis « pas prêt » à jour), sinon « … n'a pas encore d'avis de l'agent. » (aucun
   avis, ou un avis caduc). « Sous-tâches » (fiche 160) garde son texte.
+
+### Transmission dite une fois (2026-12-06, relecture des captures 1.4.0)
+
+- Une ligne dépliée dont la réponse n'était pas encore transmise répétait l'avis que le pied du
+  groupe donne juste dessous (« Pas encore transmise à … » puis « Réponses pas encore transmises à
+  … »), de même pour les variantes « au réveil » et « Transmise ». Quand le pied du groupe est
+  affiché (plus rien à lancer), la carte dépliée ne dit plus la transmission (`relayInFoot`) ;
+  « Correction demandée » (fiche 265) y reste. Hors groupe, ou tant qu'une ligne reste à lancer
+  (pas de pied), rien ne change. Essais : `WorkGroup.test.tsx`.

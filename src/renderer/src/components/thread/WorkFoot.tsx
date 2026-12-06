@@ -34,6 +34,7 @@ export function WorkFoot({
   onShowDiff,
   nested = false,
   hostFix = false,
+  relayInFoot = false,
   facts
 }: {
   card: WorkCardData
@@ -46,6 +47,8 @@ export function WorkFoot({
   nested?: boolean
   /** La carte du travail relu porte « Faire corriger » (fiche 265, revue UX). */
   hostFix?: boolean
+  /** Dépliée dans un groupe dont le pied dit déjà la transmission des réponses : pas redite. */
+  relayInFoot?: boolean
   /** Code reviewer (fiche 265, revue UX) : « heure · durée · coût », sur la ligne des boutons. */
   facts?: ReactNode
   /** Code reviewer (fiche 265) : « Voir sur le diff », la vue Git de la conversation relue. */
@@ -134,7 +137,7 @@ export function WorkFoot({
       )}
       {!nested && state !== 'gone' && (
         <RelayLine
-          relay={relay}
+          relay={relayInFoot ? undefined : relay}
           asked={asked}
           agent={agent}
           byAgent={!!card.byAgent}
