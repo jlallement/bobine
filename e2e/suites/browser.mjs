@@ -35,6 +35,19 @@ const ANIM_PAGE =
   'background:#c63;transition:left .8s linear"></div>' +
   '<script>addEventListener("click", () => { carre.style.left = "500px" })</script>'
 
+/**
+ * Jeu sur Canvas (recette de la rc.2, fiche 331) : fond sombre immobile, trois petits points
+ * lumineux qui bougent à chaque image (`requestAnimationFrame`).
+ */
+const GAME_PAGE =
+  '<title>Jeu</title><body style="margin:0;background:#0b0d1a;overflow:hidden"><canvas id="c"></canvas>' +
+  '<script>const g = c.getContext("2d"); c.width = innerWidth; c.height = innerHeight;' +
+  'const dots = [[100, 120, 3, 2], [400, 300, -2, 3], [600, 200, 2, -2]];' +
+  'function frame() { g.fillStyle = "#0b0d1a"; g.fillRect(0, 0, c.width, c.height);' +
+  'g.fillStyle = "#ffe066"; for (const d of dots) { d[0] = (d[0] + d[2] + c.width) % c.width;' +
+  'd[1] = (d[1] + d[3] + c.height) % c.height; g.beginPath(); g.arc(d[0], d[1], 4, 0, 7); g.fill() }' +
+  'requestAnimationFrame(frame) } frame()</script>'
+
 /** Navigateur intégré piloté par l'agent (fiches 007, 031). */
 export async function browserSuite(scheme) {
   console.log(`\n— Navigateur intégré (${scheme})`)
@@ -54,11 +67,13 @@ export async function browserSuite(scheme) {
             ? DEBUG_PAGE
             : req.url === '/anime'
               ? ANIM_PAGE
-              : req.url === '/export'
-                ? EXPORT_PAGE
-                : req.url === '/confirm'
-                  ? CONFIRM_PAGE
-                  : TEST_PAGE
+              : req.url === '/jeu'
+                ? GAME_PAGE
+                : req.url === '/export'
+                  ? EXPORT_PAGE
+                  : req.url === '/confirm'
+                    ? CONFIRM_PAGE
+                    : TEST_PAGE
     )
   })
   await new Promise((r) => server.listen(0, '127.0.0.1', r))
@@ -166,6 +181,16 @@ export async function browserSuite(scheme) {
           'planche reçue : le fil reste en bas, pas de flèche « Aller en bas »'
         )
         await ui.shot('28-planche-contact')
+        // Jeu sur Canvas sombre où seuls de petits points bougent (fiche 331) : plusieurs cases ;
+        // la page de test, immobile : une seule.
+        await ui.send('/scenario planche-contact-jeu')
+        await ui.ready()
+        const [game, still] = (await ui.lastAgentText()).split('Planche de la page immobile')
+        const gameFrames = Number(/: (\d+) frames, numbered/.exec(game ?? '')?.[1] ?? 0)
+        check(
+          gameFrames >= 3 && /did not change/.test(still ?? ''),
+          `planche contact : jeu sombre animé en ${gameFrames} images, page immobile en une (${/did not change/.test(still ?? '') ? 'oui' : (still ?? '').slice(0, 160)})`
+        )
 
         // Outils appelés par du code, comme OpenCode 2 (fiche 079) : une carte « execute » prend
         // les libellés de ses outils, à la suite, et leurs captures.

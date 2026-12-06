@@ -2,6 +2,16 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- **Contact sheet of a subtle animation**: a game or a dark page where only small elements move
+  now gives the agent several frames instead of one.
+- **Cards at the end of a message stay in view**: when an agent message ends with a card (memory
+  to keep, question), the thread scrolls down to it, even if your pointer was left over the
+  thread; it still doesn’t move if you scrolled up.
+
 ## 1.4.0-rc.2 — December 6, 2026
 
 ### Fixes

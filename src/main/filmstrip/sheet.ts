@@ -28,8 +28,33 @@ export interface ContactSheet {
   scale: number
 }
 
-/** Largeur des vignettes qui servent à comparer les images. */
-const THUMB_WIDTH = 32
+/**
+ * Vignettes qui servent à comparer les images (fiche 331) : un point couvre `THUMB_UNIT` unités
+ * de l'écran (pixels CSS, points, dp), pour que le critère d'un endroit (`SAME_SPOT`) compte la
+ * même surface sur un téléphone et sur un grand écran. À 32 px de large pour tous, un point de 8 px
+ * sur une page de 800 px n'y changeait jamais plus de 22 sur 255, et la planche d'un jeu n'avait
+ * qu'une case ; à 96 px pour tous, un curseur qui clignote sur un écran de 375 px changeait un
+ * point de plus de 60.
+ */
+export const THUMB_UNIT = 8
+/**
+ * Côté le plus long d'une vignette, au plus : au-delà de 1 024 unités, un point en couvre plus de
+ * 8 (moins sensible). Mémoire : au plus 128 × 128 × 4 octets par image, ≈ 19,7 Mo pour les 300
+ * images d'un film, le temps de faire la planche.
+ */
+export const THUMB_MAX = 128
+
+/** Taille des vignettes de comparaison pour un écran de cette taille. */
+export function thumbSize(size: { width: number; height: number }): {
+  width: number
+  height: number
+} {
+  const unit = Math.max(THUMB_UNIT, size.width / THUMB_MAX, size.height / THUMB_MAX)
+  return {
+    width: Math.max(1, Math.round(size.width / unit)),
+    height: Math.max(1, Math.round(size.height / unit))
+  }
+}
 
 /**
  * La planche : images qui changent quelque chose, au plus `maxFrames`, réparties sur la durée,
@@ -43,11 +68,15 @@ export function contactSheet(
 ): ContactSheet | null {
   const { size } = options
   if (frames.length === 0 || size.width <= 0 || size.height <= 0) return null
-  const thumbHeight = Math.max(1, Math.round((THUMB_WIDTH * size.height) / size.width))
+  const thumb = thumbSize(size)
   const timed: TimedFrame<FilmFrame>[] = []
   for (const frame of [...frames].sort((a, b) => a.at - b.at)) {
     try {
-      timed.push({ at: frame.at, frame, thumb: codec.bitmap(frame.jpeg, THUMB_WIDTH, thumbHeight) })
+      timed.push({
+        at: frame.at,
+        frame,
+        thumb: codec.bitmap(frame.jpeg, thumb.width, thumb.height)
+      })
     } catch {
       // Image illisible (tronquée) : on fait sans.
     }

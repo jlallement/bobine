@@ -148,6 +148,54 @@ export const memoryScenarios: Record<string, Scenario> = {
       say('J’ai proposé de retenir la procédure de déploiement : à vous de valider.')
     ]
   },
+  'memoire-puis-question': {
+    description:
+      'Recette de la rc.2 (fiche 331) : long plan en six points, (verrou de fin de tour s’il est posé), puis une carte « Retenir ce souvenir ? » et une question (élicitation) qui terminent le tour ; le fil doit les montrer',
+    steps: [
+      say(
+        'Voici mon plan pour le jeu.\n\n' +
+          Array.from(
+            { length: 6 },
+            (_, i) =>
+              `${i + 1}. **Étape ${i + 1}** : préparer, coder puis vérifier cette partie du jeu, ` +
+              'avec ses essais, sa boucle d’animation et ses contrôles au clavier ; ' +
+              'chaque étape tient en un commit relu.'
+          ).join('\n\n') +
+          '\n\n'
+      ),
+      // Verrou de fin de tour (e2e) : le temps d'amener le pointeur dans le fil.
+      { kind: 'hold' },
+      {
+        kind: 'mcp-tool',
+        tool: 'remember',
+        args: MEMORY_PREFERENCE,
+        onResult: (): Step[] => []
+      },
+      // Le modèle écrit son appel suivant : la carte est à l'écran avant la question.
+      { kind: 'pause', ticks: 25 },
+      {
+        kind: 'elicitation',
+        message: 'Questions',
+        schema: {
+          type: 'object',
+          properties: {
+            q0: {
+              type: 'string',
+              title: 'Démarrage',
+              description: 'Je commence par quelle étape ?',
+              oneOf: [
+                { const: 'Étape 1', title: 'Étape 1' },
+                { const: 'Étape 2', title: 'Étape 2' }
+              ]
+            }
+          },
+          required: ['q0']
+        } as never,
+        onAccept: (content) => [say(`Je commence par : ${String(content['q0'])}.`)],
+        onDecline: [say('Question refusée.')]
+      }
+    ]
+  },
   'memoire-sans-outil': {
     description:
       'Mémoire (fiche 182) : dit si `remember` figure dans les outils du serveur MCP de l’app (mémoire coupée : non)',
