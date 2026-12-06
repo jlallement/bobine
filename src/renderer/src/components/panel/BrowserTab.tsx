@@ -529,15 +529,30 @@ function PageChips({
 }
 
 /**
- * Adresse affichée hors saisie. Sans « http:// » (recette rc.2, D8) : à 320 px, la largeur du
- * panneau par défaut, `http://localhost:4173/` était coupé en `http://localhost:41`, port illisible ;
- * l'hôte et le port passent devant. Sous une exception de certificat (fiche 269), « https:// »
- * laisse aussi la place à l'hôte et au port, visibles à côté de « Non sécurisé ». L'adresse entière
- * reste dans le champ en saisie et dans son infobulle.
+ * Adresse affichée hors saisie. Une app du poste sans « http:// » (recette rc.2, D8) : à 320 px, la
+ * largeur du panneau par défaut, `http://localhost:4173/` était coupé en `http://localhost:41`,
+ * port illisible ; l'hôte et le port passent devant. Un site distant en http garde « http:// » :
+ * il dit que la page n'est pas chiffrée. Sous une exception de certificat (fiche 269), « https:// »
+ * laisse la place à l'hôte et au port, visibles à côté de « Non sécurisé ». L'adresse entière reste
+ * dans le champ en saisie et dans son infobulle.
  */
 export function shownAddress(state: Pick<BrowserState, 'url' | 'insecure'> | null): string {
   const url = state?.url ?? ''
-  return url.replace(state?.insecure ? /^https:\/\//i : /^http:\/\//i, '')
+  if (state?.insecure) return url.replace(/^https:\/\//i, '')
+  return /^http:\/\//i.test(url) && onThisComputer(url) ? url.replace(/^http:\/\//i, '') : url
+}
+
+/** Hôte du poste : `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` (revue du lot C, M2). */
+function onThisComputer(url: string): boolean {
+  let host: string
+  try {
+    host = new URL(url).hostname.toLowerCase()
+  } catch {
+    return false
+  }
+  return (
+    host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost')
+  )
 }
 
 /**

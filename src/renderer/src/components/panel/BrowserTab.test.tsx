@@ -221,7 +221,15 @@ describe('adresse lisible à 320 px (recette rc.2, D8)', () => {
     expect(address.value).toBe('localhost:4173/')
     // « https:// » reste (sauf exception de certificat, fiche 269) : la page est chiffrée.
     expect(shownAddress({ url: 'https://exemple.com/a' })).toBe('https://exemple.com/a')
-    expect(shownAddress({ url: 'HTTP://exemple.com/a' })).toBe('exemple.com/a')
+    // Hôtes du poste seulement (revue du lot C, M2) ; un site distant en http garde « http:// ».
+    expect(shownAddress({ url: 'HTTP://127.0.0.1:8080/a' })).toBe('127.0.0.1:8080/a')
+    expect(shownAddress({ url: 'http://[::1]:3000/' })).toBe('[::1]:3000/')
+    expect(shownAddress({ url: 'http://app.localhost/' })).toBe('app.localhost/')
+    expect(shownAddress({ url: 'http://exemple.com/a' })).toBe('http://exemple.com/a')
+    expect(shownAddress({ url: 'http://localhost.exemple.com/' })).toBe(
+      'http://localhost.exemple.com/'
+    )
+    expect(shownAddress({ url: 'http://192.168.1.10:4173/' })).toBe('http://192.168.1.10:4173/')
   })
 })
 
