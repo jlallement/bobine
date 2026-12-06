@@ -2,6 +2,21 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- **Request a review right after a commit**: “Request review…” reviews the conversation’s
+  commits (since it started or since the last review), uncommitted changes included, and says so
+  before you click. When there is really nothing to review, the dialog says it and the button stays
+  greyed out, instead of an error afterwards.
+- **Files and ⌘P without worktrees**: the `.worktrees` folder of child tasks, copies of the
+  project, no longer shows in the Files tab or in the file search.
+- **Launch file in `.bobine`**: to launch the project’s app, the agent now writes
+  `.bobine/launch.json` (no longer `.bob/launch.json`, IBM Bob’s folder); your existing
+  `.bob/launch.json` and `.claude/launch.json` files are still read, never moved.
+- **Review without repetition**: the Code reviewer’s verdict no longer shows twice on its card.
+
 ## 1.4.0-rc.2 — December 6, 2026
 
 ### Fixes

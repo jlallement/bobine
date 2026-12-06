@@ -2,6 +2,21 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Faire relire juste après un commit** : « Faire relire… » relit les commits de la conversation
+  (depuis son début ou la dernière relecture), modifications non commitées comprises, et le dit
+  avant le clic. S’il n’y a vraiment rien à relire, le dialogue le dit et le bouton reste grisé, au
+  lieu d’une erreur après coup.
+- **Fichiers et ⌘P sans les worktrees** : le dossier `.worktrees` des tâches filles, des copies du
+  projet, n’apparaît plus dans l’onglet Fichiers ni dans la recherche de fichiers.
+- **Fichier de lancement dans `.bobine`** : pour lancer l’app du projet, l’agent écrit désormais
+  `.bobine/launch.json` (et plus `.bob/launch.json`, le dossier d’IBM Bob) ; vos fichiers
+  `.bob/launch.json` et `.claude/launch.json` restent lus, sans être déplacés.
+- **Relecture sans redite** : l’avis du Code reviewer n’apparaît plus deux fois sur sa carte.
+
 ## 1.4.0-rc.2 — 6 décembre 2026
 
 ### Corrections
