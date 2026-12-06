@@ -23,19 +23,27 @@ défauts. Le tech lead en retient quatre pour la rc.3, à corriger petits et sim
 
 ## Critères d'acceptation
 
-- [x] **D1** Le lancement manuel relit la portée du mode d'office (fiche 267) : commits de la
-  conversation depuis son début ou depuis la dernière relecture finie, non commité compris ; une
-  branche qui n'est pas la principale, contre sa base. Sans le repli « les 5 derniers commits » :
-  jamais le commit de quelqu'un d'autre.
-- [x] **D1** Le dialogue annonce la portée réelle avant le clic (canal `conversation:reviewScope`) ;
-  rien à relire : la phrase « Rien à relire : … » et le bouton désactivé, jamais d'erreur après coup.
+- [x] **D1** Lancement manuel (revu après la relecture du lot A) : le worktree d'une fille, sa
+  branche comme avant ; sinon les commits faits depuis le début de la conversation (ou depuis la
+  dernière relecture finie) et le non commité — jamais « la branche contre sa base » hors worktree
+  de fille, jamais le repli « les 5 derniers commits ». La plage n'est gardée que si **tous** ses
+  commits (`base..HEAD`, tous parents) ont l'adresse `user.email` de l'utilisateur et sont
+  d'après le début ; un `git pull` qui fusionne le travail d'un collègue, ou `user.email` absent :
+  le non commité seul, et le dialogue le dit. Le mode d'office (`@code-reviewer`) est inchangé.
+- [x] **D1** Le dialogue annonce la portée réelle avant le clic (canal `conversation:reviewScope`) :
+  « N commits faits depuis le début de cette conversation » (ou « depuis la dernière relecture »),
+  la branche avec ses commits et fichiers ; rien à relire : la phrase « Rien à relire : … » et le
+  bouton désactivé. Il refuse ce que le lancement refuserait (relecteur, brouillon, archivée,
+  conversation qui répond, relecture en cours, plafond). « Lancer » renvoie l'empreinte de la
+  portée annoncée : si elle a changé, le lancement est refusé, la portée recalculée et montrée.
 - [x] **D4** `.worktrees` en tête d'une racine n'est listé ni dans l'arbre ni dans ⌘P (ni dans les
-  mentions `@`) ; filtré par le main. Un dossier de ce nom ailleurs reste montré.
+  mentions `@`) ; filtré par le main — **même s'il appartient à l'utilisateur** (un dossier à lui
+  de ce nom, à la racine, est caché aussi). Un dossier de ce nom ailleurs reste montré.
 - [x] **D5** `.bobine/launch.json` lu d'abord, puis `.bob/launch.json` et `.claude/launch.json` ;
   consigne et format donnés à l'agent : `.bobine/launch.json`. Rien n'est déplacé.
-- [x] **D9** L'avis d'ensemble une seule fois : un paragraphe de la réponse qui le redit (mêmes mots
-  à 80 % près, ou tous ses mots avec au plus autant d'autres) n'est pas repris sous « Rien à
-  signaler » / les remarques.
+- [x] **D9** L'avis d'ensemble une seule fois : un paragraphe de la réponse qui n'apporte **aucun**
+  mot (chiffres compris) absent de l'avis n'est pas repris ; la moindre réserve, un nom ou un
+  numéro de ligne le garde visible ; un bloc de code n'est jamais touché.
 - [x] Un essai qui échouait avant chaque correctif (voir le journal), agent factice seulement.
 
 ## Plan
@@ -75,3 +83,16 @@ Pas de nouvelle dépendance.
   paragraphe au plus deux fois plus long — cas de l'agent factice vu sur la capture
   `265-relecture-remarques`), pas à l'intérieur d'un paragraphe plus long. Essais `WorkReview.test.tsx` « recette rc.2 (fiche 330) … » (rouge avant)
   et `work-card.test.ts` (`withoutSummary`).
+- 2026-12-06 : **relecture du lot A** (D4, D5 acceptés ; D1, D9 refusés), corrigé :
+  - D9 : la règle « 80 % de mots en commun » et « l'avis entier dans un paragraphe deux fois plus
+    long » cachait de vraies remarques (« Rien à signaler, sauf test lent. », « retry absent », un
+    numéro de ligne). Remplacée par l'inclusion stricte des mots ; blocs de code jamais touchés ;
+    le scénario factice `relecture` ne redit plus l'avis avec des mots en plus (c'était lui, pas la
+    règle, à corriger). Essais `work-card.test.ts` (contre-exemples, bloc de code), rouges avant.
+  - D1 : `currentBranch` n'est plus appelée en manuel (une conversation sur `1.4` relisait toute la
+    branche contre main, tous auteurs) ; `allOurs` vérifie chaque commit de la plage (`git log
+    base..HEAD`, 500 au plus). Essais `review-target.test.ts` « revue du lot A » (branche, `git
+    pull` avec fusion, fusion non-ff d'une fille gardée, sans `user.email`), `children-review.test.ts`
+    (portée changée au clic refusée ; dialogue refusé pour un relecteur), `ReviewDialog.test.tsx`
+    (commits non relus dits ; empreinte envoyée, portée recalculée après un refus). Rouges avant,
+    sauf la fusion non-ff gardée (garde).

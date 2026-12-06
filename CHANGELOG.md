@@ -6,10 +6,11 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
-- **Faire relire juste après un commit** : « Faire relire… » relit les commits de la conversation
-  (depuis son début ou la dernière relecture), modifications non commitées comprises, et le dit
-  avant le clic. S’il n’y a vraiment rien à relire, le dialogue le dit et le bouton reste grisé, au
-  lieu d’une erreur après coup.
+- **Faire relire juste après un commit** : « Faire relire… » relit les commits faits depuis le
+  début de la conversation (ou depuis la dernière relecture), modifications non commitées
+  comprises, et dit avant le clic ce qu’il relira. Si ces commits mêlent ceux d’autres personnes
+  (un `git pull`), seules les modifications non commitées sont relues, et le dialogue le dit. S’il
+  n’y a vraiment rien à relire, le bouton reste grisé, au lieu d’une erreur après coup.
 - **Fichiers et ⌘P sans les worktrees** : le dossier `.worktrees` des tâches filles, des copies du
   projet, n’apparaît plus dans l’onglet Fichiers ni dans la recherche de fichiers.
 - **Fichier de lancement dans `.bobine`** : pour lancer l’app du projet, l’agent écrit désormais

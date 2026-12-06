@@ -6,10 +6,11 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
-- **Request a review right after a commit**: “Request review…” reviews the conversation’s
-  commits (since it started or since the last review), uncommitted changes included, and says so
-  before you click. When there is really nothing to review, the dialog says it and the button stays
-  greyed out, instead of an error afterwards.
+- **Request a review right after a commit**: “Request review…” reviews the commits made since the
+  conversation started (or since the last review), uncommitted changes included, and says what it
+  will review before you click. If those commits mix in other people’s (a `git pull`), only the
+  uncommitted changes are reviewed, and the dialog says so. When there is really nothing to review,
+  the button stays greyed out, instead of an error afterwards.
 - **Files and ⌘P without worktrees**: the `.worktrees` folder of child tasks, copies of the
   project, no longer shows in the Files tab or in the file search.
 - **Launch file in `.bobine`**: to launch the project’s app, the agent now writes
