@@ -803,8 +803,6 @@ describe('travail après le tour (fiche 255)', () => {
     const a = conversation('a', { status: 'needs-action' })
     const view = render(sidebar([a], { snapshot, activeId: 'a' }))
     expect(screen.getByTestId('agent-status').textContent).toBe('Dossier à choisir')
-    expect(document.querySelector('.sidebar-footer .status-dot.idle')).toBeTruthy()
-    expect(document.querySelector('.sidebar-footer .status-dot.needs-action')).toBeNull()
     // Un vrai blocage (connexion) reste « Action requise ».
     const auth = { ...snapshot, blocker: { kind: 'auth', methods: [] } } as unknown as AgentSnapshot
     view.rerender(sidebar([a], { snapshot: auth, activeId: 'a' }))

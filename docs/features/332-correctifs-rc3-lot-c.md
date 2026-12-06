@@ -26,8 +26,8 @@ rc.3 s'ils sont petits, locaux et sans risque : ni modèle de données, ni persi
       HTML brut) ; les autres textes restent en texte.
 - [x] **D11a** — Accueil, étape 1 : un agent sans destination propre mais à fournisseurs de modèles
       (OpenCode) a son sous-titre, « le fournisseur du modèle que vous choisissez ».
-- [x] **D11b** — Pied de la barre latérale : « Dossier à choisir », point éteint, tant qu'aucun
-      dossier n'est choisi (blocage `workspace`), au lieu d'« Action requise ».
+- [x] **D11b** — Pied de la barre latérale : « Dossier à choisir » tant qu'aucun dossier n'est
+      choisi (blocage `workspace`), au lieu d'« Action requise ».
 - [x] **Fichiers** (ajout de l'utilisateur) — plus de point « Modifié dans cette conversation »
       dans l'arbre de l'onglet Fichiers.
 - [x] **P1 à P4** — pilote : « Autres outils » par son `data-testid` ; `/roundtable` devenu
@@ -77,7 +77,10 @@ Aucune nouvelle dépendance.
     capacité générique `providers` du profil, sans nom d'agent dans l'UI.
   - **D11b** : à l'accueil, la conversation de l'accueil n'a pas de dossier avant l'étape 3 ; son
     statut est `needs-action` avec le blocage `workspace` (l'agent ne démarre pas sans dossier).
-    Seul le pied change ; un vrai blocage (connexion…) reste « Action requise ».
+    Seul le texte du pied change ; un vrai blocage (connexion…) reste « Action requise ». Écart :
+    une première version éteignait aussi le point ; 12 e2e (startup, quota, onboarding…) attendent
+    `.status-dot.needs-action` comme signal « app prête, sans dossier » : le point est gardé
+    (choisir le dossier est bien une action à faire), seul le texte change.
   - **Fichiers** : ajout de l'utilisateur en cours de lot ; détail dans le journal de la fiche
     271. L'ensemble des fichiers modifiés reste (menu « Voir les modifications », aperçu).
   - **P1 à P4** : essais unitaires du pilote (page jsdom et protocole simulé, comme la fiche

@@ -445,7 +445,7 @@ function footerAgent(props: Pick<Props, 'snapshot' | 'conversations' | 'activeId
   const status =
     !snapshot && active?.status === 'starting'
       ? 'starting'
-      : snapshot?.stoppedByUser || waitsForFolder(snapshot)
+      : snapshot?.stoppedByUser
         ? 'idle'
         : (snapshot?.status ?? 'idle')
   const agentLabel =
@@ -501,8 +501,9 @@ function agentStatusText(snapshot: AgentSnapshot | null, waiting?: AttentionDeta
 
 /**
  * Aucun dossier choisi (blocage `workspace`, fiche 093) : l'agent n'a pas démarré, rien n'est en
- * panne. « Dossier à choisir », point éteint, plutôt que « Action requise » : à l'accueil, l'étape
- * Connexion disait « … est prêt » au même moment (recette rc.2, D11b).
+ * panne. « Dossier à choisir » plutôt que « Action requise » : à l'accueil, l'étape Connexion
+ * disait « … est prêt » au même moment (recette rc.2, D11b). Le point reste celui d'une action à
+ * faire (choisir le dossier en est une).
  */
 function waitsForFolder(snapshot: AgentSnapshot | null | undefined): boolean {
   return snapshot?.status === 'needs-action' && snapshot.blocker?.kind === 'workspace'
