@@ -87,7 +87,7 @@ async function layout(ui, width) {
  * page les montre (grille, chiffres, graphique, tableaux) ; semaine, mois, année, un jour choisi
  * dans la grille ; agent ; export CSV par « Enregistrer sous » (remplacé dans le main) ; ⇧⌘U par le
  * menu Fenêtre ; une conversation ouverte referme la page ; largeurs réduites, barre latérale
- * fermée, panneau ouvert ; remise à zéro dans Réglages › Données, puis un échange de nouveau compté.
+ * fermée ; jamais le panneau de la conversation à côté (recette rc.2, D7) ; remise à zéro dans Réglages › Données, puis un échange de nouveau compté.
  */
 export async function usageBoardSuite(scheme) {
   console.log(`\n— Mon activité (${scheme})`)
@@ -213,8 +213,8 @@ export async function usageBoardSuite(scheme) {
           await exportCsv(ui, out, 'days')
           await exportCsv(ui, out, 'all')
 
-          // 8. Largeurs : fenêtre la plus étroite (800 px), barre ouverte puis fermée, panneau
-          // ouvert. Jamais de défilement de côté de la page ; la grille défile dans sa carte.
+          // 8. Largeurs : fenêtre la plus étroite (800 px), barre ouverte puis fermée (le panneau
+          // n'est jamais à côté de la page, recette rc.2, D7 : étape 9). Jamais de défilement de côté de la page ; la grille défile dans sa carte.
           await ui.viewport(1180, 900)
           const wide = await layout(ui, 1180)
           check(
@@ -235,17 +235,6 @@ export async function usageBoardSuite(scheme) {
             `800 px, barre ouverte : filtres sur deux lignes, 2 colonnes, grille calée à droite (${JSON.stringify(narrow)})`
           )
           await ui.shot('144c-800-barre-ouverte')
-          await ui.click(ui.$('panel-toggle'))
-          await ui.waitFor(`!!document.querySelector('.side-panel')`)
-          await sleep(400)
-          const panel = await layout(ui, 800)
-          check(
-            !panel.windowScroll && !panel.pageScroll && panel.cards && panel.heatRight,
-            `800 px, panneau ouvert : rien ne déborde (${JSON.stringify(panel)})`
-          )
-          await ui.shot('144d-800-panneau')
-          await ui.click(ui.$('panel-toggle'))
-          await ui.waitFor(`!document.querySelector('.side-panel')`)
           await menu('toggle-sidebar')
           await sleep(400)
           const closed = await layout(ui, 800)
@@ -263,9 +252,29 @@ export async function usageBoardSuite(scheme) {
           )
           await ui.waitFor(`!!${ui.$('composer-input')} && !${ui.$('activity')}`)
           check(true, 'clic sur la conversation : la page se referme, le fil revient')
+          // Recette rc.2, D7 : comme Tâches planifiées (fiche 185, F3), pas de panneau de la
+          // conversation sur la page, ni de bouton pour l'ouvrir ; il revient avec la conversation.
+          if (!(await ui.ev(`!!document.querySelector('.side-panel')`))) {
+            await ui.click(ui.$('panel-toggle'))
+          }
+          await ui.waitFor(`!!document.querySelector('.side-panel')`)
           await menu('activity')
           await ui.waitFor(`!!${ui.$('activity')}`)
           check(true, 'Fenêtre › Mon activité (⇧⌘U) rouvre la page')
+          await sleep(300)
+          check(
+            !(await ui.ev(`!!document.querySelector('.side-panel')`)) &&
+              !(await ui.ev(`!!${ui.$('panel-toggle')}`)),
+            'Mon activité : ni le panneau de la conversation, ni son bouton'
+          )
+          await ui.shot('144d-sans-panneau')
+          await ui.click(
+            `document.querySelector('.history-item[data-id="${conversation}"] .history-open') ?? document.querySelector('.history-item[data-id="${conversation}"]')`
+          )
+          await ui.waitFor(`!!${ui.$('composer-input')} && !!document.querySelector('.side-panel')`)
+          check(true, 'la conversation rouverte retrouve son panneau')
+          await menu('activity')
+          await ui.waitFor(`!!${ui.$('activity')}`)
 
           // 10. Remise à zéro dans Réglages › Données ; la page se relit.
           await menu('settings')

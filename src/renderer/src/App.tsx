@@ -488,12 +488,12 @@ export function App() {
                       }
                     />
                   )}
-                  {/* Page des tâches planifiées : pas de panneau de conversation (fiche 185, F3). */}
-                  {activity.page === 'scheduled' ? null : plan &&
+                  {/* Pages de l'app : pas de panneau de conversation (fiche 185, F3 ; Mon activité
+                      aussi depuis la recette de la rc.2, D7). */}
+                  {activity.open ? null : plan &&
                     plan.entries.length > 0 &&
                     !panel.open &&
-                    !pinnedPlan &&
-                    !activity.open ? (
+                    !pinnedPlan ? (
                     <Tip label={t('app.tasks')}>
                       <button
                         className="icon-button panel-toggle no-drag"
@@ -694,7 +694,7 @@ export function App() {
                 />
               </ConversationScope>
             )}
-            {panel.open && activity.page !== 'scheduled' && (
+            {panel.open && !activity.open && (
               <SidePanel
                 discussion={discussion}
                 opening={panel.opening}
