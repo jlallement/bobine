@@ -2922,7 +2922,6 @@ export type FrResources = {
     readonly ignored: 'Ignoré par git'
     readonly excluded: 'Invisible pour l’agent ({{name}})'
     readonly excludedPlain: 'Invisible pour l’agent'
-    readonly modified: 'Modifié dans cette conversation'
     readonly special: 'Fichier spécial (tube, socket ou périphérique) : il ne s’ouvre pas ici'
     readonly linkOutside: 'Lien vers l’extérieur des dossiers de la conversation : non suivi'
     readonly chooseFolder: 'Choisir un dossier…'

@@ -108,3 +108,33 @@ describe('arbre : rendus et défilement', () => {
     expect(scroll).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('fichier modifié par la conversation (recette rc.2)', () => {
+  it('aucun point sur la ligne ni dans son nom accessible : la vue Modifications le dit', () => {
+    const rows = treeRows(
+      ROOTS,
+      {
+        '0:': { listing: { entries: [{ name: 'src', path: 'src', kind: 'dir' }], more: 0 } }
+      },
+      new Set(['0:'])
+    )
+    const view = render(
+      <Tooltip.Provider>
+        <FileTree
+          rows={rows}
+          changed={new Set(['src', 'src/a.ts'])}
+          exclusionFiles={[]}
+          actions={actions}
+          onToggle={() => {}}
+          onOpen={() => {}}
+          onCollapseDir={() => {}}
+          onType={() => {}}
+        />
+      </Tooltip.Provider>
+    )
+    const src = view.container.querySelector('[data-path="src"]')
+    expect(src).not.toBeNull()
+    expect(view.container.querySelector('[data-testid=file-row-modified]')).toBeNull()
+    expect(src?.getAttribute('aria-label')).toBe('src')
+  })
+})

@@ -2849,7 +2849,6 @@
     "ignored": "Ignored by git",
     "excluded": "Hidden from the agent ({{name}})",
     "excludedPlain": "Hidden from the agent",
-    "modified": "Changed in this conversation",
     "special": "Special file (pipe, socket or device): it can't be opened here",
     "linkOutside": "Link outside the conversation's folders: not followed",
     "chooseFolder": "Choose a folder…",

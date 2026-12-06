@@ -173,16 +173,6 @@
   flex-shrink: 0;
 }
 
-/* Modifié par la conversation (Q6). */
-.file-row-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  flex-shrink: 0;
-  margin-right: 2px;
-}
-
 .file-row-menu {
   display: contents;
 }

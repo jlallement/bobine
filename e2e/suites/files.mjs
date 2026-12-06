@@ -109,9 +109,13 @@ export async function filesSuite(scheme) {
           ),
           'build/ ignoré par git : visible, atténué'
         )
+        // Recette rc.2 : plus de point « modifié dans cette conversation » (la vue Modifications
+        // le dit) ; src/ contient pourtant un fichier modifié par la conversation.
         check(
-          await ui.ev(`!!${row('src')}.querySelector('[data-testid=file-row-modified]')`),
-          'dossier replié qui contient un fichier modifié : un point'
+          await ui.ev(
+            `!document.querySelector('[data-testid=file-row-modified], .file-row-dot') && !${row('src')}.getAttribute('aria-label').toLowerCase().includes(${JSON.stringify(L('changes.badge.modified').toLowerCase())})`
+          ),
+          'dossier replié qui contient un fichier modifié : aucun point'
         )
         check(
           await ui
