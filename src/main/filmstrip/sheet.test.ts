@@ -57,4 +57,48 @@ describe('planche contact : du film à la planche (fiche 075)', () => {
   it('rien à montrer sans image', () => {
     expect(contactSheet([], { maxFrames: 8, size: { width: 400, height: 300 } }, codec)).toBeNull()
   })
+
+  // Recette de la rc.2 (fiche 331) : jeu sur Canvas, fond sombre, petit point lumineux qui bouge.
+  it('petit élément qui bouge sur un fond sombre immobile : plusieurs cases', () => {
+    const frames = [0, 100, 200, 300, 400, 500].map((at, i) => ({
+      at,
+      jpeg: sceneJpeg({ x: 100 + i * 40, y: 300 })
+    }))
+    const size = { width: 800, height: 600 }
+    const sheet = contactSheet(frames, { maxFrames: 4, size }, sceneCodec)
+    if (!sheet) throw new Error('planche attendue')
+    expect(sheet.distinct).toBe(6)
+    expect(sheet.times).toHaveLength(4)
+    // La même scène, immobile : une seule case.
+    const still = frames.map((f) => ({ at: f.at, jpeg: sceneJpeg({ x: 100, y: 300 }) }))
+    expect(contactSheet(still, { maxFrames: 4, size }, sceneCodec)?.times).toEqual([0])
+  })
 })
+
+/** Fausse image d'une scène de 800 × 600 : fond sombre, point lumineux de 8 px en (x, y). */
+const sceneJpeg = (dot: { x: number; y: number }) => Buffer.from(JSON.stringify(dot))
+const BACKGROUND = 11
+const DOT = 8
+/** Réduction comme le fait un vrai codec : chaque point est la moyenne de la zone qu'il couvre. */
+const sceneCodec: ImageCodec = {
+  bitmap: (jpeg, width, height) => {
+    const dot = JSON.parse(jpeg.toString()) as { x: number; y: number }
+    const cellW = 800 / width
+    const cellH = 600 / height
+    const overlap = (from: number, size: number, start: number) =>
+      Math.max(0, Math.min(from + size, start + DOT) - Math.max(from, start))
+    const data = new Uint8Array(width * height * 4)
+    for (let row = 0; row < height; row++) {
+      for (let col = 0; col < width; col++) {
+        const cover =
+          (overlap(col * cellW, cellW, dot.x) * overlap(row * cellH, cellH, dot.y)) /
+          (cellW * cellH)
+        const value = Math.round(BACKGROUND + (255 - BACKGROUND) * cover)
+        data.fill(value, (row * width + col) * 4, (row * width + col) * 4 + 3)
+        data[(row * width + col) * 4 + 3] = 255
+      }
+    }
+    return { width, height, data }
+  },
+  jpeg: () => Buffer.from('jpeg')
+}

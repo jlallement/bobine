@@ -2431,6 +2431,35 @@ export const scenarios: Record<string, Scenario> = {
       )
     ]
   },
+  'planche-contact-jeu': {
+    description:
+      'Filme sans action la page MOCK_BROWSER_URL + "jeu" (Canvas sombre, petits points animés), puis la page de test immobile : plusieurs cases, puis une seule (`browser_filmstrip`, fiche 331)',
+    steps: [
+      { kind: 'text', text: 'Je filme le jeu. ' },
+      ...toolChain(
+        [
+          {
+            tool: 'browser_navigate',
+            args: () => ({
+              url: `${process.env['MOCK_BROWSER_URL'] ?? 'http://127.0.0.1:9/'}jeu`
+            })
+          },
+          { tool: 'browser_filmstrip', args: () => ({ duration_ms: 1000, frames: 6 }) },
+          {
+            tool: 'browser_navigate',
+            args: () => ({ url: process.env['MOCK_BROWSER_URL'] ?? 'http://127.0.0.1:9/' })
+          },
+          { tool: 'browser_filmstrip', args: () => ({ duration_ms: 1000, frames: 6 }) }
+        ],
+        (r) => [
+          {
+            kind: 'text',
+            text: `Planche du jeu :\n\n${r[1] ?? '(rien)'}\n\nPlanche de la page immobile :\n\n${r[3] ?? '(rien)'}`
+          }
+        ]
+      )
+    ]
+  },
   'outils-mcp': {
     description:
       'Liste les outils que le serveur MCP de l’app déclare (`tools/list`), sans les appeler (fiche 109)',

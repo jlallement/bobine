@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { difference, distinctFrames, spread, type Bitmap, type TimedFrame } from './select'
+import {
+  difference,
+  distinctFrames,
+  peakDifference,
+  SAME_SPOT,
+  spread,
+  type Bitmap,
+  type TimedFrame
+} from './select'
 
 const solid = (gray: number, width = 4, height = 4): Bitmap => {
   const data = new Uint8Array(width * height * 4).fill(gray)
@@ -39,5 +47,27 @@ describe('planche contact : choix des images (fiche 075)', () => {
     expect(new Set(chosen).size).toBe(5)
     expect(chosen[0]).toBe(0)
     expect(chosen.at(-1)).toBe(1000)
+  })
+
+  // Fiche 331 : un petit élément qui bouge ne pèse presque rien dans l'écart moyen.
+  it('un seul point qui change nettement suffit ; un bruit faible partout, non', () => {
+    const dark = (spot?: number, noise = 0): Bitmap => {
+      const image = solid(30, 96, 72)
+      for (let i = 0; i < image.data.length; i += 4) {
+        // Bruit de compression ou de mise à l'échelle (bords du texte) : un point sur 50, ±noise.
+        const n = (i / 4) % 50 === 0 ? ((i / 4) % 100 === 0 ? noise : -noise) : 0
+        image.data.fill(30 + n, i, i + 3)
+      }
+      if (spot !== undefined) image.data.fill(140, spot * 4, spot * 4 + 3)
+      return image
+    }
+    expect(difference(dark(), dark(500))).toBeLessThan(0.1)
+    expect(peakDifference(dark(), dark(500))).toBe(110)
+    const moving = [0, 1, 2, 3].map((i) => ({ at: i * 40, frame: i, thumb: dark(500 + i * 3) }))
+    expect(distinctFrames(moving).map((f) => f.frame)).toEqual([0, 1, 2, 3])
+    const noisy = [0, 1, 2].map((i) => ({ at: i * 40, frame: i, thumb: dark(undefined, i * 9) }))
+    // Comme une page immobile mesurée dans Chromium (fiche 331) : écart moyen < 0,4, point < 19.
+    expect(peakDifference(dark(), dark(undefined, 18))).toBeLessThan(SAME_SPOT)
+    expect(distinctFrames(noisy).map((f) => f.frame)).toEqual([0])
   })
 })

@@ -28,8 +28,12 @@ export interface ContactSheet {
   scale: number
 }
 
-/** Largeur des vignettes qui servent à comparer les images. */
-const THUMB_WIDTH = 32
+/**
+ * Largeur des vignettes qui servent à comparer les images. Assez fines pour qu'un petit élément
+ * qui bouge change nettement un de leurs points (fiche 331 : à 32 px, un point de 8 px sur une page
+ * de 800 px n'y changeait jamais plus de 30 sur 255, et la planche d'un jeu n'avait qu'une case).
+ */
+export const THUMB_WIDTH = 96
 
 /**
  * La planche : images qui changent quelque chose, au plus `maxFrames`, réparties sur la durée,
