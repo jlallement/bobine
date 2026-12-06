@@ -14,8 +14,10 @@ allowBuilds:
 # l'app construite est identique octet pour octet (fiche 233). À retirer quand ils l'exigent d'eux-mêmes.
 overrides:
   'minimatch@>=7.0.0 <11.0.1': 11.0.8
-  # Alertes Dependabot, outillage seulement (rien de livré dans l'app) : cross-spawn < 7.1.0
-  # (injection de commande sous Windows, tiré par eslint et electron-builder) ; tar < 8.0.0 (tiré par
+  # Alertes Dependabot, outillage seulement (rien de livré dans l'app) : tar < 8.0.0 (tiré par
   # app-builder-lib / electron-builder et node-gyp). À retirer quand ils l'exigent d'eux-mêmes.
-  'cross-spawn@<7.1.0': ^7.1.0
+  # cross-spawn reste en 7.0.x : la 7.1 change l'échappement des arguments d'un .cmd sous Windows
+  # et casse l'appel de makensis par electron-builder (release v1.4.0-rc.1, 2026-12-06) : gardée en
+  # 7.0.6 pour builder-util seulement ; les autres (eslint…) prennent la 7.1, corrigée.
+  'builder-util>cross-spawn': 7.0.6
   'tar@<8.0.0': ^8.0.0
