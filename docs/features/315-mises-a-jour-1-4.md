@@ -1,4 +1,4 @@
-# 315 — Mises à jour du début de la 1.4 : Electron 45.5.0, mineures, SDK ACP 2.12
+# 315 — Mises à jour de la 1.4 : Electron 45.5.0 puis 45.6.1, mineures, SDK ACP 2.12
 
 - **Statut** : fait, en relecture (sonde de Bob et e2e GitHub restantes)
 - **Dépend de** : 278 (lot précédent), 217 (avis de licence), 288 (plancher d'Electron),
@@ -83,6 +83,60 @@ zod) :
 - 2.11 (décision d'admission), 2.12 (annulation du résolveur d'attribution), MCP sur ACP : API du
   SDK que l'app n'appelle pas. Schéma v2 (`2.0.0-beta.4`) : non utilisé.
 
+## Lot C (2026-12-06) : Electron 45.6.1, SDK ACP 2.12.1, mineures et correctifs
+
+Liste fixée par le tech lead ; **exclus** : TypeScript 7 et `@types/node` 26 (décision de
+l'utilisateur : 1.5). Branche `1.4-maj-mineures`, depuis `origin/1.4`. Toutes les versions ont
+passé le délai de pnpm (`minimumReleaseAge` par défaut) : aucune exception
+`minimumReleaseAgeExclude` (ADR-0057, point 2). Override `builder-util>cross-spawn: 7.0.6`
+gardé (makensis sous Windows).
+
+| Paquet | Avant | Après | Publiée | Livré |
+|---|---|---|---|---|
+| `electron` | 45.5.0 | **45.6.1** (Chromium 156.0.8078.129, Node 24.23.0) | 2026-12-03 | app |
+| `@agentclientprotocol/sdk` | 2.12.0 | **2.12.1** | 2026-12-03 | main |
+| `@radix-ui/react-dialog`, `-dropdown-menu`, `-popover`, `-tooltip` | 1.3.1, 2.2.1, 1.3.1, 1.4.1 | **1.3.2, 2.2.2, 1.3.2, 1.4.2** | 2026-12-04 | interface |
+| `i18next` | 27.2.10 | **27.2.11** | 2026-12-04 | main, interface |
+| `mermaid` | 12.4.0 | **12.4.1** | 2026-12-01 | interface |
+| `lucide-react` | 1.84.0 | **1.88.0** | 2026-12-05 | interface |
+| `ignore` | 7.0.16 | **7.0.17** | 2026-11-25 | main |
+| `koffi` | 3.3.8 | **3.4.0** | 2026-11-30 | app Windows seulement |
+| `vite` | 8.4.0 | **8.4.1** | 2026-12-02 | construction |
+| `@vitejs/plugin-react` | 6.3.0 | **6.3.1** | 2026-12-02 | construction |
+| `prettier` | 3.10.1 | **3.10.2** | 2026-12-03 | non (outillage) |
+| `globals` | 17.14.0 | **17.15.0** | 2026-12-01 | non (outillage) |
+
+- **Electron** : 45.6.0 corrige notamment `<webview>`, DevTools et dialogues d'une
+  `WebContentsView` déplacée qui gardaient l'ancienne fenêtre (cas des vues du navigateur
+  intégré), les minuteurs Node du renderer après rechargement (sans effet : `nodeIntegration`
+  coupé), un correctif zstd ; 45.6.1 reprend des correctifs de sécurité d'ANGLE, Chromium,
+  Dawn, dxc, leveldb, Skia et V8 : l'ADR-0057, point 2 (sous 3 jours) s'applique, tenu.
+  Chemin du projet suivi : `pnpm install` ne prend que le paquet, `scripts/check-electron` a
+  téléchargé le binaire par `install.js` (réseau disponible ici) ; `ELECTRON_RUN_AS_NODE` donne
+  45.6.1, Chromium 156.0.8078.129, Node 24.23.0. Plancher inchangé (45.2.3,
+  `electron-floor.mts status 45.2.3 45.6.1` → `floor`) ; exemples d'archive de
+  `scripts/electron-local` et `docs/installation.md` passés à 45.6.1.
+- **SDK ACP 2.12.1** : un seul correctif, l'ordre des POST du client par session dans le
+  transport HTTP (`transports/`), que Bobine n'utilise pas (stdio, entrée unique
+  `src/shared/acp-sdk.mts`, ADR-0038). ADR-0070 (rc) : `pnpm opencode-probe --offline`
+  (OpenCode 2.4.5 local, sans modèle) : contrat **12/12** ; sortie 1, seul écart
+  `session/new.commands` (commandes `browser`, `opencode`, `report` d'OpenCode 2.4.5 absentes de
+  la référence 2.4.1), sans lien avec le SDK. `pnpm bob-probe` : non lancée (vrai Bob), à
+  lancer par Jérôme ; suites e2e sur GitHub : au tech lead.
+- **Radix** : nouvelle dépendance transitive `@radix-ui/env-check@0.0.2` (MIT, sans script
+  d'installation, simple drapeau développement/production par conditions d'export), absente du
+  build (pas dans l'inventaire) ; `aria-hidden` n'est plus tirée (retirée de l'inventaire).
+  `@rolldown/pluginutils@1.1.1` ajoutée par `@vitejs/plugin-react` (construction seulement).
+- **koffi 3.4.0** : correctifs d'ABI (dont un plantage Windows 32 bits avec SEHOP), performances,
+  chargement du binaire `@koromix/koffi-*` par chemin complet. Exclu des apps Mac et Linux
+  (`EXCLUDED_FROM_APP`) ; nouveaux fichiers JS sous `src/koffi/src/` gardés par les exclusions
+  Windows (seules les sources C en sortent). Non essayé sous Windows ici.
+- **Prettier 3.10.2** : aucun fichier reformaté, hors l'inventaire régénéré (comme aux lots
+  précédents).
+- **Avis de licence** : `pnpm build && pnpm third-party-notices` : 182 paquets npm, Electron
+  45.6.1.
+- **CHANGELOG** : rien (aucune différence visible ; Electron plus sûr ne se voit pas).
+
 ## Journal
 
 - 2026-12-01 : lot A. `pnpm add` des versions ci-dessus ; avis de licence régénérés (183
@@ -116,3 +170,16 @@ zod) :
   un avis (`configLoader: 'native'` à venir, `vitest.config.ts` chargé en CommonJS) : sans effet
   aujourd'hui, à traiter le jour où Vite en fait le défaut.
 - Reste : `pnpm bob-probe` (Jérôme), suites e2e touchées sur GitHub (macOS + Linux).
+- 2026-12-06 : lot C (branche `1.4-maj-mineures`). `pnpm install`, binaire d'Electron 45.6.1
+  téléchargé par `check-electron` ; `pnpm build && pnpm third-party-notices` ; `./scripts/verify`
+  vert (903 fichiers d'essai, 10 183 essais). `pnpm opencode-probe --offline` : contrat 12/12.
+  E2e ciblées (sous le verrou partagé) : base, startup, mermaid, settings, history,
+  accessibilite, panel, browser-view, browser-device, permissions, fresh-start : **15/15
+  vertes** ; captures Mermaid, suppression (dialogue), menu de conversation et infobulle
+  regardées, rendu inchangé. `pnpm package --dir` : app construite ; lancée par
+  `open -n … --args --profil-temporaire`, démarre, fermée par `osascript` (quit), aucun
+  processus ni profil temporaire restant. `pnpm e2e:packaged` : tout vert sauf « un terminal
+  s'ouvre et exécute une commande » ; cause relevée : l'essai tape dans le **vrai shell de
+  connexion** de la machine, où oh-my-zsh demande « update? [Y/n] » et avale le `e` de `echo`
+  (`zsh: command not found: cho`). node-pty packagé marche (shell lancé, sortie reçue) ; défaut
+  d'isolement de l'essai, sans lien avec ce lot, non corrigé ici. Suite complète : au tech lead.
