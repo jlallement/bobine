@@ -168,6 +168,43 @@ export function workUsage(
   return withFree(report?.usage, child?.usage)
 }
 
+/** Mots d'un texte, sans casse, ponctuation ni Markdown. */
+const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+
+/** Mots en commun (avec leur nombre), rapportés à la taille des deux textes : 1 = les mêmes mots. */
+function closeness(a: string[], b: string[]): number {
+  if (a.length === 0 || b.length === 0) return 0
+  const left = new Map<string, number>()
+  for (const word of a) left.set(word, (left.get(word) ?? 0) + 1)
+  let common = 0
+  for (const word of b) {
+    const n = left.get(word) ?? 0
+    if (n > 0) {
+      common++
+      left.set(word, n - 1)
+    }
+  }
+  return (2 * common) / (a.length + b.length)
+}
+
+/** Au-delà, un paragraphe redit l'avis d'ensemble (à un mot ou une tournure près). */
+const SAME_AS_SUMMARY = 0.8
+
+/**
+ * La réponse du Code reviewer sans les paragraphes qui redisent son avis d'ensemble, déjà affiché en
+ * tête de sa carte (fiche 330, recette de la 1.4.0-rc.2 : la même phrase deux fois, au-dessus et
+ * au-dessous de « Rien à signaler »). Le reste de la réponse est gardé tel quel.
+ */
+export function withoutSummary(text: string, summary: string | undefined): string {
+  const said = words(summary ?? '')
+  if (said.length === 0) return text
+  return text
+    .split(/\n\s*\n/)
+    .filter((paragraph) => closeness(words(paragraph), said) < SAME_AS_SUMMARY)
+    .join('\n\n')
+    .trim()
+}
+
 /** Texte de la réponse pour la carte : entier (`reply`), sinon l'extrait d'une ancienne réponse. */
 export function answerText(report: Report): string {
   return report.reply ?? report.excerpt

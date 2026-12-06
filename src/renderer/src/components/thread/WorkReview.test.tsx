@@ -368,6 +368,28 @@ describe('relecture par le Code reviewer (fiche 265)', () => {
     expect(screen.queryByTestId('work-show-diff')).toBeNull()
   })
 
+  it('recette rc.2 (fiche 330) : l’avis d’ensemble une seule fois, pas redit dans la réponse repliée', () => {
+    fakeAgent()
+    const verdict =
+      'Les six fichiers ont été relus : la logique du jeu est correcte, rien de bloquant.'
+    view(
+      [
+        ...asked(1, 'mere'),
+        review(3, 'mere', { findings: [], summary: verdict }),
+        replied(4, {
+          reply: `Les six fichiers ont été relus — la logique du jeu est correcte, rien de bloquant !\n\nDétail : niveaux, score et sauvegarde vérifiés.`
+        })
+      ],
+      info([conversation('r', reviewer)])
+    )
+    const card = screen.getByTestId('work-card')
+    expect(within(card).getByTestId('work-review-summary').textContent).toBe(verdict)
+    const body = within(card).getByTestId('work-body').textContent ?? ''
+    expect(body).not.toContain('Les six fichiers')
+    expect(body).toContain('Détail : niveaux, score et sauvegarde vérifiés.')
+    expect(card.textContent?.split('Les six fichiers ont été relus')).toHaveLength(2)
+  })
+
   it('fiche 267 (recette N1) : la carte dit ce qui a été relu, surtout quand rien n’est à signaler', () => {
     fakeAgent()
     const since = 'ffa5062' + '0'.repeat(33)
