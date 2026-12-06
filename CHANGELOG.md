@@ -2,6 +2,16 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Planche contact d’une animation discrète** : un jeu ou une page à fond sombre où seuls de
+  petits éléments bougent donne enfin plusieurs images à l’agent, au lieu d’une seule.
+- **Cartes en fin de message visibles** : quand un message de l’agent se termine par une carte
+  (souvenir à retenir, question), le fil descend jusqu’à elle, même si votre pointeur est resté
+  dans le fil ; il ne bouge toujours pas si vous avez remonté.
+
 ## 1.4.0-rc.2 — 6 décembre 2026
 
 ### Corrections
