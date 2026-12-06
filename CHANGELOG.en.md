@@ -2,6 +2,31 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## 1.4.0 — December 6, 2026
+
+Final release of 1.4: the content of 1.4.0-rc.3, unchanged.
+
+Since 1.3.0, 1.4 brings together what its pre-releases added. The essentials:
+
+- **A redone Changes view**: files grouped by status or by folder, nothing checked for you,
+  clicking a row opens its diff, the keyboard works from the start; large diffs read at the
+  panel’s width, and “This turn” shows what the last turn changed.
+- **Simpler git**: Bobine shows changes, commits and creates a child task’s worktree; to merge,
+  “Ask the agent to merge”. The rest (pushing, merging, opening a PR…) goes through the agent, the
+  terminal or the editor, and Bobine never deletes or forces anything on a remote.
+- **Commit message**: Bobine suggests the subject (Conventional Commits, gitmoji if you like, in
+  Settings › General); “✦ Draft” asks the agent for it, only when you click.
+- **Start an iOS simulator or an Android emulator from the panel**, without going through the
+  agent; the tab says what to do if something is missing.
+- **Additions and removals readable by everyone**: a green and a red with more contrast, distinct
+  for colour-blind people too, and each line of a diff has its + or −.
+- **Pick up where you left off**: at launch, the last conversation reopens where you were reading.
+- **More reliable**: a missing model or an exhausted quota explained with a choice, late replies
+  that no longer go past the cost cap, a grouped thread that stays smooth in a long conversation,
+  and the fixes from acceptance testing.
+- **Security**: a refused command no longer slips through hidden in a wrapper (`sudo`, `sh -c`…),
+  and Electron 45.6.1 (Chromium and V8 fixes).
+
 ## 1.4.0-rc.3 — December 6, 2026
 
 ### Fixes

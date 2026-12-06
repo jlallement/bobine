@@ -2,6 +2,33 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## 1.4.0 — 6 décembre 2026
+
+Version finale de la 1.4 : le contenu de la 1.4.0-rc.3, sans changement.
+
+Depuis la 1.3.0, la 1.4 réunit ce qu’ont apporté ses préversions. L’essentiel :
+
+- **Vue Modifications refaite** : fichiers groupés par état ou par dossier, rien de coché
+  d’office, un clic sur la ligne ouvre son diff, le clavier marche dès l’ouverture ; les gros
+  diffs se lisent à la largeur du panneau, et « Ce tour » montre ce que le dernier tour a modifié.
+- **Git plus simple** : Bobine montre les modifications, committe et crée le worktree d’une tâche
+  fille ; pour fusionner, « Demander à l’agent de fusionner ». Le reste (pousser, fusionner,
+  ouvrir une PR…) passe par l’agent, le terminal ou l’éditeur, et Bobine ne supprime ni ne force
+  jamais rien sur un dépôt distant.
+- **Message de commit** : Bobine propose le sujet (Conventional Commits, gitmoji au choix dans
+  Réglages › Général) ; « ✦ Rédiger » le demande à l’agent, seulement quand vous cliquez.
+- **Démarrer un simulateur iOS ou un émulateur Android depuis le panneau**, sans passer par
+  l’agent ; l’onglet dit quoi faire s’il manque quelque chose.
+- **Ajouts et suppressions lisibles par tous** : vert et rouge plus contrastés, distincts aussi
+  pour les daltoniens, et chaque ligne d’un diff porte son + ou son −.
+- **Reprendre où vous en étiez** : au lancement, la dernière conversation se rouvre là où vous la
+  lisiez.
+- **Plus fiable** : modèle absent ou quota épuisé expliqués avec un choix, réponses en retard qui ne
+  dépassent plus le plafond de coût, fil regroupé et plus fluide dans une longue conversation, et
+  les corrections de la recette.
+- **Sécurité** : une commande refusée ne passe plus cachée dans une enveloppe (`sudo`, `sh -c`…),
+  et Electron 45.6.1 (correctifs de Chromium et V8).
+
 ## 1.4.0-rc.3 — 6 décembre 2026
 
 ### Corrections
