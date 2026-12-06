@@ -1,5 +1,6 @@
 import type { AppDialogsState } from './components/dialogs/AppDialogs'
 import { stepConversation } from './app-commands'
+import { panelCommandsOutsidePages } from './app-page-panel'
 import { focusComposer } from './useAside'
 import type { useActivityPage } from './useActivityPage'
 import type { Conversations } from './useConversations'
@@ -17,7 +18,7 @@ export function useAppMenuCommands(app: {
   find: Pick<ReturnType<typeof useConversationFind>, 'find' | 'openFind' | 'threadFind'>
   startAside: () => void
   toggleSidebar: () => void
-  activity: Pick<ReturnType<typeof useActivityPage>, 'page' | 'show'>
+  activity: Pick<ReturnType<typeof useActivityPage>, 'open' | 'show'>
 }) {
   const { c, spaces, dialogs, panel, startAside, activity } = app
   const { find, openFind, threadFind } = app.find
@@ -41,17 +42,19 @@ export function useAppMenuCommands(app: {
     aside: () => startAside(),
     stop: () => c.cancel(),
     'toggle-sidebar': app.toggleSidebar,
-    // Page des tâches planifiées : pas de panneau, rien à basculer (fiche 185, F3).
-    'toggle-panel': () => activity.page !== 'scheduled' && panel.update({ open: !panel.open }),
-    'maximize-panel': () => {
-      if (activity.page === 'scheduled') return
-      if (!panel.open) panel.update({ open: true })
-      panel.setMaximized(!panel.maximized)
-    },
-    'toggle-terminal': () => panel.toggleTerminal(),
-    'show-changes': () =>
-      panel.changesOpen ? panel.update({ open: false }) : panel.openChanges('conversation'),
-    ...panel.filesCommands,
+    // Pages de l'app (Mon activité, Tâches planifiées) : pas de panneau, ses commandes n'y font
+    // rien (fiche 185, F3 ; recette rc.2, D7).
+    ...panelCommandsOutsidePages(activity.open, {
+      'toggle-panel': () => panel.update({ open: !panel.open }),
+      'maximize-panel': () => {
+        if (!panel.open) panel.update({ open: true })
+        panel.setMaximized(!panel.maximized)
+      },
+      'toggle-terminal': () => panel.toggleTerminal(),
+      'show-changes': () =>
+        panel.changesOpen ? panel.update({ open: false }) : panel.openChanges('conversation'),
+      ...panel.filesCommands
+    }),
     'previous-conversation': () => goTo(-1),
     'next-conversation': () => goTo(1),
     activity: activity.show,

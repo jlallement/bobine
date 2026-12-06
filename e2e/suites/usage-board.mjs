@@ -258,6 +258,10 @@ export async function usageBoardSuite(scheme) {
             await ui.click(ui.$('panel-toggle'))
           }
           await ui.waitFor(`!!document.querySelector('.side-panel')`)
+          // Panneau agrandi (⇧⌘J) avant la page : la page ne doit pas hériter de l'inertie du fil
+          // (revue du lot C, M1).
+          await menu('maximize-panel')
+          await ui.waitFor(`!!document.querySelector('.workarea.panel-maximized')`)
           await menu('activity')
           await ui.waitFor(`!!${ui.$('activity')}`)
           check(true, 'Fenêtre › Mon activité (⇧⌘U) rouvre la page')
@@ -267,12 +271,40 @@ export async function usageBoardSuite(scheme) {
               !(await ui.ev(`!!${ui.$('panel-toggle')}`)),
             'Mon activité : ni le panneau de la conversation, ni son bouton'
           )
+          check(
+            !(await ui.ev(`!!document.querySelector('.workarea.panel-maximized, main[inert]')`)),
+            'panneau agrandi avant la page : la page n’est pas inerte'
+          )
+          // Souris : un vrai clic change la période ; clavier : Entrée sur un bouton focalisé.
+          await ui.click(ui.$('activity-scope-year'))
+          await ui.waitFor(`document.querySelectorAll('[data-testid=usage-bar]').length === 12`)
+          await ui.ev(`${ui.$('activity-scope-week')}.focus()`)
+          check(
+            await ui.ev(`document.activeElement === ${ui.$('activity-scope-week')}`),
+            'clavier : le focus entre dans la page'
+          )
+          await ui.enter()
+          await ui.waitFor(`document.querySelectorAll('[data-testid=usage-bar]').length === 7`)
+          check(true, 'souris et clavier agissent sur la page')
+          // Raccourcis du panneau sans effet sur la page.
+          await menu('toggle-panel')
+          await menu('maximize-panel')
+          await sleep(200)
+          check(
+            !(await ui.ev(`!!document.querySelector('.side-panel, .workarea.panel-maximized')`)),
+            'raccourcis du panneau : rien sur la page'
+          )
           await ui.shot('144d-sans-panneau')
           await ui.click(
             `document.querySelector('.history-item[data-id="${conversation}"] .history-open') ?? document.querySelector('.history-item[data-id="${conversation}"]')`
           )
           await ui.waitFor(`!!${ui.$('composer-input')} && !!document.querySelector('.side-panel')`)
           check(true, 'la conversation rouverte retrouve son panneau')
+          // Agrandi tel qu'avant la page : rendu à sa taille pour la suite de l'essai.
+          if (await ui.ev(`!!document.querySelector('.workarea.panel-maximized')`)) {
+            await menu('maximize-panel')
+            await ui.waitFor(`!document.querySelector('.workarea.panel-maximized')`)
+          }
           await menu('activity')
           await ui.waitFor(`!!${ui.$('activity')}`)
 

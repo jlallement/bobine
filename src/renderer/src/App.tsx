@@ -45,6 +45,7 @@ import { ThreadDock } from './components/thread/ThreadDock'
 import { Transcript } from './components/thread/Transcript'
 import { useConversations } from './useConversations'
 import { showReviewDiff, threadSubtasks } from './thread-subtasks'
+import { pagePanel } from './app-page-panel'
 import { useActivityPage } from './useActivityPage'
 import { ActivityPage } from './components/activity/ActivityPage'
 import { ScheduledPage } from './components/scheduled/ScheduledPage'
@@ -112,6 +113,8 @@ export function App() {
     autoOpen: { eligible: !empty && !activity.open, sidebarOpen },
     discussion
   })
+  // Sur une page de l'app, le panneau n'est ni montré ni agrandi (D7, fiche 332).
+  const shownPanel = pagePanel(activity.open, panel)
   // Branche git du dossier, à côté du dossier dans la zone de saisie (fiche 049).
   const git = useGitStatus(c.queryId, snapshot?.status === 'busy')
   // « En cours » de l'onglet « Session » (fiche 166), suivi même panneau fermé.
@@ -422,7 +425,7 @@ export function App() {
           {/* Agrandi (fiche 082), le panneau recouvre la conversation : elle reste montée (fil, saisie,
             position), hors d'atteinte du clavier. */}
           <div
-            className={`workarea${panel.maximized ? ' panel-maximized' : ''}${activity.open ? ' activity-open' : ''}`}
+            className={`workarea${shownPanel.maximized ? ' panel-maximized' : ''}${activity.open ? ' activity-open' : ''}`}
           >
             <ConversationScope
               conversationId={c.activeId}
@@ -436,7 +439,7 @@ export function App() {
                 ref={mainPane}
                 className={`main file-drop${drop.dragging ? ' dragging' : ''}`}
                 {...drop.handlers}
-                inert={panel.maximized}
+                inert={shownPanel.maximized}
                 data-testid="conversation-drop"
               >
                 {drop.dragging && <DropOverlay />}
@@ -690,11 +693,11 @@ export function App() {
                   onWarn={c.warn}
                   onFocus={beside.focus}
                   onClose={beside.close}
-                  inert={panel.maximized}
+                  inert={shownPanel.maximized}
                 />
               </ConversationScope>
             )}
-            {panel.open && !activity.open && (
+            {shownPanel.shown && (
               <SidePanel
                 discussion={discussion}
                 opening={panel.opening}
