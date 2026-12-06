@@ -440,7 +440,12 @@ export function SidePanel({
               onClose={preview.onClose}
             />
           )}
-          <DocumentsTab tab={tab} conversationId={conversationId} items={items} />
+          <DocumentsTab
+            tab={tab}
+            conversationId={conversationId}
+            items={items}
+            openLink={files?.openLink}
+          />
           {conversationId && (
             <ToolTab
               tab={tab}

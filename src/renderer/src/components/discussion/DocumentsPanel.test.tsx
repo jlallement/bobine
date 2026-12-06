@@ -48,4 +48,27 @@ describe('aperçu d’un document de la discussion (recette rc.2, D10)', () => {
     expect(pre.tagName).toBe('PRE')
     expect(screen.queryByTestId('documents-markdown')).toBeNull()
   })
+
+  it('un lien relatif du .md ouvre le document par l’app (revue du lot C)', async () => {
+    api.documents = {
+      list: vi.fn(async () => [{ name: 'Synthèse.md', size: 40, modifiedAt: 2 }]),
+      preview: vi.fn(async () => ({
+        kind: 'text',
+        text: 'Voir [les notes](notes.txt).',
+        truncated: false
+      })),
+      open: vi.fn(),
+      saveCopy: vi.fn(),
+      reveal: vi.fn()
+    }
+    const openLink = vi.fn()
+    render(
+      <Tooltip.Provider>
+        <DocumentsPanel conversationId="d1" items={[]} openLink={openLink} />
+      </Tooltip.Provider>
+    )
+    const link = await screen.findByText('les notes')
+    fireEvent.click(link)
+    expect(openLink).toHaveBeenCalledWith('notes.txt', expect.objectContaining({ reveal: false }))
+  })
 })

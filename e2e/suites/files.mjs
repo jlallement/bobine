@@ -110,10 +110,12 @@ export async function filesSuite(scheme) {
           'build/ ignoré par git : visible, atténué'
         )
         // Recette rc.2 : plus de point « modifié dans cette conversation » (la vue Modifications
-        // le dit) ; src/ contient pourtant un fichier modifié par la conversation.
+        // le dit) ; src/ contient pourtant un fichier modifié par la conversation. La clé
+        // `files.modified` est retirée : ses deux textes d'avant, en dur, ne doivent plus être lus.
+        const REMOVED_MODIFIED = 'Modifié dans cette conversation|Changed in this conversation'
         check(
           await ui.ev(
-            `!document.querySelector('[data-testid=file-row-modified], .file-row-dot') && !${row('src')}.getAttribute('aria-label').toLowerCase().includes(${JSON.stringify(L('changes.badge.modified').toLowerCase())})`
+            `!document.querySelector('[data-testid=file-row-modified], .file-row-dot') && !/${REMOVED_MODIFIED}/.test(${row('src')}.getAttribute('aria-label'))`
           ),
           'dossier replié qui contient un fichier modifié : aucun point'
         )

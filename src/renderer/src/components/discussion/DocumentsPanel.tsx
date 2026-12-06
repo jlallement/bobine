@@ -6,6 +6,7 @@ import type { DiscussionDocument, DocumentPreview } from '@shared/documents'
 import type { TranscriptItem } from '@shared/transcript'
 import { Tip } from '../common/Menus'
 import { StillImage } from '../common/StillImage'
+import { FileLinksContext, type OpenFileLink } from '../thread/FileLink'
 import { Markdown } from '../thread/Markdown'
 
 /** Taille lisible : « 24 Ko », « 1,2 Mo ». */
@@ -26,9 +27,17 @@ export function DocumentsTab(props: {
   tab: string
   conversationId: string | null
   items: readonly TranscriptItem[]
+  /** Liens d'un document Markdown (relatifs au dossier de la discussion, où sont ses documents). */
+  openLink?: OpenFileLink | undefined
 }) {
   if (props.tab !== 'documents' || !props.conversationId) return null
-  return <DocumentsPanel conversationId={props.conversationId} items={props.items} />
+  return (
+    <DocumentsPanel
+      conversationId={props.conversationId}
+      items={props.items}
+      openLink={props.openLink}
+    />
+  )
 }
 
 /**
@@ -39,10 +48,12 @@ export function DocumentsTab(props: {
  */
 export function DocumentsPanel({
   conversationId,
-  items
+  items,
+  openLink
 }: {
   conversationId: string
   items: readonly TranscriptItem[]
+  openLink?: OpenFileLink | undefined
 }) {
   const { t, i18n } = useTranslation()
   const api = window.api.documents
@@ -161,7 +172,11 @@ export function DocumentsPanel({
               </button>
             </Tip>
           </div>
-          <PreviewBody name={selected} preview={preview} />
+          {/* Liens du document ouverts par l'app, comme dans le fil (onglet Document, fiche 052) :
+              un lien relatif part du dossier de la discussion, celui des documents. */}
+          <FileLinksContext.Provider value={openLink ?? null}>
+            <PreviewBody name={selected} preview={preview} />
+          </FileLinksContext.Provider>
         </div>
       )}
     </div>
