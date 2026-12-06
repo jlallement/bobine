@@ -75,11 +75,7 @@ export const reviewScenarios: Record<string, Scenario> = {
         kind: 'when-prompt',
         includes: 'src/app.js',
         then: [
-          report(
-            FINDINGS,
-            'Une remarque haute à corriger.',
-            'Deux remarques rendues : une remarque haute à corriger.'
-          )
+          report(FINDINGS, 'Une remarque haute à corriger.', 'Une remarque haute à corriger.')
         ],
         else: [
           {

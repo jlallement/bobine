@@ -6,6 +6,17 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
+- **Faire relire juste après un commit** : « Faire relire… » relit les commits faits depuis le
+  début de la conversation (ou depuis la dernière relecture), modifications non commitées
+  comprises, et dit avant le clic ce qu’il relira. Si ces commits mêlent ceux d’autres personnes
+  (un `git pull`), seules les modifications non commitées sont relues, et le dialogue le dit. S’il
+  n’y a vraiment rien à relire, le bouton reste grisé, au lieu d’une erreur après coup.
+- **Fichiers et ⌘P sans les worktrees** : le dossier `.worktrees` des tâches filles, des copies du
+  projet, n’apparaît plus dans l’onglet Fichiers ni dans la recherche de fichiers.
+- **Fichier de lancement dans `.bobine`** : pour lancer l’app du projet, l’agent écrit désormais
+  `.bobine/launch.json` (et plus `.bob/launch.json`, le dossier d’IBM Bob) ; vos fichiers
+  `.bob/launch.json` et `.claude/launch.json` restent lus, sans être déplacés.
+- **Relecture sans redite** : l’avis du Code reviewer n’apparaît plus deux fois sur sa carte.
 - **Planche contact d’une animation discrète** : un jeu ou une page à fond sombre où seuls de
   petits éléments bougent donne enfin plusieurs images à l’agent, au lieu d’une seule.
 - **Cartes en fin de message visibles** : quand un message de l’agent se termine par une carte

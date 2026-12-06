@@ -168,6 +168,58 @@ export function workUsage(
   return withFree(report?.usage, child?.usage)
 }
 
+/** Mots d'un texte, sans casse, ponctuation ni Markdown. */
+const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+
+/**
+ * Un paragraphe redit l'avis s'il n'apporte aucun mot qui n'y soit pas (chiffres compris) : la
+ * moindre réserve (« sauf test lent »), un nom ou un numéro de ligne le garde visible.
+ */
+function restates(paragraph: string[], said: ReadonlySet<string>): boolean {
+  return paragraph.length > 0 && paragraph.every((word) => said.has(word))
+}
+
+/** Paragraphes d'une réponse Markdown ; un bloc de code (clôturé ou indenté) en est un, marqué. */
+function paragraphs(text: string): { text: string; code: boolean }[] {
+  const out: { text: string; code: boolean }[] = []
+  let lines: string[] = []
+  let code = false
+  let fence = false
+  const flush = () => {
+    if (lines.length > 0) out.push({ text: lines.join('\n'), code })
+    lines = []
+    code = false
+  }
+  for (const line of text.split('\n')) {
+    const marker = /^\s*(```|~~~)/.test(line)
+    if (!fence && !marker && line.trim() === '') {
+      flush()
+      continue
+    }
+    lines.push(line)
+    if (marker) fence = !fence
+    if (marker || fence || /^( {4}|\t)/.test(line)) code = true
+  }
+  flush()
+  return out
+}
+
+/**
+ * La réponse du Code reviewer sans les paragraphes qui redisent son avis d'ensemble, déjà affiché en
+ * tête de sa carte (fiche 330, recette de la 1.4.0-rc.2 : la même phrase deux fois, au-dessus et
+ * au-dessous de « Rien à signaler »). Seul un paragraphe sans aucun mot nouveau est retiré ; le
+ * reste, et tout bloc de code, est gardé tel quel.
+ */
+export function withoutSummary(text: string, summary: string | undefined): string {
+  const said = new Set(words(summary ?? ''))
+  if (said.size === 0) return text
+  return paragraphs(text)
+    .filter((p) => p.code || !restates(words(p.text), said))
+    .map((p) => p.text)
+    .join('\n\n')
+    .trim()
+}
+
 /** Texte de la réponse pour la carte : entier (`reply`), sinon l'extrait d'une ancienne réponse. */
 export function answerText(report: Report): string {
   return report.reply ?? report.excerpt

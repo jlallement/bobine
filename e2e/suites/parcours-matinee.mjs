@@ -144,6 +144,7 @@ export async function parcoursMatineeSuite(scheme) {
           await ui.click(ui.$('changes-review'))
           await ui.waitFor(`!!${ui.$('review-dialog')}`)
           await ui.waitFor(`!!${ui.$('review-model')}`)
+          await ui.waitFor(`!${ui.$('review-launch')}.disabled`)
           await ui.click(ui.$('review-launch'))
           await ui.waitFor(`!${ui.$('review-dialog')}`)
           await ui.waitFor(`${reviewer}?.dataset.state === 'replied'`, 30000)

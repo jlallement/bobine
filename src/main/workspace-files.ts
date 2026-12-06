@@ -1,12 +1,15 @@
 /**
  * Fichiers du dossier de travail, pour les mentions `@` : liste via git (fichiers suivis et non
  * ignorés) si le dossier est un dépôt, sinon parcours borné qui saute les dossiers lourds.
- * Mise en cache quelques secondes par dossier.
+ * Mise en cache quelques secondes par dossier. Jamais les worktrees des tâches filles
+ * (`.worktrees/` en tête du dossier, fiches 329, 330) : des copies du dépôt, même quand git ne les
+ * ignore pas (un worktree créé par l'agent, sans l'exclusion de Bobine).
  */
 import { readdir } from 'node:fs/promises'
 import { join, relative, sep } from 'node:path'
 import type { WorkspaceFile } from '@shared/attachments'
 import { gitRun } from './git/git-queue'
+import { WORKTREES_DIR } from './changes/worktree-folders'
 
 const SKIPPED = new Set([
   '.git',
@@ -62,7 +65,9 @@ async function walkFiles(root: string): Promise<string[]> {
 export async function listWorkspaceFiles(root: string): Promise<string[]> {
   const cached = cache.get(root)
   if (cached && Date.now() - cached.at < CACHE_MS) return cached.files
-  const files = (await gitFiles(root)) ?? (await walkFiles(root))
+  const files = ((await gitFiles(root)) ?? (await walkFiles(root))).filter(
+    (file) => !file.startsWith(`${WORKTREES_DIR}/`)
+  )
   cache.set(root, { at: Date.now(), files })
   return files
 }

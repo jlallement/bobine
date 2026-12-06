@@ -109,12 +109,12 @@ export async function fillesSuite(scheme) {
         if (await ui.ev(`!!${review}`)) {
           await ui.click(review)
           await ui.waitFor(`!!${ui.$('review-dialog')}`)
+          // La portée est calculée à l'ouverture (fiche 330).
+          await ui.waitFor(`!${ui.$('review-launch')}.disabled`)
           check(
             (await ui.ev(`${ui.$('review-dialog')}.innerText`)).includes(
               L('review.dialog.description')
-            ) &&
-              (await ui.ev(`${ui.$('review-scope')}.innerText`)) ===
-                L('review.dialog.scopeBranch', { branch }),
+            ) && (await ui.ev(`${ui.$('review-scope')}.innerText`)).includes(branch),
             'vue « Filles » : « Faire relire » ouvre la relecture du Code reviewer, sur sa branche'
           )
           await ui.press('Escape')

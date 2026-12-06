@@ -1,11 +1,13 @@
 import * as Dialog from '@radix-ui/react-dialog'
-import { useState, type KeyboardEvent } from 'react'
+import { useEffect, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { HelpFooterLink } from '../help/HelpLink'
 import { useTipsContext } from '../../useTips'
 import type { ConversationSummary, ProfileSummary } from '@shared/agent'
 import { ipcErrorText } from '../../ipc-errors'
 import { isFreeModel } from '@shared/usage'
+import type { ReviewScopeView } from '@shared/review'
 import {
   ChildOptions,
   childChoiceRequest,
@@ -19,7 +21,8 @@ import {
  * le modèle — ceux de la conversation relue, suggérés et à confirmer (règle de la fiche 160) ; un
  * autre modèle choisi est dit (« un regard neuf », fiche 265) —, et ce qu'elle coûte. Rien ne part sans
  * « Lancer la relecture » ; la conversation affichée ne change pas : le rôle Code reviewer répond
- * dans le fil (fiche 265).
+ * dans le fil (fiche 265). Ce qui sera relu est demandé au main à l'ouverture et dit avant le clic ;
+ * rien à relire : le bouton est désactivé (fiche 330).
  */
 export function ReviewDialog({
   author,
@@ -49,14 +52,34 @@ export function ReviewDialog({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const tips = useTipsContext()
+  // `undefined` : en cours de calcul ; `null` : illisible (l'erreur est dite, le clic reste permis).
+  const [scope, setScope] = useState<ReviewScopeView | null | undefined>(undefined)
+  // Portée relue à l'ouverture, puis après un lancement refusé (elle a pu changer, fiche 330).
+  const [asked, setAsked] = useState(0)
+  useEffect(() => {
+    let live = true
+    window.api.conversations.reviewScope(author.id).then(
+      (view) => live && setScope(view),
+      (e: unknown) => {
+        if (!live) return
+        setScope(null)
+        setError(ipcErrorText(e))
+      }
+    )
+    return () => {
+      live = false
+    }
+  }, [author.id, asked])
+  const nothing = scope?.files === 0
 
   const launch = async () => {
-    if (busy) return
+    if (busy || scope === undefined || nothing) return
     setBusy(true)
     setError(null)
     try {
       await window.api.conversations.startReview(author.id, {
         ...(focus.trim() ? { focus } : {}),
+        ...(scope?.key ? { expect: scope.key } : {}),
         ...childChoiceRequest(author, model, choice)
       })
       // Une relecture lancée : l'astuce « Faire relire » n'a plus lieu d'être (fiche 191).
@@ -65,6 +88,8 @@ export function ReviewDialog({
     } catch (e) {
       setError(ipcErrorText(e))
       setBusy(false)
+      setScope(undefined)
+      setAsked((n) => n + 1)
     }
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -89,9 +114,7 @@ export function ReviewDialog({
             {t('review.dialog.description')}
           </Dialog.Description>
           <p className="field-help" data-testid="review-scope">
-            {author.branch
-              ? t('review.dialog.scopeBranch', { branch: author.branch })
-              : t('review.dialog.scopeUncommitted')}
+            {scopeText(t, author, scope)}
           </p>
           <label className="form-field">
             <span className="field-label">{t('review.dialog.focus')}</span>
@@ -142,7 +165,7 @@ export function ReviewDialog({
             </Dialog.Close>
             <button
               className="btn primary"
-              disabled={busy}
+              disabled={busy || scope === undefined || nothing}
               onClick={() => void launch()}
               data-testid="review-launch"
             >
@@ -153,4 +176,37 @@ export function ReviewDialog({
       </Dialog.Portal>
     </Dialog.Root>
   )
+}
+
+/** Ce que relira la relecture, tel que le main l'a calculé (fiche 330). */
+function scopeText(
+  t: TFunction,
+  author: Pick<ConversationSummary, 'branch'>,
+  scope: ReviewScopeView | null | undefined
+): string {
+  if (scope === undefined) return t('review.dialog.scopeLoading')
+  const why = scope?.skipped
+    ? ` ${t(scope.skipped === 'mixed' ? 'review.dialog.skippedMixed' : 'review.dialog.skippedNoEmail')}`
+    : ''
+  if (scope?.files === 0) return t('review.error.nothing') + why
+  const files = scope ? t('review.card.files', { count: scope.files }) : ''
+  const branch = scope?.branch ?? author.branch
+  if (scope?.scope === 'commits')
+    return t(
+      scope.withUncommitted ? 'review.dialog.scopeCommitsDirty' : 'review.dialog.scopeCommits',
+      {
+        count: scope.commits ?? 1,
+        since: t(scope.sinceReview ? 'review.dialog.sinceReview' : 'review.dialog.sinceStart'),
+        files
+      }
+    )
+  if (branch && (!scope || scope.scope === 'branch'))
+    return scope?.commits !== undefined
+      ? t('review.dialog.scopeBranchCounted', {
+          branch,
+          commits: t('review.scope.commits', { count: scope.commits }),
+          files
+        })
+      : t('review.dialog.scopeBranch', { branch })
+  return t('review.dialog.scopeUncommitted') + why
 }

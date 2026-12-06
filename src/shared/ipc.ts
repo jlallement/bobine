@@ -30,6 +30,7 @@ import type { TerminalsChange, TerminalTabInfo } from './terminal'
 import type { AttentionDetails, AttentionState, NotificationStatus } from './attention'
 import type { ChildCapacity, ChildLaunchState, ChildStartRequest, FamilyMember } from './children'
 import type { LaunchFolderState } from './launch-folder'
+import type { ReviewScopeView } from './review'
 import type { CustomAgentDraft } from './custom-agents'
 import type { ConversationCap } from './cost-cap'
 import type { HandoverTarget } from './handover'
@@ -350,10 +351,14 @@ export interface IpcInvokeContract
         focus?: string
         profileId?: string
         model?: { controlId: string; value: string }
+        /** Empreinte de la portée annoncée (`ReviewScopeView.key`, fiche 330). */
+        expect?: string
       }
     ]
     result: ConversationSummary
   }
+  /** Ce que relirait « Faire relire… » de `id` (fiche 330), annoncé avant le clic. */
+  'conversation:reviewScope': { args: [id: string]; result: ReviewScopeView }
   /** Ce qui serait perdu en supprimant le worktree d'une conversation ; `null` sans worktree. */
   'conversation:worktreeStatus': { args: [id: string]; result: WorktreeStatusView | null }
   /** Ouvre une conversation à côté de l'active (vue côte à côte), sans changer l'active. */
@@ -893,6 +898,7 @@ export const IPC_CHANNELS = [
   'conversation:childCapacity',
   'conversation:childFolder',
   'conversation:startReview',
+  'conversation:reviewScope',
   'conversation:worktreeStatus',
   'conversation:open',
   'conversation:release',

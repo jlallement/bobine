@@ -44,6 +44,7 @@ async function project() {
   await new Promise((r) => probe.listen(0, '127.0.0.1', r))
   const port = probe.address().port
   await new Promise((r) => probe.close(r))
+  // L'ancien emplacement (avant la fiche 330), toujours lu pour les projets existants.
   mkdirSync(join(workspace, '.bob'))
   writeFileSync(
     join(workspace, '.bob/launch.json'),

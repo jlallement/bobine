@@ -10,7 +10,8 @@ le navigateur intégré et lit les journaux du serveur pour trouver les erreurs 
 
 ## Critères d'acceptation
 
-- [x] Fichier de lancement du projet (`.bob/launch.json`, sinon `.claude/launch.json`) : nom,
+- [x] Fichier de lancement du projet (`.bobine/launch.json`, puis `.bob/launch.json` et
+      `.claude/launch.json` pour les projets existants — fiche 330 ; avant elle, `.bob/launch.json`) : nom,
       commande (`runtimeExecutable` + `runtimeArgs`, ou `command` en une ligne), port, URL.
 - [x] Outils : `preview_start` (démarre ou réutilise le serveur, ouvre le navigateur sur son URL),
       `preview_list`, `preview_logs` (filtre erreurs / texte), `preview_stop`.
@@ -24,7 +25,8 @@ le navigateur intégré et lit les journaux du serveur pour trouver les erreurs 
 
 - `shared/launch.ts` : format du fichier de lancement (celui de Claude Code :
   `{ version, configurations: [{ name, runtimeExecutable, runtimeArgs, port, url?, cwd?, env? }] }`),
-  lecture et validation ; `.bob/launch.json`, sinon `.claude/launch.json`.
+  lecture et validation ; `.bob/launch.json`, sinon `.claude/launch.json` (depuis la fiche 330 :
+  `.bobine/launch.json` d'abord, le seul que l'agent est invité à écrire).
 - `main/preview/dev-servers.ts` : serveurs lancés par l'app, **par dossier et par nom** (deux
   conversations du même projet partagent « web ») ; groupe de processus détaché, journaux en mémoire
   (1 000 dernières lignes), attente du port ; tout est arrêté à la fermeture de l'app.
@@ -60,3 +62,7 @@ le navigateur intégré et lit les journaux du serveur pour trouver les erreurs 
     `npx --yes serve . -l 3456` » → capture ; aucune autorisation de Bob ; « Le serveur de dev tourne
     sur http://localhost:3456/quiz.html et le quiz s'affiche correctement ». Serveur arrêté avec
     l'app. `~/bob-essai/.bob/launch.json` (écrit par Bob) est resté en place.
+- 2026-12-06 (fiche 330, recette de la 1.4.0-rc.2) : `.bob` appartient à IBM Bob (ADR-0013) ;
+  `preview_start` faisait écrire `.bob/launch.json`, même sous OpenCode. L'emplacement de Bobine
+  devient `.bobine/launch.json` (consigne et format donnés à l'agent) ; `.bob/launch.json` et
+  `.claude/launch.json` restent lus dans cet ordre, rien n'est déplacé.

@@ -143,7 +143,7 @@ describe('serveurs de dev', () => {
     expect(outcome).toMatchObject({ state: 'ready', server: { status: 'attached' } })
   })
 
-  it('fichier de lancement : .bob/ d’abord, sinon .claude/ ; invalide → erreur nommée', () => {
+  it('fichier de lancement : .bobine/, puis .bob/, puis .claude/ ; invalide → erreur nommée', () => {
     const dir = mkdtempSync(join(tmpdir(), 'launch-'))
     expect(readLaunchConfigs(dir)).toBeUndefined()
     mkdirSync(join(dir, '.claude'))
@@ -155,5 +155,15 @@ describe('serveurs de dev', () => {
     mkdirSync(join(dir, '.bob'))
     writeFileSync(join(dir, '.bob/launch.json'), '{ "configurations": 3 }')
     expect(() => readLaunchConfigs(dir)).toThrow('.bob/launch.json')
+    // Celui de Bobine d'abord (fiche 330) ; les autres restent lus pour les projets existants.
+    mkdirSync(join(dir, '.bobine'))
+    writeFileSync(
+      join(dir, '.bobine/launch.json'),
+      JSON.stringify({ configurations: [{ name: 'app', url: 'http://localhost:4000' }] })
+    )
+    expect(readLaunchConfigs(dir)).toMatchObject({
+      file: '.bobine/launch.json',
+      configs: [{ name: 'app' }]
+    })
   })
 })

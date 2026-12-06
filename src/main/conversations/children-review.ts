@@ -20,7 +20,7 @@
  *   Code reviewer).
  */
 import { t } from 'i18next'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { relative, resolve, sep } from 'node:path'
 import type { ConversationEvent, ConversationSummary } from '@shared/agent'
@@ -38,6 +38,7 @@ import {
   type ParsedFinding,
   type Review,
   type ReviewFinding,
+  type ReviewScopeView,
   type ReviewTarget
 } from '@shared/review'
 import type { IpcHandlers } from '@shared/ipc'
@@ -60,6 +61,11 @@ import type { ConversationManager } from './manager'
 export interface ReviewRequest {
   /** Points à surveiller, ajoutés à la consigne. */
   focus?: string
+  /**
+   * Empreinte de la portée annoncée par le dialogue (`scopeKey`, fiche 330) : une autre au
+   * lancement est refusée, le dialogue la recalcule et la montre.
+   */
+  expect?: string
   /** Agent du relecteur ; absent : celui de la conversation relue. */
   profileId?: string
   /** Modèle (réglage de catégorie `model` de l'auteur), seulement si le profil le permet. */
@@ -139,28 +145,12 @@ export class ChildReviews {
   async start(authorId: string, request: ReviewRequest = {}): Promise<ConversationSummary> {
     const { children, conversations } = this.deps
     const author = children.summary(authorId)
-    if (author.reviewOf) throw new Error(t('review.error.reviewer'))
-    // Depuis la saisie, comme tout `@rôle` : pas depuis la conversation d'un travail (ADR-0019).
-    if (request.auto && author.startedFrom) throw new Error(t('children.error.oneLevel'))
-    if (author.draft) throw new Error(t('children.error.draft'))
-    if (author.archived) throw new Error(t('children.error.archived'))
-    if (!hasFolder(author.workspace) || !inGitRepo(author.workspace))
-      throw new Error(t('review.error.noGit'))
-    // L'agent qui la demande répond encore : c'est lui qui la lance (`start_child`).
-    if (author.status === 'busy' && request.by !== 'agent') throw new Error(t('review.error.busy'))
-    const profileId = request.profileId ?? author.profileId
-    // Jamais de modèle choisi pour un profil qui ne le permet pas (fiche 160).
-    if (request.model && !children.modelAllowed(profileId))
-      throw new Error(t('children.error.modelNotAllowed'))
-    // Une relecture de ce travail à la fois (revue QA) : la suivante attend la fin de la première.
-    if (this.reviewing(author.id))
-      throw new Error(t('review.error.reviewing', { title: author.title }))
-    const motherId = author.startedFrom?.id ?? author.id
-    const { active, max } = children.capacity(motherId)
-    if (active >= max) throw new Error(t('children.limit', { count: max }))
-
+    const motherId = this.refusal(author, request)
     const target = await this.target(author, !!request.auto)
     if (target.files.length === 0) throw new Error(t('review.error.nothing'))
+    // La portée annoncée par le dialogue a changé depuis (fiche 330) : dit, jamais relue en silence.
+    if (request.expect !== undefined && scopeKey(target) !== request.expect)
+      throw new Error(t('review.error.scopeChanged'))
     const role = this.reviewerRole(motherId)
     // La bulle dans la langue de l'interface ; la demande à l'agent en anglais (ADR-0014).
     const asked = askText(author, target, request.focus)
@@ -215,6 +205,73 @@ export class ChildReviews {
     log.info(`Relecture lancée (${reviewer.id.slice(0, 8)}) de ${author.id.slice(0, 8)}`)
     void this.launch(reviewer, { role, asked: toAgent, brief }, request.model)
     return reviewer
+  }
+
+  /**
+   * Ce qui empêche de relire cet auteur, levé (les mêmes refus pour le dialogue et le lancement,
+   * fiche 330) ; sinon la mère du relecteur.
+   */
+  private refusal(author: ConversationSummary, request: ReviewRequest): string {
+    const { children } = this.deps
+    if (author.reviewOf) throw new Error(t('review.error.reviewer'))
+    // Depuis la saisie, comme tout `@rôle` : pas depuis la conversation d'un travail (ADR-0019).
+    if (request.auto && author.startedFrom) throw new Error(t('children.error.oneLevel'))
+    if (author.draft) throw new Error(t('children.error.draft'))
+    if (author.archived) throw new Error(t('children.error.archived'))
+    if (!hasFolder(author.workspace) || !inGitRepo(author.workspace))
+      throw new Error(t('review.error.noGit'))
+    // L'agent qui la demande répond encore : c'est lui qui la lance (`start_child`).
+    if (author.status === 'busy' && request.by !== 'agent') throw new Error(t('review.error.busy'))
+    const profileId = request.profileId ?? author.profileId
+    // Jamais de modèle choisi pour un profil qui ne le permet pas (fiche 160).
+    if (request.model && !children.modelAllowed(profileId))
+      throw new Error(t('children.error.modelNotAllowed'))
+    // Une relecture de ce travail à la fois (revue QA) : la suivante attend la fin de la première.
+    if (this.reviewing(author.id))
+      throw new Error(t('review.error.reviewing', { title: author.title }))
+    const motherId = author.startedFrom?.id ?? author.id
+    const { active, max } = children.capacity(motherId)
+    if (active >= max) throw new Error(t('children.limit', { count: max }))
+    return motherId
+  }
+
+  /**
+   * Ce que relirait « Faire relire… » de `authorId` (fiche 330) : la même portée que `start`, pour
+   * que le dialogue l'annonce avant le clic ; `files` à 0, rien à relire.
+   */
+  async scope(authorId: string): Promise<ReviewScopeView> {
+    const author = this.deps.children.summary(authorId)
+    // Les refus du lancement, dits avant le clic : jamais une portée annoncée qui échouera.
+    this.refusal(author, {})
+    const target = await this.target(author, false)
+    const branch = author.branch ?? target.branch
+    const commits =
+      target.scope === 'commits'
+        ? (target.commits ?? 1)
+        : target.scope === 'branch' && target.base
+          ? await this.branchCommits(author.workspace, target.base)
+          : undefined
+    return {
+      scope: target.scope,
+      files: target.files.length,
+      ...(commits !== undefined ? { commits } : {}),
+      ...(target.withUncommitted ? { withUncommitted: true as const } : {}),
+      ...(target.origin === 'reviewed' ? { sinceReview: true as const } : {}),
+      ...(target.scope === 'branch' && branch ? { branch } : {}),
+      ...(target.skipped ? { skipped: target.skipped } : {}),
+      key: scopeKey(target)
+    }
+  }
+
+  /** Commits d'une branche de worktree depuis sa base (`base..HEAD`), pour le dialogue. */
+  private async branchCommits(workspace: string, base: string): Promise<number | undefined> {
+    const result = await this.deps.run(
+      'git',
+      ['rev-list', '--count', '--end-of-options', `${base}..HEAD`],
+      { cwd: workspace, timeoutMs: 30_000 }
+    )
+    const count = Number(result.stdout.toString('utf8').trim())
+    return result.code === 0 && Number.isFinite(count) ? count : undefined
   }
 
   /**
@@ -770,9 +827,14 @@ export function turnReply(items: readonly TranscriptItem[]): string {
 
 /** Canal IPC de « Faire relire… », branché par `ipc.ts`. Arguments du renderer vérifiés ici. */
 export function reviewHandlers(
-  reviews: Pick<ChildReviews, 'start'> | undefined
-): Pick<IpcHandlers, 'conversation:startReview'> {
+  reviews: Pick<ChildReviews, 'start' | 'scope'> | undefined
+): Pick<IpcHandlers, 'conversation:startReview' | 'conversation:reviewScope'> {
   return {
+    'conversation:reviewScope': (id) => {
+      if (!reviews) throw new Error(t('ipc.unavailable.children'))
+      if (typeof id !== 'string' || !id) throw new Error('Paramètre invalide : id')
+      return reviews.scope(id)
+    },
     'conversation:startReview': (id, request) => {
       if (!reviews) throw new Error(t('ipc.unavailable.children'))
       if (typeof id !== 'string' || !id) throw new Error('Paramètre invalide : id')
@@ -784,7 +846,9 @@ export function reviewHandlers(
 function parseReviewRequest(value: unknown): ReviewRequest {
   if (value === undefined) return {}
   if (typeof value !== 'object' || value === null) throw new Error('Requête invalide')
-  const { focus, profileId, model } = value as Record<string, unknown>
+  const { focus, profileId, model, expect } = value as Record<string, unknown>
+  if (expect !== undefined && (typeof expect !== 'string' || expect.length > 64))
+    throw new Error('Paramètre invalide : expect')
   if (focus !== undefined && typeof focus !== 'string')
     throw new Error('Paramètre invalide : focus')
   if (profileId !== undefined && (typeof profileId !== 'string' || !profileId))
@@ -799,6 +863,7 @@ function parseReviewRequest(value: unknown): ReviewRequest {
   return {
     ...(typeof focus === 'string' && focus.trim() ? { focus } : {}),
     ...(typeof profileId === 'string' ? { profileId } : {}),
+    ...(typeof expect === 'string' ? { expect } : {}),
     ...(model !== undefined
       ? { model: { controlId: String(choice.controlId), value: String(choice.value) } }
       : {})
@@ -826,4 +891,25 @@ export async function applyModel(
       // La fille part quand même, avec le modèle que l'agent a pris.
       log.warn('Modèle de la conversation fille non appliqué :', error)
     })
+}
+
+/**
+ * Empreinte d'une portée (fiche 330) : ce que le dialogue a annoncé, comparé au lancement. HEAD,
+ * plage et liste des fichiers ; un fichier non commité modifié sans changer la liste ne compte pas.
+ */
+export function scopeKey(target: ReviewTarget): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        target.scope,
+        target.base ?? '',
+        target.reviewedHead ?? '',
+        target.commits ?? 0,
+        !!target.withUncommitted,
+        target.skipped ?? '',
+        [...target.files].sort()
+      ])
+    )
+    .digest('hex')
+    .slice(0, 16)
 }

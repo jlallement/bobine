@@ -12,9 +12,10 @@ export async function launchSuite(scheme) {
   await new Promise((r) => probe.listen(0, '127.0.0.1', r))
   const port = probe.address().port
   await new Promise((r) => probe.close(r))
-  mkdirSync(join(workspace, '.bob'))
+  // L'emplacement de Bobine (fiche 330) ; `.bob/launch.json` reste lu (suite `session`).
+  mkdirSync(join(workspace, '.bobine'))
   writeFileSync(
-    join(workspace, '.bob/launch.json'),
+    join(workspace, '.bobine/launch.json'),
     JSON.stringify({
       version: '0.0.1',
       configurations: [

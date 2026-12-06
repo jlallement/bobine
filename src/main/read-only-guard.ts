@@ -103,6 +103,7 @@ export const READ_ONLY_SAFE = [
   'conversation:childLaunches',
   'conversation:childCapacity',
   'conversation:childFolder',
+  'conversation:reviewScope',
   'conversation:family',
   'conversation:worktreeStatus',
   'conversation:branchPreview',

@@ -10,7 +10,14 @@ import { messageTime, turnDuration } from '../../time'
 import { Markdown } from './Markdown'
 import { ReviewFindings } from './WorkReview'
 import { FileStats } from './Subtasks'
-import { answerText, currentReport, relayOf, stepStart, type WorkState } from './work-card'
+import {
+  answerText,
+  currentReport,
+  relayOf,
+  stepStart,
+  withoutSummary,
+  type WorkState
+} from './work-card'
 
 /**
  * Réponses d'une carte-réponse (fiche 263) : chacune entière, en Markdown, repliée après une
@@ -239,11 +246,13 @@ function AnswerBody({
     )
   }
   if (review) {
+    // Son avis d'ensemble est en tête : pas redit dans sa réponse (fiche 330).
+    const rest = withoutSummary(text, review.summary)
     return (
       <>
         <ReviewFindings review={review} role={role} requested={requested} onShow={onShowFile} />
         {/* Sa réponse du tour, repliée comme à la 263 (« Lire la suite ») : ses remarques la disent. */}
-        {text && <FoldedAnswer text={text} relayed />}
+        {rest && <FoldedAnswer text={rest} relayed />}
       </>
     )
   }

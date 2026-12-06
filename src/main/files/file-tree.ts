@@ -21,6 +21,7 @@ import {
   type FileRoot
 } from '@shared/files'
 import { gitRun } from '../git/git-queue'
+import { WORKTREES_DIR } from '../changes/worktree-folders'
 import { inside, mayExecuteOn, real, shownName } from './file-links'
 import { launchSystem } from '../process-launch'
 
@@ -207,7 +208,8 @@ interface Level {
 /**
  * Un niveau : trié (Q22), borné (Q24), liens qui sortent marqués (jamais suivis), FIFO et
  * périphériques marqués « spéciaux » (jamais ouverts). `.git` et `.DS_Store` ne sont jamais
- * listés. Le genre vient de `readdir` : seules les entrées gardées sous la borne sont interrogées
+ * listés, ni `.worktrees` en tête d'une racine : les worktrees des tâches filles, copies du dépôt
+ * (fiches 329, 330). Le genre vient de `readdir` : seules les entrées gardées sous la borne sont interrogées
  * (cible d'un lien, taille, droits), quelques-unes à la fois (C4).
  */
 async function readLevel(
@@ -219,8 +221,9 @@ async function readLevel(
   const folder = await resolveInRoot(root, dir, roots)
   const info = await stat(folder)
   if (!info.isDirectory()) throw new Error(t('files.error.notFolder', { path: dir }))
+  const top = dir === '' || dir === '.'
   const all = (await readdir(folder, { withFileTypes: true }))
-    .filter((entry) => !NEVER_LISTED.has(entry.name))
+    .filter((entry) => !NEVER_LISTED.has(entry.name) && !(top && entry.name === WORKTREES_DIR))
     .map((e) => describeEntry(e, folder, dir))
   all.sort((a, b) => compareEntries(a.entry, b.entry))
   const kept = all.slice(0, MAX_DIR_ENTRIES)

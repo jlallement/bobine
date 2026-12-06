@@ -234,9 +234,10 @@ async function writerRun(ui, { commitAll }) {
   // la carte du travail, pas plus bas dans le fil.
   await ui.click(`${card}.querySelector('[data-testid=work-review]')`)
   await ui.waitFor(`!!${ui.$('review-dialog')}`)
+  // La portée est calculée à l'ouverture (fiche 330).
+  await ui.waitFor(`!${ui.$('review-launch')}.disabled`)
   check(
-    (await ui.ev(`${ui.$('review-scope')}.innerText`)) ===
-      L('review.dialog.scopeBranch', { branch }),
+    (await ui.ev(`${ui.$('review-scope')}.innerText`)).includes(branch),
     'Faire relire un travail : sa branche relue'
   )
   await ui.click(ui.$('review-launch'))

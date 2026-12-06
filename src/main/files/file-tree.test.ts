@@ -180,6 +180,15 @@ describe('listDirectory', () => {
     expect(top.entries.map((e) => e.name)).not.toContain('.DS_Store')
   })
 
+  it('ne liste pas `.worktrees` en tête de la racine (worktrees des filles, fiche 330), ailleurs si', async () => {
+    mkdirSync(join(root, '.worktrees', 'fille'), { recursive: true })
+    mkdirSync(join(root, 'src', '.worktrees'))
+    const top = await listDirectory({ root, dir: '', roots: [root] })
+    expect(top.entries.map((e) => e.name)).not.toContain('.worktrees')
+    const src = await listDirectory({ root, dir: 'src', roots: [root] })
+    expect(src.entries.map((e) => e.name)).toContain('.worktrees')
+  })
+
   it('borne le nombre d’entrées et dit combien restent', async () => {
     const many = join(root, 'many')
     mkdirSync(many)
