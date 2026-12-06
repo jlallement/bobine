@@ -171,9 +171,8 @@ export function workUsage(
 /** Mots d'un texte, sans casse, ponctuation ni Markdown. */
 const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 
-/** Mots en commun (avec leur nombre), rapportés à la taille des deux textes : 1 = les mêmes mots. */
-function closeness(a: string[], b: string[]): number {
-  if (a.length === 0 || b.length === 0) return 0
+/** Mots de `b` retrouvés dans `a` (avec leur nombre). */
+function shared(a: string[], b: string[]): number {
   const left = new Map<string, number>()
   for (const word of a) left.set(word, (left.get(word) ?? 0) + 1)
   let common = 0
@@ -184,11 +183,23 @@ function closeness(a: string[], b: string[]): number {
       left.set(word, n - 1)
     }
   }
-  return (2 * common) / (a.length + b.length)
+  return common
 }
 
 /** Au-delà, un paragraphe redit l'avis d'ensemble (à un mot ou une tournure près). */
 const SAME_AS_SUMMARY = 0.8
+
+/**
+ * Un paragraphe redit l'avis : presque les mêmes mots (80 % en commun), ou tous ses mots avec au
+ * plus autant d'autres (« Deux remarques rendues : une remarque haute à corriger. » pour « Une
+ * remarque haute à corriger. »).
+ */
+function restates(paragraph: string[], said: string[]): boolean {
+  if (paragraph.length === 0) return false
+  const common = shared(paragraph, said)
+  if ((2 * common) / (paragraph.length + said.length) >= SAME_AS_SUMMARY) return true
+  return common === said.length && paragraph.length <= 2 * said.length
+}
 
 /**
  * La réponse du Code reviewer sans les paragraphes qui redisent son avis d'ensemble, déjà affiché en
@@ -200,7 +211,7 @@ export function withoutSummary(text: string, summary: string | undefined): strin
   if (said.length === 0) return text
   return text
     .split(/\n\s*\n/)
-    .filter((paragraph) => closeness(words(paragraph), said) < SAME_AS_SUMMARY)
+    .filter((paragraph) => !restates(words(paragraph), said))
     .join('\n\n')
     .trim()
 }

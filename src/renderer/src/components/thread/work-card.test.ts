@@ -24,6 +24,13 @@ describe('withoutSummary (fiche 330)', () => {
       withoutSummary(`Les six fichiers ont été relus, rien de bloquant.\n\nDétail.`, summary)
     ).toBe('Détail.')
     expect(withoutSummary('**Les 6 fichiers ont été relus** : rien de bloquant.', summary)).toBe('')
+    // Tout l'avis, précédé de quelques mots (agent factice, capture 265-relecture-remarques).
+    expect(
+      withoutSummary(
+        'Deux remarques rendues : une remarque haute à corriger.',
+        'Une remarque haute à corriger.'
+      )
+    ).toBe('')
   })
   it('garde une réponse différente, et tout sans avis', () => {
     const reply = 'J’ai relu le jeu.\n\nLes six fichiers vont bien.'
