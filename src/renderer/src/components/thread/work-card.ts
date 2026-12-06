@@ -171,47 +171,51 @@ export function workUsage(
 /** Mots d'un texte, sans casse, ponctuation ni Markdown. */
 const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
 
-/** Mots de `b` retrouvés dans `a` (avec leur nombre). */
-function shared(a: string[], b: string[]): number {
-  const left = new Map<string, number>()
-  for (const word of a) left.set(word, (left.get(word) ?? 0) + 1)
-  let common = 0
-  for (const word of b) {
-    const n = left.get(word) ?? 0
-    if (n > 0) {
-      common++
-      left.set(word, n - 1)
-    }
-  }
-  return common
+/**
+ * Un paragraphe redit l'avis s'il n'apporte aucun mot qui n'y soit pas (chiffres compris) : la
+ * moindre réserve (« sauf test lent »), un nom ou un numéro de ligne le garde visible.
+ */
+function restates(paragraph: string[], said: ReadonlySet<string>): boolean {
+  return paragraph.length > 0 && paragraph.every((word) => said.has(word))
 }
 
-/** Au-delà, un paragraphe redit l'avis d'ensemble (à un mot ou une tournure près). */
-const SAME_AS_SUMMARY = 0.8
-
-/**
- * Un paragraphe redit l'avis : presque les mêmes mots (80 % en commun), ou tous ses mots avec au
- * plus autant d'autres (« Deux remarques rendues : une remarque haute à corriger. » pour « Une
- * remarque haute à corriger. »).
- */
-function restates(paragraph: string[], said: string[]): boolean {
-  if (paragraph.length === 0) return false
-  const common = shared(paragraph, said)
-  if ((2 * common) / (paragraph.length + said.length) >= SAME_AS_SUMMARY) return true
-  return common === said.length && paragraph.length <= 2 * said.length
+/** Paragraphes d'une réponse Markdown ; un bloc de code (clôturé ou indenté) en est un, marqué. */
+function paragraphs(text: string): { text: string; code: boolean }[] {
+  const out: { text: string; code: boolean }[] = []
+  let lines: string[] = []
+  let code = false
+  let fence = false
+  const flush = () => {
+    if (lines.length > 0) out.push({ text: lines.join('\n'), code })
+    lines = []
+    code = false
+  }
+  for (const line of text.split('\n')) {
+    const marker = /^\s*(```|~~~)/.test(line)
+    if (!fence && !marker && line.trim() === '') {
+      flush()
+      continue
+    }
+    lines.push(line)
+    if (marker) fence = !fence
+    if (marker || fence || /^( {4}|\t)/.test(line)) code = true
+  }
+  flush()
+  return out
 }
 
 /**
  * La réponse du Code reviewer sans les paragraphes qui redisent son avis d'ensemble, déjà affiché en
  * tête de sa carte (fiche 330, recette de la 1.4.0-rc.2 : la même phrase deux fois, au-dessus et
- * au-dessous de « Rien à signaler »). Le reste de la réponse est gardé tel quel.
+ * au-dessous de « Rien à signaler »). Seul un paragraphe sans aucun mot nouveau est retiré ; le
+ * reste, et tout bloc de code, est gardé tel quel.
  */
 export function withoutSummary(text: string, summary: string | undefined): string {
-  const said = words(summary ?? '')
-  if (said.length === 0) return text
-  return text
-    .split(/\n\s*\n/)
-    .filter((paragraph) => !restates(words(paragraph), said))
+  const said = new Set(words(summary ?? ''))
+  if (said.size === 0) return text
+  return paragraphs(text)
+    .filter((p) => p.code || !restates(words(p.text), said))
+    .map((p) => p.text)
     .join('\n\n')
     .trim()
 }
