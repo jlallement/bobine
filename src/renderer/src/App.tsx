@@ -4,7 +4,7 @@ import { useSpace } from './useSpace'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { ListChecks, PanelRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { childRows, childrenOf } from '@shared/children-rows'
+import { childRows, childrenOf, delegatedChildrenOf } from '@shared/children-rows'
 import { changesSummary, conversationChanges } from '@shared/changes'
 import { applyAppearance } from './appearance'
 import type { AppCommandName } from '@shared/app-commands'
@@ -707,9 +707,14 @@ export function App() {
                 onCloseTab={panel.closeTab}
                 // Remarques sur les modifications (fiche 085) : un message à la conversation active.
                 onSendDiffNotes={(text, about) => send(text, [], about ? { about } : {})}
-                // Worktrees des filles directes (fiche 161), tenus à jour comme la carte du fil.
+                // Worktrees des filles directes (fiche 161), tenus à jour comme la carte du fil ; sans les
+                // participants d'un tour de table, sans worktree (recette rc.2, D6).
                 childWorktrees={{
-                  rows: childRows(childrenOf(c.activeId, c.list), c.attention, transcript.items),
+                  rows: childRows(
+                    delegatedChildrenOf(c.activeId, c.list),
+                    c.attention,
+                    transcript.items
+                  ),
                   ...panel.childLinks(c.select),
                   onReview: (id) => reviewOf(c.list.find((s) => s.id === id))
                 }}
