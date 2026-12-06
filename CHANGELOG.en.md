@@ -11,7 +11,7 @@ Since 1.3.0, 1.4 brings together what its pre-releases added. The essentials:
 - **A redone Changes view**: files grouped by status or by folder, nothing checked for you,
   clicking a row opens its diff, the keyboard works from the start; large diffs read at the
   panel’s width, and “This turn” shows what the last turn changed.
-- **Simpler git**: Bobine shows changes, commits and creates a child task’s worktree; to merge,
+- **Simpler git**: Bobine shows changes, commits and creates a delegated task’s worktree; to merge,
   “Ask the agent to merge”. The rest (pushing, merging, opening a PR…) goes through the agent, the
   terminal or the editor, and Bobine never deletes or forces anything on a remote.
 - **Commit message**: Bobine suggests the subject (Conventional Commits, gitmoji if you like, in

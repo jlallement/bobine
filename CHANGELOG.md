@@ -11,8 +11,8 @@ Depuis la 1.3.0, la 1.4 réunit ce qu’ont apporté ses préversions. L’essen
 - **Vue Modifications refaite** : fichiers groupés par état ou par dossier, rien de coché
   d’office, un clic sur la ligne ouvre son diff, le clavier marche dès l’ouverture ; les gros
   diffs se lisent à la largeur du panneau, et « Ce tour » montre ce que le dernier tour a modifié.
-- **Git plus simple** : Bobine montre les modifications, committe et crée le worktree d’une tâche
-  fille ; pour fusionner, « Demander à l’agent de fusionner ». Le reste (pousser, fusionner,
+- **Git plus simple** : Bobine montre les modifications, committe et crée le worktree d’un travail
+  délégué ; pour fusionner, « Demander à l’agent de fusionner ». Le reste (pousser, fusionner,
   ouvrir une PR…) passe par l’agent, le terminal ou l’éditeur, et Bobine ne supprime ni ne force
   jamais rien sur un dépôt distant.
 - **Message de commit** : Bobine propose le sujet (Conventional Commits, gitmoji au choix dans
