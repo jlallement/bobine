@@ -34,7 +34,7 @@
 
 <p align="center"><a href="docs/images/readme/en/demo.mp4">▶ Watch the 20-second demo</a></p>
 
-> **Beta (1.4.0-beta.1).** Bobine is used every day by its author, but by few people so far: expect rough
+> **Version 1.4.0.** Bobine is used every day by its author, but by few people so far: expect rough
 > edges and please [report them](https://github.com/jlallement/bobine/issues/new/choose). The app
 > is **not notarized by Apple**, so macOS asks for one extra step the first time you open it
 > ([see Install](#install)).
@@ -150,7 +150,7 @@ least one agent installed (`bob` or `opencode` in your `PATH`).
    [Releases page](https://github.com/jlallement/bobine/releases) (betas and release candidates
    are marked as pre-releases).
 
-   **Which version?** The stable version is 1.3, marked “Latest”. Take it by default.
+   **Which version?** The stable version is 1.4, marked “Latest”. Take it by default.
    Pre-releases (betas and release candidates) are there to try what is coming, with more risk of
    bugs.
 2. Open the `.dmg` and double-click Bobine in its window. This is the first launch, and **macOS
@@ -235,18 +235,17 @@ from scratch on Electron, React and the
 
 ## Roadmap
 
-- **1.3.x, published:** the stable line, after 1.2.x. Fixes from real use and testers,
+- **1.4.x, published:** the stable line, after 1.3.x. Fixes from real use and testers,
   [known issues](https://github.com/jlallement/bobine/milestone/1), compatibility with new
   versions of Bob and OpenCode.
-- **New in 1.3 since 1.2:** the browser shows a page at a phone, tablet or laptop size, in a light
-  or dark theme; Figma in one click with OpenCode; Office skills in a chat (macOS), so the agent
-  reads and writes clean Word, Excel, PowerPoint and PDF files; a tip of the day and what is
-  waiting in your other conversations on the home screen; safer files, merges and commands;
-  visual polish throughout.
-- **In the works, 1.4:** a simpler Git view (nothing checked for you, a suggested commit message;
-  merging, pushing and pull requests left to the agent), “This turn” in Changes, a grouped thread when the agent runs
-  a string of commands, picking up where you were reading at launch, and “deny everywhere” rules
-  that no longer slip through a wrapper (`sudo`, `sh -c`…).
+- **New in 1.4 since 1.3:** a redone Changes view (nothing checked for you, “This turn”, readable
+  large diffs) and simpler git: Bobine shows changes and commits, and leaves merging, pushing and
+  pull requests to the agent; a commit message suggested, drafted by the agent when you click;
+  starting an iOS simulator or an Android emulator from the panel; additions and removals readable
+  by colour-blind people too; a grouped thread when the agent runs a string of commands; picking
+  up where you were reading at launch; and “deny everywhere” rules that no longer slip through a
+  wrapper (`sudo`, `sh -c`…).
+- **Next, 1.5:** in preparation.
 - **Idea, not scheduled:** give the same task to two agents and keep the best result.
 
 The detailed roadmap (French) is in [`docs/feuille-de-route-v1.md`](docs/feuille-de-route-v1.md).

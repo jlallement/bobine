@@ -34,7 +34,7 @@
 
 <p align="center"><a href="docs/images/readme/fr/demo.mp4">▶ Voir la démo de 20 secondes</a></p>
 
-> **Version bêta (1.4.0-beta.1).** Bobine sert tous les jours à son auteur, mais encore à peu de monde :
+> **Version 1.4.0.** Bobine sert tous les jours à son auteur, mais encore à peu de monde :
 > attendez-vous à des aspérités et [signalez-les](https://github.com/jlallement/bobine/issues/new/choose).
 > L'app n'est **pas notarisée par Apple** : macOS demande une étape de plus à la première
 > ouverture ([voir Installer](#installer)).
@@ -152,7 +152,7 @@ antérieures refusent de l'ouvrir), et au moins un agent installé (`bob` ou
    [Releases](https://github.com/jlallement/bobine/releases) (bêtas et versions candidates sont
    marquées « pre-release »).
 
-   **Quelle version ?** La version stable est la 1.3, marquée « Latest ». La prendre par
+   **Quelle version ?** La version stable est la 1.4, marquée « Latest ». La prendre par
    défaut. Les préversions (bêtas et versions candidates) servent à essayer ce qui arrive, avec
    plus de risque de bugs.
 2. Ouvrir le `.dmg` et double-cliquer sur Bobine dans sa fenêtre. C'est le premier lancement, et
@@ -243,18 +243,17 @@ et elle est écrite de zéro avec Electron, React et le
 
 ## Feuille de route
 
-- **1.3.x, publiée :** la ligne stable, après la 1.2.x. Corrections venues de l’usage réel et des
+- **1.4.x, publiée :** la ligne stable, après la 1.3.x. Corrections venues de l’usage réel et des
   essayeurs, [problèmes connus](https://github.com/jlallement/bobine/milestone/1), compatibilité
   avec les nouvelles versions de Bob et d'OpenCode.
-- **Nouveau dans la 1.3 depuis la 1.2 :** le navigateur montre la page à la taille d'un téléphone,
-  d'une tablette ou d'un portable, en clair ou en sombre ; Figma en un clic avec OpenCode ; les
-  skills Office dans une Discussion (macOS), pour que l'agent lise et produise des Word, Excel,
-  PowerPoint et PDF propres ; l'astuce du jour et ce qui attend dans vos autres conversations sur
-  l'accueil ; fichiers, fusions et commandes plus sûrs ; des détails visuels soignés partout.
-- **En préparation, la 1.4 :** une vue Git plus simple (rien de coché d'office, message de commit
-  proposé ; fusionner, pousser et les pull requests laissés à l'agent), « Ce tour » dans Modifications, un fil regroupé
-  quand l'agent enchaîne les commandes, la reprise au lancement là où vous lisiez, et des règles
-  « refusé partout » qui ne passent plus par une enveloppe (`sudo`, `sh -c`…).
+- **Nouveau dans la 1.4 depuis la 1.3 :** une vue Modifications refaite (rien de coché d'office,
+  « Ce tour », gros diffs lisibles) et un git plus simple : Bobine montre les modifications et
+  committe, et laisse à l'agent fusionner, pousser et les pull requests ; un message de commit
+  proposé, rédigé par l'agent quand vous cliquez ; démarrer un simulateur iOS ou un émulateur
+  Android depuis le panneau ; des ajouts et suppressions lisibles aussi par les daltoniens ; un fil
+  regroupé quand l'agent enchaîne les commandes ; la reprise au lancement là où vous lisiez ; et
+  des règles « refusé partout » qui ne passent plus par une enveloppe (`sudo`, `sh -c`…).
+- **Ensuite, la 1.5 :** en préparation.
 - **Idée, pas encore prévue :** donner la même tâche à deux agents et garder le meilleur résultat.
 
 La feuille de route détaillée : [`docs/feuille-de-route-v1.md`](docs/feuille-de-route-v1.md).

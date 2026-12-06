@@ -15,9 +15,9 @@ involved (Bob, OpenCode, or none), steps to reproduce, and what an attacker coul
 
 | Version | Fixes |
 |---|---|
-| 1.3.x, the latest stable release | ✅ |
+| 1.4.x, the latest stable release | ✅ |
 | Betas and release candidates of a coming version, if any | the latest one of that version only, until it is final |
-| 1.2.x and older releases, older betas and release candidates, 0.x | ❌ |
+| 1.3.x and older releases, older betas and release candidates, 0.x | ❌ |
 
 Only the latest release gets fixes: a fix ships as a new release, there is no backport to an
 older 1.x. Release candidates and betas are published as GitHub prereleases. Bobine is
