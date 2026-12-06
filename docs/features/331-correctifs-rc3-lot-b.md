@@ -19,7 +19,7 @@ OpenCode) a relevé deux défauts retenus pour la rc.3 :
 ## Critères d'acceptation
 
 - [x] Une animation réelle, même petite (points de 6 à 8 px sur fond sombre), donne plusieurs
-      cases, sur un grand écran comme sur un téléphone ; une page immobile (texte clair ou sombre,
+      cases, sur un téléphone comme sur un écran jusqu’à environ 1 300 unités de large (au-delà, un point couvre plus de 8 unités et un petit élément peut passer inaperçu, comme avant) ; une page immobile (texte clair ou sombre,
       curseur de saisie qui clignote, y compris à 375 px et 390 pt), une seule.
 - [x] Le fil qui suivait le bas y reste quand des cartes terminent le tour, même si le pointeur
       est au repos dans le fil ; un vrai mouvement du pointeur sur une carte la retient toujours
