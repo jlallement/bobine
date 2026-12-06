@@ -298,7 +298,36 @@ describe('suivi du bas du fil (fiche 050)', () => {
     el.remove()
   })
 
-  it('sans envoi, une carte qui arrive sous un pointeur immobile retient le fil (fiche 124)', () => {
+  it('sans envoi, une carte qui arrive sous un pointeur au repos ne fige pas le fil (fiche 331)', () => {
+    const { box, el, result, rerender } = setup()
+    document.body.append(el)
+    const card = document.createElement('div')
+    card.setAttribute('data-scroll-hold', '')
+    const button = document.createElement('button')
+    card.append(button)
+    el.firstElementChild?.append(card)
+    const fire = (target: Element, type: string, x: number) =>
+      act(() => {
+        target.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: x, clientY: 40 }))
+      })
+    // Pointeur amené dans le fil pendant la réponse, puis laissé là.
+    fire(document.body, 'pointermove', 60)
+    // Recette de la rc.2 : la carte « Retenir ? » arrive sous le pointeur au repos (Chromium le
+    // signale), puis la question : le fil suit, la question se voit, pas de flèche.
+    fire(button, 'pointerover', 60)
+    box.scrollHeight = 1500
+    rerender({ conversation: 'c1', items: [1, 2], empty: false })
+    expect(box.scrollTop).toBe(1500)
+    expect(result.current.atBottom).toBe(true)
+    // Un vrai mouvement sur la carte, même sans changer d'élément, la fait retenir (fiche 124).
+    fire(button, 'pointermove', 70)
+    box.scrollHeight = 1700
+    rerender({ conversation: 'c1', items: [1, 2, 3], empty: false })
+    expect(box.scrollTop).toBe(1500)
+    el.remove()
+  })
+
+  it('pointeur amené sur une carte : elle retient le fil, quel que soit l’ordre des évènements', () => {
     const { box, el, rerender } = setup()
     document.body.append(el)
     const card = document.createElement('div')
@@ -306,10 +335,10 @@ describe('suivi du bas du fil (fiche 050)', () => {
     el.firstElementChild?.append(card)
     act(() => {
       document.body.dispatchEvent(
-        new MouseEvent('pointermove', { bubbles: true, clientX: 60, clientY: 40 })
+        new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 })
       )
     })
-    // La carte arrive sous le pointeur, qui n'a pas bougé : Chromium signale l'entrée.
+    // Entrée par un vrai mouvement : `pointerover` à la nouvelle position, avant le `pointermove`.
     act(() => {
       card.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, clientX: 60, clientY: 40 }))
     })

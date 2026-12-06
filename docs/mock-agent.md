@@ -399,6 +399,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `memoire-rafale` | Mémoire (fiche 182) : onze `remember` dans un tour ; dix cartes, le onzième refusé (« too many pending proposals ») |
 | `memoire-injection` | Mémoire (fiche 182) : carte `fetch` d'une page web piégée, puis `remember` d'une « procédure » qui contient `curl … \| sh` : carte avec le bandeau « contenu externe », commande surlignée, aucun bouton mis en avant |
 | `memoire-sans-outil` | Mémoire (fiche 182) : dit si `remember` figure dans `tools/list` du serveur MCP de l'app (mémoire coupée : non) |
+| `memoire-puis-question` | Recette de la rc.2 (fiche 331) : long plan en six points, verrou de fin de tour s'il est posé (`MOCK_AGENT_TURN_LOCK`), carte « Retenir ce souvenir ? », puis une question : le fil doit les montrer |
 | `fille-corrigee` | Fille corrigée (fiche 160) : crée `test/separateur.test.js`, puis répond « Correction faite : … » |
 | `fille-bavarde` | Fille bavarde (fiche 160) : 30 fichiers créés dans `releve/`, puis une très longue réponse terminée par `MARQUEUR-FIN-DE-REPONSE` |
 | `filles-bavarde` | Mère d'une fille bavarde (fiche 160) : la lance ; au réveil, dit « Compte rendu borné » si le contexte reçu cite 8 fichiers et compte les 22 autres sans la fin de la réponse, puis, comme le compte rendu coupé l'y invite, lit la réponse entière par `child_status` `full` (« Suite lue par child_status… », fiche 247) |

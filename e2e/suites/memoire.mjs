@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, MAIN_PORT, check, mainProcess, withApp } from '../lib.mjs'
@@ -16,6 +16,9 @@ export async function memoireSuite(scheme) {
   console.log(`\n— Mémoire (${scheme})`)
   const workspace = mkdtempSync(join(tmpdir(), 'bob-e2e-memoire-'))
   execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: workspace })
+  // Verrou de l'agent factice (fiche 331) : posé le temps d'amener le pointeur dans le fil.
+  const lockDir = mkdtempSync(join(tmpdir(), 'bob-e2e-memoire-verrou-'))
+  const turnLock = join(lockDir, 'verrou')
   try {
     await withApp(
       scheme,
@@ -53,6 +56,42 @@ export async function memoireSuite(scheme) {
             `[...document.querySelectorAll('[data-testid=memory-decided]')].some((d) => d.classList.contains('memory-decided-kept'))`
           )
           await ui.shot('182-2-decidees')
+
+          // 3 bis. Recette de la rc.2 (fiche 331) : un long plan, puis une carte « Retenir ? »
+          // et une question qui terminent le tour. Le pointeur, amené dans le fil pendant le plan
+          // (l'agent attend au verrou), ne bouge plus : la carte qui passe dessous en suivant le
+          // bas n'est pas un geste. Le fil reste en bas, la question entière au-dessus de la
+          // saisie, sans flèche « Aller en bas ».
+          writeFileSync(turnLock, '')
+          await ui.send('/scenario memoire-puis-question')
+          await ui.waitFor(
+            `[...document.querySelectorAll('.msg-agent')].some((m) => m.innerText.includes('Étape 6'))`
+          )
+          const rest = await ui.ev(`(() => {
+            const dock = ${ui.$('thread-dock')}.getBoundingClientRect()
+            return { x: Math.round(dock.left + dock.width / 2), y: Math.round(dock.top - 150) }
+          })()`)
+          await ui.hover(rest)
+          rmSync(turnLock)
+          await ui.waitFor(`!!${ui.$('questions')} && ${cards}.length === 1`)
+          const shown = `(() => {
+            const s = document.querySelector('.main > .scroll')
+            const dock = ${ui.$('thread-dock')}.getBoundingClientRect()
+            const q = ${ui.$('questions')}.getBoundingClientRect()
+            return s.scrollHeight - s.scrollTop - s.clientHeight < 2 && q.bottom <= dock.top + 1 &&
+              !${ui.$('scroll-to-bottom')}
+          })()`
+          await ui.waitFor(shown)
+          check(true, 'carte et question en fin de tour : le fil reste en bas, question visible')
+          await ui.shot('331-cartes-en-fin-de-tour')
+          await ui.click(
+            `[...document.querySelectorAll('[data-testid=choice]')].find((c) => c.innerText.includes('Étape 1'))`
+          )
+          // Une seule question : le choix l'envoie.
+          await ui.waitFor(`!!${ui.$('elicitation-answer')}`)
+          await ui.ready()
+          await ui.click(`${card}.querySelector('[data-testid=memory-decline]')`)
+          await ui.waitFor(`${cards}.length === 0`)
 
           // 4. Contenu externe : bandeau, commande surlignée, aucun bouton en avant ; Entrée dans
           // la saisie envoie le message, elle n'accepte pas la carte.
@@ -162,10 +201,11 @@ export async function memoireSuite(scheme) {
       },
       undefined,
       'echo',
-      { BOBINE_WORKSPACE: workspace },
+      { BOBINE_WORKSPACE: workspace, MOCK_AGENT_TURN_LOCK: turnLock },
       [`--inspect=${MAIN_PORT}`]
     )
   } finally {
     rmSync(workspace, { recursive: true, force: true })
+    rmSync(lockDir, { recursive: true, force: true })
   }
 }

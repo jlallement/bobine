@@ -87,12 +87,14 @@ export function useThreadScroll(options: {
    */
   const pressing = useRef(false)
   /**
-   * Position du pointeur au dernier envoi (fiche 272, recette) : le saut en bas fait passer une
-   * autre carte sous un pointeur immobile, et Chromium le signale (`pointerover`) ; ce n'est pas un
-   * geste de l'utilisateur, le fil ne s'arrête pas pour autant. Un vrai mouvement l'efface.
+   * Dernière position connue du pointeur (fiches 272 et 331). Quand le fil défile ou grandit sous
+   * un pointeur immobile (suivi du bas, saut en bas d'un envoi), Chromium signale la carte passée
+   * dessous (`pointerover`) à la même position : ce n'est pas un geste, la carte ne retient pas le
+   * fil. Sinon une carte « Retenir ce souvenir ? » qui arrive sous le pointeur au repos figeait le
+   * fil, et la question qui la suit restait sous le pli (recette de la rc.2). Un vrai mouvement
+   * sur la carte la fait retenir (fiche 124).
    */
   const pointer = useRef<{ x: number; y: number } | null>(null)
-  const sentAt = useRef<{ x: number; y: number } | null>(null)
   /**
    * Colonne dont la hauteur est gardée (fiche 250) : tant que le pointeur retient le fil
    * (`held`) ou qu'un appui y est en cours (`pressing`), la colonne garde en `min-height` la hauteur
@@ -275,26 +277,32 @@ export function useThreadScroll(options: {
       typeof event.clientX === 'number' ? { x: event.clientX, y: event.clientY } : null
     const same = (a: { x: number; y: number } | null, b: { x: number; y: number } | null) =>
       !!a && !!b && a.x === b.x && a.y === b.y
-    // Position réelle du pointeur, au clic comme au mouvement (pas seulement à l'entrée d'une carte :
-    // le clic d'envoi a lieu ailleurs dans la carte) ; un vrai mouvement efface celle de l'envoi.
+    /** Carte du fil qui demande de ne pas défiler sous le pointeur, sous `target`. */
+    const holdCard = (target: EventTarget | null) => {
+      const card = target instanceof Element ? target.closest('[data-scroll-hold]') : null
+      return !!card && !!scroller.current?.contains(card)
+    }
+    const hold = () => {
+      held.current = true
+      keepHeight()
+    }
+    // Position réelle du pointeur, au clic comme au mouvement (pas seulement à l'entrée d'une
+    // carte : le clic d'envoi a lieu ailleurs dans la carte). Un vrai mouvement sur une carte la
+    // fait retenir, même sans changer d'élément (carte arrivée sous le pointeur, puis visée).
     const track = (event: PointerEvent) => {
       const at = atOf(event)
       if (!at) return
+      const moved = !same(at, pointer.current)
       pointer.current = at
-      if (sentAt.current && !same(at, sentAt.current)) sentAt.current = null
+      if (moved && event.type === 'pointermove' && !held.current && holdCard(event.target)) hold()
     }
     const over = (event: PointerEvent) => {
       const at = atOf(event)
+      // Pointeur immobile : le fil a bougé dessous, ce n'est pas un geste (fiche 331).
+      const still = same(at, pointer.current)
       if (at) pointer.current = at
-      // Pointeur immobile depuis l'envoi : la carte passée dessous par le saut en bas ne retient pas.
-      if (same(at, sentAt.current)) return
-      sentAt.current = null
-      const target = event.target instanceof Element ? event.target : null
-      const card = target?.closest('[data-scroll-hold]')
-      if (card && scroller.current?.contains(card)) {
-        held.current = true
-        keepHeight()
-      } else release()
+      if (!holdCard(event.target)) release()
+      else if (!still) hold()
     }
     const out = (event: PointerEvent) => {
       if (!event.relatedTarget) release()
@@ -430,7 +438,6 @@ export function useThreadScroll(options: {
     // Nouveau message : le plancher du tour d'avant ne retient plus rien (fiche 313).
     releaseFloor()
     stopLeaving()
-    sentAt.current = pointer.current
     stickToBottom.current = true
     const el = scroller.current
     if (el) el.scrollTop = el.scrollHeight
