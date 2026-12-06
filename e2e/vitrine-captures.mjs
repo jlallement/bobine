@@ -117,9 +117,9 @@ const SHOP_PAGE = `<!doctype html><html lang="${LANG}"><head><meta charset="utf-
 <h1>${EN ? 'The shop' : 'La boutique'}</h1>
 <p class="lead">${EN ? 'Coffee roasted on Tuesdays, pastries baked every morning.' : 'Café torréfié le mardi, pâtisseries du matin.'}</p>
 <div class="grid">
-  <div class="card"><div class="dot" style="background:#8a5a3c"></div><b>${EN ? 'House blend' : 'Mélange maison'}</b><div class="price">8,50 €</div><button>${EN ? 'Add' : 'Ajouter'}</button></div>
-  <div class="card"><div class="dot" style="background:#d9a441"></div><b>${EN ? 'Lemon tart' : 'Tarte au citron'}</b><div class="price">4,20 €</div><button>${EN ? 'Add' : 'Ajouter'}</button></div>
-  <div class="card"><div class="dot" style="background:#7c9a6d"></div><b>${EN ? 'Matcha latte' : 'Latte matcha'}</b><div class="price">5,00 €</div><button>${EN ? 'Add' : 'Ajouter'}</button></div>
+  <div class="card"><div class="dot" style="background:#8a5a3c"></div><b>${EN ? 'House blend' : 'Mélange maison'}</b><div class="price">${EN ? '€8.50' : '8,50 €'}</div><button>${EN ? 'Add' : 'Ajouter'}</button></div>
+  <div class="card"><div class="dot" style="background:#d9a441"></div><b>${EN ? 'Lemon tart' : 'Tarte au citron'}</b><div class="price">${EN ? '€4.20' : '4,20 €'}</div><button>${EN ? 'Add' : 'Ajouter'}</button></div>
+  <div class="card"><div class="dot" style="background:#7c9a6d"></div><b>${EN ? 'Matcha latte' : 'Latte matcha'}</b><div class="price">${EN ? '€5.00' : '5,00 €'}</div><button>${EN ? 'Add' : 'Ajouter'}</button></div>
 </div></body></html>`
 
 /**
