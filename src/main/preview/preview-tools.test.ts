@@ -93,7 +93,10 @@ describe('outils « lancer l’app »', () => {
     const t = setup(['Lancer'], null)
     const result = await t.call('preview_start')
     expect(result.isError).toBe(true)
-    expect(result.text).toContain('.bob/launch.json')
+    // Celui de Bobine, jamais `.bob/` (fiche 330 : `.bob` est à IBM Bob, même sous OpenCode).
+    expect(result.text).toContain('Create .bobine/launch.json')
+    expect(result.text).toContain('Launch file format (.bobine/launch.json)')
+    expect(result.text).not.toContain('.bob/')
     expect(result.text).toContain('runtimeExecutable')
   })
 

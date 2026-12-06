@@ -10,8 +10,17 @@
 
 import { messageOf } from './errors'
 
-/** Emplacements lus, dans l'ordre, depuis la racine du dossier de travail. */
-export const LAUNCH_FILES = ['.bob/launch.json', '.claude/launch.json'] as const
+/**
+ * Emplacements lus, dans l'ordre, depuis la racine du dossier de travail. Le premier est celui de
+ * Bobine, le seul que l'agent est invité à écrire (fiche 330 : `.bob` appartient à IBM Bob,
+ * ADR-0013) ; `.bob/launch.json` (avant la 1.4.0-rc.3) et `.claude/launch.json` restent lus pour
+ * les projets existants, jamais déplacés.
+ */
+export const LAUNCH_FILES = [
+  '.bobine/launch.json',
+  '.bob/launch.json',
+  '.claude/launch.json'
+] as const
 
 export interface LaunchConfig {
   name: string
@@ -157,7 +166,7 @@ export const urlOf = (c: LaunchConfig): string => c.url ?? `http://localhost:${c
 
 /** Format expliqué à l'agent (description des outils, erreurs). */
 export const LAUNCH_FORMAT_HELP =
-  'Launch file format (.bob/launch.json): {"version":"0.0.1","configurations":[{"name":"web",' +
+  `Launch file format (${LAUNCH_FILES[0]}): {"version":"0.0.1","configurations":[{"name":"web",` +
   '"runtimeExecutable":"npm","runtimeArgs":["run","dev"],"port":5173}]} — or "command":"npx serve . -l 3456" ' +
   'instead of runtimeExecutable/runtimeArgs; optional "url" (page to open), "cwd" (relative), "env". ' +
   'Never start dev servers yourself in the shell: use preview_start so the app manages and shows them.'

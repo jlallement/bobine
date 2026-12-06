@@ -688,7 +688,7 @@ du cadre et de la vue), `commands` n° 3-4, `composer` n° 18, 20, 37, 38, 44, `
 - `CSS.highlights` (Custom Highlight API) n'existe pas dans jsdom : 3 et 5 demanderont un faux ou se contenteront de l'état du hook.
 - Infobulle et clic droit (1, 12) passent par de vrais évènements CDP (survol long, `contextmenu` natif d'Electron) : un test de composant ne verrait pas le menu natif « Copier » revenir.
 
-### `launch.mjs` — lancer l'app du projet : `.bob/launch.json`, serveur de dev, navigateur intégré, journal, arrêt
+### `launch.mjs` — lancer l'app du projet : `.bobine/launch.json` (`.bob/launch.json` avant la fiche 330), serveur de dev, navigateur intégré, journal, arrêt
 
 <!-- stats suite=launch total=5 parcours=3 composant=1 unitaire-main=0 capture=0 doublon=1 couvert=5 complet=1 verdict=reduire -->
 

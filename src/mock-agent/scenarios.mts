@@ -2493,7 +2493,7 @@ export const scenarios: Record<string, Scenario> = {
               type: 'content',
               content: {
                 type: 'text',
-                text: 'No launch configuration in this project. Create .bob/launch.json with the command that starts the dev server and its port, then call preview_start again.'
+                text: 'No launch configuration in this project. Create .bobine/launch.json with the command that starts the dev server and its port, then call preview_start again.'
               }
             }
           ],
