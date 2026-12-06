@@ -656,6 +656,15 @@ chaque commit de lot) ; **aucune nouvelle dépendance**. Au début de L1 : maque
   et scripts étaient déjà dans la liste, pas de trou. Pas de ligne de CHANGELOG : rien de visible
   hors d'un `PATHEXT` personnalisé.
 
+- **2026-12-06 — point « Modifié dans cette conversation » retiré (recette de la rc.2, fiche 332)** :
+  décision de l'utilisateur, la vue Modifications le dit déjà ; le point faisait doublon. La
+  décision Q6 A reste écrite telle qu'elle a été prise : seul son affichage dans l'arbre part (le
+  point, son infobulle, sa mention dans le nom accessible de la ligne, la clé `files.modified`).
+  L'ensemble des fichiers modifiés (`changedPaths`) reste : il sert à « Voir les modifications »
+  du menu d'un fichier et à l'aperçu. Les autres marques de l'arbre (ignorés atténués, « invisible
+  pour l'agent ») sont inchangées. Essais : `FileTree.render.test.tsx` (aucun point, échouait
+  avant) et l'e2e `files` (aucun point sur `src/`, qui contient un fichier modifié).
+
 ## Décisions de l'utilisateur (2026-11-20)
 
 - Version **1.1** (pas dans la 1.0), développée sur une branche `1.1`.

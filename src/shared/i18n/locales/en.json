@@ -10,6 +10,7 @@
       "error": "Error",
       "exited": "Stopped (crashed)",
       "needs-action": "Action required",
+      "needsFolder": "Folder to choose",
       "authExpired": "Sign-in expired",
       "modelRefused": "Model refused",
       "read-only": "Read-only"
@@ -2848,7 +2849,6 @@
     "ignored": "Ignored by git",
     "excluded": "Hidden from the agent ({{name}})",
     "excludedPlain": "Hidden from the agent",
-    "modified": "Changed in this conversation",
     "special": "Special file (pipe, socket or device): it can't be opened here",
     "linkOutside": "Link outside the conversation's folders: not followed",
     "chooseFolder": "Choose a folder…",
@@ -5361,7 +5361,8 @@
       "noneSubtitle": "Bobine drives a coding agent installed on this Mac. Install one, then search again.",
       "search": "Search again",
       "stillNone": "Still no agent found.",
-      "explore": "Explore without an agent"
+      "explore": "Explore without an agent",
+      "providerDestination": "the provider of the model you choose"
     },
     "connect": {
       "title": "Connect {{agent}}",

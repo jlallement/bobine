@@ -24,6 +24,17 @@ export function childrenOf<C extends Pick<ConversationSummary, 'startedFrom'>>(
   return motherId ? conversations.filter((c) => c.startedFrom?.id === motherId) : []
 }
 
+/**
+ * Filles directes montrées dans Modifications › Travaux (fiche 161) : sans les participants d'un
+ * tour de table (fiche 285), qui lisent en lecture seule le dossier de la mère, sans worktree ni
+ * modification ; ils ont leur propre carte dans le fil.
+ */
+export function delegatedChildrenOf<
+  C extends Pick<ConversationSummary, 'startedFrom' | 'roundtable'>
+>(motherId: string | null | undefined, conversations: readonly C[]): C[] {
+  return childrenOf(motherId, conversations).filter((c) => !c.roundtable)
+}
+
 /** Une ligne par fille, dans l'ordre des lancements (`items` : le fil de la mère). */
 export function childRows(
   children: readonly ConversationSummary[],

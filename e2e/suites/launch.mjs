@@ -47,7 +47,7 @@ export async function launchSuite(scheme) {
           'serveur démarré, journal lu, page ouverte et lue par l’agent'
         )
         check(
-          (await ui.ev(`${ui.$('browser-address')}?.value`)) === `http://localhost:${port}/` &&
+          (await ui.ev(`${ui.$('browser-address')}?.value`)) === `localhost:${port}/` &&
             (await ui.ev(`${ui.$('dev-server')}?.dataset.status`)) === 'running',
           'navigateur sur l’app ; serveur « web » en marche sous la barre d’adresse'
         )

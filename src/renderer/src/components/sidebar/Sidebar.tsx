@@ -495,7 +495,18 @@ function agentStatusText(snapshot: AgentSnapshot | null, waiting?: AttentionDeta
     return i18next.t('sidebar.status.retrying')
   }
   if (snapshot?.stoppedByUser) return i18next.t('sidebar.status.idle')
+  if (waitsForFolder(snapshot)) return i18next.t('sidebar.status.needsFolder')
   return i18next.t(`sidebar.status.${snapshot?.status ?? 'idle'}`)
+}
+
+/**
+ * Aucun dossier choisi (blocage `workspace`, fiche 093) : l'agent n'a pas démarré, rien n'est en
+ * panne. « Dossier à choisir » plutôt que « Action requise » : à l'accueil, l'étape Connexion
+ * disait « … est prêt » au même moment (recette rc.2, D11b). Le point reste celui d'une action à
+ * faire (choisir le dossier en est une).
+ */
+function waitsForFolder(snapshot: AgentSnapshot | null | undefined): boolean {
+  return snapshot?.status === 'needs-action' && snapshot.blocker?.kind === 'workspace'
 }
 
 /**

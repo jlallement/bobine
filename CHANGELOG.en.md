@@ -22,6 +22,22 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Cards at the end of a message stay in view**: when an agent message ends with a card (memory
   to keep, question), the thread scrolls down to it, even if your pointer was left over the
   thread; it still doesn’t move if you scrolled up.
+- **Changes › Tasks**: roundtable participants are no longer counted or listed; they have no
+  worktree and no changes (“Tasks 2”, no longer “Tasks 4”).
+- **My activity**: the last conversation’s panel no longer stays open beside the page, as with
+  Scheduled tasks; it comes back when you reopen the conversation. On both pages, a maximized panel
+  no longer blocks the page.
+- **Built-in browser**: the address of an app on your Mac (`localhost`…) shows without “http://”,
+  so the host and port stay readable in a narrow panel; the full address is still in the tooltip
+  and while editing.
+- **Discussion › Documents**: a Markdown document (`.md`) preview is formatted, as in the thread,
+  instead of shown as raw text.
+- **Welcome**: every agent found has a line under its name; OpenCode says its messages go to the
+  provider of the chosen model.
+- **Welcome and sidebar**: until a folder is chosen, the sidebar footer says “Folder to choose”
+  instead of “Action required”.
+- **Files tab**: no more dot on files changed by the conversation; the Changes view already shows
+  them.
 
 ## 1.4.0-rc.2 — December 6, 2026
 

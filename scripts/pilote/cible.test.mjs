@@ -9,7 +9,7 @@
  */
 import { JSDOM } from 'jsdom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { answerCard, sendMessage } from './actions.mjs'
+import { answerCard, openPanel, sendMessage } from './actions.mjs'
 import { connect } from './cdp.mjs'
 import { formatState } from './etat.mjs'
 import { READ_SCREEN } from './lecture.mjs'
@@ -554,5 +554,101 @@ describe('seconde chasse rc.4 : outillage du pilote', () => {
     }
     expect(await answerCard(page, 'Retenir')).toBe('Retenir')
     expect(clicks).toEqual([[25, 205]])
+  })
+})
+
+describe('recette rc.2 : outillage du pilote (P1 à P4)', () => {
+  it('P1 : « Autres outils » trouvé quand les onglets débordent (libellé « 1 onglet de plus · … »)', async () => {
+    const dom = makeDom(
+      `<div id="root"><div data-testid="side-panel"><div class="side-panel-tab-main" data-tab="session">Session</div>
+        <button data-testid="panel-more" aria-label="1 onglet de plus · Ouvrir un outil">+</button></div></div>`,
+      MAIN_URL,
+      { api: true }
+    )
+    const doc = dom.window.document
+    const clicks = []
+    const page = {
+      ev: async (e) => dom.window.eval(e),
+      // Un clic : le bouton « + » ouvre son menu, l'entrée du menu ouvre l'onglet.
+      mouse: async () => {
+        clicks.push(clicks.length)
+        if (clicks.length === 1) {
+          const menu = doc.createElement('div')
+          menu.setAttribute('role', 'menu')
+          menu.innerHTML = '<button role="menuitem">ACP</button>'
+          doc.body.append(menu)
+        } else if (clicks.length === 2) {
+          doc.querySelector('[role=menu]').remove()
+          const tab = doc.createElement('div')
+          tab.className = 'side-panel-tab-main'
+          tab.dataset.tab = 'acp'
+          doc.querySelector('[data-testid=side-panel]').append(tab)
+        }
+      }
+    }
+    expect(await openPanel(page, 'acp', 'ACP', 'Autres outils')).toBe('ACP')
+    expect(clicks).toHaveLength(3)
+  })
+
+  it('P2 : « /roundtable … » devenu étiquette dans la saisie : le message part', async () => {
+    const dom = makeDom(MAIN_HTML, MAIN_URL, { api: true })
+    const doc = dom.window.document
+    const box = doc.querySelector('[data-testid=composer-input]')
+    const keys = []
+    const page = {
+      ev: async (e) => dom.window.eval(e),
+      mouse: async () => {},
+      // Comme Bobine : `/roundtable ` devient l'étiquette, la question reste seule.
+      insertText: async (text) => {
+        box.value += text
+        if (/^\/roundtable\s/.test(box.value)) {
+          box.value = box.value.replace(/^\/roundtable\s/, '')
+          const tag = doc.createElement('span')
+          tag.dataset.testid = 'roundtable-tag'
+          box.before(tag)
+        }
+      },
+      key: async (key) => {
+        keys.push(key)
+        if (key !== 'Enter') return
+        const msg = doc.createElement('div')
+        msg.className = 'msg-user'
+        msg.textContent = box.value
+        doc.querySelector('[data-testid=thread]').append(msg)
+        box.value = ''
+      }
+    }
+    await sendMessage(page, '/roundtable Quelle base choisir ?')
+    expect(keys).toEqual(['Enter'])
+    expect(doc.querySelectorAll('.msg-user')[1]?.textContent).toBe('Quelle base choisir ?')
+    // Sans étiquette, une saisie amputée reste une erreur.
+    doc.querySelector('[data-testid=roundtable-tag]').remove()
+    page.insertText = async (text) => {
+      box.value += text.replace(/^\/roundtable\s/, '')
+    }
+    await expect(sendMessage(page, '/roundtable Encore ?')).rejects.toThrow(/au lieu du message/)
+  })
+
+  it('P3 : tour fini sur une carte Code reviewer qui a répondu : un tour fini normal', () => {
+    const read = (html) =>
+      makeDom(`<div id="root">${html}</div>`, MAIN_URL, { api: true }).window.eval(READ_SCREEN)
+    const card = (state) => `<div data-testid="thread"><div class="msg-user">Relis</div>
+      <div class="msg-agent">Je lance la relecture.</div>
+      <div data-testid="work-card" data-role="code-reviewer" data-state="${state}">
+        <div class="msg-agent">Réponse du relecteur</div>
+        <p data-testid="work-review-summary">Rien de grave.</p></div></div>`
+    const done = formatState(read(card('replied')))
+    expect(done).toContain('Tour : fini — carte code-reviewer (a répondu)')
+    expect(done).not.toContain('sans résumé')
+    // Une carte en erreur ne dit pas « fini » à sa place.
+    expect(formatState(read(card('error')))).toContain('sans résumé')
+  })
+
+  it('P4 : app sans fenêtre : « aucune fenêtre ouverte », pas « arrêtée ? »', async () => {
+    await expect(connect(PORT)).rejects.toThrow(/aucune fenêtre n’est ouverte/)
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('ECONNREFUSED')
+    })
+    await expect(connect(PORT)).rejects.toThrow(/ne répond pas sur le port 9399 \(arrêtée \?\)/)
   })
 })

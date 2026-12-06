@@ -16,8 +16,8 @@ const COMMAND_TIMEOUT_MS = 30_000
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /**
- * Cibles DevTools de type page (sans les outils de développement), ou rien si le port ne répond
- * pas. Les pages du navigateur intégré (vues natives, fiche 007) en font partie : voir
+ * Cibles DevTools de type page (sans les outils de développement), ou `null` si le port ne répond
+ * pas (une liste vide : l'app tourne, sans fenêtre). Les pages du navigateur intégré (vues natives, fiche 007) en font partie : voir
  * `mainCandidates`.
  */
 export async function listPages(port) {
@@ -28,7 +28,7 @@ export async function listPages(port) {
     const targets = await response.json()
     return targets.filter((t) => t.type === 'page' && !t.url.startsWith('devtools'))
   } catch {
-    return []
+    return null
   }
 }
 
@@ -87,7 +87,13 @@ function within(promise, ms, label) {
  */
 export async function connect(port) {
   const pages = await listPages(port)
-  if (!pages.length) throw new Error(`Bobine ne répond pas sur le port ${port} (arrêtée ?)`)
+  if (!pages) throw new Error(`Bobine ne répond pas sur le port ${port} (arrêtée ?)`)
+  // L'app répond, mais toutes ses fenêtres sont fermées (recette rc.2, P4).
+  if (!pages.length) {
+    throw new Error(
+      `Bobine tourne (port ${port}) mais aucune fenêtre n’est ouverte : rouvrez-la (icône du Dock), ou pnpm pilote arreter puis lancer`
+    )
+  }
   const candidates = mainCandidates(pages)
   if (!candidates.length) {
     throw new Error(

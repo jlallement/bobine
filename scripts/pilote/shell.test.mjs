@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { OMZ_QUIET } from '../../e2e/shell-isolation.mjs'
 import { parseArgs } from './args.mjs'
-import { launchEnv, pilotShell } from './instance.mjs'
+import { launchEnv, pathNote, pilotShell } from './instance.mjs'
 
 /**
  * Chasse 1.4, I1 : le terminal d'une session pilotée lançait le vrai shell de l'utilisateur, avec
@@ -80,4 +80,23 @@ describe('shell des sessions pilotées (chasse 1.4, I1)', () => {
       expect(path.split(':')).toContain('/opt/pilote/bin')
     }
   )
+})
+
+describe('agents hors du PATH (recette rc.2, P4)', () => {
+  const installed = (paths) => (file) => paths.includes(file)
+  it('sous-shell minimal : une note qui dit --shell-reel, sans toucher au PATH', () => {
+    const env = { PATH: '/usr/bin:/bin' }
+    const note = pathNote({}, env, installed(['/opt/homebrew/bin/opencode']))
+    expect(note).toContain('bob, opencode introuvables')
+    expect(note).toContain('--shell-reel')
+    expect(env.PATH).toBe('/usr/bin:/bin')
+    expect(pathNote({}, env, installed(['/usr/bin/bob']))).toContain('opencode introuvable dans')
+  })
+  it('rien à dire : agents trouvés, --shell-reel ou agent factice', () => {
+    const env = { PATH: '/opt/homebrew/bin:/usr/bin' }
+    const both = installed(['/opt/homebrew/bin/opencode', '/usr/bin/bob'])
+    expect(pathNote({}, env, both)).toBeUndefined()
+    expect(pathNote({ 'shell-reel': true }, { PATH: '/bin' }, () => false)).toBeUndefined()
+    expect(pathNote({ 'agent-factice': 'demo' }, { PATH: '/bin' }, () => false)).toBeUndefined()
+  })
 })

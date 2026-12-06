@@ -70,7 +70,9 @@ pnpm pilote arreter
   (`e2e/shell-isolation.mjs` : `ZDOTDIR` sous `shell/` du journal, `.zshrc` vide, oh-my-zsh
   muet) ; l'historique va dans ce dossier, jamais dans `~/.zsh_history`, et aucune question
   d'oh-my-zsh n'avale une frappe. Le shell de connexion garde le `PATH` du terminal qui lance le
-  pilote (les agents réels y sont trouvés). `--shell-reel` rend le vrai shell et sa configuration.
+  pilote (les agents réels y sont trouvés), sans jamais l'étendre : lancé d'un sous-shell minimal
+  où `bob` ou `opencode` manque, `lancer` le dit et propose `--shell-reel` (recette rc.2, P4).
+  `--shell-reel` rend le vrai shell et sa configuration.
   `--agent-factice <scénario>` : l'agent factice imposé
   (build de développement seulement, jamais dans l'app packagée). Une seule instance pilotée à la
   fois. La vérification des nouvelles versions (fiche 274) est **coupée**
@@ -116,7 +118,8 @@ pnpm pilote arreter
 - **Actions de secours** (`envoyer`, `repondre`, `cliquer`, `panneau`) : de vrais évènements
   souris et clavier envoyés par le protocole DevTools, pas `element.click()`. `envoyer` vide d'abord
   la zone de saisie (⌘A puis ⌫ : un brouillon ne part pas avec le message), vérifie qu'elle contient
-  exactement le texte, puis Entrée ; un menu « / » ou « @ » ouvert par le texte (`/scenario …`) est
+  exactement le texte (`/roundtable …` devenu l'étiquette « Tour de table » : la question seule),
+  puis Entrée ; un menu « / » ou « @ » ouvert par le texte (`/scenario …`) est
   fermé d'abord (Échap), sinon Entrée y choisirait une commande ; s'il ne part pas, l'erreur dit ce
   qui reste dans la zone (les pièces jointes, elles, restent). `repondre` attend
   que la carte soit armée (fiche 203). `cliquer` vise l'élément cliquable visible dont le nom
@@ -192,6 +195,8 @@ DevTools (une maquette `file://`, `http://localhost:3000`) : elles n'ont pas le 
 sont jamais choisies, ouvertes ou fermées. Une cible fermée pendant une commande la fait échouer
 tout de suite (« page fermée ») ; `attendre` se reconnecte. Aucune fenêtre confirmée, ou plusieurs :
 erreur qui liste les pages vues (`fenêtre principale de Bobine introuvable…` / `…ambiguë…`).
+L'app qui répond sans aucune page (toutes ses fenêtres fermées) : « aucune fenêtre n'est
+ouverte », distinct de « ne répond pas … (arrêtée ?) » (recette rc.2, P4).
 
 Si la lecture ne permet pas de dire l'agent, la première ligne d'`etat` dit pourquoi (accueil,
 réglages ouverts, barre latérale sans nom d'agent, « État illisible » hors de la fenêtre

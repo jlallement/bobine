@@ -6,6 +6,8 @@ import type { DiscussionDocument, DocumentPreview } from '@shared/documents'
 import type { TranscriptItem } from '@shared/transcript'
 import { Tip } from '../common/Menus'
 import { StillImage } from '../common/StillImage'
+import { FileLinksContext, type OpenFileLink } from '../thread/FileLink'
+import { Markdown } from '../thread/Markdown'
 
 /** Taille lisible : « 24 Ko », « 1,2 Mo ». */
 export function sizeText(bytes: number, language: string): string {
@@ -25,9 +27,20 @@ export function DocumentsTab(props: {
   tab: string
   conversationId: string | null
   items: readonly TranscriptItem[]
+  /**
+   * Liens d'un document Markdown : ceux de l'onglet Fichiers (relatifs au dossier de la
+   * discussion, où sont ses documents).
+   */
+  files?: { openLink: OpenFileLink } | undefined
 }) {
   if (props.tab !== 'documents' || !props.conversationId) return null
-  return <DocumentsPanel conversationId={props.conversationId} items={props.items} />
+  return (
+    <DocumentsPanel
+      conversationId={props.conversationId}
+      items={props.items}
+      openLink={props.files?.openLink}
+    />
+  )
 }
 
 /**
@@ -38,10 +51,12 @@ export function DocumentsTab(props: {
  */
 export function DocumentsPanel({
   conversationId,
-  items
+  items,
+  openLink
 }: {
   conversationId: string
   items: readonly TranscriptItem[]
+  openLink?: OpenFileLink | undefined
 }) {
   const { t, i18n } = useTranslation()
   const api = window.api.documents
@@ -160,21 +175,36 @@ export function DocumentsPanel({
               </button>
             </Tip>
           </div>
-          <PreviewBody preview={preview} />
+          {/* Liens du document ouverts par l'app, comme dans le fil (onglet Document, fiche 052) :
+              un lien relatif part du dossier de la discussion, celui des documents. */}
+          <FileLinksContext.Provider value={openLink ?? null}>
+            <PreviewBody name={selected} preview={preview} />
+          </FileLinksContext.Provider>
         </div>
       )}
     </div>
   )
 }
 
-function PreviewBody({ preview }: { preview: DocumentPreview | null }) {
+/** Document Markdown : rendu comme un message de l'agent (recette rc.2, D10), pas en source. */
+const MARKDOWN = /\.(md|markdown)$/i
+
+function PreviewBody({ name, preview }: { name: string; preview: DocumentPreview | null }) {
   const { t } = useTranslation()
   if (!preview) return null
   switch (preview.kind) {
     case 'text':
       return (
         <>
-          <pre>{preview.text}</pre>
+          {MARKDOWN.test(name) ? (
+            // Même rendu, donc même sécurité, que les messages : pas de HTML brut (react-markdown
+            // sans rehype-raw), liens ouverts par l'app.
+            <div className="documents-markdown msg-agent" data-testid="documents-markdown">
+              <Markdown text={preview.text} />
+            </div>
+          ) : (
+            <pre>{preview.text}</pre>
+          )}
           {preview.truncated && (
             <p className="documents-note">{t('discussion.documents.truncated')}</p>
           )}

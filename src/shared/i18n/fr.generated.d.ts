@@ -12,6 +12,7 @@ export type FrResources = {
       readonly error: 'Erreur'
       readonly exited: 'Arrêté (planté)'
       readonly 'needs-action': 'Action requise'
+      readonly needsFolder: 'Dossier à choisir'
       readonly authExpired: 'Connexion expirée'
       readonly modelRefused: 'Modèle refusé'
       readonly 'read-only': 'Lecture seule'
@@ -2921,7 +2922,6 @@ export type FrResources = {
     readonly ignored: 'Ignoré par git'
     readonly excluded: 'Invisible pour l’agent ({{name}})'
     readonly excludedPlain: 'Invisible pour l’agent'
-    readonly modified: 'Modifié dans cette conversation'
     readonly special: 'Fichier spécial (tube, socket ou périphérique) : il ne s’ouvre pas ici'
     readonly linkOutside: 'Lien vers l’extérieur des dossiers de la conversation : non suivi'
     readonly chooseFolder: 'Choisir un dossier…'
@@ -5402,6 +5402,7 @@ export type FrResources = {
       readonly search: 'Chercher à nouveau'
       readonly stillNone: 'Toujours aucun agent trouvé.'
       readonly explore: 'Explorer sans agent'
+      readonly providerDestination: 'le fournisseur du modèle que vous choisissez'
     }
     readonly connect: {
       readonly title: 'Connecter {{agent}}'

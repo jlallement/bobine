@@ -10,6 +10,7 @@
       "error": "Erreur",
       "exited": "Arrêté (planté)",
       "needs-action": "Action requise",
+      "needsFolder": "Dossier à choisir",
       "authExpired": "Connexion expirée",
       "modelRefused": "Modèle refusé",
       "read-only": "Lecture seule"
@@ -2966,7 +2967,6 @@
     "ignored": "Ignoré par git",
     "excluded": "Invisible pour l’agent ({{name}})",
     "excludedPlain": "Invisible pour l’agent",
-    "modified": "Modifié dans cette conversation",
     "special": "Fichier spécial (tube, socket ou périphérique) : il ne s’ouvre pas ici",
     "linkOutside": "Lien vers l’extérieur des dossiers de la conversation : non suivi",
     "chooseFolder": "Choisir un dossier…",
@@ -5586,7 +5586,8 @@
       "noneSubtitle": "Bobine pilote un agent de code installé sur ce Mac. Installez-en un, puis cherchez à nouveau.",
       "search": "Chercher à nouveau",
       "stillNone": "Toujours aucun agent trouvé.",
-      "explore": "Explorer sans agent"
+      "explore": "Explorer sans agent",
+      "providerDestination": "le fournisseur du modèle que vous choisissez"
     },
     "connect": {
       "title": "Connecter {{agent}}",

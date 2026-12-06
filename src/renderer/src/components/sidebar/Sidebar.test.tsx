@@ -790,6 +790,26 @@ describe('travail après le tour (fiche 255)', () => {
     expect(document.querySelector('.sidebar-footer .status-dot.idle')).toBeTruthy()
   })
 
+  it('pied de la barre : aucun dossier choisi : « Dossier à choisir », pas « Action requise » (recette rc.2, D11b)', () => {
+    const snapshot = {
+      status: 'needs-action',
+      blocker: { kind: 'workspace' },
+      info: { profileId: 'opencode', profileLabel: 'OpenCode' },
+      controls: [],
+      commands: [],
+      promptCapabilities: { image: false, embeddedContext: false },
+      queued: []
+    } as unknown as AgentSnapshot
+    const a = conversation('a', { status: 'needs-action' })
+    const view = render(sidebar([a], { snapshot, activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).toBe('Dossier à choisir')
+    // Un vrai blocage (connexion) reste « Action requise ».
+    const auth = { ...snapshot, blocker: { kind: 'auth', methods: [] } } as unknown as AgentSnapshot
+    view.rerender(sidebar([a], { snapshot: auth, activeId: 'a' }))
+    expect(screen.getByTestId('agent-status').textContent).toBe('Action requise')
+    expect(document.querySelector('.sidebar-footer .status-dot.needs-action')).toBeTruthy()
+  })
+
   it('pied de la barre : conversation qui s’ouvre, sans état : « Démarrage… » sous son nom (chasse 1.4)', () => {
     const opening = conversation('a', { profileLabel: 'OpenCode', status: 'starting' })
     const view = render(sidebar([opening], { activeId: 'a' }))

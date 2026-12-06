@@ -25,7 +25,7 @@ import {
 } from './args.mjs'
 import { connect, sleep } from './cdp.mjs'
 import { formatState } from './etat.mjs'
-import { launch, readInstance, stop } from './instance.mjs'
+import { launch, pathNote, readInstance, stop } from './instance.mjs'
 import {
   appendEntry,
   formatSummary,
@@ -217,6 +217,8 @@ async function main(argv) {
       })
       console.log(`Bobine lancée : pid ${instance.pid}, port ${instance.port}`)
       console.log(instance.agents)
+      const note = pathNote(options)
+      if (note) console.log(note)
       console.log(`Journal : ${instance.journal}`)
       console.log(await stateText())
       return 0

@@ -16,7 +16,7 @@ import type {
 } from '@shared/browser'
 import type { PageFreeze, PageLayerEvent } from '@shared/page-notes'
 import { pageNotes } from '../../page-notes-store'
-import { BrowserTab } from './BrowserTab'
+import { BrowserTab, shownAddress } from './BrowserTab'
 
 vi.stubGlobal(
   'ResizeObserver',
@@ -203,7 +203,33 @@ describe('onglets de la page (fiche 007)', () => {
     // Fermé par le main : retour au précédent, plus de bandeau.
     push(base)
     expect(screen.queryByTestId('browser-tabs')).toBeNull()
-    expect((screen.getByTestId('browser-address') as HTMLInputElement).value).toBe(base.url)
+    expect((screen.getByTestId('browser-address') as HTMLInputElement).value).toBe(
+      'localhost:5173/'
+    )
+  })
+})
+
+describe('adresse lisible à 320 px (recette rc.2, D8)', () => {
+  it('sans « http:// » hors saisie : hôte et port devant ; l’adresse entière en saisie et au survol', async () => {
+    await shownWith({ ...base, url: 'http://localhost:4173/' })
+    const address = screen.getByTestId('browser-address') as HTMLInputElement
+    expect(address.value).toBe('localhost:4173/')
+    expect(address.title).toBe('http://localhost:4173/')
+    fireEvent.focus(address)
+    expect(address.value).toBe('http://localhost:4173/')
+    fireEvent.blur(address)
+    expect(address.value).toBe('localhost:4173/')
+    // « https:// » reste (sauf exception de certificat, fiche 269) : la page est chiffrée.
+    expect(shownAddress({ url: 'https://exemple.com/a' })).toBe('https://exemple.com/a')
+    // Hôtes du poste seulement (revue du lot C, M2) ; un site distant en http garde « http:// ».
+    expect(shownAddress({ url: 'HTTP://127.0.0.1:8080/a' })).toBe('127.0.0.1:8080/a')
+    expect(shownAddress({ url: 'http://[::1]:3000/' })).toBe('[::1]:3000/')
+    expect(shownAddress({ url: 'http://app.localhost/' })).toBe('app.localhost/')
+    expect(shownAddress({ url: 'http://exemple.com/a' })).toBe('http://exemple.com/a')
+    expect(shownAddress({ url: 'http://localhost.exemple.com/' })).toBe(
+      'http://localhost.exemple.com/'
+    )
+    expect(shownAddress({ url: 'http://192.168.1.10:4173/' })).toBe('http://192.168.1.10:4173/')
   })
 })
 

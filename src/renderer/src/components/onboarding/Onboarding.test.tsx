@@ -98,6 +98,23 @@ describe('accueil du premier lancement (fiche 188)', () => {
     expect(screen.queryByTestId('onboarding-skip-step')).toBeNull()
   })
 
+  it('sous-titre de chaque agent trouvé : sa destination, ou le fournisseur du modèle (recette rc.2, D11a)', async () => {
+    await setup([
+      { ...MOCK, id: 'a', label: 'Agent A', destination: 'le service en ligne de A' },
+      { ...MOCK, id: 'b', label: 'Agent B', providers: true },
+      { ...MOCK, id: 'c', label: 'Agent C' }
+    ])
+    const help = (id: string) =>
+      screen
+        .getByTestId(`onboarding-agent-${id}`)
+        .querySelector('[data-testid=onboarding-agent-help]')?.textContent
+    expect(help('a')).toBe('le service en ligne de A')
+    expect(help('b')).toBe(i18next.t('onboarding.agent.providerDestination'))
+    expect(help('b')).toBe('le fournisseur du modèle que vous choisissez')
+    // Rien de connu : pas de ligne inventée.
+    expect(help('c')).toBeUndefined()
+  })
+
   it('Continuer : agent configuré, vérification sans message ; Échap annule, ne passe pas', async () => {
     const { configure, hook, rerender } = await setup()
     await act(async () => fireEvent.click(screen.getByTestId('onboarding-continue')))

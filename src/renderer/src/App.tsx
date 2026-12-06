@@ -4,7 +4,7 @@ import { useSpace } from './useSpace'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { ListChecks, PanelRight } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { childRows, childrenOf } from '@shared/children-rows'
+import { childRows, childrenOf, delegatedChildrenOf } from '@shared/children-rows'
 import { changesSummary, conversationChanges } from '@shared/changes'
 import { applyAppearance } from './appearance'
 import type { AppCommandName } from '@shared/app-commands'
@@ -45,6 +45,7 @@ import { ThreadDock } from './components/thread/ThreadDock'
 import { Transcript } from './components/thread/Transcript'
 import { useConversations } from './useConversations'
 import { showReviewDiff, threadSubtasks } from './thread-subtasks'
+import { pagePanel } from './app-page-panel'
 import { useActivityPage } from './useActivityPage'
 import { ActivityPage } from './components/activity/ActivityPage'
 import { ScheduledPage } from './components/scheduled/ScheduledPage'
@@ -112,6 +113,8 @@ export function App() {
     autoOpen: { eligible: !empty && !activity.open, sidebarOpen },
     discussion
   })
+  // Sur une page de l'app, le panneau n'est ni montré ni agrandi (D7, fiche 332).
+  const shownPanel = pagePanel(activity.open, panel)
   // Branche git du dossier, à côté du dossier dans la zone de saisie (fiche 049).
   const git = useGitStatus(c.queryId, snapshot?.status === 'busy')
   // « En cours » de l'onglet « Session » (fiche 166), suivi même panneau fermé.
@@ -422,7 +425,7 @@ export function App() {
           {/* Agrandi (fiche 082), le panneau recouvre la conversation : elle reste montée (fil, saisie,
             position), hors d'atteinte du clavier. */}
           <div
-            className={`workarea${panel.maximized ? ' panel-maximized' : ''}${activity.open ? ' activity-open' : ''}`}
+            className={`workarea${shownPanel.maximized ? ' panel-maximized' : ''}${activity.open ? ' activity-open' : ''}`}
           >
             <ConversationScope
               conversationId={c.activeId}
@@ -436,7 +439,7 @@ export function App() {
                 ref={mainPane}
                 className={`main file-drop${drop.dragging ? ' dragging' : ''}`}
                 {...drop.handlers}
-                inert={panel.maximized}
+                inert={shownPanel.maximized}
                 data-testid="conversation-drop"
               >
                 {drop.dragging && <DropOverlay />}
@@ -488,12 +491,12 @@ export function App() {
                       }
                     />
                   )}
-                  {/* Page des tâches planifiées : pas de panneau de conversation (fiche 185, F3). */}
-                  {activity.page === 'scheduled' ? null : plan &&
+                  {/* Pages de l'app : pas de panneau de conversation (fiche 185, F3 ; Mon activité
+                      aussi depuis la recette de la rc.2, D7). */}
+                  {activity.open ? null : plan &&
                     plan.entries.length > 0 &&
                     !panel.open &&
-                    !pinnedPlan &&
-                    !activity.open ? (
+                    !pinnedPlan ? (
                     <Tip label={t('app.tasks')}>
                       <button
                         className="icon-button panel-toggle no-drag"
@@ -690,11 +693,11 @@ export function App() {
                   onWarn={c.warn}
                   onFocus={beside.focus}
                   onClose={beside.close}
-                  inert={panel.maximized}
+                  inert={shownPanel.maximized}
                 />
               </ConversationScope>
             )}
-            {panel.open && activity.page !== 'scheduled' && (
+            {shownPanel.shown && (
               <SidePanel
                 discussion={discussion}
                 opening={panel.opening}
@@ -707,9 +710,14 @@ export function App() {
                 onCloseTab={panel.closeTab}
                 // Remarques sur les modifications (fiche 085) : un message à la conversation active.
                 onSendDiffNotes={(text, about) => send(text, [], about ? { about } : {})}
-                // Worktrees des filles directes (fiche 161), tenus à jour comme la carte du fil.
+                // Worktrees des filles directes (fiche 161), tenus à jour comme la carte du fil ; sans les
+                // participants d'un tour de table, sans worktree (recette rc.2, D6).
                 childWorktrees={{
-                  rows: childRows(childrenOf(c.activeId, c.list), c.attention, transcript.items),
+                  rows: childRows(
+                    delegatedChildrenOf(c.activeId, c.list),
+                    c.attention,
+                    transcript.items
+                  ),
                   ...panel.childLinks(c.select),
                   onReview: (id) => reviewOf(c.list.find((s) => s.id === id))
                 }}

@@ -267,7 +267,8 @@ export function BrowserTab({
             // Court, pour ne jamais être coupé (fiche 272, recette) ; le nom entier en aria-label.
             placeholder={t('browser.addressPlaceholder')}
             aria-label={t('browser.addressLabel')}
-            title={t('browser.addressLabel')}
+            // L'adresse entière au survol, schéma compris (D8) ; le nom du champ sans page.
+            title={hasPage && state ? state.url : t('browser.addressLabel')}
             spellCheck={false}
             onFocus={(e) => {
               setEditing(true)
@@ -528,12 +529,30 @@ function PageChips({
 }
 
 /**
- * Adresse affichée hors saisie : entière, sauf sous une exception de certificat (fiche 269), où
- * « https:// » laisse la place à l'hôte et au port, toujours visibles à côté de « Non sécurisé ».
+ * Adresse affichée hors saisie. Une app du poste sans « http:// » (recette rc.2, D8) : à 320 px, la
+ * largeur du panneau par défaut, `http://localhost:4173/` était coupé en `http://localhost:41`,
+ * port illisible ; l'hôte et le port passent devant. Un site distant en http garde « http:// » :
+ * il dit que la page n'est pas chiffrée. Sous une exception de certificat (fiche 269), « https:// »
+ * laisse la place à l'hôte et au port, visibles à côté de « Non sécurisé ». L'adresse entière reste
+ * dans le champ en saisie et dans son infobulle.
  */
-function shownAddress(state: BrowserState | null): string {
+export function shownAddress(state: Pick<BrowserState, 'url' | 'insecure'> | null): string {
   const url = state?.url ?? ''
-  return state?.insecure ? url.replace(/^https:\/\//i, '') : url
+  if (state?.insecure) return url.replace(/^https:\/\//i, '')
+  return /^http:\/\//i.test(url) && onThisComputer(url) ? url.replace(/^http:\/\//i, '') : url
+}
+
+/** Hôte du poste : `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` (revue du lot C, M2). */
+function onThisComputer(url: string): boolean {
+  let host: string
+  try {
+    host = new URL(url).hostname.toLowerCase()
+  } catch {
+    return false
+  }
+  return (
+    host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost')
+  )
 }
 
 /**

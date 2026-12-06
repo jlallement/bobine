@@ -148,6 +148,19 @@ function readScreen(main) {
     }
   })
   if (works.length) shot.works = works
+  // Tour qui finit sur une carte de travail qui a répondu (Code reviewer…), sans pied de tour
+  // après elle : un tour fini normal, pas « interrompu » (recette rc.2, P3).
+  const lastItem = sinceUser(
+    $$(
+      '.msg-agent, [data-testid=turn-summary], [data-testid=turn-duration], [data-testid=work-card]:not(.in-group)'
+    )
+  )
+    // Ni ce qui est dans une carte (sa réponse, ses relectures) : la carte elle-même.
+    .filter((e) => !e.parentElement?.closest('[data-testid=work-card]'))
+    .at(-1)
+  if (lastItem?.dataset.testid === 'work-card' && lastItem.dataset.state === 'replied') {
+    shot.turnCard = lastItem.dataset.role ?? ''
+  }
   // Cartes de groupe (fiche 264) : titre, étape, comptes, une ligne par travail (proposé ou lancé,
   // dans l'ordre), et les boutons du pied.
   const workGroups = $$('[data-testid=work-group]').map((g) => ({

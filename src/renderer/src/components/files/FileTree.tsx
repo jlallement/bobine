@@ -94,7 +94,10 @@ interface Props {
   rows: TreeRow[]
   /** Ligne du fichier ouvert (surlignée). */
   selected?: string | undefined
-  /** Fichiers modifiés par la conversation, et leurs dossiers (Q6). */
+  /**
+   * Fichiers modifiés par la conversation, et leurs dossiers (Q6) : « Voir les modifications » de
+   * leur menu. Plus de point sur la ligne (recette rc.2) : la vue Modifications le dit déjà.
+   */
   changed: ReadonlySet<string>
   /** Ce qui rend un fichier invisible pour l'agent (`.bobignore`…), pour l'infobulle. */
   exclusionFiles: readonly string[]
@@ -301,7 +304,6 @@ export function FileTree(props: Props) {
             selected={row.key === selected}
             menuOpen={row.key === menu?.key}
             tabStop={row.key === tabStop}
-            changed={changed}
             excluded={excludedLabel}
             handlers={handlers}
           />
@@ -417,7 +419,6 @@ const FileRow = memo(function FileRow({
   selected,
   menuOpen,
   tabStop,
-  changed,
   excluded,
   handlers
 }: {
@@ -426,7 +427,6 @@ const FileRow = memo(function FileRow({
   /** Son menu contextuel est ouvert : la ligne visée reste marquée. */
   menuOpen: boolean
   tabStop: boolean
-  changed: ReadonlySet<string>
   /** Ce que dit la marque « exclu pour l'agent » (fichiers d'exclusion). */
   excluded: string
   handlers: RowHandlers
@@ -440,8 +440,6 @@ const FileRow = memo(function FileRow({
   const outside = entry?.link === 'outside'
   const special = entry?.special === true
   const notSent = row.kind === 'root' && row.root.notSent === true
-  // Fichier modifié par la conversation ; dossier replié qui en contient (Q6).
-  const marked = root === 0 && changed.has(path) && !!entry && (!isDir || !row.open)
   // Ce que la ligne dit à un lecteur d'écran (pas d'infobulle native, point 22).
   const label = [
     name,
@@ -449,8 +447,7 @@ const FileRow = memo(function FileRow({
     entry?.excluded ? excluded : '',
     outside ? t('files.linkOutside') : '',
     special ? t('files.special') : '',
-    notSent ? t('files.otherFolder') : '',
-    marked ? t('files.modified') : ''
+    notSent ? t('files.otherFolder') : ''
   ]
   const classes = rowClasses(row, { selected, menuOpen })
   return (
@@ -485,11 +482,6 @@ const FileRow = memo(function FileRow({
         excluded={entry?.excluded ? excluded : undefined}
         notSent={notSent}
       />
-      {marked && (
-        <Tip label={t('files.modified')}>
-          <span className="file-row-dot" data-testid="file-row-modified" />
-        </Tip>
-      )}
       {!outside && (
         <span className="file-row-menu" onClick={(event) => event.stopPropagation()}>
           <FileActionsMenu

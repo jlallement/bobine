@@ -2,7 +2,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ConversationSummary } from '@shared/agent'
-import { childRows, childrenOf } from '@shared/children-rows'
+import { childRows, childrenOf, delegatedChildrenOf } from '@shared/children-rows'
 import type { TranscriptItem } from '@shared/transcript'
 import { ChangesTab } from './ChangesTab'
 
@@ -98,6 +98,33 @@ describe('vue « Filles » de l’onglet Modifications (fiche 161)', () => {
     const rows = childRows(childrenOf('m', all), {}, MOTHER)
     expect(rows.map((r) => r.child.id)).toEqual(['b', 'a'])
     expect(rows[1]?.report).toBeUndefined()
+  })
+
+  it('participants d’un tour de table : ni comptés ni listés dans Travaux (recette rc.2, D6)', () => {
+    const participant = (id: string): ConversationSummary => {
+      const { branch: _none, ...rest } = summary(id, 'ready')
+      return { ...rest, workspace: '/depot', roundtable: { id: 'rt1', active: false } }
+    }
+    const all = [summary('a', 'busy'), summary('b', 'ready'), participant('p1'), participant('p2')]
+    expect(delegatedChildrenOf('m', all).map((c) => c.id)).toEqual(['a', 'b'])
+    render(
+      <Tooltip.Provider>
+        <ChangesTab
+          conversationId="m"
+          workspace="/depot"
+          items={MOTHER}
+          childWorktrees={{
+            rows: childRows(delegatedChildrenOf('m', all), {}, MOTHER),
+            onOpen: vi.fn()
+          }}
+        />
+      </Tooltip.Provider>
+    )
+    fireEvent.click(screen.getByTestId('changes-view-children'))
+    expect(screen.getByTestId('changes-view-children').textContent).toBe('Travaux 2')
+    expect(screen.getAllByTestId('child-worktree').map((r) => r.dataset.id)).toEqual(['b', 'a'])
+    // Un tour de table seul : pas de vue Travaux du tout.
+    expect(delegatedChildrenOf('m', [participant('p1')])).toEqual([])
   })
 
   it('sans fille : ni bouton ni vue', async () => {

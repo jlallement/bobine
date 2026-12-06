@@ -129,13 +129,20 @@ export async function answerCard(page, label, { settle = 10_000 } = {}) {
 const COMPOSER = '[data-testid=composer-input]'
 /** Menu « / » ou « @ » de la zone de saisie, ouvert par le texte écrit. */
 const COMPOSER_MENU = `!!document.querySelector('.command-menu')`
+/**
+ * `/roundtable ` en tête : Bobine le change en étiquette « Tour de table » dans la saisie et n'y
+ * laisse que la question (fiche 285 ; recette rc.2, P2).
+ */
+const ROUNDTABLE = /^\/roundtable\s/
+const ROUNDTABLE_TAG = `!!document.querySelector('[data-testid=roundtable-tag]')`
 /** Touche ⌘ des évènements du protocole DevTools (`modifiers`). */
 const META = 4
 
 /**
  * Écrit le texte dans la zone de saisie et l'envoie (Entrée). La zone est d'abord vidée comme au
  * clavier (⌘A puis ⌫) : un brouillon laissé là partirait avec le message, et le texte serait
- * inséré au curseur. Vérifie que la zone contient exactement le texte avant Entrée, puis que le
+ * inséré au curseur. Vérifie que la zone contient exactement le texte avant Entrée (`/roundtable`
+ * devenu étiquette : la question seule), puis que le
  * message est parti : un nouveau message de l'utilisateur dans le fil, ou la zone vidée (message
  * mis en file). Sinon, une erreur dit ce qui reste dans la zone.
  */
@@ -168,7 +175,8 @@ export async function sendMessage(page, text) {
     if (await page.ev(COMPOSER_MENU)) throw new Error('menu de la zone de saisie resté ouvert')
   }
   const typed = await page.ev(value)
-  if (typed !== text) {
+  const tagged = ROUNDTABLE.test(text) && (await page.ev(ROUNDTABLE_TAG))
+  if (typed !== (tagged ? text.replace(ROUNDTABLE, '') : text)) {
     throw new Error(`zone de saisie : « ${typed.slice(0, 120)} » au lieu du message`)
   }
   await page.key('Enter')
@@ -207,9 +215,13 @@ export async function openPanel(page, id, label, more) {
   const tab = `[data-testid=side-panel] .side-panel-tab-main[data-tab="${id}"]`
   let at = await centerOf(page, tab)
   if (!at) {
-    // Menu « Autres outils » déjà ouvert : un clic sur son bouton le refermerait.
+    // Menu « Autres outils » déjà ouvert : un clic sur son bouton le refermerait. Le bouton par
+    // son `data-testid` : onglets qui débordent, son libellé devient « 1 onglet de plus · Ouvrir
+    // un outil » (recette rc.2, P1) ; par son libellé seulement pour une app qui n'en a pas.
     if (!(await centerOf(page, '[role=menu]'))) {
-      await clickLabel(page, more, '[data-testid=side-panel]')
+      const button = await centerOf(page, '[data-testid=side-panel] [data-testid=panel-more]')
+      if (button) await page.mouse(button.x, button.y)
+      else await clickLabel(page, more, '[data-testid=side-panel]')
       for (let i = 0; i < 20 && !(await centerOf(page, '[role=menu]')); i++) await sleep(100)
     }
     await clickLabel(page, label, '[role=menu]')
