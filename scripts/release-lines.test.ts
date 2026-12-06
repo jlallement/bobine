@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'yaml'
 
-// Table des lignes de publication (ADR-0080) : `main` porte la dernière stable (`v1.3.*`, depuis la
-// fusion de `1.3` pour la 1.3.0), `1.4` les préversions de la suivante ; lignes 1.0, 1.1 et 1.2
-// closes. On joue le vrai script du job `guard` de `release.yml` avec bash, `git` remplacé par une
+// Table des lignes de publication (ADR-0080) : `main` porte la dernière stable (`v1.4.*`, depuis la
+// fusion de `1.4` pour la 1.4.0), `1.5` les préversions de la suivante ; lignes 1.0, 1.1, 1.2 et
+// 1.3 closes. On joue le vrai script du job `guard` de `release.yml` avec bash, `git` remplacé par une
 // fonction qui dit sur quelles branches est le commit tagué ; et on lit les déclencheurs des autres
 // workflows.
 const root = join(import.meta.dirname, '..')
@@ -65,38 +65,38 @@ function guard(tag: string, onBranches: string[]): { status: number | null; out:
 }
 
 describe('table des lignes de release.yml (ADR-0080)', () => {
-  it('v1.3.* (finale, correctif, préversion d’un correctif) part de main', () => {
-    for (const tag of ['v1.3.0', 'v1.3.1', 'v1.3.1-rc.1']) {
-      expect(guard(tag, ['main', '1.4']), tag).toMatchObject({ status: 0 })
+  it('v1.4.* (finale, correctif, préversion d’un correctif) part de main', () => {
+    for (const tag of ['v1.4.0', 'v1.4.1', 'v1.4.1-rc.1']) {
+      expect(guard(tag, ['main', '1.5']), tag).toMatchObject({ status: 0 })
       expect(guard(tag, ['main']).out, tag).toContain('sur main')
-      const off = guard(tag, ['1.3', '1.4'])
+      const off = guard(tag, ['1.4', '1.5'])
       expect(off.status, tag).toBe(1)
       expect(off.out).toContain('absent de main')
     }
   })
 
-  it('v1.3.0 posé sur main après la fusion (avance rapide) de 1.3 : accepté', () => {
-    // Le commit de la 1.3.0 est à la fois sur `1.3` et sur `main` après la fusion.
-    expect(guard('v1.3.0', ['main', '1.3'])).toMatchObject({ status: 0 })
+  it('v1.4.0 posé sur main après la fusion (avance rapide) de 1.4 : accepté', () => {
+    // Le commit de la 1.4.0 est à la fois sur `1.4` et sur `main` après la fusion.
+    expect(guard('v1.4.0', ['main', '1.4'])).toMatchObject({ status: 0 })
   })
 
-  it('préversions v1.4.* depuis 1.4 seulement', () => {
-    for (const tag of ['v1.4.0-beta.1', 'v1.4.0-rc.2']) {
-      expect(guard(tag, ['1.4']), tag).toMatchObject({ status: 0 })
-      const off = guard(tag, ['main', '1.3'])
+  it('préversions v1.5.* depuis 1.5 seulement', () => {
+    for (const tag of ['v1.5.0-beta.1', 'v1.5.0-rc.2']) {
+      expect(guard(tag, ['1.5']), tag).toMatchObject({ status: 0 })
+      const off = guard(tag, ['main', '1.4'])
       expect(off.status, tag).toBe(1)
-      expect(off.out).toContain('absent de 1.4')
+      expect(off.out).toContain('absent de 1.5')
     }
   })
 
-  it('finale v1.4.* refusée depuis 1.4 : elle se fusionne dans main d’abord', () => {
-    const r = guard('v1.4.0', ['main', '1.4'])
+  it('finale v1.5.* refusée depuis 1.5 : elle se fusionne dans main d’abord', () => {
+    const r = guard('v1.5.0', ['main', '1.5'])
     expect(r.status).toBe(1)
     expect(r.out).toContain('ADR-0080')
-    expect(r.out).toContain('fusionner 1.4 dans main')
+    expect(r.out).toContain('fusionner 1.5 dans main')
   })
 
-  it('lignes 1.0, 1.1 et 1.2 closes, quel que soit le commit', () => {
+  it('lignes 1.0, 1.1, 1.2 et 1.3 closes, quel que soit le commit', () => {
     for (const tag of [
       'v1.0.2',
       'v1.0.1',
@@ -104,18 +104,22 @@ describe('table des lignes de release.yml (ADR-0080)', () => {
       'v1.1.0-rc.2',
       'v1.2.0',
       'v1.2.1',
-      'v1.2.1-rc.1'
+      'v1.2.1-rc.1',
+      'v1.3.0',
+      'v1.3.1',
+      'v1.3.1-rc.1',
+      'v1.3.0-rc.3'
     ]) {
-      const r = guard(tag, ['main', '1.1', '1.2', '1.3', '1.4'])
+      const r = guard(tag, ['main', '1.1', '1.2', '1.3', '1.4', '1.5'])
       expect(r.status, tag).toBe(1)
       expect(r.out, tag).toContain('closes')
       expect(r.out, tag).toContain('ADR-0080')
     }
   })
 
-  it('toute autre ligne refusée (v1.30 n’est pas v1.3)', () => {
-    for (const tag of ['v1.5.0-beta.1', 'v1.30.0', 'v1.40.0-beta.1', 'v2.0.0', 'v1.3', 'vX']) {
-      const r = guard(tag, ['main', '1.3', '1.4'])
+  it('toute autre ligne refusée (v1.40 n’est pas v1.4)', () => {
+    for (const tag of ['v1.6.0-beta.1', 'v1.40.0', 'v1.50.0-beta.1', 'v2.0.0', 'v1.4', 'vX']) {
+      const r = guard(tag, ['main', '1.4', '1.5'])
       expect(r.status, tag).toBe(1)
       expect(r.out, tag).toContain('ligne sans branche de publication')
     }
@@ -130,9 +134,9 @@ describe('table des lignes de release.yml (ADR-0080)', () => {
 })
 
 describe('branches des autres workflows (ADR-0080)', () => {
-  it('ci.yml : poussées de main et de 1.4, et les pull requests', () => {
+  it('ci.yml : poussées de main et de 1.5, et les pull requests', () => {
     const on = workflow('ci.yml').on
-    expect(on.push?.branches).toEqual(['main', '1.4'])
+    expect(on.push?.branches).toEqual(['main', '1.5'])
     expect(on).toHaveProperty('pull_request')
   })
 

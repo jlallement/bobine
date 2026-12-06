@@ -139,6 +139,14 @@ Fichiers :
   (version, branche) rejoués en local sur un clone où `origin/main` est avancé jusqu'au commit
   de la 1.3.0 : acceptés ; refusés tant que `main` n'est pas avancée. Non prouvé sur GitHub :
   tag `v1.3.0` sur `main`, premier tag `v1.4.*` depuis `1.4`.
+- 2026-12-06 — 1.4.0 finale (même règle, ADR-0080 point 3, sans nouvel ADR) : contenu de la
+  1.4.0-rc.3, `1.4` fusionnée dans `main` par avance rapide (`main` = 1.3.0 en est un ancêtre),
+  puis tag `v1.4.0` sur `main`. `guard` : `v1.4.*` ← `main` ; préversions `v1.5.*-<suffixe>` ←
+  `1.5` (branche à ouvrir) ; finale `v1.5.*` refusée depuis `1.5` ; `v1.0.*` à `v1.3.*` refusés
+  (lignes closes) ; toute autre ligne refusée. `ci.yml` sur les poussées de `main` et `1.5` (plus
+  `1.4`). `scripts/release-lines.test.ts` suit la nouvelle table (dont `v1.4.0` accepté sur un
+  commit présent sur `main` et `1.4`). Non prouvé sur GitHub : tag `v1.4.0` sur `main`, premier
+  tag `v1.5.*` depuis `1.5`.
 
 ## Écarts au plan
 
