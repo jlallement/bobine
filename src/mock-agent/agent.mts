@@ -778,7 +778,14 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
       // Tour de table (fiche 285) : le scénario peut dépendre du modèle de la session.
       const byModel = options.scenarioByModel?.[session.model]
       const fallback = (byModel && catalog[byModel]) || scenario
-      const chosen = pickScenario(params.prompt, fallback, catalog, options.commitScenario)
+      const chosen = pickScenario(
+        params.prompt,
+        fallback,
+        catalog,
+        options.commitScenario,
+        // Vitrine (fiche 225) : le relecteur rend les remarques du café, pas celles des essais.
+        options.showcase && catalog['vitrine-relecture'] ? 'vitrine-relecture' : 'relecture'
+      )
       // Un scénario peut fixer lui-même le contexte (ex. après une compaction) et le coût cumulé
       // (coût qui monte en cours de tour, fiche 157).
       let reportedContext: number | undefined
@@ -932,7 +939,8 @@ function pickScenario(
   prompt: ContentBlock[],
   fallback: Scenario,
   catalog: Record<string, Scenario>,
-  commitScenario = 'message-commit'
+  commitScenario = 'message-commit',
+  reviewScenario = 'relecture'
 ): Scenario {
   // Le message de l'utilisateur est le premier bloc de texte : tout ce que l'app joint (contexte
   // d'une branche, d'une bascule, de session…) part après lui (fiche 125).
@@ -953,7 +961,7 @@ function pickScenario(
   // surveiller, n'importe où ; sinon le relecteur ordinaire.
   if (text.includes(REVIEW_BRIEF_LEAD)) {
     const named = /\/scenario\s+(\S+)/.exec(text)?.[1]
-    const chosen = catalog[named ?? 'relecture']
+    const chosen = catalog[named ?? reviewScenario]
     if (chosen && !chosen.session) return chosen
   }
   // Premier message d'une fille avec un rôle (fiche 223) : la demande en tête, la consigne du rôle

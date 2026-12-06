@@ -122,6 +122,22 @@ const SHOP_PAGE = `<!doctype html><html lang="${LANG}"><head><meta charset="utf-
   <div class="card"><div class="dot" style="background:#7c9a6d"></div><b>${EN ? 'Matcha latte' : 'Latte matcha'}</b><div class="price">5,00 €</div><button>${EN ? 'Add' : 'Ajouter'}</button></div>
 </div></body></html>`
 
+/**
+ * Retouches de la personne, faites avant la conversation, pour que la vue Git ait de quoi ranger : le README
+ * complété et un `.gitignore` nouveau, à côté de la correction de l'agent.
+ */
+const OWN_EDITS = EN
+  ? {
+      'README.md':
+        '# La Bobinette\n\nThe website and cart maths of a small coffee shop.\n\nOpen Tuesday to Saturday, 8 am to 6 pm.\n\nRun the tests: `python3 -m unittest`\n',
+      '.gitignore': '__pycache__/\n.venv/\n'
+    }
+  : {
+      'README.md':
+        '# La Bobinette\n\nLe site et les calculs du panier d’un petit café.\n\nOuvert du mardi au samedi, de 8 h à 18 h.\n\nLancer les tests : `python3 -m unittest`\n',
+      '.gitignore': '__pycache__/\n.venv/\n'
+    }
+
 /** Dossier du projet de démonstration, en dépôt git avec un commit. */
 function project() {
   const base = realpathSync(mkdtempSync(join(tmpdir(), 'bobine-vitrine-')))
@@ -139,6 +155,8 @@ function project() {
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'La Bobinette')
+  // Retouches de la personne, pas encore commitées, avant la conversation (vue Git).
+  for (const [path, content] of Object.entries(OWN_EDITS)) writeFileSync(join(dir, path), content)
   return { dir, base }
 }
 
@@ -463,6 +481,33 @@ async function sendTyped(ui, text) {
 
 const permissionCard = `document.querySelector('[data-testid=permission]')`
 
+/**
+ * Vue Git du panneau Modifications (fiches 312, 327) : sections par état avec leurs cases, « Ranger »,
+ * barres de taille, et le pupitre « Committer » avec la correction de l'agent cochée. L'image
+ * `changes.png` ; puis retour à la vue Conversation (le diff, « Ce tour ») pour la suite.
+ */
+async function gitView(ui) {
+  await ui.click(ui.$('changes-view-git'))
+  await ui.waitFor(`!!${ui.$('git-view')}`)
+  const files = `[...document.querySelectorAll('[data-testid=git-view] [data-testid=changes-file]')]`
+  if (!(await ui.ev(`${files}.length === 3`))) {
+    await ui.click(`document.querySelector('.changes-bar [aria-label="${L('changes.refresh')}"]')`)
+  }
+  await ui.waitFor(`${files}.length === 3`, 10_000)
+  const cart = EN ? 'cart.py' : 'panier.py'
+  await ui.click(
+    `document.querySelector('[data-testid=git-view] [data-testid=changes-file][data-path="${cart}"] [data-testid=changes-check]')`
+  )
+  await ui.waitFor(`${files}.filter((f) => f.dataset.checked).length === 1`)
+  // Le pointeur et le focus ailleurs : ni survol de ligne, ni anneau sur la case.
+  await ui.ev(`document.activeElement?.blur(), true`)
+  await sleep(800)
+  await shot(ui, 'changes')
+  await ui.click(ui.$('changes-view-conversation'))
+  await ui.waitFor(`!${ui.$('git-view')}`)
+  await sleep(600)
+}
+
 /** Le test corrigé : carte d'autorisation (image de tête), puis Modifications. */
 async function fixTheTest(ui, theme, { changes = true } = {}) {
   await sendTyped(ui, PROMPTS.fix)
@@ -484,7 +529,7 @@ async function fixTheTest(ui, theme, { changes = true } = {}) {
     await ui.waitFor(`!!document.querySelector('[data-testid=changes-diff]')`)
   }
   await sleep(800)
-  await shot(ui, 'changes')
+  await gitView(ui)
   // Historique des messages envoyés (fiche 227) : ↑ dans la saisie vide rappelle le dernier.
   await ui.ev(`${ui.$('composer-input')}.focus()`)
   await ui.arrow('ArrowUp')
@@ -512,11 +557,17 @@ async function reviewWithRoles(ui) {
   await ui.waitFor(`!!${ui.$('role-destination')}`)
   await sleep(WITH_VIDEO ? 900 : 300)
   await ui.enter()
-  await ui.waitFor(`document.querySelectorAll('[data-testid=work-card]').length === 2`, 30_000)
-  await ui.waitFor(
-    `document.querySelectorAll('[data-testid=work-card][data-state=replied]').length === 2`,
-    60_000
+  // Deux travaux en parallèle : une ligne chacun dans le groupe (fiche 260), « a répondu » quand
+  // le compte rendu est là (transmis ou en attente du prochain message).
+  const rows = `[...document.querySelectorAll('[data-testid=work-row]')]`
+  await ui.waitFor(`${rows}.length === 2`, 30_000)
+  await ui.waitFor(`${rows}.every((r) => ['replied', 'pending'].includes(r.dataset.state))`, 60_000)
+  await sleep(800)
+  // Le compte rendu du relecteur, déplié : la ligne montre ce qu'un rôle rend.
+  await ui.click(
+    `document.querySelector('[data-testid=work-row][data-role=code-reviewer] [data-testid=work-row-toggle]')`
   )
+  await ui.waitFor(`!!document.querySelector('[data-testid=work-row-open]')`, 5000)
   await sleep(1500)
   await shot(ui, 'roles')
 }

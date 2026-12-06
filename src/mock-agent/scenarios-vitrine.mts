@@ -391,6 +391,49 @@ const CODE_REVIEW: Step = bilingual((lang) => [
   }
 ])
 
+/**
+ * Relecture par le rôle Code reviewer (fiche 265) : l'app lui envoie sa consigne de relecture, il
+ * rend ses remarques par l'outil `report_findings`, puis son avis en une phrase. Lignes de
+ * `panier.py` / `cart.py` (`cartSource`) : 9, le sous-total ; 19 à 22, `total()`.
+ */
+const VITRINE_REVIEW: Step = bilingual((lang) => {
+  const en = lang === 'en'
+  const findings = [
+    {
+      file: CART[lang],
+      line: 22,
+      severity: 'low',
+      category: 'simplification',
+      title: en ? 'The total is rounded twice' : 'Le total est arrondi deux fois',
+      why: en
+        ? '`subtotal()` already rounds; rounding once, at the end of `total()`, is enough.'
+        : '`sous_total()` arrondit déjà ; un seul arrondi, à la fin de `total()`, suffit.'
+    },
+    {
+      file: CART[lang],
+      line: 9,
+      severity: 'medium',
+      category: 'correctness',
+      title: en ? 'An empty cart is not tested' : 'Le panier vide n’est pas testé',
+      why: en
+        ? 'Add a test: `total([])` must give 0.0.'
+        : 'Ajouter un test : `total([])` doit donner 0.0.'
+    }
+  ]
+  const lead = en
+    ? 'Ready to ship after one small change.'
+    : 'Prêt pour la mise en ligne après un petit changement.'
+  return [
+    ...read('vitrine_rel_1', CART[lang], en ? `Read ${CART[lang]}` : `Lecture de ${CART[lang]}`),
+    {
+      kind: 'mcp-tool',
+      tool: 'report_findings',
+      args: { findings, summary: lead },
+      onResult: () => [{ kind: 'text', text: lead }]
+    }
+  ]
+})
+
 /** Question à choix avant d'ajouter un export. */
 const ASK_FIRST: Step = bilingual((lang) => {
   const en = lang === 'en'
@@ -474,7 +517,7 @@ const OPEN_THE_SHOP: Step[] = [
         args: { scale: 0.5 },
         onResult: () => [
           text(
-            '\n\nLa page s’affiche bien : trois produits, le panier en haut à droite. Le bouton « Ajouter » de la tarte est trop près du bord sur un petit écran ; je peux le corriger.',
+            '\n\nLa page s’affiche bien : trois produits, le panier en haut à droite. Le bouton «\u00a0Ajouter\u00a0» de la tarte est trop près du bord sur un petit écran ; je peux le corriger.',
             '\n\nThe page looks right: three products, the cart at the top right. The “Add” button of the tart is too close to the edge on a small screen; I can fix it.'
           )
         ]
@@ -552,6 +595,11 @@ const when = (includes: string[], then: Step[], otherwise: Step[]): Step[] => {
 }
 
 export const showcaseScenarios: Record<string, Scenario> = {
+  'vitrine-relecture': {
+    description:
+      'Vitrine du README (fiche 225) : relecture du Code reviewer sur le panier du café, deux remarques par `report_findings` (choisie d’office pour la consigne de relecture en mode `--vitrine`)',
+    steps: [VITRINE_REVIEW]
+  },
   vitrine: {
     description:
       'Vitrine du README (fiche 225), anglais ou français selon `--langue` : test de la remise corrigé avec autorisation et diff ; « export » : question à choix ; « the shop » / « la boutique » : page MOCK_BROWSER_URL dans le navigateur ; « email » / « e-mail » : brouillon d’e-mail gardé en document (espace Discussion) ; consigne d’un rôle expert sécurité ou relecteur : leur compte rendu',
