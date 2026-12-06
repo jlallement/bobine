@@ -5573,7 +5573,8 @@
       "noneSubtitle": "Bobine pilote un agent de code installé sur ce Mac. Installez-en un, puis cherchez à nouveau.",
       "search": "Chercher à nouveau",
       "stillNone": "Toujours aucun agent trouvé.",
-      "explore": "Explorer sans agent"
+      "explore": "Explorer sans agent",
+      "providerDestination": "le fournisseur du modèle que vous choisissez"
     },
     "connect": {
       "title": "Connecter {{agent}}",

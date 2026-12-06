@@ -5389,6 +5389,7 @@ export type FrResources = {
       readonly search: 'Chercher à nouveau'
       readonly stillNone: 'Toujours aucun agent trouvé.'
       readonly explore: 'Explorer sans agent'
+      readonly providerDestination: 'le fournisseur du modèle que vous choisissez'
     }
     readonly connect: {
       readonly title: 'Connecter {{agent}}'

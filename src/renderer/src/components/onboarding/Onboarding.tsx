@@ -1,5 +1,6 @@
 import { ArrowRight, Cpu, Folder, FolderOpen, Sparkles, TriangleAlert } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import i18next from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type {
   AgentConfigureRequest,
@@ -252,35 +253,38 @@ function AgentStep(props: {
     <>
       <Title title={t('onboarding.agent.title')} subtitle={t('onboarding.agent.subtitle')} />
       <div className="onboarding-card" role="radiogroup" aria-label={t('onboarding.agent.group')}>
-        {props.agents.map((a) => (
-          <label
-            key={a.id}
-            className={`onboarding-choice ${a.id === props.selected ? 'selected' : ''} ${a.available ? '' : 'off'}`}
-            data-testid={`onboarding-agent-${a.id}`}
-          >
-            <input
-              type="radio"
-              name="onboarding-agent"
-              value={a.id}
-              checked={a.id === props.selected}
-              disabled={!a.available}
-              onChange={() => props.onSelect(a.id)}
-            />
-            <div className="grow" style={{ minWidth: 0 }}>
-              <div>
-                <b>{a.label}</b>{' '}
-                <span className={`onboarding-badge ${a.available ? 'ok' : ''}`}>
-                  {a.available ? t('onboarding.agent.found') : t('onboarding.agent.missing')}
-                </span>
-              </div>
-              {(a.available ? a.destination : a.reason) && (
-                <div className="muted small">
-                  <CodeText text={(a.available ? a.destination : a.reason) ?? ''} />
+        {props.agents.map((a) => {
+          const help = a.available ? destinationLine(a) : a.reason
+          return (
+            <label
+              key={a.id}
+              className={`onboarding-choice ${a.id === props.selected ? 'selected' : ''} ${a.available ? '' : 'off'}`}
+              data-testid={`onboarding-agent-${a.id}`}
+            >
+              <input
+                type="radio"
+                name="onboarding-agent"
+                value={a.id}
+                checked={a.id === props.selected}
+                disabled={!a.available}
+                onChange={() => props.onSelect(a.id)}
+              />
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div>
+                  <b>{a.label}</b>{' '}
+                  <span className={`onboarding-badge ${a.available ? 'ok' : ''}`}>
+                    {a.available ? t('onboarding.agent.found') : t('onboarding.agent.missing')}
+                  </span>
                 </div>
-              )}
-            </div>
-          </label>
-        ))}
+                {help && (
+                  <div className="muted small" data-testid="onboarding-agent-help">
+                    <CodeText text={help} />
+                  </div>
+                )}
+              </div>
+            </label>
+          )
+        })}
       </div>
       <p className="onboarding-text muted small">{t('onboarding.agent.note')}</p>
       <div className="onboarding-actions">
@@ -296,6 +300,16 @@ function AgentStep(props: {
       </div>
     </>
   )
+}
+
+/**
+ * Sous-titre d'un agent trouvé : où partent ses messages (fiche 108), dit par son profil. Un agent
+ * sans destination propre mais à fournisseurs de modèles (`providers`) les envoie au fournisseur du
+ * modèle choisi (recette rc.2, D11a) : dit aussi, sans nom d'agent ici (ADR-0011).
+ */
+function destinationLine(agent: ProfileSummary): string | undefined {
+  if (agent.destination) return agent.destination
+  return agent.providers ? i18next.t('onboarding.agent.providerDestination') : undefined
 }
 
 type StepProps = Props & { label: string; profileId: string; onOtherAgent: () => void }
