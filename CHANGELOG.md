@@ -9,9 +9,11 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Modifications › Travaux** : les participants d’un tour de table ne sont plus comptés ni
   listés ; ils n’ont ni worktree ni modification (« Travaux 2 », plus « Travaux 4 »).
 - **Mon activité** : le panneau de la dernière conversation ne reste plus ouvert à côté de la page,
-  comme pour Tâches planifiées ; il revient en rouvrant la conversation.
-- **Navigateur intégré** : l’adresse s’affiche sans « http:// », pour que l’hôte et le port
-  restent lisibles dans un panneau étroit ; l’adresse entière reste au survol et en saisie.
+  comme pour Tâches planifiées ; il revient en rouvrant la conversation. Sur ces deux pages, un
+  panneau agrandi ne bloque plus la page.
+- **Navigateur intégré** : l’adresse d’une app de votre Mac (`localhost`…) s’affiche sans
+  « http:// », pour que l’hôte et le port restent lisibles dans un panneau étroit ; l’adresse
+  entière reste au survol et en saisie.
 - **Discussion › Documents** : l’aperçu d’un document Markdown (`.md`) est mis en forme, comme
   dans le fil, au lieu d’être affiché en texte brut.
 - **Accueil** : chaque agent trouvé a sa ligne sous son nom ; OpenCode dit que ses messages vont au

@@ -225,3 +225,4 @@ Fiche créée d'après la maquette validée, plan écrit avant de coder.
   dates tirées au hasard, graine fixe, dans les deux langues : les morceaux redonnent toujours
   `periodLabel`). La mise en page elle-même n'est vérifiée que par l'e2e `usage-board`.
 - 2026-12-02 — Suite de la chasse 1.4 (`1.4-chasse-fix2`) : le panneau qui reste ouvert à côté de « Mon activité » est un choix de cette fiche (page responsive panneau ouvert, e2e `usage-board`) : inchangé.
+- 2026-12-06 — Recette de la rc.2, D7 (fiche 332) : à la demande de l'utilisateur, ce choix est inversé. Mon activité masque désormais le panneau de la conversation et son bouton, comme Tâches planifiées (fiche 185, F3) ; ses raccourcis n'y font rien, et un panneau agrandi avant la page ne la rend pas inerte. L'e2e `usage-board` le vérifie (la mesure « 800 px, panneau ouvert » n'a plus d'objet).

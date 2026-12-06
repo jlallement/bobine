@@ -19,11 +19,14 @@ rc.3 s'ils sont petits, locaux et sans risque : ni modèle de données, ni persi
 - [x] **D6** — Modifications › Travaux ne compte ni ne liste les participants d'un tour de table
       (lecture seule, sans worktree ni modification).
 - [x] **D7** — Mon activité masque le panneau de la conversation et son bouton, comme Tâches
-      planifiées ; le panneau revient avec la conversation.
-- [x] **D8** — Navigateur intégré à 320 px : `http://` masqué hors saisie, hôte et port lisibles ;
-      l'adresse entière en saisie et en infobulle.
+      planifiées ; le panneau revient avec la conversation. Sur les deux pages, les commandes du
+      panneau (⌘J, ⇧⌘J, terminal, Modifications, Fichiers) n'agissent pas, et un panneau agrandi
+      avant la page ne la rend jamais inerte.
+- [x] **D8** — Navigateur intégré à 320 px : `http://` masqué hors saisie pour une app du poste
+      (`localhost`, `127.0.0.1`, `[::1]`, `*.localhost`), hôte et port lisibles ; un site distant
+      en http garde `http://`. L'adresse entière en saisie et en infobulle.
 - [x] **D10** — Discussion › Documents : un `.md` est rendu en Markdown (rendu des messages, pas de
-      HTML brut) ; les autres textes restent en texte.
+      HTML brut), ses liens relatifs ouverts par l'app ; les autres textes restent en texte.
 - [x] **D11a** — Accueil, étape 1 : un agent sans destination propre mais à fournisseurs de modèles
       (OpenCode) a son sous-titre, « le fournisseur du modèle que vous choisissez ».
 - [x] **D11b** — Pied de la barre latérale : « Dossier à choisir » tant qu'aucun dossier n'est
@@ -44,9 +47,9 @@ Un commit par point, chacun avec son essai qui échouait avant :
 | Point | Fichiers | Essai |
 |---|---|---|
 | D6 | `shared/children-rows.ts` (`delegatedChildrenOf`), `App.tsx` | `ChildrenView.test.tsx` |
-| D7 | `App.tsx` (`activity.open` au lieu de `page === 'scheduled'`) | e2e `usage-board` |
+| D7 | `App.tsx`, `app-page-panel.ts`, `useAppMenuCommands.ts` | `useAppMenuCommands.test.ts`, e2e `usage-board` |
 | D8 | `BrowserTab.tsx` (`shownAddress`, `title`) | `BrowserTab.test.tsx`, e2e `browser` |
-| D10 | `DocumentsPanel.tsx`, `discussion.css` | `DocumentsPanel.test.tsx`, e2e `discussion` |
+| D10 | `DocumentsPanel.tsx`, `SidePanel.tsx`, `discussion.css` | `DocumentsPanel.test.tsx`, e2e `discussion` |
 | D11a | `Onboarding.tsx`, clé `onboarding.agent.providerDestination` | `Onboarding.test.tsx` |
 | D11b | `Sidebar.tsx`, clé `sidebar.status.needsFolder` | `Sidebar.test.tsx`, e2e `onboarding` |
 | Fichiers | `FileTree.tsx`, `files.css`, clé `files.modified` retirée | `FileTree.render.test.tsx`, e2e `files` |
@@ -85,3 +88,15 @@ Aucune nouvelle dépendance.
     271. L'ensemble des fichiers modifiés reste (menu « Voir les modifications », aperçu).
   - **P1 à P4** : essais unitaires du pilote (page jsdom et protocole simulé, comme la fiche
     248) ; ils échouaient tous avant.
+- **2026-12-06 — revue du tech lead** :
+  - **M1 (D7)** : les commandes du menu testaient encore `page !== 'scheduled'`, et `<main>`
+    restait `inert` sous un panneau agrandi avant la page (piège déjà présent pour Tâches
+    planifiées). `pagePanel` (`app-page-panel.ts`) : sur une page, le panneau n'est ni montré ni
+    agrandi (zone principale jamais inerte, classe `panel-maximized` absente) ; il revient agrandi
+    avec la conversation. `panelCommandsOutsidePages` rend sans effet, sur les deux pages, ⌘J, ⇧⌘J,
+    le terminal, Modifications et Fichiers. Essais : `useAppMenuCommands.test.ts` (rouge avant),
+    e2e `usage-board` (panneau agrandi → Mon activité → clic et Entrée agissent).
+  - **M2 (D8)** : `http://` masqué seulement pour un hôte du poste ; un site distant le garde.
+  - **D10, liens** : l'aperçu reçoit `FileLinksContext` (la fonction de l'onglet Fichiers, liens
+    relatifs au dossier de la discussion, où sont ses documents). Essai rouge avant.
+  - e2e `files` : l'absence du point se vérifie par le sélecteur et les deux textes d'avant, en dur.
