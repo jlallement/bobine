@@ -9,7 +9,7 @@ import {
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import * as installed from '../e2e/packaged-installed.mjs'
 import {
@@ -80,6 +80,8 @@ describe('shell isolé des e2e', () => {
   it('l’app ne lit aucune de ces variables : rien ne change pour l’utilisateur réel', () => {
     const root = join(import.meta.dirname, '..', 'src')
     const offenders = readdirSync(root, { recursive: true })
+      // Chemins relatifs en `/` sur tous les systèmes (Windows les rend en `\`).
+      .map((f) => f.split(sep).join('/'))
       // `test-platform.ts` : outils des essais unitaires (`shellTestHome`), hors de l'app.
       .filter((f) => /\.(ts|tsx|mts)$/.test(f) && !/\.test\.|(^|\/)test-platform\.ts$/.test(f))
       .filter((f) =>
