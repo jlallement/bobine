@@ -12,6 +12,7 @@ export type FrResources = {
       readonly error: 'Erreur'
       readonly exited: 'Arrêté (planté)'
       readonly 'needs-action': 'Action requise'
+      readonly needsFolder: 'Dossier à choisir'
       readonly authExpired: 'Connexion expirée'
       readonly modelRefused: 'Modèle refusé'
       readonly 'read-only': 'Lecture seule'

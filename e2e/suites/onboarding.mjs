@@ -168,6 +168,12 @@ async function noAgentBeforeChoice(scheme) {
 
       await ui.click(ui.$('onboarding-continue'))
       await ui.waitFor(`!!${ui.$('onboarding-ready')}`)
+      // Recette rc.2, D11b : « … est prêt » à l'étape, jamais « Action requise » au pied.
+      const footer = await ui.ev(`${ui.$('agent-status')}?.textContent ?? ''`)
+      check(
+        footer !== L('sidebar.status.needs-action'),
+        `étape Connexion réussie : le pied de la barre ne dit pas « Action requise » (${footer})`
+      )
       await ui.click(ui.$('onboarding-continue'))
       await ui.waitFor(`!!${ui.$('onboarding-choose-folder')}`)
       check(

@@ -10,6 +10,7 @@
       "error": "Error",
       "exited": "Stopped (crashed)",
       "needs-action": "Action required",
+      "needsFolder": "Folder to choose",
       "authExpired": "Sign-in expired",
       "modelRefused": "Model refused",
       "read-only": "Read-only"

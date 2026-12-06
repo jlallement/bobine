@@ -10,6 +10,7 @@
       "error": "Erreur",
       "exited": "Arrêté (planté)",
       "needs-action": "Action requise",
+      "needsFolder": "Dossier à choisir",
       "authExpired": "Connexion expirée",
       "modelRefused": "Modèle refusé",
       "read-only": "Lecture seule"
