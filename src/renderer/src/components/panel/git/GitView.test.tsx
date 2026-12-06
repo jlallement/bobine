@@ -566,7 +566,8 @@ describe('pupitre : commit (fiche 312)', () => {
     })
     fireEvent.click(box('package.json'))
     const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
-    await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
+    fireEvent.click(screen.getByTestId('changes-commit-write'))
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'))
     await setPrefs({ ...prefs, commitConventional: false, commitGitmoji: true })
     expect(field().value).not.toBe('feat: tidy the package')
     expect(field().value.startsWith('🔧')).toBe(true)
@@ -583,7 +584,8 @@ describe('pupitre : commit (fiche 312)', () => {
     })
     fireEvent.click(box('package.json'))
     const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
-    await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
+    fireEvent.click(screen.getByTestId('changes-commit-write'))
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'))
     fireEvent.click(box('src/app.js'))
     // Plus de ligne sous le champ : la raison est dans l'infobulle de « ✦ Rédiger à nouveau ».
     const line = () => plain(screen.getByTestId('changes-commit-write').getAttribute('title'))
@@ -596,23 +598,29 @@ describe('pupitre : commit (fiche 312)', () => {
     expect(line()).toMatch(/^Les fichiers cochés ont changé depuis la rédaction/)
   })
 
-  it('après un commit, la sélection suivante a sa rédaction sans clic (chasse dev 1.4, F3)', async () => {
+  it('après un commit, la sélection suivante repart de la proposition, sans rédaction ; « ✦ Rédiger » en demande une (chasse dev 1.4, F3 ; fiche 246, 2026-12-06)', async () => {
     const prefs = { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true }
     const { draft } = setup({
       prefs,
       drafted: { source: 'agent', message: 'feat: tidy the package' }
     })
     const field = () => screen.getByTestId('changes-commit-message') as HTMLTextAreaElement
+    const write = () => screen.getByTestId('changes-commit-write')
     fireEvent.click(box('package.json'))
-    await waitFor(() => expect(field().value).toBe('feat: tidy the package'), { timeout: 4000 })
+    fireEvent.click(write())
+    await waitFor(() => expect(field().value).toBe('feat: tidy the package'))
     fireEvent.click(screen.getByTestId('changes-commit-confirm'))
     await screen.findByTestId('changes-commit-note')
     fireEvent.click(box('notes.md'))
-    await waitFor(() => expect(draft).toHaveBeenCalledTimes(2), { timeout: 4000 })
+    await waitFor(() => expect(field().value).toBe('docs: add notes.md'))
+    // eslint-disable-next-line no-restricted-syntax -- prouver une absence : au-delà de l'ancien délai de départ (1,2 s), aucune rédaction n'est partie
+    await new Promise((r) => setTimeout(r, 1500))
+    expect(draft).toHaveBeenCalledTimes(1)
+    expect(plain(write().textContent)).toBe('✦ Rédiger')
+    fireEvent.click(write())
+    expect(draft).toHaveBeenCalledTimes(2)
     await waitFor(() => expect(field().value).toBe('feat: tidy the package'))
-    expect(plain(screen.queryByTestId('changes-commit-draft')?.textContent)).not.toMatch(
-      /ont changé/
-    )
+    expect(plain(write().getAttribute('title'))).not.toMatch(/ont changé/)
   })
 
   it('HEAD détachée : dit, « Committer » grisé, « Committer quand même » (chasse dev 1.4, F6)', async () => {

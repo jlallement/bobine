@@ -545,6 +545,7 @@ ADR, CHANGELOG.
   (fiche 110), sans pupitre ni « Pousser » (Q8).
 - **Rédaction par l'agent** : elle part quand les cases n'ont pas bougé depuis 1,2 s (on coche un
   fichier après l'autre), une seule fois ; ensuite « Rédiger à nouveau » (chaque rédaction coûte).
+  *Remplacé le 2026-12-06 (fiche 246) : elle ne part plus qu'au clic sur « ✦ Rédiger ».*
   Le champ reste modifiable pendant la rédaction ; une réponse arrivée après une retouche attend
   (« Utiliser sa proposition »).
 - **« Tout est commité »** : la vue garde la phrase de la 1.3 (« Aucune modification depuis le

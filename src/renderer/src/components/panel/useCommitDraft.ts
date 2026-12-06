@@ -70,8 +70,8 @@ export type CommitDraftState =
 const keyOf = (files: readonly CommitFile[]) => files.map((f) => `${f.status}:${f.path}`).join('\n')
 
 /**
- * Rédaction par l'agent à l'ouverture du formulaire de commit (fiche 246, ADR-0056) : une demande
- * au main par rédaction, jamais relancée sans clic (« Rédiger à nouveau », « Réessayer ») ; une
+ * Rédaction par l'agent du message de commit (fiche 246, ADR-0056) : une demande au main par
+ * rédaction, seulement au clic (« ✦ Rédiger », « Rédiger à nouveau », « Réessayer ») ; une
  * réponse d'une rédaction dépassée est jetée. `files` : les fichiers cochés en ce moment.
  * `memory` : la réponse reçue est gardée sous cette clé et reprise au remontage (F21).
  */
@@ -131,8 +131,8 @@ export function useCommitDraft(
   }, [conversationId])
 
   /**
-   * Après un commit ou « Défaire » (chasse dev 1.4, F3) : la rédaction d'avant est oubliée, la
-   * prochaine sélection a la sienne sans clic.
+   * Après un commit (chasse dev 1.4, F3) : la rédaction d'avant est oubliée (sa réponse, une
+   * rédaction en cours) ; la suivante attend un clic.
    */
   const reset = useCallback(() => {
     generation.current++

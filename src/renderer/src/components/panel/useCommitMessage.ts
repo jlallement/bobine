@@ -54,8 +54,9 @@ export function useCommitPrefs(): CommitPrefs {
  * d'après les fichiers cochés et le format réglé ; la réponse de l'agent la remplace tant que
  * l'utilisateur n'y a pas touché. Le champ reste modifiable pendant la rédaction.
  *
- * `startDelayMs` : la rédaction part quand les cases n'ont pas bougé depuis ce délai (pupitre, où
- * l'on coche un fichier après l'autre) ; jamais relancée ensuite sans clic, chaque rédaction coûte.
+ * La rédaction par l'agent ne part qu'au clic (« ✦ Rédiger », `restart`) : cocher des fichiers ne
+ * la lance jamais (décision du 2026-12-06, fiche 246) — chaque rédaction est une session à part,
+ * qui coûte.
  *
  * `remember` (pupitre de la vue Git, F21) : la retouche et la réponse de l'agent survivent au
  * démontage, par conversation ; `forget` les laisse (après un commit).
@@ -63,18 +64,15 @@ export function useCommitPrefs(): CommitPrefs {
 export function useCommitMessage(
   conversationId: string,
   files: readonly CommitFile[],
-  startDelayMs = 0,
-  remember = false,
-  /** L'agent peut rédiger (fiche 327, inc. 3) : sinon, aucune rédaction ne part d'elle-même. */
-  available = true
+  remember = false
 ) {
   const prefs = useCommitPrefs()
   const memory = remember && conversationId ? `conversation:${conversationId}` : undefined
   const draft = useCommitDraft(conversationId, files, memory)
   const { state, start, stale } = draft
-  // Retouche de l'utilisateur. Elle survit au départ automatique de la rédaction (différé, revue
-  // B, 3) ; seul un clic (« Rédiger à nouveau », « Réessayer », `restart`) ou « Utiliser sa
-  // proposition » la laisse : `resets` compte ces clics. `during` : retouchée avant toute réponse.
+  // Retouche de l'utilisateur. Seul un clic (« ✦ Rédiger », « Rédiger à nouveau », « Réessayer »,
+  // `restart`) ou « Utiliser sa proposition » la laisse : `resets` compte ces clics. `during` :
+  // retouchée pendant la rédaction, avant la réponse.
   const [resets, setResets] = useState(0)
   const key = files.map((f) => `${f.status}:${f.path}`).join('\n')
   // `files` : les cochés au moment de la retouche ; d'autres depuis, c'est dit (I8).
@@ -110,16 +108,6 @@ export function useCommitMessage(
     setResets((n) => n + 1)
     start()
   }
-  const startable = !state && files.length > 0 && !!conversationId && prefs.draft && available
-  useEffect(() => {
-    if (!startable) return
-    if (startDelayMs <= 0) {
-      start()
-      return
-    }
-    const timer = setTimeout(start, startDelayMs)
-    return () => clearTimeout(timer)
-  }, [startable, start, startDelayMs, key])
   const result = state?.status === 'done' ? state.result : undefined
   // Le format au moment de la réponse (seconde revue C, B) : changé depuis, ou la rédaction par
   // l'agent coupée, le champ non retouché reprend la proposition de Bobine au format du moment.
@@ -150,8 +138,8 @@ export function useCommitMessage(
     waiting: waiting ? agent : undefined,
     useAgent: () => setRetouched(null),
     /**
-     * Après un commit ou « Défaire » : la retouche et la rédaction sont laissées, la prochaine
-     * sélection part de la proposition et a sa propre rédaction (chasse dev 1.4, F3).
+     * Après un commit : la retouche et la rédaction sont laissées, la prochaine sélection part de
+     * la proposition ; « ✦ Rédiger » en demande une nouvelle (chasse dev 1.4, F3).
      */
     forget: () => {
       setRetouched(null)

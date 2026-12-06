@@ -138,6 +138,8 @@ export async function gitIrritantsSuite(scheme) {
 
         // 3. Le brouillon de l'agent arrive sélectionné : ce qu'on tape le remplace, sans s'y coller.
         await ui.click(ui.$('worktree-commit'))
+        // La rédaction ne part qu'au clic sur « ✦ Rédiger » (fiche 246, décision du 2026-12-06).
+        await ui.click(ui.$('worktree-commit-draft-write'))
         await ui.waitFor(`${ui.$('worktree-commit-draft')}?.dataset.state === 'agent'`, 15000)
         const field = ui.$('worktree-commit-message')
         await ui.ev(`${field}.focus(), true`)
@@ -174,6 +176,7 @@ export async function gitIrritantsSuite(scheme) {
         // Fin (macOS : ⌘→, Fin y fait défiler) garde aussi le texte : formulaire rouvert, neuf.
         await ui.click(ui.$('worktree-commit-cancel'))
         await ui.click(ui.$('worktree-commit'))
+        await ui.click(ui.$('worktree-commit-draft-write'))
         await ui.waitFor(`${ui.$('worktree-commit-draft')}?.dataset.state === 'agent'`, 15000)
         await ui.ev(`${field}.blur(), ${field}.focus(), true`)
         if (process.platform === 'darwin') {

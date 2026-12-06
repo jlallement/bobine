@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { DRAFT_TIMEOUT_MS, type CommitDraftResult } from '@shared/commit-draft'
 import type { CommitFile } from '@shared/worktree-cycle'
-import { useElapsed } from './useCommitDraft'
+import { agentLabelOf, useAgentAvailable, useElapsed } from './useCommitDraft'
 import { useCommitMessage, useSelectMachineText } from './useCommitMessage'
 import '../../commit-draft.css'
 
@@ -14,8 +14,9 @@ import '../../commit-draft.css'
  * d'abord ») ; la vue Git d'une conversation ordinaire a son pupitre (fiche 312), qui partage le
  * même message (`useCommitMessage`). `testid` préfixe les identifiants d'essai.
  *
- * Fiche 312 : la proposition de Bobine (le sujet seul, au format réglé) est là tout de suite ; la
- * réponse de l'agent (fiche 246, ADR-0056) la remplace tant que l'utilisateur n'y a pas touché. Un
+ * Fiche 312 : la proposition de Bobine (le sujet seul, au format réglé) est là tout de suite. La
+ * rédaction par l'agent (fiche 246, ADR-0056) ne part qu'au clic sur « ✦ Rédiger » (décision du
+ * 2026-12-06) ; sa réponse remplace la proposition tant que l'utilisateur n'y a pas touché. Un
  * message retouché n'est jamais remplacé sans un clic (« Rédiger à nouveau », « Réessayer »,
  * « Utiliser sa proposition »).
  */
@@ -26,7 +27,6 @@ export function CommitForm({
   testid,
   confirmLabel,
   blocked,
-  startDelayMs = 0,
   onCommit,
   onCancel
 }: {
@@ -40,14 +40,12 @@ export function CommitForm({
   confirmLabel?: string
   /** Raison de ne pas committer (aucun fichier coché, fiche 244) : bouton désactivé, raison écrite. */
   blocked?: string
-  /** La rédaction part quand les cases n'ont pas bougé depuis ce délai (fiche 312). */
-  startDelayMs?: number
   onCommit: (message: string) => void
   onCancel: () => void
 }) {
   const { t } = useTranslation()
   const id = useId()
-  const draft = useCommitMessage(conversationId, files, startDelayMs)
+  const draft = useCommitMessage(conversationId, files)
   const { message } = draft
   const field = useRef<HTMLTextAreaElement>(null)
   // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).
@@ -67,7 +65,12 @@ export function CommitForm({
         {...select}
         data-testid={`${testid}-message`}
       />
-      <DraftLine draft={draft} testid={testid} />
+      <DraftLine
+        draft={draft}
+        testid={testid}
+        conversationId={conversationId}
+        empty={files.length === 0}
+      />
       {blocked && (
         <p className="commit-blocked" role="status" data-testid={`${testid}-blocked`}>
           {blocked}
@@ -90,16 +93,41 @@ export function CommitForm({
   )
 }
 
-/** Sous le message : la rédaction en cours, son issue, ou la proposition de l'agent qui attend. */
-export function DraftLine({
+/**
+ * Sous le message : « ✦ Rédiger » avant toute rédaction, la rédaction en cours, son issue, ou la
+ * proposition de l'agent qui attend.
+ */
+function DraftLine({
   draft,
-  testid
+  testid,
+  conversationId,
+  empty
 }: {
   draft: ReturnType<typeof useCommitMessage>
   testid: string
+  conversationId: string
+  /** Aucun fichier coché : rien à rédiger. */
+  empty: boolean
 }) {
   const { t } = useTranslation()
+  const available = useAgentAvailable(conversationId)
   const { state } = draft
+  if (!state) {
+    return draft.prefs.draft ? (
+      <WriteLine
+        testid={testid}
+        disabled={!available || empty}
+        why={
+          available
+            ? undefined
+            : t('changes.dock.notConnected', {
+                agent: agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
+              })
+        }
+        onWrite={draft.restart}
+      />
+    ) : null
+  }
   if (state?.status === 'drafting') {
     return (
       <Drafting
@@ -155,6 +183,36 @@ export function DraftLine({
       testid={testid}
       onAgain={draft.restart}
     />
+  )
+}
+
+/** « ✦ Rédiger » : la rédaction par l'agent ne part qu'à ce clic (fiche 246, 2026-12-06). */
+function WriteLine({
+  testid,
+  disabled,
+  why,
+  onWrite
+}: {
+  testid: string
+  disabled: boolean
+  why: string | undefined
+  onWrite: () => void
+}) {
+  const { t } = useTranslation()
+  return (
+    <div className="commit-draft" data-state="idle">
+      <button
+        type="button"
+        className="link-button"
+        disabled={disabled}
+        title={why}
+        aria-description={why}
+        onClick={onWrite}
+        data-testid={`${testid}-draft-write`}
+      >
+        {t('changes.dock.write')}
+      </button>
+    </div>
   )
 }
 

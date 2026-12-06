@@ -190,6 +190,8 @@ export async function parcoursMatineeSuite(scheme) {
             const said = await userCount(ui)
             await ui.click(ui.$('git-check-shown'))
             await ui.waitFor(`${ui.$('git-check-shown')}.checked`)
+            // La rédaction par l'agent ne part qu'au clic (fiche 246, décision du 2026-12-06).
+            await ui.click(ui.$('changes-commit-write'))
             await ui.waitFor(`${ui.$('changes-commit-form')}?.dataset.draft === 'agent'`, 20000)
             const message = await ui.ev(`${ui.$('changes-commit-message')}.value`)
             await ui.click(ui.$('changes-commit-confirm'))

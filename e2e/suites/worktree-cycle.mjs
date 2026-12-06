@@ -94,7 +94,9 @@ export async function worktreeCycleSuite(scheme) {
         await ui.waitFor(`${ui.$('worktree-commit')}.innerText.includes('(1)')`)
         await ui.click(ui.$('worktree-commit'))
         await ui.waitFor(`!!${ui.$('worktree-commit-form')}`)
-        // Fiche 246 : rédigé par l'agent (factice) d'après le seul fichier coché.
+        // Fiche 246 : rédigé par l'agent (factice) d'après le seul fichier coché, au clic sur
+        // « ✦ Rédiger » (décision du 2026-12-06 : jamais de lui-même).
+        await ui.click(ui.$('worktree-commit-draft-write'))
         await ui.waitFor(`${ui.$('worktree-commit-draft')}?.dataset.state === 'agent'`, 15000)
         await ui.shot('112-worktree-commit')
         await ui.click(ui.$('worktree-commit-confirm'))
