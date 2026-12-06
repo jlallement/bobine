@@ -29,6 +29,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FONT_LICENSES, missingFonts } from '../scripts/bundled-fonts.mjs'
 import { asarEntries } from '../scripts/check-linux-package.mts'
+import { ISOLATED_PROBE, isolatedShellEnv, prepareIsolatedShell } from './shell-isolation.mjs'
 
 // Linux et Windows (fiches 145, 229) : l'app installée (`.deb`, installeur NSIS), essai à part.
 if (process.platform !== 'darwin') {
@@ -64,6 +65,14 @@ const xcrun = join(userData, 'xcrun')
 writeFileSync(xcrun, `#!/bin/sh\n[ "$2" = list ] && echo '{"devices":{}}'\nexit 0\n`)
 chmodSync(xcrun, 0o755)
 const scratch = [userData]
+// Shell de l'app essayée sans la configuration de l'utilisateur (`shell-isolation.mjs`) : ni son
+// `.zshrc` (oh-my-zsh et sa question avalaient la première frappe du terminal), ni son `.zprofile`,
+// au terminal comme au shell de connexion qui donne le PATH. Celui-ci garde le PATH de l'essai
+// (`zdotdir/.zprofile`) : les agents de la machine restent trouvés.
+const SHELL_ISOLATION = isolatedShellEnv(
+  prepareIsolatedShell(join(userData, 'shell'), { path: process.env['PATH'] }),
+  shell || '/bin/zsh'
+)
 // Pas d'alerte « rouvrir les fenêtres ? » après un essai tué (réglage AppKit de ce lancement
 // seulement, comme `APPKIT_ARGS` de `lib.mjs`).
 const APPKIT_ARGS = ['-ApplePersistenceIgnoreState', 'YES']
@@ -95,6 +104,7 @@ async function launch(args, extraEnv = {}) {
         BOBINE_QUOTA: 'off',
         // Jamais GitHub dans un essai (fiche 274) : pas de vérification de version.
         BOBINE_UPDATE_CHECK: 'off',
+        ...SHELL_ISOLATION,
         ...extraEnv
       },
       stdio: 'ignore'
@@ -204,20 +214,26 @@ async function basics() {
       'au moins un agent trouvé avec le PATH du shell de connexion (lancement façon Finder)'
     )
 
-    // Terminal : node-pty (module natif hors de l'archive asar) et son spawn-helper.
+    // Terminal : node-pty (module natif hors de l'archive asar) et son spawn-helper, dans le shell
+    // isolé (témoin de `shell-isolation.mjs` : absent si le `.zshrc` réel était lu).
     const marker = await ev(`(async () => {
       const { activeId } = await window.api.conversations.get()
       const tab = await window.api.terminal.create(activeId, 80, 24)
       let out = ''
       const off = window.api.terminal.onData((e) => { if (e.tabId === tab.id) out += e.data })
       await new Promise((r) => setTimeout(r, 1500))
-      await window.api.terminal.write(activeId, tab.id, 'echo bob-$((6*7))\\r')
-      for (let i = 0; i < 50 && !out.includes('bob-42'); i++) await new Promise((r) => setTimeout(r, 100))
+      await window.api.terminal.write(activeId, tab.id, ${JSON.stringify(ISOLATED_PROBE.command)})
+      const expected = ${JSON.stringify(ISOLATED_PROBE.expected)}
+      for (let i = 0; i < 50 && !out.includes(expected); i++) await new Promise((r) => setTimeout(r, 100))
       off()
       await window.api.terminal.close(activeId, tab.id)
-      return out.includes('bob-42')
+      return out.includes(expected) || out.slice(-300)
     })()`)
-    check(marker === true, 'un terminal s’ouvre et exécute une commande (node-pty packagé)')
+    check(
+      marker === true,
+      'un terminal s’ouvre et exécute une commande, sans la configuration du shell de l’utilisateur' +
+        (marker === true ? '' : ` (${JSON.stringify(marker)})`)
+    )
     // Police des icônes du terminal (fiche 201) : lue dans l'archive asar, admise par la CSP.
     const symbols = await ev(`(async () => {
       const faces = await document.fonts.load('12px "Bobine Nerd Font"', '\\ue0a0')

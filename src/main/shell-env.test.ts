@@ -1,7 +1,7 @@
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { tmpdir, userInfo } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   applyShellEnv,
   extractEnv,
@@ -11,11 +11,31 @@ import {
   parseWindowsEnv,
   WINDOWS_ENV_SCRIPT
 } from './shell-env'
-import { LOGIN_SHELL } from './test-platform'
+import { LOGIN_SHELL, shellTestHome } from './test-platform'
 
 const M = '__BOBINE_ENV__'
 
 describe('shell-env', () => {
+  // Vrais shells de connexion (`-ilc`, `-lc`, repli zsh) : sans la configuration de l'utilisateur.
+  beforeEach(() => {
+    for (const [name, value] of Object.entries(shellTestHome())) vi.stubEnv(name, value)
+  })
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it.runIf(LOGIN_SHELL)(
+    'les shells de ces essais lisent le dossier personnel d’essai, jamais le vrai',
+    async () => {
+      const home = process.env['HOME'] ?? ''
+      expect(home).not.toBe(userInfo().homedir)
+      // Piège dans le dossier d'essai : le shell de connexion le lit, donc pas celui de l'utilisateur.
+      writeFileSync(join(home, '.profile'), `touch '${join(home, 'lu')}'\n`)
+      await loginShellEnv('/bin/sh')
+      expect(existsSync(join(home, 'lu'))).toBe(true)
+    }
+  )
+
   it('extrait les variables malgré le bruit des fichiers rc ; vides omises', () => {
     const stdout =
       '[oh-my-zsh] Insecure completion-dependent directories detected\n' +

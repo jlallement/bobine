@@ -109,3 +109,14 @@ export const FIFOS = !ON_WINDOWS
  * NFD sur le disque y est le même fichier qu'en NFC. Ailleurs, ce sont deux noms distincts.
  */
 export const PRECOMPOSED_NAMES = process.platform === 'darwin'
+
+/**
+ * Variables à donner à un vrai shell lancé par un essai unitaire (`sh -l`, `-ilc`) pour qu'il ne
+ * lise rien de la configuration de l'utilisateur : dossier personnel neuf et vide (ni `~/.profile`,
+ * ni `~/.zshrc`, ni oh-my-zsh), `ZDOTDIR` au même endroit, `ENV` et `BASH_ENV` vidés. Le reste de
+ * l'environnement est gardé. Jamais lues par l'app : seulement l'environnement de l'essai change.
+ */
+export function shellTestHome(): { HOME: string; ZDOTDIR: string; ENV: ''; BASH_ENV: '' } {
+  const home = mkdtempSync(join(tmpdir(), 'shell-home-'))
+  return { HOME: home, ZDOTDIR: home, ENV: '', BASH_ENV: '' }
+}
