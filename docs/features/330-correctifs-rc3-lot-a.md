@@ -34,7 +34,8 @@ défauts. Le tech lead en retient quatre pour la rc.3, à corriger petits et sim
 - [x] **D5** `.bobine/launch.json` lu d'abord, puis `.bob/launch.json` et `.claude/launch.json` ;
   consigne et format donnés à l'agent : `.bobine/launch.json`. Rien n'est déplacé.
 - [x] **D9** L'avis d'ensemble une seule fois : un paragraphe de la réponse qui le redit (mêmes mots
-  à 80 % près) n'est pas repris sous « Rien à signaler » / les remarques.
+  à 80 % près, ou tous ses mots avec au plus autant d'autres) n'est pas repris sous « Rien à
+  signaler » / les remarques.
 - [x] Un essai qui échouait avant chaque correctif (voir le journal), agent factice seulement.
 
 ## Plan
@@ -70,6 +71,7 @@ Pas de nouvelle dépendance.
   `preview-tools.test.ts` (consigne : `.bobine/launch.json`, jamais `.bob/`), rouges avant. Les
   traces réelles (`__traces__`) et leur instantané gardent l'ancien texte : ce sont des relevés.
 - 2026-12-06 : **D9** (ajouté au lot par le tech lead). Le texte réel de la recette n'est pas dans
-  le dépôt : la redite est reconnue par paragraphe (mots en commun ≥ 80 %), pas à l'intérieur d'un
-  paragraphe plus long. Essais `WorkReview.test.tsx` « recette rc.2 (fiche 330) … » (rouge avant)
+  le dépôt : la redite est reconnue par paragraphe (mots en commun ≥ 80 %, ou l'avis entier dans un
+  paragraphe au plus deux fois plus long — cas de l'agent factice vu sur la capture
+  `265-relecture-remarques`), pas à l'intérieur d'un paragraphe plus long. Essais `WorkReview.test.tsx` « recette rc.2 (fiche 330) … » (rouge avant)
   et `work-card.test.ts` (`withoutSummary`).

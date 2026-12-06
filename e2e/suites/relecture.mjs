@@ -84,10 +84,15 @@ async function reviewRun(ui, { workspace, turnLock }) {
     (await ui.ev(`${ui.$('review-suggested')}.textContent`)) === L('review.dialog.suggested'),
     'relecture : le modèle de la conversation proposé'
   )
+  // La portée calculée à l'ouverture (fiche 330), dite avant le clic.
+  await ui.waitFor(`!${ui.$('review-launch')}.disabled`)
+  check(
+    (await ui.ev(`${ui.$('review-scope')}.innerText`)) === L('review.dialog.scopeUncommitted'),
+    'relecture : la portée annoncée (le non commité)'
+  )
   await ui.shot('177-2-dialogue')
   // Le relecteur est retenu par le verrou : on le voit au travail sans le prendre au vol.
   writeFileSync(turnLock, '')
-  await ui.waitFor(`!${ui.$('review-launch')}.disabled`)
   await ui.click(ui.$('review-launch'))
   await ui.waitFor(`!${ui.$('review-dialog')}`)
   await ui.closePanel()
