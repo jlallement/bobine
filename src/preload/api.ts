@@ -342,6 +342,7 @@ export function createApi(
       childFolder: (id: string) => invoke('conversation:childFolder', id),
       startReview: (id: string, request: IpcArgs<'conversation:startReview'>[1]) =>
         invoke('conversation:startReview', id, request),
+      reviewScope: (id: string) => invoke('conversation:reviewScope', id),
       childLaunches: () => invoke('conversation:childLaunches'),
       onChildLaunches: (
         listener: (state: IpcEventContract['conversation:childLaunchesChanged']) => void

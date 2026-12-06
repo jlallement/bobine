@@ -358,9 +358,40 @@ describe('portée d’office du Code reviewer (fiche 265)', () => {
     expect((await t.target()).scope).toBe('commits')
   })
 
-  it('sans `auto` (« Faire relire »), la portée reste le non commité', async () => {
+  it('sans `auto` (« Faire relire »), sans commit de la conversation : rien, jamais les derniers commits', async () => {
     const r = repo()
     r.commit('a.txt', 'a\n')
     expect(await r.target(false)).toMatchObject({ scope: 'uncommitted', files: [] })
+    const started = r.now()
+    expect(await r.target(false, { startedAt: started })).toMatchObject({
+      scope: 'uncommitted',
+      files: []
+    })
+    // Un commit d'un autre après la création (un `git pull`) : toujours rien.
+    r.commit('pull.txt', 'p\n', 'theirs', 'collegue@example.invalid')
+    expect(await r.target(false, { startedAt: started })).toMatchObject({
+      scope: 'uncommitted',
+      files: []
+    })
+  })
+
+  it('recette rc.2 (fiche 330) : « Faire relire » juste après des commits relit les commits de la conversation', async () => {
+    const r = repo()
+    const before = r.commit('a.txt', 'a\n')
+    const started = r.now()
+    // Un commit sur main, puis un travail en worktree fusionné en avance rapide.
+    r.commit('jeu.ts', 'jeu\n')
+    r.git('checkout', '-q', '-b', 'bobine/fille')
+    const head = r.commit('niveau.ts', 'niveau\n')
+    r.git('checkout', '-q', 'main')
+    r.git('merge', '-q', '--ff-only', 'bobine/fille')
+    const target = await r.target(false, { startedAt: started })
+    expect(target).toMatchObject({ scope: 'commits', base: before, commit: head, commits: 2 })
+    expect(target.files.sort()).toEqual(['jeu.ts', 'niveau.ts'])
+    // Avec du non commité : le non commité et ces commits.
+    writeFileSync(join(r.dir, 'neuf.txt'), 'n\n')
+    const dirty = await r.target(false, { startedAt: started })
+    expect(dirty).toMatchObject({ scope: 'commits', base: before, withUncommitted: true })
+    expect(dirty.files.sort()).toEqual(['jeu.ts', 'neuf.txt', 'niveau.ts'])
   })
 })

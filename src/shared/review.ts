@@ -160,6 +160,21 @@ export interface ReviewTarget extends RangeFacts {
   authorTitle: string
 }
 
+/**
+ * Ce que relirait « Faire relire… », annoncé par le dialogue avant le clic (fiche 330) ; `files`
+ * à 0 : rien à relire, le bouton est désactivé.
+ */
+export interface ReviewScopeView {
+  scope: ReviewScope
+  files: number
+  /** Portée `commits` : nombre de commits de la conversation relus. */
+  commits?: number
+  /** Portée `commits` : le non commité est relu aussi. */
+  withUncommitted?: true
+  /** Branche relue (worktree ou branche courante qui n'est pas la principale). */
+  branch?: string
+}
+
 /** Début de la consigne : l'agent factice reconnaît une relecture à ces mots (fiche 177). */
 export const REVIEW_BRIEF_LEAD = 'Code review request from Bobine.'
 

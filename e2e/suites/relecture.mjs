@@ -24,12 +24,18 @@ export async function relectureSuite(scheme) {
     })
   writeFileSync(join(workspace, 'README.md'), '# Démo\n\nVersion 1\n\n## Utilisation\n')
   git('init', '-q', '-b', 'main')
+  // L'utilisateur du dépôt (fiche 330) : ses commits sont ceux de la conversation, quelle que soit
+  // la config git de la machine.
+  git('config', 'user.email', 'e2e@example.invalid')
   git('add', '.')
   git('commit', '-q', '-m', 'init')
   try {
     await withApp(
       scheme,
-      (ui) => reviewRun(ui, { workspace, turnLock }),
+      async (ui) => {
+        const authorId = await reviewRun(ui, { workspace, turnLock })
+        await afterCommit(ui, git, authorId)
+      },
       undefined,
       'modifications',
       { BOBINE_WORKSPACE: workspace, MOCK_AGENT_TURN_LOCK: turnLock }
@@ -81,6 +87,7 @@ async function reviewRun(ui, { workspace, turnLock }) {
   await ui.shot('177-2-dialogue')
   // Le relecteur est retenu par le verrou : on le voit au travail sans le prendre au vol.
   writeFileSync(turnLock, '')
+  await ui.waitFor(`!${ui.$('review-launch')}.disabled`)
   await ui.click(ui.$('review-launch'))
   await ui.waitFor(`!${ui.$('review-dialog')}`)
   await ui.closePanel()
@@ -147,4 +154,37 @@ async function reviewRun(ui, { workspace, turnLock }) {
     `!!document.querySelector('[data-testid=user-message] [data-testid=role-brief]')`
   )
   await ui.shot('177-5-relecteur')
+  return authorId
+}
+
+/**
+ * Recette de la 1.4.0-rc.2 (fiche 330) : tout commité dans la conversation, « Faire relire… »
+ * annonce les commits de la conversation (pas « le non commité ») et se lance ; rien de nouveau
+ * relu à moins de commits ou de modifications.
+ */
+async function afterCommit(ui, git, authorId) {
+  await ui.click(`document.querySelector('.history-item[data-id=${JSON.stringify(authorId)}]')`)
+  await ui.waitFor(
+    `document.querySelector('.history-item.active')?.dataset.id === ${JSON.stringify(authorId)}`
+  )
+  await ui.ready()
+  git('add', '-A')
+  git('commit', '-q', '-m', 'travail de la conversation')
+  await ui.click(ui.$('changes-toggle'))
+  await ui.waitFor(`!!${ui.$('changes-review')}`)
+  await ui.click(ui.$('changes-review'))
+  await ui.waitFor(`!!${ui.$('review-dialog')}`)
+  await ui.waitFor(
+    `${ui.$('review-scope')}?.innerText !== ${JSON.stringify(L('review.dialog.scopeLoading'))}`
+  )
+  const scope = await ui.ev(`${ui.$('review-scope')}.innerText`)
+  check(
+    scope.includes(L('review.scope.commits', { count: 1 })) &&
+      scope !== L('review.dialog.scopeUncommitted') &&
+      (await ui.ev(`!${ui.$('review-launch')}.disabled`)),
+    `après un commit, « Faire relire » annonce le commit de la conversation (${scope})`
+  )
+  await ui.shot('330-relire-apres-commit')
+  await ui.press('Escape')
+  await ui.waitFor(`!${ui.$('review-dialog')}`)
 }

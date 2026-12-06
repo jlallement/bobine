@@ -109,6 +109,8 @@ export async function fillesSuite(scheme) {
         if (await ui.ev(`!!${review}`)) {
           await ui.click(review)
           await ui.waitFor(`!!${ui.$('review-dialog')}`)
+          // La portée est calculée à l'ouverture (fiche 330).
+          await ui.waitFor(`!${ui.$('review-launch')}.disabled`)
           check(
             (await ui.ev(`${ui.$('review-dialog')}.innerText`)).includes(
               L('review.dialog.description')

@@ -38,6 +38,7 @@ import {
   type ParsedFinding,
   type Review,
   type ReviewFinding,
+  type ReviewScopeView,
   type ReviewTarget
 } from '@shared/review'
 import type { IpcHandlers } from '@shared/ipc'
@@ -215,6 +216,25 @@ export class ChildReviews {
     log.info(`Relecture lancée (${reviewer.id.slice(0, 8)}) de ${author.id.slice(0, 8)}`)
     void this.launch(reviewer, { role, asked: toAgent, brief }, request.model)
     return reviewer
+  }
+
+  /**
+   * Ce que relirait « Faire relire… » de `authorId` (fiche 330) : la même portée que `start`, pour
+   * que le dialogue l'annonce avant le clic ; `files` à 0, rien à relire.
+   */
+  async scope(authorId: string): Promise<ReviewScopeView> {
+    const author = this.deps.children.summary(authorId)
+    if (!hasFolder(author.workspace) || !inGitRepo(author.workspace))
+      throw new Error(t('review.error.noGit'))
+    const target = await this.target(author, false)
+    const branch = author.branch ?? target.branch
+    return {
+      scope: target.scope,
+      files: target.files.length,
+      ...(target.scope === 'commits' ? { commits: target.commits ?? 1 } : {}),
+      ...(target.withUncommitted ? { withUncommitted: true as const } : {}),
+      ...(target.scope === 'branch' && branch ? { branch } : {})
+    }
   }
 
   /**
@@ -770,9 +790,14 @@ export function turnReply(items: readonly TranscriptItem[]): string {
 
 /** Canal IPC de « Faire relire… », branché par `ipc.ts`. Arguments du renderer vérifiés ici. */
 export function reviewHandlers(
-  reviews: Pick<ChildReviews, 'start'> | undefined
-): Pick<IpcHandlers, 'conversation:startReview'> {
+  reviews: Pick<ChildReviews, 'start' | 'scope'> | undefined
+): Pick<IpcHandlers, 'conversation:startReview' | 'conversation:reviewScope'> {
   return {
+    'conversation:reviewScope': (id) => {
+      if (!reviews) throw new Error(t('ipc.unavailable.children'))
+      if (typeof id !== 'string' || !id) throw new Error('Paramètre invalide : id')
+      return reviews.scope(id)
+    },
     'conversation:startReview': (id, request) => {
       if (!reviews) throw new Error(t('ipc.unavailable.children'))
       if (typeof id !== 'string' || !id) throw new Error('Paramètre invalide : id')

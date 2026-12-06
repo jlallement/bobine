@@ -35,12 +35,14 @@ const MODELS = model([
 ])
 
 const startReview = vi.fn()
+const reviewScope = vi.fn()
 const plain = (text: string | null | undefined) => (text ?? '').replace(/[  ]/g, ' ')
 
 function open(control: SessionControl | undefined, childModel = true) {
   window.api.conversations = {
     view: vi.fn().mockResolvedValue({ snapshot: { controls: control ? [control] : [] } }),
-    startReview
+    startReview,
+    reviewScope
   } as unknown as Window['api']['conversations']
   const profiles = [
     { id: 'mock', label: 'Factice', available: true, ...(childModel ? { childModel: true } : {}) }
@@ -50,6 +52,7 @@ function open(control: SessionControl | undefined, childModel = true) {
 
 beforeEach(() => {
   startReview.mockReset().mockResolvedValue({ id: 'r' })
+  reviewScope.mockReset().mockResolvedValue({ scope: 'uncommitted', files: 2 })
 })
 
 describe('« Faire relire… » : le Code reviewer, le modèle de la conversation (fiche 265)', () => {
@@ -134,5 +137,63 @@ describe('« Faire relire… » : le Code reviewer, le modèle de la conversatio
     )
     await act(async () => void fireEvent.click(screen.getByTestId('review-launch')))
     expect(startReview).toHaveBeenCalledWith('m', {})
+  })
+
+  // Recette de la 1.4.0-rc.2 (fiche 330) : juste après des commits, le dialogue annonçait le non
+  // commité, laissait « Lancer » actif, puis échouait sur « Rien à relire ».
+  it('annonce la portée réelle : les commits de la conversation, avant le clic', async () => {
+    reviewScope.mockResolvedValue({ scope: 'commits', files: 3, commits: 2 })
+    open(undefined)
+    await act(async () => {})
+    expect(reviewScope).toHaveBeenCalledWith('m')
+    expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
+      'À relire : 2 commits de cette conversation (3 fichiers).'
+    )
+    expect((screen.getByTestId('review-launch') as HTMLButtonElement).disabled).toBe(false)
+    reviewScope.mockResolvedValue({
+      scope: 'commits',
+      files: 1,
+      commits: 1,
+      withUncommitted: true
+    })
+    open(undefined)
+    await act(async () => {})
+    expect(plain(screen.getAllByTestId('review-scope')[1]?.textContent)).toBe(
+      'À relire : le non commité et 1 commit de cette conversation (1 fichier).'
+    )
+  })
+
+  it('rien à relire : dit avant le clic, bouton désactivé, rien ne part', async () => {
+    reviewScope.mockResolvedValue({ scope: 'uncommitted', files: 0 })
+    open(undefined)
+    await act(async () => {})
+    expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
+      'Rien à relire : aucune modification ni aucun commit de cette conversation.'
+    )
+    const launch = screen.getByTestId('review-launch') as HTMLButtonElement
+    expect(launch.disabled).toBe(true)
+    await act(async () => void fireEvent.click(launch))
+    expect(startReview).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('review-error')).toBeNull()
+  })
+
+  it('portée en cours de calcul : bouton désactivé ; illisible : l’erreur dite, le clic permis', async () => {
+    let answer: (value: unknown) => void = () => {}
+    reviewScope.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    open(undefined)
+    await act(async () => {})
+    expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
+      'À relire : calcul en cours…'
+    )
+    expect((screen.getByTestId('review-launch') as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => answer({ scope: 'branch', files: 4, branch: 'bobine/jeu' }))
+    expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
+      'À relire : la branche bobine/jeu, commits et modifications non commitées.'
+    )
+    reviewScope.mockRejectedValue(new Error('git lent'))
+    open(undefined)
+    await act(async () => {})
+    expect(screen.getByTestId('review-error').textContent).toContain('git lent')
+    expect((screen.getAllByTestId('review-launch')[1] as HTMLButtonElement).disabled).toBe(false)
   })
 })

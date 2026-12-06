@@ -3,12 +3,15 @@
  *
  * - Un travail dans un worktree : tout depuis le départ de sa branche (`merge-base` avec sa
  *   branche de base, sinon son commit de départ), commits **et** modifications non commitées.
- * - Sinon, les modifications non commitées du dossier.
- * - `auto` (`@code-reviewer` tapé dans la saisie, `start_child` de l'agent, fiche 265) — revu par
- *   la fiche 267 (recette N1 : seul le dernier commit, une fusion, était relu) :
+ * - Sinon (fiche 267, recette N1 : seul le dernier commit, une fusion, était relu) :
  *   - une branche qui n'est pas la principale : la branche contre sa base, non commité compris ;
  *   - sur la branche principale, les commits de la conversation (`conversationRange`) ; avec du
- *     non commité, le non commité plus ces commits s'ils ne sont pas déjà relus.
+ *     non commité, le non commité plus ces commits s'ils ne sont pas déjà relus ;
+ *   - sans commit de la conversation, le non commité.
+ * - `auto` (`@code-reviewer` tapé dans la saisie, `start_child` de l'agent, fiche 265) : à défaut de
+ *   tout cela, les derniers commits (`fallback`). « Faire relire… » (sans `auto`, fiche 330, recette
+ *   de la 1.4.0-rc.2 : « rien à relire » juste après un commit) relit la même portée, sauf ce
+ *   repli : rien de la conversation, rien à relire (jamais le commit de quelqu'un d'autre).
  *
  * Les sous-modules changés ne sont pas relus (un seul identifiant de commit) : comptés à part. Une
  * commande git qui échoue ou dépasse son délai fait échouer la portée (`ReviewListError`), jamais
@@ -96,13 +99,12 @@ export async function reviewTarget(
     reviewedHead: head,
     authorTitle
   })
-  if (!auto) return plain()
   const branch = await currentBranch(read, untracked)
   // Une branche de travail sans rien de changé : rien à relire (pas le commit de quelqu'un d'autre).
   if (branch === 'fresh') return plain()
   if (branch) return { ...branch, reviewedHead: head, authorTitle }
   const range = await conversationRange(read, head, author, uncommitted.length > 0)
-  if (!range) return plain()
+  if (!range || (!auto && range.origin === 'fallback')) return plain()
   const changed = await changedFiles(range.withUncommitted ? [range.base] : [range.base, head])
   return {
     scope: 'commits',

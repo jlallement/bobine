@@ -376,6 +376,25 @@ describe('relecture avant fusion (fiche 177)', () => {
     expect(env.card(author)?.findings).toHaveLength(2)
   })
 
+  it('« Faire relire… » juste après un commit : la portée annoncée, puis relue, est le commit de la conversation (fiche 330)', async () => {
+    const env = await environment()
+    const author = await env.author()
+    const init = env.git('rev-parse', 'HEAD')
+    const head = env.commitAt('travail', 60)
+    // Ce que le dialogue annonce avant le clic : ce qui sera relu, pas « le non commité ».
+    expect(await env.reviews.scope(author)).toEqual({ scope: 'commits', files: 2, commits: 1 })
+    const reviewer = await env.reviews.start(author)
+    expect(env.card(author)).toMatchObject({
+      scope: 'commits',
+      commits: 1,
+      since: init,
+      head,
+      files: 2
+    })
+    await waitFor(() => env.card(author)?.status === 'reported')
+    await env.idle(reviewer.id)
+  })
+
   it('`@code-reviewer` sans rien de non commité : la branche courante, sinon les commits de la conversation (fiche 267)', async () => {
     const env = await environment()
     const author = await env.author()
@@ -652,8 +671,10 @@ describe('relecture avant fusion (fiche 177)', () => {
   it('refus clairs : rien à relire, relecteur relu, `report_findings` hors du dossier', async () => {
     const env = await environment()
     const author = await env.author()
-    env.git('add', '.')
-    env.git('commit', '-q', '-m', 'travail')
+    // Un commit d'avant la conversation (daté de la veille) : rien d'elle à relire (fiche 330 : un
+    // commit fait pendant la conversation serait relu).
+    env.commitAt('travail', -86_400)
+    expect(await env.reviews.scope(author)).toEqual({ scope: 'uncommitted', files: 0 })
     await expect(env.reviews.start(author)).rejects.toThrow(t('review.error.nothing'))
     writeFileSync(join(env.repo, 'nouveau.txt'), 'a\nb\n')
     const reviewer = await env.reviews.start(author, { focus: '/scenario relecture-vide' })
@@ -701,11 +722,14 @@ describe('relecture avant fusion (fiche 177)', () => {
 
   it('IPC : arguments vérifiés, module absent refusé', async () => {
     const start = async (_id: string) => ({}) as never
-    const handlers = reviewHandlers({ start })
+    const scope = async (_id: string) => ({ scope: 'uncommitted' as const, files: 0 })
+    const handlers = reviewHandlers({ start, scope })
     expect(() => handlers['conversation:startReview']('', {})).toThrow('id')
     expect(() =>
       handlers['conversation:startReview']('c', { focus: 3 } as unknown as { focus: string })
     ).toThrow('focus')
     expect(() => reviewHandlers(undefined)['conversation:startReview']('c', {})).toThrow()
+    expect(() => handlers['conversation:reviewScope']('')).toThrow('id')
+    expect(() => reviewHandlers(undefined)['conversation:reviewScope']('c')).toThrow()
   })
 })
