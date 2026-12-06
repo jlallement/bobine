@@ -3,15 +3,18 @@
  *
  * - Un travail dans un worktree : tout depuis le départ de sa branche (`merge-base` avec sa
  *   branche de base, sinon son commit de départ), commits **et** modifications non commitées.
- * - Sinon (fiche 267, recette N1 : seul le dernier commit, une fusion, était relu) :
+ * - `auto` (`@code-reviewer` tapé dans la saisie, `start_child` de l'agent, fiche 265) — revu par
+ *   la fiche 267 (recette N1 : seul le dernier commit, une fusion, était relu) :
  *   - une branche qui n'est pas la principale : la branche contre sa base, non commité compris ;
  *   - sur la branche principale, les commits de la conversation (`conversationRange`) ; avec du
- *     non commité, le non commité plus ces commits s'ils ne sont pas déjà relus ;
- *   - sans commit de la conversation, le non commité.
- * - `auto` (`@code-reviewer` tapé dans la saisie, `start_child` de l'agent, fiche 265) : à défaut de
- *   tout cela, les derniers commits (`fallback`). « Faire relire… » (sans `auto`, fiche 330, recette
- *   de la 1.4.0-rc.2 : « rien à relire » juste après un commit) relit la même portée, sauf ce
- *   repli : rien de la conversation, rien à relire (jamais le commit de quelqu'un d'autre).
+ *     non commité, le non commité plus ces commits s'ils ne sont pas déjà relus ; à défaut, les
+ *     derniers commits (`fallback`).
+ * - « Faire relire… » (sans `auto`, fiche 330, recette de la 1.4.0-rc.2 : « rien à relire » juste
+ *   après un commit) : les commits faits depuis le début de la conversation (ou la dernière
+ *   relecture) et le non commité — jamais une branche contre sa base, jamais le repli. La plage
+ *   n'est gardée que si **tous** ses commits, fusions comprises, sont de l'utilisateur
+ *   (`user.email`) et d'après le début : un `git pull` qui fusionne le travail d'un collègue, ou
+ *   une adresse inconnue, et seul le non commité est relu (`skipped` le dit).
  *
  * Les sous-modules changés ne sont pas relus (un seul identifiant de commit) : comptés à part. Une
  * commande git qui échoue ou dépasse son délai fait échouer la portée (`ReviewListError`), jamais
@@ -99,12 +102,19 @@ export async function reviewTarget(
     reviewedHead: head,
     authorTitle
   })
-  const branch = await currentBranch(read, untracked)
-  // Une branche de travail sans rien de changé : rien à relire (pas le commit de quelqu'un d'autre).
-  if (branch === 'fresh') return plain()
-  if (branch) return { ...branch, reviewedHead: head, authorTitle }
+  if (auto) {
+    const branch = await currentBranch(read, untracked)
+    // Une branche de travail sans rien de changé : rien à relire (pas le commit d'un autre).
+    if (branch === 'fresh') return plain()
+    if (branch) return { ...branch, reviewedHead: head, authorTitle }
+  }
   const range = await conversationRange(read, head, author, uncommitted.length > 0)
-  if (!range || (!auto && range.origin === 'fallback')) return plain()
+  if (!range) return plain()
+  if (!auto) {
+    if (range.origin === 'fallback') return plain()
+    const skipped = await allOurs(read, range.base, head, author.startedAt)
+    if (skipped) return { ...plain(), skipped }
+  }
   const changed = await changedFiles(range.withUncommitted ? [range.base] : [range.base, head])
   return {
     scope: 'commits',
@@ -119,6 +129,46 @@ export async function reviewTarget(
     reviewedHead: head,
     authorTitle
   }
+}
+
+/** Commits d'une plage manuelle regardés au plus ; au-delà, elle n'est pas retenue. */
+const OURS_MAX_COMMITS = 500
+
+/**
+ * `undefined` : tous les commits de `base..head`, tous parents suivis, sont de l'utilisateur
+ * (`user.email`) et d'après le début de la conversation ; sinon pourquoi la plage n'est pas
+ * retenue (fiche 330) : `noEmail` (adresse inconnue), `mixed` (un commit d'un autre, d'avant, ou
+ * trop de commits pour le dire).
+ */
+async function allOurs(
+  read: Read,
+  base: string,
+  head: string,
+  startedAt: number | undefined
+): Promise<'noEmail' | 'mixed' | undefined> {
+  const me = (await read(['config', '--get', 'user.email']))?.trim().toLowerCase()
+  if (!me) return 'noEmail'
+  if (startedAt === undefined) return 'mixed'
+  const start = Math.floor(startedAt / 1000)
+  const log = lines(
+    (await read(
+      [
+        'log',
+        `--max-count=${OURS_MAX_COMMITS + 1}`,
+        '--format=%ct %ae',
+        '--end-of-options',
+        base === EMPTY_TREE ? head : `${base}..${head}`,
+        '--'
+      ],
+      true
+    )) ?? ''
+  )
+  if (log.length > OURS_MAX_COMMITS) return 'mixed'
+  const ours = log.every((line) => {
+    const [time = '0', email = ''] = line.split(' ')
+    return Number(time) > start && email.toLowerCase() === me
+  })
+  return ours ? undefined : 'mixed'
 }
 
 const submodules = (count: number): Pick<ReviewTarget, 'submodules'> =>

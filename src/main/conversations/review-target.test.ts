@@ -394,4 +394,79 @@ describe('portée d’office du Code reviewer (fiche 265)', () => {
     expect(dirty).toMatchObject({ scope: 'commits', base: before, withUncommitted: true })
     expect(dirty.files.sort()).toEqual(['jeu.ts', 'neuf.txt', 'niveau.ts'])
   })
+
+  it('revue du lot A (fiche 330) : en manuel, jamais une branche contre sa base hors worktree', async () => {
+    const r = repo()
+    r.commit('a.txt', 'a\n')
+    r.git('checkout', '-q', '-b', 'collegue')
+    r.commit('long.txt', 'l\n', 'long', 'collegue@example.invalid')
+    const started = r.now()
+    // Rien de la conversation : rien (l'auto relirait la branche entière contre main).
+    expect(await r.target(false, { startedAt: started })).toMatchObject({
+      scope: 'uncommitted',
+      files: []
+    })
+    expect((await r.target(true, { startedAt: started })).scope).toBe('branch')
+    // Un commit de la conversation sur cette branche : lui seul.
+    const before = r.git('rev-parse', 'HEAD')
+    r.commit('mien.txt', 'm\n')
+    expect(await r.target(false, { startedAt: started })).toMatchObject({
+      scope: 'commits',
+      base: before,
+      commits: 1,
+      files: ['mien.txt']
+    })
+  })
+
+  it('revue du lot A (fiche 330) : un `git pull` qui fusionne un commit d’un autre, pas de plage', async () => {
+    const r = repo()
+    const root = r.commit('a.txt', 'a\n')
+    const started = r.now()
+    r.commit('mien.txt', 'm\n')
+    r.git('checkout', '-q', '-b', 'distant', root)
+    r.commit('collegue.txt', 'c\n', 'theirs', 'collegue@example.invalid')
+    r.git('checkout', '-q', 'main')
+    r.merge('distant')
+    const target = await r.target(false, { startedAt: started })
+    expect(target).toMatchObject({ scope: 'uncommitted', files: [], skipped: 'mixed' })
+    // Avec du non commité : lui seul, et pourquoi.
+    writeFileSync(join(r.dir, 'neuf.txt'), 'n\n')
+    expect(await r.target(false, { startedAt: started })).toMatchObject({
+      scope: 'uncommitted',
+      files: ['neuf.txt'],
+      skipped: 'mixed'
+    })
+  })
+
+  it('revue du lot A (fiche 330) : fusion non-ff d’une fille dont tous les commits sont nôtres, plage gardée', async () => {
+    const r = repo()
+    const before = r.commit('a.txt', 'a\n')
+    const started = r.now()
+    r.git('checkout', '-q', '-b', 'bobine/fille')
+    r.commit('fille.txt', 'f\n')
+    r.git('checkout', '-q', 'main')
+    r.commit('mere.txt', 'm\n')
+    const head = r.merge('bobine/fille')
+    const target = await r.target(false, { startedAt: started })
+    expect(target).toMatchObject({ scope: 'commits', base: before, commit: head })
+    expect(target.files.sort()).toEqual(['fille.txt', 'mere.txt'])
+    expect(target.skipped).toBeUndefined()
+  })
+
+  it('revue du lot A (fiche 330) : sans `user.email`, aucune plage en manuel (non commité seul)', async () => {
+    const r = repo()
+    r.git('config', '--unset', 'user.email')
+    const empty = join(r.dir, '.git', 'config-globale-vide')
+    writeFileSync(empty, '')
+    const run = withGitLanguage(runCommand, () => ({
+      ...process.env,
+      GIT_CONFIG_GLOBAL: empty,
+      GIT_CONFIG_NOSYSTEM: '1'
+    }))
+    r.commit('a.txt', 'a\n')
+    const started = r.now()
+    r.commit('b.txt', 'b\n')
+    const target = await reviewTarget(run, { workspace: r.dir, title: 'T', startedAt: started })
+    expect(target).toMatchObject({ scope: 'uncommitted', files: [], skipped: 'noEmail' })
+  })
 })

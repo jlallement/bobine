@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { t } from 'i18next'
@@ -219,7 +219,9 @@ describe('relecture avant fusion (fiche 177)', () => {
       env.items(author).some((i) => i.kind === 'child-report' && i.childId === reviewer.id)
     )
     const report = env.items(author).find((i) => i.kind === 'child-report')
-    expect(report?.kind === 'child-report' && report.reply).toContain('Deux remarques rendues')
+    expect(report?.kind === 'child-report' && report.reply).toContain(
+      'Une remarque haute à corriger.'
+    )
     const context = childContext(childNews(env.items(author)), env.items(author), reviewer.id)
     expect(context).toContain('Structured review findings')
     expect(context).toContain('[high] src/app.js:2 — Le message est écrit en dur')
@@ -228,9 +230,7 @@ describe('relecture avant fusion (fiche 177)', () => {
     const tool = env.items(reviewer.id).find((i) => i.kind === 'tool')
     expect(JSON.stringify(tool)).toContain('2 finding(s) delivered')
     const reply = env.items(reviewer.id).findLast((i) => i.kind === 'agent')
-    expect(reply?.kind === 'agent' && reply.text).toBe(
-      'Deux remarques rendues : une remarque haute à corriger.'
-    )
+    expect(reply?.kind === 'agent' && reply.text).toBe('Une remarque haute à corriger.')
     // Pas d'avis en double du garde-fou des rôles en lecture seule : la relecture a le sien.
     expect(
       env
@@ -382,8 +382,17 @@ describe('relecture avant fusion (fiche 177)', () => {
     const init = env.git('rev-parse', 'HEAD')
     const head = env.commitAt('travail', 60)
     // Ce que le dialogue annonce avant le clic : ce qui sera relu, pas « le non commité ».
-    expect(await env.reviews.scope(author)).toEqual({ scope: 'commits', files: 2, commits: 1 })
-    const reviewer = await env.reviews.start(author)
+    const announced = await env.reviews.scope(author)
+    expect(announced).toMatchObject({ scope: 'commits', files: 2, commits: 1 })
+    // Le dossier change entre l'annonce et le clic : refusé, jamais relu en silence.
+    writeFileSync(join(env.repo, 'tard.txt'), 't\n')
+    await expect(env.reviews.start(author, { expect: announced.key })).rejects.toThrow(
+      t('review.error.scopeChanged')
+    )
+    rmSync(join(env.repo, 'tard.txt'))
+    const reviewer = await env.reviews.start(author, { expect: announced.key })
+    // Le dialogue refuse ce que le lancement refuserait (revue du lot A).
+    await expect(env.reviews.scope(reviewer.id)).rejects.toThrow(t('review.error.reviewer'))
     expect(env.card(author)).toMatchObject({
       scope: 'commits',
       commits: 1,
@@ -674,7 +683,7 @@ describe('relecture avant fusion (fiche 177)', () => {
     // Un commit d'avant la conversation (daté de la veille) : rien d'elle à relire (fiche 330 : un
     // commit fait pendant la conversation serait relu).
     env.commitAt('travail', -86_400)
-    expect(await env.reviews.scope(author)).toEqual({ scope: 'uncommitted', files: 0 })
+    expect(await env.reviews.scope(author)).toMatchObject({ scope: 'uncommitted', files: 0 })
     await expect(env.reviews.start(author)).rejects.toThrow(t('review.error.nothing'))
     writeFileSync(join(env.repo, 'nouveau.txt'), 'a\nb\n')
     const reviewer = await env.reviews.start(author, { focus: '/scenario relecture-vide' })
@@ -722,7 +731,7 @@ describe('relecture avant fusion (fiche 177)', () => {
 
   it('IPC : arguments vérifiés, module absent refusé', async () => {
     const start = async (_id: string) => ({}) as never
-    const scope = async (_id: string) => ({ scope: 'uncommitted' as const, files: 0 })
+    const scope = async (_id: string) => ({ scope: 'uncommitted' as const, files: 0, key: 'k' })
     const handlers = reviewHandlers({ start, scope })
     expect(() => handlers['conversation:startReview']('', {})).toThrow('id')
     expect(() =>

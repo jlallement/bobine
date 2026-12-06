@@ -351,6 +351,8 @@ export interface IpcInvokeContract
         focus?: string
         profileId?: string
         model?: { controlId: string; value: string }
+        /** Empreinte de la portée annoncée (`ReviewScopeView.key`, fiche 330). */
+        expect?: string
       }
     ]
     result: ConversationSummary

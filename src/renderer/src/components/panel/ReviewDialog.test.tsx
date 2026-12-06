@@ -52,7 +52,7 @@ function open(control: SessionControl | undefined, childModel = true) {
 
 beforeEach(() => {
   startReview.mockReset().mockResolvedValue({ id: 'r' })
-  reviewScope.mockReset().mockResolvedValue({ scope: 'uncommitted', files: 2 })
+  reviewScope.mockReset().mockResolvedValue({ scope: 'uncommitted', files: 2, key: 'k0' })
 })
 
 describe('« Faire relire… » : le Code reviewer, le modèle de la conversation (fiche 265)', () => {
@@ -77,7 +77,10 @@ describe('« Faire relire… » : le Code reviewer, le modèle de la conversatio
       'Agent et modèle de la conversation relue : à confirmer'
     )
     await act(async () => void fireEvent.click(screen.getByTestId('review-launch')))
-    expect(startReview).toHaveBeenCalledWith('m', { model: { controlId: 'model', value: sol } })
+    expect(startReview).toHaveBeenCalledWith('m', {
+      expect: 'k0',
+      model: { controlId: 'model', value: sol }
+    })
   })
 
   it('un autre modèle choisi : dit (un regard neuf) ; il part avec la relecture', async () => {
@@ -96,6 +99,7 @@ describe('« Faire relire… » : le Code reviewer, le modèle de la conversatio
     expect(screen.queryByTestId('review-cost-change')).toBeNull()
     await act(async () => void fireEvent.click(screen.getByTestId('review-launch')))
     expect(startReview).toHaveBeenCalledWith('m', {
+      expect: 'k0',
       model: { controlId: 'model', value: 'precis' }
     })
   })
@@ -106,6 +110,7 @@ describe('« Faire relire… » : le Code reviewer, le modèle de la conversatio
     fireEvent.change(screen.getByTestId('review-model'), { target: { value: 'rapide' } })
     await act(async () => void fireEvent.click(screen.getByTestId('review-launch')))
     expect(startReview).toHaveBeenCalledWith('m', {
+      expect: 'k0',
       model: { controlId: 'model', value: 'rapide' }
     })
   })
@@ -136,7 +141,7 @@ describe('« Faire relire… » : le Code reviewer, le modèle de la conversatio
       'Agent et modèle de la conversation relue : à confirmer'
     )
     await act(async () => void fireEvent.click(screen.getByTestId('review-launch')))
-    expect(startReview).toHaveBeenCalledWith('m', {})
+    expect(startReview).toHaveBeenCalledWith('m', { expect: 'k0' })
   })
 
   // Recette de la 1.4.0-rc.2 (fiche 330) : juste après des commits, le dialogue annonçait le non
@@ -147,19 +152,20 @@ describe('« Faire relire… » : le Code reviewer, le modèle de la conversatio
     await act(async () => {})
     expect(reviewScope).toHaveBeenCalledWith('m')
     expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
-      'À relire : 2 commits de cette conversation (3 fichiers).'
+      'À relire : 2 commits faits depuis le début de cette conversation (3 fichiers).'
     )
     expect((screen.getByTestId('review-launch') as HTMLButtonElement).disabled).toBe(false)
     reviewScope.mockResolvedValue({
       scope: 'commits',
       files: 1,
       commits: 1,
-      withUncommitted: true
+      withUncommitted: true,
+      sinceReview: true
     })
     open(undefined)
     await act(async () => {})
     expect(plain(screen.getAllByTestId('review-scope')[1]?.textContent)).toBe(
-      'À relire : le non commité et 1 commit de cette conversation (1 fichier).'
+      'À relire : le non commité et 1 commit fait depuis la dernière relecture (1 fichier).'
     )
   })
 
@@ -168,7 +174,7 @@ describe('« Faire relire… » : le Code reviewer, le modèle de la conversatio
     open(undefined)
     await act(async () => {})
     expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
-      'Rien à relire : aucune modification ni aucun commit de cette conversation.'
+      'Rien à relire : aucune modification ni aucun commit depuis le début de cette conversation.'
     )
     const launch = screen.getByTestId('review-launch') as HTMLButtonElement
     expect(launch.disabled).toBe(true)
@@ -186,14 +192,47 @@ describe('« Faire relire… » : le Code reviewer, le modèle de la conversatio
       'À relire : calcul en cours…'
     )
     expect((screen.getByTestId('review-launch') as HTMLButtonElement).disabled).toBe(true)
-    await act(async () => answer({ scope: 'branch', files: 4, branch: 'bobine/jeu' }))
+    await act(async () => answer({ scope: 'branch', files: 4, commits: 3, branch: 'bobine/jeu' }))
     expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
-      'À relire : la branche bobine/jeu, commits et modifications non commitées.'
+      'À relire : la branche bobine/jeu, 3 commits et modifications non commitées (4 fichiers).'
     )
     reviewScope.mockRejectedValue(new Error('git lent'))
     open(undefined)
     await act(async () => {})
     expect(screen.getByTestId('review-error').textContent).toContain('git lent')
     expect((screen.getAllByTestId('review-launch')[1] as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('revue du lot A : commits non relus (mêlés, adresse inconnue), dit avec la portée', async () => {
+    reviewScope.mockResolvedValue({ scope: 'uncommitted', files: 1, skipped: 'mixed', key: 'k' })
+    open(undefined)
+    await act(async () => {})
+    expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
+      'À relire : les modifications non commitées du dossier. Les commits récents mêlent ceux d’autres personnes : ils ne sont pas relus.'
+    )
+    reviewScope.mockResolvedValue({ scope: 'uncommitted', files: 0, skipped: 'noEmail', key: 'k' })
+    open(undefined)
+    await act(async () => {})
+    expect(plain(screen.getAllByTestId('review-scope')[1]?.textContent)).toBe(
+      'Rien à relire : aucune modification ni aucun commit depuis le début de cette conversation. git ne connaît pas votre adresse (user.email) : les commits ne sont pas relus.'
+    )
+    expect((screen.getAllByTestId('review-launch')[1] as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('revue du lot A : la portée annoncée part avec le lancement ; refusé, elle est recalculée et montrée', async () => {
+    reviewScope.mockResolvedValueOnce({ scope: 'commits', files: 2, commits: 1, key: 'avant' })
+    reviewScope.mockResolvedValueOnce({ scope: 'commits', files: 3, commits: 2, key: 'apres' })
+    startReview.mockRejectedValueOnce(new Error('Ce qu’il y a à relire a changé'))
+    open(undefined)
+    await act(async () => {})
+    await act(async () => void fireEvent.click(screen.getByTestId('review-launch')))
+    expect(startReview).toHaveBeenCalledWith('m', { expect: 'avant' })
+    await act(async () => {})
+    expect(screen.getByTestId('review-error').textContent).toContain('a changé')
+    expect(plain(screen.getByTestId('review-scope').textContent)).toBe(
+      'À relire : 2 commits faits depuis le début de cette conversation (3 fichiers).'
+    )
+    await act(async () => void fireEvent.click(screen.getByTestId('review-launch')))
+    expect(startReview).toHaveBeenLastCalledWith('m', { expect: 'apres' })
   })
 })

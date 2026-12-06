@@ -154,6 +154,12 @@ export interface ReviewTarget extends RangeFacts {
   withUncommitted?: true
   /** Dépôt sans commit : tout est nouveau, rien à comparer. */
   noCommit?: true
+  /**
+   * « Faire relire… » (fiche 330) : les commits de la conversation ne sont pas relus, seulement le
+   * non commité — `mixed` : des commits d'autres personnes (ou d'avant) y sont mêlés ; `noEmail` :
+   * git ne dit pas l'adresse de l'utilisateur.
+   */
+  skipped?: 'mixed' | 'noEmail'
   /** Fichiers modifiés (`git diff --name-only`, nouveaux compris). */
   files: string[]
   /** Titre de la conversation relue. */
@@ -167,12 +173,18 @@ export interface ReviewTarget extends RangeFacts {
 export interface ReviewScopeView {
   scope: ReviewScope
   files: number
-  /** Portée `commits` : nombre de commits de la conversation relus. */
+  /** Commits relus : ceux de la conversation (`commits`), ceux de la branche (`branch`). */
   commits?: number
   /** Portée `commits` : le non commité est relu aussi. */
   withUncommitted?: true
-  /** Branche relue (worktree ou branche courante qui n'est pas la principale). */
+  /** Portée `commits` : depuis la dernière relecture plutôt que depuis le début. */
+  sinceReview?: true
+  /** Branche relue (worktree d'une fille). */
   branch?: string
+  /** Commits non relus (seulement le non commité), et pourquoi. */
+  skipped?: 'mixed' | 'noEmail'
+  /** Empreinte de la portée : « Lancer » la renvoie, une portée qui a changé depuis est refusée. */
+  key: string
 }
 
 /** Début de la consigne : l'agent factice reconnaît une relecture à ces mots (fiche 177). */

@@ -114,9 +114,7 @@ export async function fillesSuite(scheme) {
           check(
             (await ui.ev(`${ui.$('review-dialog')}.innerText`)).includes(
               L('review.dialog.description')
-            ) &&
-              (await ui.ev(`${ui.$('review-scope')}.innerText`)) ===
-                L('review.dialog.scopeBranch', { branch }),
+            ) && (await ui.ev(`${ui.$('review-scope')}.innerText`)).includes(branch),
             'vue « Filles » : « Faire relire » ouvre la relecture du Code reviewer, sur sa branche'
           )
           await ui.press('Escape')

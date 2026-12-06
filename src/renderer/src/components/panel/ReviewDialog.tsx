@@ -54,6 +54,8 @@ export function ReviewDialog({
   const tips = useTipsContext()
   // `undefined` : en cours de calcul ; `null` : illisible (l'erreur est dite, le clic reste permis).
   const [scope, setScope] = useState<ReviewScopeView | null | undefined>(undefined)
+  // Portée relue à l'ouverture, puis après un lancement refusé (elle a pu changer, fiche 330).
+  const [asked, setAsked] = useState(0)
   useEffect(() => {
     let live = true
     window.api.conversations.reviewScope(author.id).then(
@@ -67,7 +69,7 @@ export function ReviewDialog({
     return () => {
       live = false
     }
-  }, [author.id])
+  }, [author.id, asked])
   const nothing = scope?.files === 0
 
   const launch = async () => {
@@ -77,6 +79,7 @@ export function ReviewDialog({
     try {
       await window.api.conversations.startReview(author.id, {
         ...(focus.trim() ? { focus } : {}),
+        ...(scope?.key ? { expect: scope.key } : {}),
         ...childChoiceRequest(author, model, choice)
       })
       // Une relecture lancée : l'astuce « Faire relire » n'a plus lieu d'être (fiche 191).
@@ -85,6 +88,8 @@ export function ReviewDialog({
     } catch (e) {
       setError(ipcErrorText(e))
       setBusy(false)
+      setScope(undefined)
+      setAsked((n) => n + 1)
     }
   }
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -180,17 +185,28 @@ function scopeText(
   scope: ReviewScopeView | null | undefined
 ): string {
   if (scope === undefined) return t('review.dialog.scopeLoading')
-  if (scope?.files === 0) return t('review.error.nothing')
+  const why = scope?.skipped
+    ? ` ${t(scope.skipped === 'mixed' ? 'review.dialog.skippedMixed' : 'review.dialog.skippedNoEmail')}`
+    : ''
+  if (scope?.files === 0) return t('review.error.nothing') + why
+  const files = scope ? t('review.card.files', { count: scope.files }) : ''
   const branch = scope?.branch ?? author.branch
   if (scope?.scope === 'commits')
     return t(
       scope.withUncommitted ? 'review.dialog.scopeCommitsDirty' : 'review.dialog.scopeCommits',
       {
-        commits: t('review.scope.commits', { count: scope.commits ?? 1 }),
-        files: t('review.card.files', { count: scope.files })
+        count: scope.commits ?? 1,
+        since: t(scope.sinceReview ? 'review.dialog.sinceReview' : 'review.dialog.sinceStart'),
+        files
       }
     )
   if (branch && (!scope || scope.scope === 'branch'))
-    return t('review.dialog.scopeBranch', { branch })
-  return t('review.dialog.scopeUncommitted')
+    return scope?.commits !== undefined
+      ? t('review.dialog.scopeBranchCounted', {
+          branch,
+          commits: t('review.scope.commits', { count: scope.commits }),
+          files
+        })
+      : t('review.dialog.scopeBranch', { branch })
+  return t('review.dialog.scopeUncommitted') + why
 }
