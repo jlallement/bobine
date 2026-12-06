@@ -193,6 +193,27 @@ export function pilotShell(journal, options, env = process.env) {
   return prepareIsolatedShell(join(journal, 'shell'), { path: env.PATH })
 }
 
+/** Commandes des agents réels que Bobine cherche dans le PATH (profils `bob`, `opencode`). */
+const AGENT_COMMANDS = ['bob', 'opencode']
+
+/**
+ * Sans `--shell-reel`, le shell isolé garde le PATH du terminal qui lance le pilote, tel quel : le
+ * pilote ne l'étend jamais en douce. Lancé d'un sous-shell minimal (sans `/opt/homebrew/bin`),
+ * Bobine ne trouverait donc pas un agent installé (recette rc.2, P4) : la note le dit, et quoi
+ * faire. Rien avec l'agent factice ou `--shell-reel`, ni quand tout est trouvé.
+ */
+export function pathNote(options, env = process.env, exists = existsSync) {
+  if (options['shell-reel'] || options['agent-factice']) return undefined
+  const dirs = (env.PATH ?? '').split(':').filter(Boolean)
+  const missing = AGENT_COMMANDS.filter((cmd) => !dirs.some((dir) => exists(join(dir, cmd))))
+  if (!missing.length) return undefined
+  return (
+    `Note : ${missing.join(', ')} introuvable${missing.length > 1 ? 's' : ''} dans le PATH de ce terminal, ` +
+    `que le pilote ne modifie pas : Bobine ne ${missing.length > 1 ? 'les' : 'le'} trouvera pas. Relancez avec --shell-reel ` +
+    '(votre shell de connexion et son PATH), ou depuis votre terminal habituel'
+  )
+}
+
 /** Début de la ligne de Bobine qui donne le HOME des agents isolés (`AGENTS_HOME_LOG` de l'app). */
 const AGENTS_HOME_LOG = 'Agents isolés : dossier personnel '
 

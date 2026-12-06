@@ -35,6 +35,9 @@ export function turnLine(shot) {
   if (shot.turnSummary) return `Tour : fini — ${shot.turnSummary}`
   if (shot.turnLimit) return `Tour : arrêté — ${shot.turnLimit}`
   if (shot.turnDuration) return `Tour : fini en ${shot.turnDuration}`
+  if (shot.turnCard !== undefined) {
+    return `Tour : fini — carte ${shot.turnCard || 'de travail'} (a répondu)`
+  }
   if (shot.messages) return 'Tour : fini (sans résumé : interrompu ou en erreur ?)'
   return null
 }
