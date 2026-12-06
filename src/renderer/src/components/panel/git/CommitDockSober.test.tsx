@@ -198,6 +198,19 @@ describe('« ✦ Rédiger » : l’agent aide sans prendre la place (fiche 327, 
     expect(stop).toHaveBeenCalledWith('c1')
   })
 
+  it('focus : « ✦ Rédiger » le passe au champ du message, et « Arrêter » l’y laisse ; jamais perdu (fiche 246, 2026-12-06)', async () => {
+    const { field, write, check, settle } = setup()
+    check('README.md')
+    await settle()
+    write().focus()
+    fireEvent.click(write())
+    expect(document.activeElement).toBe(field())
+    const stopButton = screen.getByTestId('changes-commit-draft-stop')
+    stopButton.focus()
+    fireEvent.click(stopButton)
+    expect(document.activeElement).toBe(field())
+  })
+
   it('après la réponse : le message de l’agent, modifiable, « ✦ Rédiger à nouveau », et pas de « Rédigé par »', async () => {
     const { field, write, check, settle, answers, draft } = setup()
     check('README.md')

@@ -38,6 +38,7 @@ const repo = (files: GitFileChange[] = FILES, extra: Partial<GitChanges> = {}): 
 const api = window.api
 afterEach(() => {
   window.api = api
+  vi.useRealTimers()
 })
 
 function setup(
@@ -599,6 +600,8 @@ describe('pupitre : commit (fiche 312)', () => {
   })
 
   it('après un commit, la sélection suivante repart de la proposition, sans rédaction ; « ✦ Rédiger » en demande une (chasse dev 1.4, F3 ; fiche 246, 2026-12-06)', async () => {
+    // Faux minuteurs : le temps avance au-delà de l'ancien délai de départ, sans attente réelle.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     const prefs = { commitConventional: true, commitGitmoji: false, commitDraftEnabled: true }
     const { draft } = setup({
       prefs,
@@ -613,8 +616,8 @@ describe('pupitre : commit (fiche 312)', () => {
     await screen.findByTestId('changes-commit-note')
     fireEvent.click(box('notes.md'))
     await waitFor(() => expect(field().value).toBe('docs: add notes.md'))
-    // eslint-disable-next-line no-restricted-syntax -- prouver une absence : au-delà de l'ancien délai de départ (1,2 s), aucune rédaction n'est partie
-    await new Promise((r) => setTimeout(r, 1500))
+    // Au-delà de l'ancien délai de départ (1,2 s, fiche 312) : aucune rédaction n'est partie.
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5000)))
     expect(draft).toHaveBeenCalledTimes(1)
     expect(plain(write().textContent)).toBe('✦ Rédiger')
     fireEvent.click(write())

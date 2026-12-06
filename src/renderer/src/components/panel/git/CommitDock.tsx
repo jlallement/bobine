@@ -99,6 +99,10 @@ export const CommitDock = forwardRef<
   const locked = drafting && !draft.edited
   useForgetAfterCommit(draft.forget, committed?.hash)
   const field = useRef<HTMLTextAreaElement>(null)
+  // « ✦ Rédiger » et « Arrêter » quittent l'écran à leur clic : le focus irait au corps de la page
+  // (puis à la saisie de la conversation). Il passe au champ du message, qui reste, lu « occupé »
+  // pendant la rédaction ; la réponse y arrive sélectionnée (fiche 325).
+  const focusField = () => field.current?.focus()
   // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).
   const select = useSelectMachineText(field, draft.message, draft.edited)
   const box = useRef<HTMLDivElement>(null)
@@ -218,13 +222,14 @@ export const CommitDock = forwardRef<
       {notice}
       <div className="git-dock-foot">
         {drafting ? (
-          <DraftingNote draft={draft} agent={agent} />
+          <DraftingNote draft={draft} agent={agent} onStop={focusField} />
         ) : (
           <WriteButton
             draft={draft}
             agent={agent}
             available={available}
             disabled={files.length === 0 || busy || !!blocked}
+            onWrite={focusField}
           />
         )}
         <span className="grow" />
@@ -363,10 +368,13 @@ function ComposeHead({ fieldId, branch }: { fieldId: string; branch: string | un
 /** Pendant la rédaction (fiche 327, inc. 3) : l'indicateur et « Arrêter », sous le champ. */
 function DraftingNote({
   draft,
-  agent
+  agent,
+  onStop
 }: {
   draft: ReturnType<typeof useCommitMessage>
   agent: string
+  /** Après « Arrêter » : où va le focus, le bouton partant avec la rédaction. */
+  onStop: () => void
 }) {
   const { t } = useTranslation()
   const label = draft.state?.status === 'drafting' ? draft.state.agentLabel : undefined
@@ -377,7 +385,10 @@ function DraftingNote({
       <button
         type="button"
         className="link-button"
-        onClick={draft.stop}
+        onClick={() => {
+          draft.stop()
+          onStop()
+        }}
         data-testid="changes-commit-draft-stop"
       >
         {t('worktreeCycle.commit.draft.stop')}
@@ -434,12 +445,15 @@ function WriteButton({
   draft,
   agent,
   available,
-  disabled
+  disabled,
+  onWrite
 }: {
   draft: ReturnType<typeof useCommitMessage>
   agent: string
   available: boolean
   disabled: boolean
+  /** Après le clic : où va le focus, le bouton laissant sa place à « Arrêter ». */
+  onWrite: () => void
 }) {
   const { t } = useTranslation()
   if (!draft.prefs.draft) return null
@@ -470,7 +484,10 @@ function WriteButton({
       disabled={disabled || !available}
       title={why}
       aria-description={why}
-      onClick={draft.restart}
+      onClick={() => {
+        draft.restart()
+        onWrite()
+      }}
       data-testid="changes-commit-write"
     >
       {t(state?.status === 'done' ? 'changes.dock.writeAgain' : 'changes.dock.write')}

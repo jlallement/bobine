@@ -70,6 +70,7 @@ export function CommitForm({
         testid={testid}
         conversationId={conversationId}
         empty={files.length === 0}
+        focusField={() => field.current?.focus()}
       />
       {blocked && (
         <p className="commit-blocked" role="status" data-testid={`${testid}-blocked`}>
@@ -101,14 +102,24 @@ function DraftLine({
   draft,
   testid,
   conversationId,
-  empty
+  empty,
+  focusField
 }: {
   draft: ReturnType<typeof useCommitMessage>
   testid: string
   conversationId: string
   /** Aucun fichier coché : rien à rédiger. */
   empty: boolean
+  /**
+   * Chaque bouton de cette ligne la change à son clic (« ✦ Rédiger » laisse place à « Arrêter »…) :
+   * le focus irait au corps de la page, il passe au champ du message, qui reste.
+   */
+  focusField: () => void
 }) {
+  const andFocus = (action: () => void) => () => {
+    action()
+    focusField()
+  }
   const { t } = useTranslation()
   const available = useAgentAvailable(conversationId)
   const { state } = draft
@@ -124,7 +135,7 @@ function DraftLine({
                 agent: agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
               })
         }
-        onWrite={draft.restart}
+        onWrite={andFocus(draft.restart)}
       />
     ) : null
   }
@@ -134,7 +145,7 @@ function DraftLine({
         agent={state.agentLabel ?? t('worktreeCycle.commit.draft.theAgent')}
         startedAt={state.startedAt}
         testid={testid}
-        onStop={draft.stop}
+        onStop={andFocus(draft.stop)}
       />
     )
   }
@@ -161,7 +172,7 @@ function DraftLine({
         <span>{t('worktreeCycle.commit.draft.keptYours', { agent })}</span>
         <button
           className="link-button"
-          onClick={draft.useAgent}
+          onClick={andFocus(draft.useAgent)}
           data-testid={`${testid}-draft-use`}
         >
           {t('worktreeCycle.commit.draft.useAgent')}
@@ -181,7 +192,7 @@ function DraftLine({
       stale={draft.stale}
       edited={draft.edited}
       testid={testid}
-      onAgain={draft.restart}
+      onAgain={andFocus(draft.restart)}
     />
   )
 }

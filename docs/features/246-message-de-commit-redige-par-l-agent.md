@@ -271,9 +271,8 @@ Aucune nouvelle dépendance.
   Un message retouché avant le clic est remplacé par la rédaction demandée, comme « Rédiger à
   nouveau » le faisait déjà. Réglage « Rédigé par l'agent » gardé : il montre ou retire
   « ✦ Rédiger » (et le main refuse toute rédaction quand il est coupé) ; son aide dit maintenant
-  que la rédaction part au clic seulement. ADR-0056 (point 6, « à l'ouverture du formulaire »)
-  décrit l'ancien départ ; il n'est pas modifié, la décision d'architecture (session jetable,
-  lecture seule, repli) ne change pas. Essais rouges avant le correctif :
+  que la rédaction part au clic seulement. ADR-0086 remplace le point 6 d'ADR-0056 (« à
+  l'ouverture du formulaire ») ; le reste d'ADR-0056 tient. Essais rouges avant le correctif :
   `CommitDockSober.test.tsx` (cocher, décocher, recocher n'appelle pas `commit.draft` ; le clic
   l'appelle) et `CommitDraft.test.tsx` (formulaire ouvert, cases changées : aucun appel ; le clic
   en fait un). e2e adaptées pour cliquer « ✦ Rédiger » là où elles comptaient sur le départ seul :
@@ -284,6 +283,12 @@ Aucune nouvelle dépendance.
   `git`, `git-irritants` en clair et sombre, verts. Captures regardées : `246-coche-sans-redaction`
   (proposition de Bobine, « ✦ Rédiger », rien ne part), `246-worktree-rediger` (nouvelle capture :
   le bouton sous le champ du worktree), `327-pupitre-redaction`, `327-pupitre-redige`,
-  `112-worktree-commit`, `325-brouillon-arrive`. Remarque : après le clic sur « ✦ Rédiger » dans
-  le pupitre, le focus passe à la saisie de la conversation (déjà le cas pour « Rédiger à
-  nouveau »), non traité ici.
+  `112-worktree-commit`, `325-brouillon-arrive`.
+- 2026-12-06, suite de la relecture du lead : (1) **focus** — « ✦ Rédiger » et « Arrêter » (pupitre
+  et formulaire du worktree, ainsi que « Rédiger à nouveau », « Réessayer », « Utiliser sa
+  proposition » du formulaire) quittent l'écran à leur clic : le focus allait au corps de la page,
+  puis à la saisie de la conversation. Il passe maintenant au champ du message, qui reste (lu
+  « occupé » pendant la rédaction ; la réponse y arrive sélectionnée, fiche 325). Essais rouges
+  avant : `CommitDockSober.test.tsx` et `CommitDraft.test.tsx` (« focus : … », `activeElement`
+  était `body`). (2) `GitView.test.tsx` : la pause réelle de 1,5 s est remplacée par de faux
+  minuteurs (5 s avancées, aucun appel), sans exception de lint. (3) ADR-0086 écrit.

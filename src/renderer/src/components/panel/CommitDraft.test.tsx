@@ -84,6 +84,33 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
     expect(draft).toHaveBeenCalledWith('c1', { files: FILES })
   })
 
+  it('focus : « ✦ Rédiger » et « Arrêter » le passent au champ du message, jamais perdu (2026-12-06)', () => {
+    rememberAgentLabels([{ id: 'c1', profileLabel: 'OpenCode' }])
+    window.api.commit = {
+      draft: vi.fn(() => deferred().promise),
+      stop: vi.fn(async () => undefined)
+    } as unknown as Window['api']['commit']
+    render(
+      <CommitForm
+        conversationId="c1"
+        files={FILES}
+        busy={false}
+        testid="t"
+        onCommit={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    )
+    const field = screen.getByTestId('t-message')
+    const write = screen.getByTestId('t-draft-write')
+    write.focus()
+    fireEvent.click(write)
+    expect(document.activeElement).toBe(field)
+    const stop = screen.getByTestId('t-draft-stop')
+    stop.focus()
+    fireEvent.click(stop)
+    expect(document.activeElement).toBe(field)
+  })
+
   it('rédaction en cours : « Rédaction par OpenCode… » ; la proposition de Bobine tout de suite, modifiable, « Committer » actif ; « Arrêter »', () => {
     const { draft, stop, field, confirm } = setup()
     expect(draft).toHaveBeenCalledWith('c1', { files: FILES })
