@@ -2,7 +2,7 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
-## Next version
+## 1.4.0-rc.3 — December 6, 2026
 
 ### Fixes
 
