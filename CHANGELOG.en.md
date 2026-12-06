@@ -4,7 +4,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## 1.4.0 — December 6, 2026
 
-Final release of 1.4: the content of 1.4.0-rc.3, unchanged.
+Final release of 1.4: the content of 1.4.0-rc.3, with one touch-up: unfolding a delegated task no longer shows the “not yet sent” notice twice.
 
 Since 1.3.0, 1.4 brings together what its pre-releases added. The essentials:
 

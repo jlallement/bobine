@@ -4,7 +4,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ## 1.4.0 — 6 décembre 2026
 
-Version finale de la 1.4 : le contenu de la 1.4.0-rc.3, sans changement.
+Version finale de la 1.4 : le contenu de la 1.4.0-rc.3, avec une seule retouche : quand vous dépliez un travail délégué, l’avis « pas encore transmise » ne s’affiche plus deux fois.
 
 Depuis la 1.3.0, la 1.4 réunit ce qu’ont apporté ses préversions. L’essentiel :
 
