@@ -70,6 +70,8 @@ export function CommitForm({
         testid={testid}
         conversationId={conversationId}
         empty={files.length === 0}
+        busy={busy}
+        blocked={blocked}
         focusField={() => field.current?.focus()}
       />
       {blocked && (
@@ -103,6 +105,8 @@ function DraftLine({
   testid,
   conversationId,
   empty,
+  busy,
+  blocked,
   focusField
 }: {
   draft: ReturnType<typeof useCommitMessage>
@@ -110,6 +114,9 @@ function DraftLine({
   conversationId: string
   /** Aucun fichier coché : rien à rédiger. */
   empty: boolean
+  /** Commit en cours, ou refusé d'avance (`blocked`, sa raison) : rien à rédiger non plus. */
+  busy: boolean
+  blocked: string | undefined
   /**
    * Chaque bouton de cette ligne la change à son clic (« ✦ Rédiger » laisse place à « Arrêter »…) :
    * le focus irait au corps de la page, il passe au champ du message, qui reste.
@@ -123,18 +130,22 @@ function DraftLine({
   const { t } = useTranslation()
   const available = useAgentAvailable(conversationId)
   const { state } = draft
+  // Comme « ✦ Rédiger » du pupitre (`CommitDock`) : grisé sans agent, sans fichier coché, pendant
+  // un commit ou quand le commit est refusé d'avance ; la raison en infobulle.
+  const writeDisabled = !available || empty || busy || !!blocked
+  const writeWhy = !available
+    ? t('changes.dock.notConnected', {
+        agent: agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
+      })
+    : empty
+      ? t('changes.dock.why.nothing')
+      : blocked
   if (!state) {
     return draft.prefs.draft ? (
       <WriteLine
         testid={testid}
-        disabled={!available || empty}
-        why={
-          available
-            ? undefined
-            : t('changes.dock.notConnected', {
-                agent: agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
-              })
-        }
+        disabled={writeDisabled}
+        why={writeDisabled ? writeWhy : undefined}
         onWrite={andFocus(draft.restart)}
       />
     ) : null
@@ -192,6 +203,7 @@ function DraftLine({
       stale={draft.stale}
       edited={draft.edited}
       testid={testid}
+      againDisabled={writeDisabled}
       onAgain={andFocus(draft.restart)}
     />
   )
@@ -300,6 +312,7 @@ function DraftOutcome({
   stale,
   edited,
   testid,
+  againDisabled,
   onAgain
 }: {
   result: CommitDraftResult
@@ -308,6 +321,8 @@ function DraftOutcome({
   /** Le message est celui de l'utilisateur : il peut ne plus correspondre aux cases. */
   edited: boolean
   testid: string
+  /** Comme « ✦ Rédiger » : grisé sans agent, sans fichier, pendant ou avant un commit refusé. */
+  againDisabled: boolean
   onAgain: () => void
 }) {
   const { t } = useTranslation()
@@ -343,7 +358,12 @@ function DraftOutcome({
     >
       {fallback ? <TriangleAlert size={13} /> : <Sparkles size={13} />}
       <span>{text}</span>
-      <button className="link-button" onClick={onAgain} data-testid={`${testid}-draft-again`}>
+      <button
+        className="link-button"
+        disabled={againDisabled}
+        onClick={onAgain}
+        data-testid={`${testid}-draft-again`}
+      >
         {fallback ? t('worktreeCycle.commit.draft.retry') : t('worktreeCycle.commit.draft.again')}
       </button>
     </div>

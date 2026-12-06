@@ -292,3 +292,15 @@ Aucune nouvelle dépendance.
   avant : `CommitDockSober.test.tsx` et `CommitDraft.test.tsx` (« focus : … », `activeElement`
   était `body`). (2) `GitView.test.tsx` : la pause réelle de 1,5 s est remplacée par de faux
   minuteurs (5 s avancées, aucun appel), sans exception de lint. (3) ADR-0086 écrit.
+- 2026-12-06, relecture du lot D : (1) **majeur, perte de texte** — un message tapé, puis
+  « ✦ Rédiger », puis un repli (« Arrêter », délai, refus) laissait la proposition de Bobine : le
+  texte de l'utilisateur était perdu (`restart` rendait la retouche caduque). La retouche d'avant
+  le clic est gardée (`beforeClick` dans `useCommitMessage`) et revient quand la rédaction finit en
+  repli ; une réponse de l'agent la remplace toujours. Essais rouges avant : `CommitDockSober.test.tsx`
+  et `CommitDraft.test.tsx` (« … puis repli … », trois raisons). (2) `CommitForm` : « ✦ Rédiger »
+  (et « Rédiger à nouveau », « Réessayer ») grisé pendant un commit et quand le commit est refusé
+  d'avance, comme le pupitre ; la raison en infobulle, « Cochez au moins un fichier à committer. »
+  sans fichier coché. (3) ADR-0056 et l'index : « point 6 remplacé en partie (le départ de la
+  rédaction) par ADR-0086 ». (4) Le focus posé par l'app ne fait plus tout sélectionner au premier
+  clic dans le champ : le clic est noté à la souris enfoncée sur un champ sans focus
+  (`useSelectMachineText`), plus au focus ; essai rouge avant dans `CommitDraft.test.tsx`.

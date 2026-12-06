@@ -11,6 +11,7 @@ import type { GitChanges, GitFileChange } from '@shared/changes'
 import type { CommitDraftResult } from '@shared/commit-draft'
 import { rememberAgentLabels } from '../useCommitDraft'
 import { GitView } from './GitView'
+import { forgetMessages, forgetViewMemories } from './view-memory'
 
 const plain = (text: string | null | undefined) => (text ?? '').replace(/[  ]/g, ' ')
 const f = (path: string, status: GitFileChange['status'] = 'modified'): GitFileChange => ({
@@ -68,7 +69,7 @@ function setup(options: { status?: string; git?: GitChanges } = {}) {
       }
     }
   } as unknown as Window['api']
-  render(
+  const view = render(
     <Tooltip.Provider>
       <GitView
         conversationId="c1"
@@ -98,6 +99,7 @@ function setup(options: { status?: string; git?: GitChanges } = {}) {
     )
   const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(1500)))
   return {
+    view,
     draft,
     stop,
     answers,
@@ -288,6 +290,42 @@ describe('rédaction et retouche (fiche 327, inc. 3)', () => {
     )
     expect(field().value).toBe('docs: explain the setup')
     expect(field().readOnly).toBe(false)
+  })
+
+  it('retouché, « ✦ Rédiger », puis repli (Arrêter, délai, refus) : le texte de l’utilisateur revient, jamais perdu (relecture du lot D)', async () => {
+    for (const reason of ['stopped', 'timeout', 'refused'] as const) {
+      // Chaque tour repart d'un pupitre neuf (mémoire de la vue, F21).
+      forgetMessages()
+      forgetViewMemories()
+      const { field, write, check, settle, answers, view } = setup()
+      check('README.md')
+      fireEvent.change(field(), { target: { value: 'docs: à ma façon' } })
+      await settle()
+      fireEvent.click(write())
+      await act(async () =>
+        answers[0]?.resolve({
+          source: 'fallback',
+          message: '',
+          reason,
+          agentLabel: 'Agent factice'
+        })
+      )
+      expect(field().value, reason).toBe('docs: à ma façon')
+      // Retouché de nouveau, puis « Réessayer » réussi : la réponse de l'agent prend la place.
+      fireEvent.click(write())
+      await act(async () =>
+        answers[1]?.resolve({
+          source: 'agent',
+          message: 'docs: explain the setup',
+          reply: 'docs: explain the setup',
+          agentLabel: 'Agent factice',
+          ms: 900,
+          withMemory: false
+        })
+      )
+      expect(field().value, reason).toBe('docs: explain the setup')
+      view.unmount()
+    }
   })
 })
 

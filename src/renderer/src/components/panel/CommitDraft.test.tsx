@@ -287,7 +287,8 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
       })
     )
     field().setSelectionRange(24, 24)
-    // Le clic : focus, puis curseur posé au point du clic, puis souris relâchée.
+    // Le clic : souris enfoncée, focus, puis curseur posé au point du clic, puis souris relâchée.
+    fireEvent.mouseDown(field())
     fireEvent.focus(field())
     field().setSelectionRange(10, 10)
     fireEvent.mouseUp(field())
@@ -401,6 +402,91 @@ describe('message de commit rédigé par l’agent (fiche 246)', () => {
       })
     )
     expect(field.value).toBe('feat: autre chose')
+  })
+
+  it('texte tapé, « ✦ Rédiger », puis repli (Arrêter, délai, refus) : le texte de l’utilisateur revient (relecture du lot D)', async () => {
+    for (const reason of ['stopped', 'timeout', 'refused'] as const) {
+      rememberAgentLabels([{ id: 'c1', profileLabel: 'OpenCode' }])
+      const answers: ReturnType<typeof deferred>[] = []
+      window.api.commit = {
+        draft: vi.fn(() => {
+          const answer = deferred()
+          answers.push(answer)
+          return answer.promise
+        }),
+        stop: vi.fn(async () => undefined)
+      } as unknown as Window['api']['commit']
+      const view = render(
+        <CommitForm
+          conversationId="c1"
+          files={FILES}
+          busy={false}
+          testid="t"
+          onCommit={vi.fn()}
+          onCancel={vi.fn()}
+        />
+      )
+      const field = screen.getByTestId('t-message') as HTMLTextAreaElement
+      fireEvent.change(field, { target: { value: 'fix: mon message' } })
+      fireEvent.click(screen.getByTestId('t-draft-write'))
+      await act(async () =>
+        answers[0]?.resolve({ source: 'fallback', reason, agentLabel: 'OpenCode', message: '' })
+      )
+      expect(field.value, reason).toBe('fix: mon message')
+      expect(screen.getByTestId('t-draft').dataset.reason).toBe(reason)
+      view.unmount()
+    }
+  })
+
+  it('« ✦ Rédiger » grisé pendant un commit, commit refusé d’avance, rien de coché ; la raison en infobulle (relecture du lot D)', () => {
+    rememberAgentLabels([{ id: 'c1', profileLabel: 'OpenCode' }])
+    window.api.commit = {
+      draft: vi.fn(),
+      stop: vi.fn(async () => undefined)
+    } as unknown as Window['api']['commit']
+    const form = (props: { files?: CommitFile[]; busy?: boolean; blocked?: string }) => (
+      <CommitForm
+        conversationId="c1"
+        files={props.files ?? FILES}
+        busy={props.busy ?? false}
+        blocked={props.blocked}
+        testid="t"
+        onCommit={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    )
+    const view = render(form({ busy: true }))
+    const write = () => screen.getByTestId('t-draft-write') as HTMLButtonElement
+    expect(write().disabled).toBe(true)
+    view.rerender(form({ blocked: 'Un tour est en cours ici.' }))
+    expect(write().disabled).toBe(true)
+    expect(write().title).toBe('Un tour est en cours ici.')
+    view.rerender(form({ files: [] }))
+    expect(write().disabled).toBe(true)
+    expect(write().title).toBe('Cochez au moins un fichier à committer.')
+    view.rerender(form({}))
+    expect(write().disabled).toBe(false)
+    expect(write().title).toBe('')
+  })
+
+  it('focus posé par l’app (« ✦ Rédiger ») : le premier clic dans le champ pose le curseur, sans tout sélectionner (relecture du lot D)', async () => {
+    const { answers, field } = setup()
+    // `setup` a cliqué « ✦ Rédiger » : le focus est dans le champ, posé par l'app.
+    await act(async () =>
+      answers[0]?.resolve({
+        source: 'agent',
+        message: 'feat: add marques module',
+        agentLabel: 'OpenCode',
+        ms: 2000,
+        withMemory: false
+      })
+    )
+    expect(document.activeElement).toBe(field())
+    // Le clic de l'utilisateur dans le champ déjà focalisé : le curseur reste où il l'a posé.
+    fireEvent.mouseDown(field())
+    field().setSelectionRange(10, 10)
+    fireEvent.mouseUp(field())
+    expect([field().selectionStart, field().selectionEnd]).toEqual([10, 10])
   })
 
   it('réglage « Rédigé par l’agent » coupé : ni « ✦ Rédiger », ni rédaction', async () => {

@@ -3,8 +3,8 @@
 - **Statut** : accepté (décision de l'utilisateur, 2026-12-06, rc.3 de la 1.4)
 - **Date** : 2026-12-06
 - **Fiche** : [246](../features/246-message-de-commit-redige-par-l-agent.md)
-- **Remplace** : le point 6 d'ADR-0056 (« à l'ouverture du formulaire », la rédaction part
-  d'elle-même), et lui seul.
+- **Remplace** : en partie le point 6 d'ADR-0056 — le départ de la rédaction (« à l'ouverture
+  du formulaire », d'elle-même) ; le reste du point 6 (ce que montre l'écran) tient.
 
 ## Contexte
 
@@ -37,7 +37,8 @@ ni bouton ni rédaction).
 - Le formulaire de la barre d'un worktree gagne « ✦ Rédiger » sous le champ (il n'avait aucun
   bouton avant la première réponse).
 - Le clic sur « ✦ Rédiger » remplace un texte déjà tapé par la rédaction demandée, comme
-  « Rédiger à nouveau » le faisait déjà ; le focus passe au champ du message.
+  « Rédiger à nouveau » le faisait déjà ; si la rédaction finit en repli (« Arrêter », délai,
+  refus), ce texte revient : il n'est jamais perdu. Le focus passe au champ du message.
 - À surveiller : qu'aucun chemin futur (nouvel endroit du formulaire, tâche planifiée) ne relance
   une rédaction sans geste de l'utilisateur ; les essais `CommitDockSober.test.tsx`,
   `CommitDraft.test.tsx` et `GitView.test.tsx` le gardent.
