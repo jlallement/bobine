@@ -81,7 +81,8 @@ JetBrains), choisi dans Réglages › Général.
 L'onglet **Fichiers** s'ouvre à la demande : menu **+**, ⌘P (le curseur va dans le filtre) ou
 ⇧⌘Y (**Voir l'arborescence**). Il montre l'arbre du dossier de la conversation et de ses
 [autres dossiers](plusieurs-dossiers.md). Les fichiers cachés y sont ; ceux qu'ignore git
-aussi, atténués ; un point marque ceux que la conversation a modifiés.
+aussi, atténués. Le dossier `.worktrees` des [travaux délégués](worktrees.md) n'y est pas, ni dans
+la recherche ⌘P.
 
 - **Filtrer** : par nom ou par chemin ; `chemin:42` va à la ligne 42.
 - Un fichier s'ouvre en **Lecture seule**, coloré et numéroté : Markdown rendu (ou **Source**),
@@ -201,6 +202,21 @@ Avant de compiler, l'agent demande votre accord (**Compiler**, **Toujours cette 
 
 L'onglet **Android** fait de même avec l'émulateur Android (il faut le SDK Android) : appareil en
 direct, gestes, boutons Retour, Accueil et Apps récentes, et **Joindre cet écran au message**.
+
+<a id="demarrer-appareil"></a>
+
+### Démarrer un appareil depuis le panneau
+
+Sans appareil démarré, l'onglet **iOS** ou **Android** liste vos simulateurs ou appareils virtuels
+avec **Démarrer**, sans passer par l'agent. Le démarrage montre son temps écoulé et **Arrêter** ;
+l'écran arrive tout seul quand l'appareil est prêt. S'il n'a pas démarré, l'onglet dit pourquoi
+(avec **Détails**) et propose **Réessayer** ; s'il tarde, **Attendre encore**. S'il manque Xcode,
+le SDK Android ou un appareil virtuel, l'onglet dit quoi faire : Bobine n'installe rien.
+
+En marche, cliquez sur le nom de l'appareil : choisissez un autre appareil démarré, **Démarrer un
+autre appareil** ou **Arrêter**. L'agent est prévenu si vous changez d'appareil ou l'arrêtez. Un
+appareil démarré reste démarré quand vous fermez l'onglet ou Bobine. Un appareil lancé depuis Xcode
+ou Android Studio est montré pendant son démarrage, et Bobine ne l'arrête jamais.
 
 <a id="taches"></a>
 

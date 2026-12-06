@@ -141,17 +141,22 @@ terminal**.
 
 ## Committer
 
-La vue Git ne coche rien d'office. Les fichiers sont rangés par état (**Modifiés**, **Nouveaux**,
-**Supprimés**) ou par **Dossier** ; un clic sur le nom ou le chevron déplie le diff.
+La vue Git ne coche rien d'office. Le menu **Ranger** classe les fichiers par **État** (**En
+conflit**, **Modifiés**, **Renommés**, **Nouveaux**, **Supprimés**, chaque groupe avec sa case) ou
+par **Dossier** ; un clic sur la ligne d'un fichier ouvre son diff.
 
-1. Cochez les fichiers à committer. **Tout cocher**, « cocher les N » et ⌘A ne cochent que ce qui
-   est affiché. Un fichier apparu pendant votre relecture porte « apparu depuis » et n'est jamais
-   coché pour vous.
+1. Cochez les fichiers à committer. **Tout cocher**, la case d'un groupe et ⌘A ne cochent que ce
+   qui est affiché. Un fichier apparu pendant votre relecture porte un petit point (« nouveau » au
+   survol) et n'est jamais coché pour vous.
 2. En bas, le pupitre propose le message : un sujet en anglais tiré des fichiers cochés, au format
    de Réglages › Général › **Message de commit** (Conventional Commits activé, gitmoji désactivé,
-   avec un aperçu). Avec **Rédigé par l'agent**, la proposition de l'agent la remplace tant que
-   vous n'y avez pas touché.
-3. **Committer N fichiers** (ou ⌘↩).
+   avec un aperçu). **✦ Rédiger** demande le message à l'agent, qui l'écrit dans le champ, avec
+   **Arrêter** : seulement quand vous cliquez, dans une session à part, qui coûte. Le réglage
+   **Rédigé par l'agent**, désactivé, retire ce bouton.
+3. **Committer** (ou ⌘↩).
+
+Un fichier en conflit n'a pas de case et ne se coche jamais : ouvrez-le dans votre éditeur depuis
+sa ligne (Entrée au clavier).
 
 « secret ? » signale un fichier qui ressemble à un secret (`.env.local`…) : coché, un
 avertissement s'affiche au-dessus du bouton, sans bloquer. Pendant qu'un agent travaille dans le

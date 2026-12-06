@@ -137,16 +137,22 @@ main.”…). Below: the changed files (nothing is checked for you) and three ac
 
 ## Commit
 
-The Git view checks nothing for you. Files are grouped by status (**Modified**, **New**,
-**Deleted**) or by **Folder**; clicking the name or the chevron expands the diff.
+The Git view checks nothing for you. The **Arrange** menu sorts files by **Status**
+(**Conflicts**, **Modified**, **Renamed**, **New**, **Deleted**, each group with its checkbox) or
+by **Folder**; clicking a file’s row opens its diff.
 
-1. Check the files to commit. **Check all**, “check all N” and ⌘A only check what is shown. A file
-   that appeared while you were reviewing is marked “appeared since” and is never checked for you.
+1. Check the files to commit. **Check all**, a group’s checkbox and ⌘A only check what is shown. A
+   file that appeared while you were reviewing has a small dot (“new” on hover) and is never
+   checked for you.
 2. At the bottom, the desk suggests the message: a subject in English based on the checked files,
    in the format set in Settings › General › **Commit message** (Conventional Commits on, gitmoji
-   off, with a preview). With **Written by the agent**, the agent’s suggestion replaces it as long
-   as you haven’t touched it.
-3. **Commit N files** (or ⌘↩).
+   off, with a preview). **✦ Draft** asks the agent for the message, which it writes into the
+   field, with **Stop**: only when you click, in a separate session that costs. Turning off the
+   **Written by the agent** setting removes this button.
+3. **Commit** (or ⌘↩).
+
+A file in conflict has no checkbox and is never checked: open it in your editor from its row
+(Enter on the keyboard).
 
 “secret?” flags a file that looks like a secret (`.env.local`…): once checked, a warning shows
 above the button, without blocking. While an agent is working in the folder, **Commit** is greyed

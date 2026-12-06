@@ -21,9 +21,12 @@ Here you can:
 1. Open the **Changes** tab (⇧⌘D).
 2. Click the **Request review…** icon (a magnifying glass over a frame, in the view bar).
    To review a task from its source conversation: **Tasks** view, the same icon on its row.
-3. The dialog says what will be reviewed:
-   - in a worktree, all the work of the branch (commits and uncommitted changes);
-   - otherwise, the folder’s uncommitted changes.
+3. The dialog says what will be reviewed, before you click:
+   - in a delegated task’s worktree, all the work of the branch (commits and uncommitted changes);
+   - otherwise, the commits made since the conversation started (or since the last review) and
+     the uncommitted changes. If those commits mix in other people’s (a `git pull`), only the
+     uncommitted changes are reviewed, and the dialog says so;
+   - when there is nothing to review, the dialog says so and **Start review** stays greyed out.
 4. If you like, fill in **What to look at** (for example “network error handling”).
 5. Choose the **Agent** and, when it allows it, the **Model**: those of the reviewed conversation
    are suggested. Another agent, or another model, gives a fresh pair of eyes.

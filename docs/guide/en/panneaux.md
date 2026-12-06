@@ -78,8 +78,8 @@ Settings › General.
 
 The **Files** tab opens on demand: **+** menu, ⌘P (the cursor goes to the filter) or ⇧⌘Y (**Show
 tree**). It shows the tree of the conversation’s folder and of its
-[other folders](plusieurs-dossiers.md). Hidden files are there; files ignored by git too, dimmed; a
-dot marks the ones the conversation changed.
+[other folders](plusieurs-dossiers.md). Hidden files are there; files ignored by git too, dimmed. The
+`.worktrees` folder of [delegated tasks](worktrees.md) is not, nor in the ⌘P search.
 
 - **Filter**: by name or path; `path:42` goes to line 42.
 - A file opens **Read-only**, highlighted and numbered: Markdown rendered (or **Source**), images.
@@ -195,6 +195,21 @@ Before building, the agent asks for your approval (**Build**, **Always this comm
 
 The **Android** tab does the same with the Android Emulator (you need the Android SDK): live
 device, gestures, Back, Home and Recent apps buttons, and **Attach this screen to the message**.
+
+<a id="demarrer-appareil"></a>
+
+### Start a device from the panel
+
+When no device is running, the **iOS** or **Android** tab lists your simulators or virtual devices
+with **Start**, without going through the agent. The boot shows its elapsed time and **Stop**; the
+screen comes up on its own once the device is ready. If it didn’t start, the tab says why (with
+**Details**) and offers **Try again**; if it takes too long, **Keep waiting**. If Xcode, the
+Android SDK or a virtual device is missing, the tab says what to do: Bobine installs nothing.
+
+While a device runs, click its name: pick another running device, **Start another device** or
+**Stop**. The agent is told when you switch or stop devices. A started device stays running when
+you close the tab or Bobine. A device started from Xcode or Android Studio shows while it starts,
+and Bobine never stops it.
 
 <a id="taches"></a>
 

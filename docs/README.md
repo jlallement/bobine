@@ -147,13 +147,16 @@ Derrière un proxy, sans droits administrateur, ou depuis l'app installable : vo
   `/revue`, en-tête `description:` / `hint:` facultatif ; l'ancien `.bob-desktop/commands/` reste
   lu), partagés avec l'équipe via git. Dans le
   menu « / », elles sont marquées « Vous » ou « Projet » ; une commande de l'agent garde son nom.
-- **Git** (git light, fiche 329) : la branche du dossier est affichée en haut à droite, avec un
-  point quand des modifications ne sont pas commitées. Elle ouvre l'onglet « Git » : voir les
-  modifications et committer les fichiers cochés (message proposé). Fusionner, pousser, ouvrir une
+- **Git** (git light, fiche 329) : la branche du dossier est affichée à côté du dossier, sous la
+  zone de saisie, avec un point quand des modifications ne sont pas commitées. Elle ouvre la vue
+  « Git » de l'onglet Modifications : voir les modifications et committer les fichiers cochés
+  (message proposé, « ✦ Rédiger » au clic, fiche 327, ADR-0086). Fusionner, pousser, ouvrir une
   pull request et suivre la CI reviennent à l'agent (« Demander à l'agent de fusionner ») ou au
   terminal (« Ouvrir le terminal »). Dossier sans dépôt :
   l'onglet le dit avec son chemin et propose de créer le dépôt (`git init`, branche `main`).
-- **Panneau de droite** : bouton à côté de `>_` ; onglets Navigateur, iOS, Android, Terminal, Tâches, Modifications, Git.
+- **Panneau de droite** : bouton à côté de `>_` ; onglets Session, Navigateur, iOS, Android,
+  Terminal, Tâches, Modifications (vues Conversation, Git, Travaux), Fichiers, Échanges ACP, Aperçu
+  d'un document, et Documents dans l'espace Discussion.
   Il s'ouvre aussi tout seul quand l'agent se sert de l'un de ces outils.
 - **Conversations en attente** : pastille dans la barre latérale (orange : demande en cours ;
   couleur de l'app : réponse à lire ; rouge : erreur) et badge sur l'icône du Dock.

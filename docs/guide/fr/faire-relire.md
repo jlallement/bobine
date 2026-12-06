@@ -21,9 +21,13 @@ Ici, vous pouvez :
 1. Ouvrez l'onglet **Modifications** (⇧⌘D).
 2. Cliquez sur l'icône **Faire relire…** (une loupe sur un cadre, dans la barre des vues). Pour
    relire un travail depuis sa conversation d'origine : vue **Travaux**, la même icône sur sa ligne.
-3. Le dialogue dit ce qui sera relu :
-   - dans un worktree, tout le travail de la branche (commits et modifications non commitées) ;
-   - sinon, les modifications non commitées du dossier.
+3. Le dialogue dit ce qui sera relu, avant le clic :
+   - dans le worktree d'un travail délégué, tout le travail de la branche (commits et modifications
+     non commitées) ;
+   - sinon, les commits faits depuis le début de la conversation (ou depuis la dernière
+     relecture) et les modifications non commitées. Si ces commits mêlent ceux d'autres personnes
+     (un `git pull`), seules les modifications non commitées sont relues, et le dialogue le dit ;
+   - s'il n'y a rien à relire, le dialogue le dit et **Lancer la relecture** reste grisé.
 4. Si vous voulez, précisez les **Points à surveiller** (par exemple « la gestion des erreurs
    réseau »).
 5. Choisissez l'**Agent** et, quand il le permet, le **Modèle** : ceux de la conversation relue

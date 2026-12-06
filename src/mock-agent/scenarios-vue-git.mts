@@ -42,7 +42,7 @@ export const gitViewScenarios: Record<string, Scenario> = {
   },
   'git-monorepo': {
     description:
-      'Vue Git (fiche 312) : douze changements dans un monorepo (`packages/core/…`, `apps/desktop/src/renderer/components/…`) : dossier coupé au milieu, bascule « État | Dossier », « dont n nouveaux »',
+      'Vue Git (fiche 312) : douze changements dans un monorepo (`packages/core/…`, `apps/desktop/src/renderer/components/…`) : dossier coupé au milieu, menu « Ranger » (État ou Dossier), « dont n nouveaux »',
     steps: [...MONOREPO, { kind: 'text', text: 'Fait : douze changements dans le monorepo.' }]
   },
   'git-apparu': {
@@ -88,7 +88,7 @@ export const gitViewScenarios: Record<string, Scenario> = {
   },
   'git-tour-long': {
     description:
-      'Vue Git (fiche 312, E1) : écrit `src/encore.js`, puis garde son tour (verrou `--verrou-fin-de-tour`, sinon 4 s) : « Committer » et « Pousser » grisés, la raison dessous',
+      'Vue Git (fiche 312, E1) : écrit `src/encore.js`, puis garde son tour (verrou `--verrou-fin-de-tour`, sinon 4 s) : « Committer » grisé, la raison dessous',
     steps: [
       write('src/encore.js', 'export const encore = true\n'),
       { kind: 'hold' },

@@ -22,7 +22,8 @@ Ici, vous pouvez :
 - [récupérer une conversation supprimée](#corbeille) ;
 - [oublier un dossier récent](#dossiers-recents) et [retrouver les worktrees orphelins](#orphelins) ;
 - [remettre la consommation à zéro](#consommation) ;
-- [essayer Bobine comme neuve, ou la réinitialiser](#recommencer).
+- [essayer Bobine comme neuve, ou la réinitialiser](#recommencer) ;
+- [régler le format des messages de commit](#message-de-commit).
 
 <a id="autorisations"></a>
 
@@ -174,3 +175,16 @@ Depuis un terminal, avec l'app installée :
 ```bash
 open -n -a Bobine --args --profil-temporaire
 ```
+
+<a id="message-de-commit"></a>
+
+## Le format des messages de commit
+
+Réglages › Général › **Message de commit** règle le message que propose la
+[vue Git](worktrees.md#committer), avec un aperçu :
+
+- **Conventional Commits** (activé par défaut) : un type et une portée devant le sujet
+  (`feat(composer): …`) ; désactivé, une phrase simple ;
+- **Gitmoji** (désactivé par défaut) : un émoji d'après le type ;
+- **Rédigé par l'agent** (activé par défaut) : le bouton **✦ Rédiger**, qui demande le message à
+  l'agent, seulement quand vous cliquez, dans une session à part ; désactivé, le bouton disparaît.

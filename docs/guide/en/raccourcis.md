@@ -81,6 +81,9 @@ already taken the shortcut, Bobine says so below the setting; Quick Entry stays 
 | ⌘↩ | Git view: commit the checked files |
 <!-- /raccourcis:saisie -->
 
+In the Git view, ⇧Space on a file checks (or unchecks) all the shown files with the same status; on
+a file in conflict, ↩ opens it in your editor.
+
 In the `/` and `@` menus: ↑ and ↓ move between lines, ↩ or ⇥ choose (⇥ completes a command
 without sending it), Esc closes the menu.
 

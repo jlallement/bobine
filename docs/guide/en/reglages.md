@@ -22,7 +22,8 @@ Here you can:
 - [recover a deleted conversation](#corbeille);
 - [forget a recent folder](#dossiers-recents) and [find orphan worktrees](#orphelins);
 - [reset usage](#consommation);
-- [try Bobine as new, or reset it](#recommencer).
+- [try Bobine as new, or reset it](#recommencer);
+- [set the format of commit messages](#message-de-commit).
 
 <a id="autorisations"></a>
 
@@ -169,3 +170,16 @@ From a terminal, with the app installed:
 ```bash
 open -n -a Bobine --args --profil-temporaire
 ```
+
+<a id="message-de-commit"></a>
+
+## The format of commit messages
+
+Settings › General › **Commit message** sets the message the [Git view](worktrees.md#committer)
+suggests, with a preview:
+
+- **Conventional Commits** (on by default): a type and a scope before the subject
+  (`feat(composer): …`); off, a plain sentence;
+- **Gitmoji** (off by default): an emoji matching the type;
+- **Written by the agent** (on by default): the **✦ Draft** button, which asks the agent for the
+  message, only when you click, in a separate session; off, the button goes away.

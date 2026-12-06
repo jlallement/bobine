@@ -83,6 +83,9 @@ la fenêtre rapide reste dans le menu Fichier.
 | ⌘↩ | Vue Git : committer les fichiers cochés |
 <!-- /raccourcis:saisie -->
 
+Dans la vue Git, ⇧Espace sur un fichier coche (ou décoche) tous les fichiers affichés du même état ;
+sur un fichier en conflit, ↩ l'ouvre dans votre éditeur.
+
 Dans les menus `/` et `@` : ↑ et ↓ changent de ligne, ↩ ou ⇥ choisissent (⇥ complète une commande
 sans l'envoyer), Échap referme le menu.
 

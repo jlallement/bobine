@@ -1,7 +1,7 @@
 # La Bobinette — consignes
 
 - Réponds en français.
-- `site/` : le site du café. Il se lance avec la configuration `site` de `.bob/launch.json`
+- `site/` : le site du café. Il se lance avec la configuration `site` de `.bobine/launch.json`
   (outil `preview_start` de Bobine) et s'ouvre sur http://localhost:8765. Depuis l'émulateur
   Android, la même adresse est http://10.0.2.2:8765 ; depuis le simulateur iOS,
   http://localhost:8765.
