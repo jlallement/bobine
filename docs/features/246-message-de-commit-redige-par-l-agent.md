@@ -279,3 +279,11 @@ Aucune nouvelle dépendance.
   en fait un). e2e adaptées pour cliquer « ✦ Rédiger » là où elles comptaient sur le départ seul :
   `commit-redige` (et une étape qui vérifie que cocher ne lance rien, capture
   `246-coche-sans-redaction`), `git`, `worktree-cycle`, `git-irritants`, `parcours-matinee`.
+  Vérifications : `./scripts/verify` vert ; `pnpm e2e --changed --base origin/1.4` (149 tâches,
+  les locales touchées entraînent toute la suite) vert en 9 min ; `commit-redige`, `worktree-cycle`,
+  `git`, `git-irritants` en clair et sombre, verts. Captures regardées : `246-coche-sans-redaction`
+  (proposition de Bobine, « ✦ Rédiger », rien ne part), `246-worktree-rediger` (nouvelle capture :
+  le bouton sous le champ du worktree), `327-pupitre-redaction`, `327-pupitre-redige`,
+  `112-worktree-commit`, `325-brouillon-arrive`. Remarque : après le clic sur « ✦ Rédiger » dans
+  le pupitre, le focus passe à la saisie de la conversation (déjà le cas pour « Rédiger à
+  nouveau »), non traité ici.
