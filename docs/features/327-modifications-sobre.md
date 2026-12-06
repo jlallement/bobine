@@ -623,4 +623,8 @@ revue de l'incrément 2. Restent :
     tombent, la coupe redevient nette.
   - **Mineurs en lot** : cadre du diff d'un seul tenant avec la ligne ouverte (fait) ; chiffres
     monospace et anneaux gardés comme la maquette ; m11 toujours à décider par Jérôme.
-
+- 2026-12-06 (fiche 246, décision de l'utilisateur) : la rédaction par l'agent ne part plus
+  qu'au clic sur « ✦ Rédiger » ; cocher des fichiers ne la lance jamais (coût d'une session à
+  part). Conséquence pour l'incrément 3 : « un message déjà retouché reste modifiable, la réponse
+  attend un clic » ne vaut plus dans le pupitre — le clic sur « ✦ Rédiger » remplace la retouche
+  par la rédaction demandée, et l'avis « Utiliser sa proposition » du pupitre est retiré.

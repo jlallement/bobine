@@ -253,3 +253,54 @@ Aucune nouvelle dépendance.
   `window.api` dans `ChildrenView.test.tsx`, `ChangesTab.test.tsx` et `useWorktreeCycle.test.ts`.
   Tests ajoutés, rouges sans le correctif : identité de `refresh` entre deux rendus ; un seul
   abonnement à « dépôt changé » malgré plusieurs rendus, défait au démontage.
+- 2026-12-06 (décision de l'utilisateur, rc.3 de la 1.4) : **la rédaction ne part plus qu'au clic
+  sur « ✦ Rédiger »**. Raison : le coût. Chaque rédaction est une session ACP neuve et jetable,
+  avec le modèle de la conversation et sans cache (~5 700 jetons mesurés sur OpenCode, ~0,02 à
+  0,035 bobcoin estimé sur Bob) ; elle partait d'elle-même quand on cochait des fichiers dans la
+  vue Modifications (1,2 s après la dernière case, fiche 312), et de nouveau après chaque commit,
+  donc parfois plusieurs fois pour un seul commit. Désormais cocher ou décocher ne lance jamais
+  l'agent : le champ montre la proposition de Bobine (`proposeCommitMessage`, gratuite) ;
+  « ✦ Rédiger » lance la rédaction (même arrêt, même repli, même texte au fil de la réponse).
+  Le formulaire de la barre d'un worktree (`CommitForm`), qui n'avait pas de bouton avant la
+  première réponse, gagne « ✦ Rédiger » sous le champ (grisé sans agent connecté, la raison en
+  infobulle, comme le pupitre). Retirés : le départ automatique (`startDelayMs`, `DRAFT_DELAY_MS`,
+  l'effet `startable` de `useCommitMessage`, le paramètre `available` qui ne servait qu'à lui) et,
+  dans le pupitre, l'avis « le vôtre est gardé · Utiliser sa proposition » (le champ y est en
+  lecture seule pendant la rédaction, qui ne part plus qu'au clic : il ne pouvait plus paraître).
+  `reset` reste : après un commit, il oublie la rédaction d'avant, la suivante attend un clic.
+  Un message retouché avant le clic est remplacé par la rédaction demandée, comme « Rédiger à
+  nouveau » le faisait déjà. Réglage « Rédigé par l'agent » gardé : il montre ou retire
+  « ✦ Rédiger » (et le main refuse toute rédaction quand il est coupé) ; son aide dit maintenant
+  que la rédaction part au clic seulement. ADR-0086 remplace le point 6 d'ADR-0056 (« à
+  l'ouverture du formulaire ») ; le reste d'ADR-0056 tient. Essais rouges avant le correctif :
+  `CommitDockSober.test.tsx` (cocher, décocher, recocher n'appelle pas `commit.draft` ; le clic
+  l'appelle) et `CommitDraft.test.tsx` (formulaire ouvert, cases changées : aucun appel ; le clic
+  en fait un). e2e adaptées pour cliquer « ✦ Rédiger » là où elles comptaient sur le départ seul :
+  `commit-redige` (et une étape qui vérifie que cocher ne lance rien, capture
+  `246-coche-sans-redaction`), `git`, `worktree-cycle`, `git-irritants`, `parcours-matinee`.
+  Vérifications : `./scripts/verify` vert ; `pnpm e2e --changed --base origin/1.4` (149 tâches,
+  les locales touchées entraînent toute la suite) vert en 9 min ; `commit-redige`, `worktree-cycle`,
+  `git`, `git-irritants` en clair et sombre, verts. Captures regardées : `246-coche-sans-redaction`
+  (proposition de Bobine, « ✦ Rédiger », rien ne part), `246-worktree-rediger` (nouvelle capture :
+  le bouton sous le champ du worktree), `327-pupitre-redaction`, `327-pupitre-redige`,
+  `112-worktree-commit`, `325-brouillon-arrive`.
+- 2026-12-06, suite de la relecture du lead : (1) **focus** — « ✦ Rédiger » et « Arrêter » (pupitre
+  et formulaire du worktree, ainsi que « Rédiger à nouveau », « Réessayer », « Utiliser sa
+  proposition » du formulaire) quittent l'écran à leur clic : le focus allait au corps de la page,
+  puis à la saisie de la conversation. Il passe maintenant au champ du message, qui reste (lu
+  « occupé » pendant la rédaction ; la réponse y arrive sélectionnée, fiche 325). Essais rouges
+  avant : `CommitDockSober.test.tsx` et `CommitDraft.test.tsx` (« focus : … », `activeElement`
+  était `body`). (2) `GitView.test.tsx` : la pause réelle de 1,5 s est remplacée par de faux
+  minuteurs (5 s avancées, aucun appel), sans exception de lint. (3) ADR-0086 écrit.
+- 2026-12-06, relecture du lot D : (1) **majeur, perte de texte** — un message tapé, puis
+  « ✦ Rédiger », puis un repli (« Arrêter », délai, refus) laissait la proposition de Bobine : le
+  texte de l'utilisateur était perdu (`restart` rendait la retouche caduque). La retouche d'avant
+  le clic est gardée (`beforeClick` dans `useCommitMessage`) et revient quand la rédaction finit en
+  repli ; une réponse de l'agent la remplace toujours. Essais rouges avant : `CommitDockSober.test.tsx`
+  et `CommitDraft.test.tsx` (« … puis repli … », trois raisons). (2) `CommitForm` : « ✦ Rédiger »
+  (et « Rédiger à nouveau », « Réessayer ») grisé pendant un commit et quand le commit est refusé
+  d'avance, comme le pupitre ; la raison en infobulle, « Cochez au moins un fichier à committer. »
+  sans fichier coché. (3) ADR-0056 et l'index : « point 6 remplacé en partie (le départ de la
+  rédaction) par ADR-0086 ». (4) Le focus posé par l'app ne fait plus tout sélectionner au premier
+  clic dans le champ : le clic est noté à la souris enfoncée sur un champ sans focus
+  (`useSelectMachineText`), plus au focus ; essai rouge avant dans `CommitDraft.test.tsx`.

@@ -6,6 +6,10 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
+- **Commit message drafted only when you ask**: checking files in Changes no longer starts the
+  agent; the field shows Bobine’s suggestion, and “✦ Draft” asks the agent for the message. Each
+  draft is a separate session that costs: it no longer starts on its own, sometimes several times
+  for a single commit.
 - **Request a review right after a commit**: “Request review…” reviews the commits made since the
   conversation started (or since the last review), uncommitted changes included, and says what it
   will review before you click. If those commits mix in other people’s (a `git pull`), only the

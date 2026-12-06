@@ -1286,7 +1286,7 @@ export type FrResources = {
       }
       readonly commitDraft: {
         readonly label: 'Rédigé par l’agent'
-        readonly hint: 'Une session à part, à chaque commit ; sa réponse remplace la proposition non retouchée.'
+        readonly hint: 'Seulement au clic sur « ✦ Rédiger », dans une session à part.'
       }
       readonly commitMessage: {
         readonly title: 'Message de commit'

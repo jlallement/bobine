@@ -338,10 +338,12 @@ export async function gitSuite(scheme) {
         // binaire, une ligne longue).
         await listOfMockupA(ui, { workspace, git, longue, files, row })
 
-        // README.md coché : le sujet de Bobine tout de suite, puis celui de l'agent (fiche 246).
+        // README.md coché : le sujet de Bobine tout de suite ; celui de l'agent seulement au clic sur
+        // « ✦ Rédiger » (fiche 246, décision du 2026-12-06).
         await ui.click(checkOf('README.md'))
         await ui.waitFor(`${ui.$('changes-commit-message')}?.value === 'docs: update README.md'`)
         const draft = `${ui.$('changes-commit-form')}?.dataset.draft`
+        await ui.click(ui.$('changes-commit-write'))
         await ui.waitFor(`${draft} === 'agent'`, 15000)
         const message = `${ui.$('changes-commit-message')}.value`
         // Cocher puis décocher src/app.js : « les fichiers cochés ont changé », dit par l'infobulle

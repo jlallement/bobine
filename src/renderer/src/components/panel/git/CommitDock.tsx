@@ -20,9 +20,6 @@ import { useCommitMessage, useSelectMachineText } from '../useCommitMessage'
 import { MarkersConfirm } from './CommitGuard'
 import '../../../commit-draft.css'
 
-/** Délai sans changement des cases avant que la rédaction par l'agent parte (fiche 312). */
-const DRAFT_DELAY_MS = 1200
-
 /** Le dernier commit fait d'ici, tant qu'il n'est pas remplacé. */
 export interface Committed {
   hash: string
@@ -90,9 +87,10 @@ export const CommitDock = forwardRef<
   const { t } = useTranslation()
   // Retouche et réponse de l'agent gardées par conversation (F21) : un aller-retour sur
   // « Conversation » ou le panneau masqué ne les perd pas.
-  // Sans agent connecté, aucune rédaction ne part, et « ✦ Rédiger » est grisé (fiche 327, inc. 3).
+  // La rédaction ne part qu'au clic sur « ✦ Rédiger », grisé sans agent connecté (fiche 327,
+  // inc. 3 ; fiche 246, décision du 2026-12-06).
   const available = useAgentAvailable(conversationId)
-  const draft = useCommitMessage(conversationId, files, DRAFT_DELAY_MS, true, available)
+  const draft = useCommitMessage(conversationId, files, true)
   const fieldId = useId()
   const agent = agentLabelOf(conversationId) || t('worktreeCycle.commit.draft.theAgent')
   const drafting = draft.state?.status === 'drafting'
@@ -101,6 +99,10 @@ export const CommitDock = forwardRef<
   const locked = drafting && !draft.edited
   useForgetAfterCommit(draft.forget, committed?.hash)
   const field = useRef<HTMLTextAreaElement>(null)
+  // « ✦ Rédiger » et « Arrêter » quittent l'écran à leur clic : le focus irait au corps de la page
+  // (puis à la saisie de la conversation). Il passe au champ du message, qui reste, lu « occupé »
+  // pendant la rédaction ; la réponse y arrive sélectionnée (fiche 325).
+  const focusField = () => field.current?.focus()
   // Texte de la machine sélectionné : la frappe le remplace, sans s'y coller (fiche 325).
   const select = useSelectMachineText(field, draft.message, draft.edited)
   const box = useRef<HTMLDivElement>(null)
@@ -167,7 +169,7 @@ export const CommitDock = forwardRef<
   )
   // Un seul avis à la fois au-dessus de « Committer », le plus important d'abord (revue de
   // l'utilisateur : « des écrans simples, pas des usines ») : conflit, marqueurs, HEAD détachée,
-  // raison du blocage, secret, message retouché pour d'autres cochés, puis la ligne de l'agent.
+  // raison du blocage, secret, message retouché pour d'autres cochés.
   const notice = stop ? (
     stop
   ) : markers && markers.length > 0 ? (
@@ -188,7 +190,7 @@ export const CommitDock = forwardRef<
       {blocked}
     </p>
   ) : (
-    <SoftNotice secrets={secrets} draft={draft} agent={agent} />
+    <SoftNotice secrets={secrets} draft={draft} />
   )
   const compose = listed ? (
     <div
@@ -220,13 +222,14 @@ export const CommitDock = forwardRef<
       {notice}
       <div className="git-dock-foot">
         {drafting ? (
-          <DraftingNote draft={draft} agent={agent} />
+          <DraftingNote draft={draft} agent={agent} onStop={focusField} />
         ) : (
           <WriteButton
             draft={draft}
             agent={agent}
             available={available}
             disabled={files.length === 0 || busy || !!blocked}
+            onWrite={focusField}
           />
         )}
         <span className="grow" />
@@ -310,7 +313,7 @@ function useDockHeight(box: React.RefObject<HTMLDivElement | null>) {
 
 /**
  * Un nouveau commit fait (chasse dev 1.4, F3) : la retouche et la rédaction sont laissées ; la
- * prochaine sélection part de la proposition et a sa propre rédaction.
+ * prochaine sélection part de la proposition, « ✦ Rédiger » en demande une nouvelle.
  */
 function useForgetAfterCommit(forget: () => void, hash: string | undefined) {
   const [seen, setSeen] = useState(hash)
@@ -365,10 +368,13 @@ function ComposeHead({ fieldId, branch }: { fieldId: string; branch: string | un
 /** Pendant la rédaction (fiche 327, inc. 3) : l'indicateur et « Arrêter », sous le champ. */
 function DraftingNote({
   draft,
-  agent
+  agent,
+  onStop
 }: {
   draft: ReturnType<typeof useCommitMessage>
   agent: string
+  /** Après « Arrêter » : où va le focus, le bouton partant avec la rédaction. */
+  onStop: () => void
 }) {
   const { t } = useTranslation()
   const label = draft.state?.status === 'drafting' ? draft.state.agentLabel : undefined
@@ -379,7 +385,10 @@ function DraftingNote({
       <button
         type="button"
         className="link-button"
-        onClick={draft.stop}
+        onClick={() => {
+          draft.stop()
+          onStop()
+        }}
         data-testid="changes-commit-draft-stop"
       >
         {t('worktreeCycle.commit.draft.stop')}
@@ -390,16 +399,15 @@ function DraftingNote({
 
 /**
  * Les avis qui n'arrêtent rien, le plus important d'abord : un fichier coché qui pourrait contenir un
- * secret, un message retouché pour d'autres cochés, la réponse de l'agent qui attend un clic.
+ * secret, un message retouché pour d'autres cochés. (Plus de « réponse de l'agent qui attend » :
+ * le champ est en lecture seule pendant la rédaction, qui ne part qu'au clic, fiche 246.)
  */
 function SoftNotice({
   secrets,
-  draft,
-  agent
+  draft
 }: {
   secrets: readonly string[]
   draft: ReturnType<typeof useCommitMessage>
-  agent: string
 }) {
   const { t } = useTranslation()
   return secrets.length > 0 ? (
@@ -425,19 +433,6 @@ function SoftNotice({
         {t('changes.dock.useProposal')}
       </button>
     </p>
-  ) : draft.waiting ? (
-    // Retouché avant la réponse : le message de l'agent attend, à reprendre d'un clic.
-    <p className="git-reason" data-testid="changes-commit-draft">
-      {t('worktreeCycle.commit.draft.keptYours', { agent })}{' '}
-      <button
-        type="button"
-        className="link-button"
-        onClick={draft.useAgent}
-        data-testid="changes-commit-draft-use"
-      >
-        {t('worktreeCycle.commit.draft.useAgent')}
-      </button>
-    </p>
   ) : null
 }
 
@@ -450,12 +445,15 @@ function WriteButton({
   draft,
   agent,
   available,
-  disabled
+  disabled,
+  onWrite
 }: {
   draft: ReturnType<typeof useCommitMessage>
   agent: string
   available: boolean
   disabled: boolean
+  /** Après le clic : où va le focus, le bouton laissant sa place à « Arrêter ». */
+  onWrite: () => void
 }) {
   const { t } = useTranslation()
   if (!draft.prefs.draft) return null
@@ -486,7 +484,10 @@ function WriteButton({
       disabled={disabled || !available}
       title={why}
       aria-description={why}
-      onClick={draft.restart}
+      onClick={() => {
+        draft.restart()
+        onWrite()
+      }}
       data-testid="changes-commit-write"
     >
       {t(state?.status === 'done' ? 'changes.dock.writeAgain' : 'changes.dock.write')}

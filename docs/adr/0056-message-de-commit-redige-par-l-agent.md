@@ -1,6 +1,6 @@
 # ADR-0056 — Message de commit rédigé par l'agent, dans une session jetable
 
-- **Statut** : accepté (validé par le tech lead le 2026-11-18, par délégation de l'utilisateur) — précisé par ADR-0085 (endroits du message de commit)
+- **Statut** : accepté (validé par le tech lead le 2026-11-18, par délégation de l'utilisateur) — précisé par ADR-0085 (endroits du message de commit) — point 6 remplacé en partie (le départ de la rédaction) par ADR-0086
 - **Date** : 2026-11-18
 - **Fiche** : 246 (recette POC du 2026-11-17, D3)
 

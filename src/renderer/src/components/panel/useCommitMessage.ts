@@ -54,8 +54,9 @@ export function useCommitPrefs(): CommitPrefs {
  * d'après les fichiers cochés et le format réglé ; la réponse de l'agent la remplace tant que
  * l'utilisateur n'y a pas touché. Le champ reste modifiable pendant la rédaction.
  *
- * `startDelayMs` : la rédaction part quand les cases n'ont pas bougé depuis ce délai (pupitre, où
- * l'on coche un fichier après l'autre) ; jamais relancée ensuite sans clic, chaque rédaction coûte.
+ * La rédaction par l'agent ne part qu'au clic (« ✦ Rédiger », `restart`) : cocher des fichiers ne
+ * la lance jamais (décision du 2026-12-06, fiche 246) — chaque rédaction est une session à part,
+ * qui coûte.
  *
  * `remember` (pupitre de la vue Git, F21) : la retouche et la réponse de l'agent survivent au
  * démontage, par conversation ; `forget` les laisse (après un commit).
@@ -63,18 +64,15 @@ export function useCommitPrefs(): CommitPrefs {
 export function useCommitMessage(
   conversationId: string,
   files: readonly CommitFile[],
-  startDelayMs = 0,
-  remember = false,
-  /** L'agent peut rédiger (fiche 327, inc. 3) : sinon, aucune rédaction ne part d'elle-même. */
-  available = true
+  remember = false
 ) {
   const prefs = useCommitPrefs()
   const memory = remember && conversationId ? `conversation:${conversationId}` : undefined
   const draft = useCommitDraft(conversationId, files, memory)
   const { state, start, stale } = draft
-  // Retouche de l'utilisateur. Elle survit au départ automatique de la rédaction (différé, revue
-  // B, 3) ; seul un clic (« Rédiger à nouveau », « Réessayer », `restart`) ou « Utiliser sa
-  // proposition » la laisse : `resets` compte ces clics. `during` : retouchée avant toute réponse.
+  // Retouche de l'utilisateur. Seul un clic (« ✦ Rédiger », « Rédiger à nouveau », « Réessayer »,
+  // `restart`) ou « Utiliser sa proposition » la laisse : `resets` compte ces clics. `during` :
+  // retouchée pendant la rédaction, avant la réponse.
   const [resets, setResets] = useState(0)
   const key = files.map((f) => `${f.status}:${f.path}`).join('\n')
   // `files` : les cochés au moment de la retouche ; d'autres depuis, c'est dit (I8).
@@ -87,16 +85,25 @@ export function useCommitMessage(
     const kept = memory ? keptMessageOf(memory) : undefined
     return kept ? { resets: 0, ...kept } : null
   })
-  const edited = retouched?.resets === resets ? retouched.text : null
+  // Relecture du lot D : la retouche d'avant un clic sur « ✦ Rédiger » est gardée ici ; si la
+  // rédaction finit en repli (« Arrêter », délai, refus…), elle revient dans le champ au lieu de la
+  // proposition de Bobine — le texte de l'utilisateur n'est jamais perdu.
+  const [beforeClick, setBeforeClick] = useState<typeof retouched>(null)
+  const result = state?.status === 'done' ? state.result : undefined
+  const own = retouched?.resets === resets ? retouched : null
+  const restored =
+    !own && result?.source === 'fallback' && beforeClick?.resets === resets ? beforeClick : null
+  const current = own ?? restored
+  const edited = current ? current.text : null
   useEffect(() => {
     if (memory)
       keepMessage(
         memory,
         edited === null
           ? null
-          : { text: edited, during: !!retouched?.during, files: retouched?.files ?? '' }
+          : { text: edited, during: !!current?.during, files: current?.files ?? '' }
       )
-  }, [memory, edited, retouched?.during, retouched?.files])
+  }, [memory, edited, current?.during, current?.files])
   const drafting = state?.status === 'drafting'
   const answered = state?.status === 'done'
   const setEdited = (text: string) =>
@@ -107,20 +114,10 @@ export function useCommitMessage(
       files: key
     }))
   const restart = () => {
+    setBeforeClick(current ? { ...current, resets: resets + 1, during: false } : null)
     setResets((n) => n + 1)
     start()
   }
-  const startable = !state && files.length > 0 && !!conversationId && prefs.draft && available
-  useEffect(() => {
-    if (!startable) return
-    if (startDelayMs <= 0) {
-      start()
-      return
-    }
-    const timer = setTimeout(start, startDelayMs)
-    return () => clearTimeout(timer)
-  }, [startable, start, startDelayMs, key])
-  const result = state?.status === 'done' ? state.result : undefined
   // Le format au moment de la réponse (seconde revue C, B) : changé depuis, ou la rédaction par
   // l'agent coupée, le champ non retouché reprend la proposition de Bobine au format du moment.
   const styleKey = `${prefs.style.conventional}|${prefs.style.gitmoji}`
@@ -134,27 +131,31 @@ export function useCommitMessage(
   const streamed = state?.status === 'drafting' && state.text ? state.text : undefined
   const message = edited ?? streamed ?? proposed
   /** L'agent a répondu après une retouche : son message attend, le texte de l'utilisateur reste. */
-  const waiting = edited !== null && !!agent && retouched?.during === true && agent !== edited
+  const waiting = edited !== null && !!agent && current?.during === true && agent !== edited
   return {
     ...draft,
     prefs,
     message,
     edited: edited !== null,
     /** Le message retouché a été écrit pour d'autres cochés (liste avant relecture, I8). */
-    editedStale: edited !== null && !!retouched && retouched.files !== key,
+    editedStale: !!current && current.files !== key,
     /** Le champ montre la réponse de l'agent (ni retouchée, ni remplacée par la proposition). */
     agentShown: edited === null && !!agent,
     setEdited,
     drafting,
     /** Le message de l'agent qui attend (voir `waiting`), à reprendre d'un clic. */
     waiting: waiting ? agent : undefined,
-    useAgent: () => setRetouched(null),
+    useAgent: () => {
+      setRetouched(null)
+      setBeforeClick(null)
+    },
     /**
-     * Après un commit ou « Défaire » : la retouche et la rédaction sont laissées, la prochaine
-     * sélection part de la proposition et a sa propre rédaction (chasse dev 1.4, F3).
+     * Après un commit : la retouche et la rédaction sont laissées, la prochaine sélection part de
+     * la proposition ; « ✦ Rédiger » en demande une nouvelle (chasse dev 1.4, F3).
      */
     forget: () => {
       setRetouched(null)
+      setBeforeClick(null)
       draft.reset()
     },
     restart
@@ -176,6 +177,8 @@ export function useSelectMachineText(
   edited: boolean
 ) {
   // Le focus vient d'arriver par un clic : la souris relâchée poserait le curseur au point du clic.
+  // Noté à la souris enfoncée sur un champ qui n'a pas le focus (relecture du lot D) : un focus posé
+  // par l'app (« ✦ Rédiger ») ne fait pas sélectionner tout au premier clic de l'utilisateur.
   const clicked = useRef(false)
   const selectAll = () => {
     const el = field.current
@@ -186,8 +189,10 @@ export function useSelectMachineText(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- relancé à chaque texte posé, pas à chaque rendu
   }, [field, message, edited])
   return {
+    onMouseDown: () => {
+      clicked.current = document.activeElement !== field.current
+    },
     onFocus: () => {
-      clicked.current = true
       selectAll()
     },
     onMouseUp: (event: { preventDefault: () => void }) => {

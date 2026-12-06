@@ -6,6 +6,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
+- **Message de commit rédigé seulement à votre demande** : cocher des fichiers dans Modifications
+  ne lance plus l’agent ; le champ montre la proposition de Bobine, et « ✦ Rédiger » demande le
+  message à l’agent. Chaque rédaction est une session à part, qui coûte : elle ne part plus
+  seule, parfois plusieurs fois pour un seul commit.
 - **Faire relire juste après un commit** : « Faire relire… » relit les commits faits depuis le
   début de la conversation (ou depuis la dernière relecture), modifications non commitées
   comprises, et dit avant le clic ce qu’il relira. Si ces commits mêlent ceux d’autres personnes

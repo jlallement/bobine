@@ -1305,7 +1305,7 @@
       },
       "commitDraft": {
         "label": "Rédigé par l’agent",
-        "hint": "Une session à part, à chaque commit ; sa réponse remplace la proposition non retouchée."
+        "hint": "Seulement au clic sur « ✦ Rédiger », dans une session à part."
       },
       "commitMessage": {
         "title": "Message de commit",

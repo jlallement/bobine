@@ -11,6 +11,7 @@ import type { GitChanges, GitFileChange } from '@shared/changes'
 import type { CommitDraftResult } from '@shared/commit-draft'
 import { rememberAgentLabels } from '../useCommitDraft'
 import { GitView } from './GitView'
+import { forgetMessages, forgetViewMemories } from './view-memory'
 
 const plain = (text: string | null | undefined) => (text ?? '').replace(/[  ]/g, ' ')
 const f = (path: string, status: GitFileChange['status'] = 'modified'): GitFileChange => ({
@@ -68,7 +69,7 @@ function setup(options: { status?: string; git?: GitChanges } = {}) {
       }
     }
   } as unknown as Window['api']
-  render(
+  const view = render(
     <Tooltip.Provider>
       <GitView
         conversationId="c1"
@@ -98,6 +99,7 @@ function setup(options: { status?: string; git?: GitChanges } = {}) {
     )
   const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(1500)))
   return {
+    view,
     draft,
     stop,
     answers,
@@ -162,10 +164,29 @@ describe('« ✦ Rédiger » : l’agent aide sans prendre la place (fiche 327, 
     expect(write().disabled).toBe(true)
   })
 
-  it('pendant la rédaction : le texte de l’agent arrive dans le champ, en lecture seule, avec « Arrêter »', async () => {
-    const { field, confirm, check, settle, stream, stop, draft } = setup()
+  it('cocher, décocher, recocher ne lance jamais l’agent : la proposition de Bobine ; seul le clic rédige (décision du 2026-12-06)', async () => {
+    const { field, write, check, settle, draft } = setup()
     check('README.md')
     await settle()
+    check('src/users.ts')
+    await settle()
+    check('src/users.ts')
+    await settle()
+    expect(draft).not.toHaveBeenCalled()
+    expect(field().value).toBe('docs: update README.md')
+    expect(plain(write().textContent)).toBe('✦ Rédiger')
+    fireEvent.click(write())
+    expect(draft).toHaveBeenCalledTimes(1)
+    const [id, request] = draft.mock.calls[0] as unknown as [string, { files: { path: string }[] }]
+    expect(id).toBe('c1')
+    expect(request.files.map((x) => x.path)).toEqual(['README.md'])
+  })
+
+  it('pendant la rédaction : le texte de l’agent arrive dans le champ, en lecture seule, avec « Arrêter »', async () => {
+    const { field, confirm, check, settle, stream, stop, draft, write } = setup()
+    check('README.md')
+    await settle()
+    fireEvent.click(write())
     expect(draft).toHaveBeenCalledTimes(1)
     expect(field().readOnly).toBe(true)
     expect(field().getAttribute('aria-busy')).toBe('true')
@@ -179,10 +200,24 @@ describe('« ✦ Rédiger » : l’agent aide sans prendre la place (fiche 327, 
     expect(stop).toHaveBeenCalledWith('c1')
   })
 
+  it('focus : « ✦ Rédiger » le passe au champ du message, et « Arrêter » l’y laisse ; jamais perdu (fiche 246, 2026-12-06)', async () => {
+    const { field, write, check, settle } = setup()
+    check('README.md')
+    await settle()
+    write().focus()
+    fireEvent.click(write())
+    expect(document.activeElement).toBe(field())
+    const stopButton = screen.getByTestId('changes-commit-draft-stop')
+    stopButton.focus()
+    fireEvent.click(stopButton)
+    expect(document.activeElement).toBe(field())
+  })
+
   it('après la réponse : le message de l’agent, modifiable, « ✦ Rédiger à nouveau », et pas de « Rédigé par »', async () => {
     const { field, write, check, settle, answers, draft } = setup()
     check('README.md')
     await settle()
+    fireEvent.click(write())
     await act(async () =>
       answers[0]?.resolve({
         source: 'agent',
@@ -206,6 +241,7 @@ describe('« ✦ Rédiger » : l’agent aide sans prendre la place (fiche 327, 
     const { write, check, settle, answers, field } = setup()
     check('README.md')
     await settle()
+    fireEvent.click(write())
     await act(async () =>
       answers[0]?.resolve({
         source: 'fallback',
@@ -223,21 +259,25 @@ describe('« ✦ Rédiger » : l’agent aide sans prendre la place (fiche 327, 
 
 describe('rédaction et retouche (fiche 327, inc. 3)', () => {
   it('le texte d’une autre conversation n’arrive pas dans ce champ', async () => {
-    const { field, check, settle, stream, streamFor } = setup()
+    const { field, write, check, settle, stream, streamFor } = setup()
     check('README.md')
     await settle()
+    fireEvent.click(write())
     stream('docs: le sien')
     streamFor('c2', 'feat: celui d’une autre')
     expect(field().value).toBe('docs: le sien')
   })
 
-  it('retouché avant la rédaction : le champ reste modifiable, la réponse attend un clic', async () => {
-    const { field, check, settle, answers } = setup()
+  it('retouché : rien ne part ; « ✦ Rédiger », demande explicite, met le texte de l’agent à sa place', async () => {
+    const { field, write, check, settle, answers, draft } = setup()
     check('README.md')
     fireEvent.change(field(), { target: { value: 'docs: à ma façon' } })
     await settle()
+    expect(draft).not.toHaveBeenCalled()
     expect(field().readOnly).toBe(false)
     expect(field().value).toBe('docs: à ma façon')
+    fireEvent.click(write())
+    expect(field().readOnly).toBe(true)
     await act(async () =>
       answers[0]?.resolve({
         source: 'agent',
@@ -248,9 +288,44 @@ describe('rédaction et retouche (fiche 327, inc. 3)', () => {
         withMemory: false
       })
     )
-    expect(field().value).toBe('docs: à ma façon')
-    fireEvent.click(screen.getByTestId('changes-commit-draft-use'))
     expect(field().value).toBe('docs: explain the setup')
+    expect(field().readOnly).toBe(false)
+  })
+
+  it('retouché, « ✦ Rédiger », puis repli (Arrêter, délai, refus) : le texte de l’utilisateur revient, jamais perdu (relecture du lot D)', async () => {
+    for (const reason of ['stopped', 'timeout', 'refused'] as const) {
+      // Chaque tour repart d'un pupitre neuf (mémoire de la vue, F21).
+      forgetMessages()
+      forgetViewMemories()
+      const { field, write, check, settle, answers, view } = setup()
+      check('README.md')
+      fireEvent.change(field(), { target: { value: 'docs: à ma façon' } })
+      await settle()
+      fireEvent.click(write())
+      await act(async () =>
+        answers[0]?.resolve({
+          source: 'fallback',
+          message: '',
+          reason,
+          agentLabel: 'Agent factice'
+        })
+      )
+      expect(field().value, reason).toBe('docs: à ma façon')
+      // Retouché de nouveau, puis « Réessayer » réussi : la réponse de l'agent prend la place.
+      fireEvent.click(write())
+      await act(async () =>
+        answers[1]?.resolve({
+          source: 'agent',
+          message: 'docs: explain the setup',
+          reply: 'docs: explain the setup',
+          agentLabel: 'Agent factice',
+          ms: 900,
+          withMemory: false
+        })
+      )
+      expect(field().value, reason).toBe('docs: explain the setup')
+      view.unmount()
+    }
   })
 })
 

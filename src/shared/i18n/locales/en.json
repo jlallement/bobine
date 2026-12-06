@@ -1225,7 +1225,7 @@
       },
       "commitDraft": {
         "label": "Written by the agent",
-        "hint": "A separate session at each commit; its reply replaces an unedited suggestion."
+        "hint": "Only when you click “✦ Draft”, in a separate session."
       },
       "commitMessage": {
         "title": "Commit message",

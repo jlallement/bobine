@@ -37,7 +37,8 @@ const contrastOf = (element, onto) => `(() => {
 
 /**
  * Fiche 327, inc. 3 (maquette A, scène 5) : rien de coché, un vrai champ, son étiquette, la branche
- * et son texte d'exemple ; un seul anneau au focus ; puis le sujet de l'agent arrive dans le champ,
+ * et son texte d'exemple ; un seul anneau au focus ; cocher ne lance pas l'agent (fiche 246,
+ * décision du 2026-12-06) ; au clic sur « ✦ Rédiger », le sujet de l'agent arrive dans le champ,
  * un mot à la fois, en lecture seule, avec « Arrêter » ; ensuite « ✦ Rédiger à nouveau » et
  * « Committer ⌘↩ », ⌘↩ lisible (≥ 4,5:1).
  */
@@ -75,10 +76,22 @@ async function withStreamedDraft(scheme) {
           `fiche 327 : un seul anneau au focus, la bordure s'efface (${JSON.stringify(ring)})`
         )
         await ui.shot('327-pupitre-vide-focus')
-        // Les deux fichiers cochés : le sujet arrive dans le champ, un mot à la fois, en lecture seule.
+        // Les deux fichiers cochés : la proposition de Bobine, et aucune rédaction ne part seule
+        // (fiche 246, décision du 2026-12-06 : chaque rédaction coûte).
         await ui.ev(
           `[...document.querySelectorAll('[data-testid=git-section-check]')].forEach((b) => b.click()), true`
         )
+        await sleep(2000)
+        const proposed = await ui.ev(`${field}.value`)
+        check(
+          (await ui.ev(
+            `${ui.$('changes-commit-form')}.dataset.draft === undefined && !${field}.readOnly && ${ui.$('changes-commit-write')}.innerText === ${JSON.stringify(L('changes.dock.write'))}`
+          )) === true && proposed.startsWith('feat'),
+          `fiche 246 : cocher ne lance pas l'agent, le champ montre la proposition de Bobine (« ${proposed} »)`
+        )
+        await ui.shot('246-coche-sans-redaction')
+        // « ✦ Rédiger » : le sujet arrive dans le champ, un mot à la fois, en lecture seule.
+        await ui.click(ui.$('changes-commit-write'))
         await ui.waitFor(`${ui.$('changes-commit-form')}?.dataset.draft === 'drafting'`, 15000)
         await ui.waitFor(`${field}.readOnly && ${field}.getAttribute('aria-busy') === 'true'`)
         await ui.waitFor(`/^feat:? ?\\S*$/.test(${field}.value) && ${field}.value !== ''`, 15000)
@@ -157,7 +170,7 @@ async function withoutAgent(scheme) {
         await ui.ev(
           `[...document.querySelectorAll('[data-testid=git-section-check]')].forEach((b) => b.click()), true`
         )
-        // Le délai de départ de la rédaction passé : rien ne part.
+        // Cocher ne lance jamais l'agent ; ici, « ✦ Rédiger » est grisé, rien ne part.
         await sleep(2000)
         check(
           (await ui.ev(
@@ -304,6 +317,8 @@ async function withChildCard(scheme) {
         await ui.waitFor(
           `document.querySelectorAll('[data-testid=changes-file][data-checked]').length === 2 && ${ui.$('changes-commit-confirm')}?.innerText.startsWith(${JSON.stringify(L('changes.dock.commit'))})`
         )
+        // La rédaction ne part qu'au clic (fiche 246, décision du 2026-12-06).
+        await ui.click(ui.$('changes-commit-write'))
         await ui.waitFor(`${ui.$('changes-commit-form')}?.dataset.draft === 'agent'`, 15000)
         await ui.shot('246-message-redige')
         await draftAgentsGone(pids, before)
