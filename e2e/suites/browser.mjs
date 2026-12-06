@@ -137,7 +137,12 @@ export async function browserSuite(scheme) {
         )
         check(true, 'adresse saisie par l’utilisateur : page ouverte, « Précédent » actif')
         await ui.click(`document.querySelector('.browser-bar [aria-label="${L('browser.back')}"]')`)
-        await ui.waitFor(`${ui.$('browser-address')}.value === '${url}'`)
+        await ui.waitFor(`${ui.$('browser-address')}.title === '${url}'`)
+        // Recette rc.2, D8 : hôte et port devant, sans « http:// » (l'adresse entière au survol).
+        check(
+          (await ui.ev(`${ui.$('browser-address')}.value`)) === url.replace(/^http:\/\//, ''),
+          `adresse affichée sans « http:// » (${await ui.ev(`${ui.$('browser-address')}.value`)})`
+        )
         check(true, '« Précédent » revient à la page de l’agent')
 
         await ui.send('/scenario debogage-web')
@@ -367,7 +372,7 @@ async function siteGuard(ui, foreign) {
     await new Promise((r) => setTimeout(r, 2000))
     // Hors d'une action de l'agent, la page part ailleurs (comme un lien suivi par l'utilisateur) :
     // rien ne l'en empêche.
-    const shown = await ui.ev(`${ui.$('browser-address')}.value`)
+    const shown = await ui.ev(`${ui.$('browser-address')}.title`)
     await main.evaluate(`(() => {
       for (const w of require('electron').webContents.getAllWebContents()) {
         if (w.getURL() === ${JSON.stringify(shown)}) void w.loadURL(${JSON.stringify(`${foreign}deux`)}).catch(() => {})

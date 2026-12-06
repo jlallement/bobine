@@ -186,9 +186,10 @@ document.getElementById('resultat').textContent = data.titre + ' · .env : ' + c
         await ui.ready()
         await ui.click(link('ouvrir la page'))
         await ui.waitFor(
-          `/^http:\\/\\/127\\.0\\.0\\.1:/.test(${ui.$('browser-address')}?.value ?? '')`
+          `/^http:\\/\\/127\\.0\\.0\\.1:/.test(${ui.$('browser-address')}?.title ?? '')`
         )
-        const address = await ui.ev(`${ui.$('browser-address')}.value`)
+        // L'adresse entière dans l'infobulle du champ ; « http:// » masqué à l'affichage (D8).
+        const address = await ui.ev(`${ui.$('browser-address')}.title`)
         // Contenu de la page, lu dans son onglet (le module écrit le résultat une fois chargé).
         const main = await mainProcess()
         let page = ''
@@ -231,7 +232,7 @@ document.getElementById('resultat').textContent = data.titre + ' · .env : ' + c
         const sentBefore = opened().length
         await ui.click(web('localhost'))
         await ui.waitFor(
-          `/^http:\\/\\/localhost:3000\\/essai/.test(${ui.$('browser-address')}?.value ?? '')`
+          `/^http:\\/\\/localhost:3000\\/essai/.test(${ui.$('browser-address')}?.title ?? '')`
         )
         check(
           opened().length === sentBefore &&
