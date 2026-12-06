@@ -5158,7 +5158,7 @@
     "working": "Working…",
     "relayed": "Passed",
     "relayedAt": "Passed · {{time}}",
-    "relayPendingLast": "Latest response not yet passed to {{agent}} — it will be with your next message",
+    "relayPendingLast": "Latest response not yet passed to {{agent}} — it will be sent with your next message",
     "applyMessageTitled": "Apply the proposal from {{role}}: “{{title}}”.",
     "readOnly": "read-only · in this folder",
     "readOnlyRequested": "read-only requested · in this folder",
@@ -5194,7 +5194,7 @@
     "retryLabel": "Send the same request to {{role}} again",
     "changes": "View changes",
     "mainAgent": "the main agent",
-    "relayPending": "Not yet passed to {{agent}} — it will be with your next message",
+    "relayPending": "Not yet passed to {{agent}} — it will be sent with your next message",
     "relayDone": "Passed to {{agent}}",
     "relayDoneAt": "Passed to {{agent}} · {{time}}",
     "notice": {
@@ -5206,7 +5206,7 @@
       "notRetryable": "This task has replied or is still working: nothing to retry."
     },
     "agentNote": "Message from {{agent}} · {{time}}",
-    "relayPendingWake": "Not yet passed to {{agent}} — it will be once all its tasks have replied, or with your next message",
+    "relayPendingWake": "Not yet passed to {{agent}} — it will be sent once all its tasks have replied, or with your next message",
     "otherAgent": "another {{agent}}",
     "review": "Get a review",
     "reviewLabel": "Get a review of this task’s branch",
@@ -6463,8 +6463,8 @@
     },
     "expiredHint": "The agent restarted in the meantime: “Start” starts this task like “Start in parallel…”, without waking the agent.",
     "changes": "View changes",
-    "relayPending": "Responses not yet passed to {{agent}} — they will be with your next message",
-    "relayPendingWake": "Responses not yet passed to {{agent}} — they will be once all its tasks have replied, or with your next message",
+    "relayPending": "Responses not yet passed to {{agent}} — they will be sent with your next message",
+    "relayPendingWake": "Responses not yet passed to {{agent}} — they will be sent once all its tasks have replied, or with your next message",
     "relayDone": "Responses passed to {{agent}}"
   },
   "controlCategory": {
