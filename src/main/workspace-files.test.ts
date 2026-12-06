@@ -66,4 +66,15 @@ describe('mentions @ et fichiers d’exclusion de l’agent (fiche 155)', () => 
     const found = await searchWorkspaceFiles(root, 'app', 2, isExcluded)
     expect(found.map((f) => f.relative)).toEqual(['app.ts', 'src/app-b.ts'])
   })
+
+  it('dépôt git : jamais les worktrees des filles (`.worktrees/`, fiche 330), même non ignorés', async () => {
+    const root = tree(['src/app.ts', '.worktrees/fille/src/app.ts', 'docs/.worktrees/note.md'])
+    execFileSync('git', ['init', '-q', root])
+    const found = (await searchWorkspaceFiles(root, 'app')).map((f) => f.relative)
+    expect(found).toEqual(['src/app.ts'])
+    // Un dossier de ce nom ailleurs qu'en tête reste proposé.
+    expect((await searchWorkspaceFiles(root, 'note')).map((f) => f.relative)).toEqual([
+      'docs/.worktrees/note.md'
+    ])
+  })
 })
