@@ -169,3 +169,16 @@ Aucune nouvelle dépendance.
   `path` de `prepareIsolatedShell`), pour que les agents réels restent trouvés. `--shell-reel`
   rend le vrai shell. Essai `scripts/pilote/shell.test.mjs` (zsh réel sur un dossier personnel
   fictif : ni `.zshrc` ni `.zprofile` lus, `HISTFILE` dans le dossier d'essai).
+- 2026-12-06 — **L'app packagée aussi** : `pnpm e2e:packaged` lançait l'app avec le vrai shell de
+  l'utilisateur (`SHELL`, `HOME` réels, aucun `ZDOTDIR`) ; la question d'oh-my-zsh avalait la
+  première frappe du terminal (`command not found: cho`), et le shell de connexion qui donne le
+  PATH lisait aussi le `.zshrc` réel. `packaged.mjs` prend l'isolement de `shell-isolation.mjs`
+  (le PATH de l'essai gardé par `zdotdir/.zprofile`, les agents de la machine restent trouvés) ;
+  `packaged-installed.mjs` (Linux, Windows), autonome, en garde une copie vérifiée à l'identique ;
+  `packaged-ci.mjs` passe sa fixture OpenCode par le PATH au lieu d'un `.zshrc` dans `HOME`.
+  Témoin `BOBINE_E2E_SHELL=isole`, posé par le `.zshrc` d'essai et le lanceur de bash : le terminal
+  de l'app packagée doit écrire `bob-42-isole`, impossible si le `.zshrc` réel est lu. Preuve sur de
+  vrais zsh et bash (`scripts/e2e-shell-isolation.test.mjs`) : dossier personnel piégé dont chaque
+  fichier de démarrage écrit un marqueur, lu sans isolement, jamais avec. Essais unitaires à vrai
+  shell (`terminal-manager.test.ts`, `shell-env.test.ts`) : dossier personnel d'essai vide
+  (`shellTestHome`), plus de `~/.profile` réel. Rien ne change dans l'app.

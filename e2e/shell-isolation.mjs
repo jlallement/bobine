@@ -13,6 +13,11 @@
  *   profil ni rc (`--noprofile --norc`), par un petit lanceur qui garde le nom `bash` (le terminal
  *   reconnaît son shell à ce nom). `HOME` n'est pas touché : d'autres essais en dépendent.
  * - en filet : la mise à jour automatique d'oh-my-zsh coupée, si jamais il était chargé.
+ * - témoin (`SHELL_WITNESS`) : le terminal d'un essai prouve qu'il tourne dans le shell isolé.
+ *
+ * Utilisé par toutes les apps essayées : suites e2e (`NEUTRAL_ENV`), pilote, app packagée du Mac
+ * (`packaged.mjs`) ; `packaged-installed.mjs`, autonome, en garde une copie vérifiée à l'identique
+ * (`scripts/e2e-shell-isolation.test.mjs`).
  *
  * Seulement dans l'environnement de l'app lancée par les essais : l'app ne lit aucune de ces
  * variables elle-même, rien ne change pour l'utilisateur réel.
@@ -22,6 +27,22 @@ import { basename, join, posix } from 'node:path'
 
 /** Variables d'oh-my-zsh qui coupent sa vérification de mise à jour et sa question. */
 export const OMZ_QUIET = { DISABLE_AUTO_UPDATE: 'true', DISABLE_UPDATE_PROMPT: 'true' }
+
+/**
+ * Témoin du shell isolé : posé par le `.zshrc` d'essai et par le lanceur de bash, jamais par la
+ * configuration de l'utilisateur. Un terminal qui l'affiche a lu le dossier d'essai, donc pas le
+ * `.zshrc` réel (zsh ne lit que celui de `ZDOTDIR`). L'app ne le lit pas.
+ */
+export const SHELL_WITNESS = { name: 'BOBINE_E2E_SHELL', value: 'isole' }
+
+/**
+ * Commande tapée dans le terminal d'un essai : elle écrit `bob-42-isole` sans que la ligne tapée
+ * (renvoyée en écho) le contienne. Dans le shell réel de l'utilisateur : `bob-42-` seul.
+ */
+export const ISOLATED_PROBE = {
+  command: `echo bob-$((6*7))-$${SHELL_WITNESS.name}\r`,
+  expected: `bob-42-${SHELL_WITNESS.value}`
+}
 
 /**
  * Environnement d'un shell isolé dans `dir`, pour le shell de l'utilisateur `userShell`. Pur :
@@ -40,21 +61,28 @@ export function isolatedShellEnv(dir, userShell, exists = existsSync, platform =
 }
 
 /**
- * Écrit le dossier d'essai : `zdotdir/.zshrc` vide, et le lanceur de bash sans profil ni rc.
- * `path` (pilote, chasse 1.4) : le PATH que garde le shell de connexion (`zdotdir/.zprofile`),
+ * Écrit le dossier d'essai : `zdotdir/.zshrc` sans autre configuration que le témoin, et le
+ * lanceur de bash sans profil ni rc (qui pose aussi le témoin). `path` (pilote, chasse 1.4) : le PATH que garde le shell de connexion (`zdotdir/.zprofile`),
  * celui du terminal qui a lancé l'essai ; sans lui, les outils que le `.zprofile` de
  * l'utilisateur ajoute (Homebrew…) manqueraient aux agents réels.
  */
 export function prepareIsolatedShell(dir, { path } = {}) {
   mkdirSync(join(dir, 'zdotdir'), { recursive: true })
-  writeFileSync(join(dir, 'zdotdir', '.zshrc'), '# Shell des essais e2e : aucune configuration.\n')
+  const witness = `${SHELL_WITNESS.name}=${SHELL_WITNESS.value}`
+  writeFileSync(
+    join(dir, 'zdotdir', '.zshrc'),
+    `# Shell des essais e2e : aucune configuration.\nexport ${witness}\n`
+  )
   if (path) {
     const quoted = `'${path.replaceAll("'", "'\\''")}'`
     writeFileSync(join(dir, 'zdotdir', '.zprofile'), `export PATH=${quoted}\n`)
   }
   mkdirSync(join(dir, 'bin'), { recursive: true })
   const bash = existsSync('/bin/bash') ? '/bin/bash' : 'bash'
-  writeFileSync(join(dir, 'bin', 'bash'), `#!/bin/sh\nexec ${bash} --noprofile --norc "$@"\n`)
+  writeFileSync(
+    join(dir, 'bin', 'bash'),
+    `#!/bin/sh\n${witness}; export ${SHELL_WITNESS.name}\nexec ${bash} --noprofile --norc "$@"\n`
+  )
   chmodSync(join(dir, 'bin', 'bash'), 0o755)
   return dir
 }

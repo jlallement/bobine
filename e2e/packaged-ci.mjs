@@ -14,7 +14,6 @@ import { fileURLToPath } from 'node:url'
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const home = mkdtempSync(join(tmpdir(), 'bob-packaged-ci-'))
 const bin = join(home, 'bin')
-const quote = (value) => "'" + value.replaceAll("'", "'\\''") + "'"
 
 try {
   mkdirSync(bin)
@@ -39,14 +38,12 @@ try {
       '}\n'
   )
   chmodSync(fixture, 0o755)
-  // Le pilote existant simule le Finder avec un PATH minimal : le shell de connexion doit
-  // retrouver notre fixture, comme il retrouve l’agent de l’utilisateur en usage réel.
-  for (const profile of ['.profile', '.bash_profile', '.bashrc', '.zprofile', '.zshrc']) {
-    writeFileSync(join(home, profile), `export PATH=${quote(bin)}:"$PATH"\n`)
-  }
+  // `packaged.mjs` simule le Finder avec un PATH minimal : le shell de connexion doit retrouver
+  // notre fixture, comme il retrouve l’agent de l’utilisateur en usage réel. Ce shell est isolé
+  // (`shell-isolation.mjs`) et garde le PATH de l’essai : la fixture y passe par ce PATH.
   const result = spawnSync(process.execPath, [join(root, 'e2e', 'packaged.mjs')], {
     cwd: root,
-    env: { ...process.env, HOME: home, ZDOTDIR: home },
+    env: { ...process.env, HOME: home, PATH: `${bin}:${process.env['PATH'] ?? ''}` },
     stdio: 'inherit'
   })
   if (result.error) throw result.error

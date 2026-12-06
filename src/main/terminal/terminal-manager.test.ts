@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { spawnNodePty } from './node-pty'
 import { terminateForeground } from './foreground'
 import { TerminalManager, type Pty } from './terminal-manager'
-import { ON_WINDOWS, POSIX_PROCESSES, POSIX_SHELL } from '../test-platform'
+import { ON_WINDOWS, POSIX_PROCESSES, POSIX_SHELL, shellTestHome } from '../test-platform'
 
 /**
  * Attentes du vrai shell : relues jusqu'à 5 s (au lieu d'une seconde par défaut), l'essai n'en
@@ -14,6 +14,7 @@ const UNTIL = { timeout: 5000, interval: 50 }
 const STOP_GRACE_MS = 2000
 
 const managers: TerminalManager[] = []
+const SHELL_HOME = shellTestHome()
 afterEach(() => managers.splice(0).forEach((m) => m.closeAll()))
 
 function setup() {
@@ -22,7 +23,8 @@ function setup() {
   const manager = new TerminalManager({
     spawn: spawnNodePty,
     shell: '/bin/sh',
-    env: () => ({ ...process.env, PS1: '$ ' }),
+    // Vrai `sh -l` : sans le `~/.profile` de l'utilisateur (dossier personnel d'essai, vide).
+    env: () => ({ ...process.env, ...SHELL_HOME, PS1: '$ ' }),
     onData: (_c, _t, d) => data.push(d),
     onChange,
     terminateForeground

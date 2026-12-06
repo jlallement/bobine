@@ -15,9 +15,17 @@
  * fenêtre invisible). Aucun agent n'est sollicité ; n'arrête que les processus qu'il a lancés.
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, posix, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -31,9 +39,55 @@ export function defaultExecutable(platform = process.platform, env = process.env
   return '/Applications/Bobine.app/Contents/MacOS/Bobine'
 }
 
-/** Commande du terminal qui écrit `bob-42` sans que la ligne tapée le contienne. */
+/*
+ * Shell de l'app essayée sans la configuration de l'utilisateur : copie de `shell-isolation.mjs`
+ * (ce fichier est autonome), à l'identique — `scripts/e2e-shell-isolation.test.mjs` les compare.
+ * Windows : PowerShell, rien à isoler.
+ */
+export const OMZ_QUIET = { DISABLE_AUTO_UPDATE: 'true', DISABLE_UPDATE_PROMPT: 'true' }
+export const SHELL_WITNESS = { name: 'BOBINE_E2E_SHELL', value: 'isole' }
+export const ISOLATED_PROBE = {
+  command: `echo bob-$((6*7))-$${SHELL_WITNESS.name}\r`,
+  expected: `bob-42-${SHELL_WITNESS.value}`
+}
+
+export function isolatedShellEnv(dir, userShell, exists = existsSync, platform = process.platform) {
+  if (platform === 'win32') return {}
+  const zdotdir = posix.join(dir, 'zdotdir')
+  if (basename(userShell ?? '') === 'zsh') return { ZDOTDIR: zdotdir, ...OMZ_QUIET }
+  if (exists('/bin/zsh')) return { SHELL: '/bin/zsh', ZDOTDIR: zdotdir, ...OMZ_QUIET }
+  return { SHELL: posix.join(dir, 'bin', 'bash'), ZDOTDIR: zdotdir, ...OMZ_QUIET }
+}
+
+export function prepareIsolatedShell(dir, { path } = {}) {
+  mkdirSync(join(dir, 'zdotdir'), { recursive: true })
+  const witness = `${SHELL_WITNESS.name}=${SHELL_WITNESS.value}`
+  writeFileSync(
+    join(dir, 'zdotdir', '.zshrc'),
+    `# Shell des essais e2e : aucune configuration.\nexport ${witness}\n`
+  )
+  if (path) {
+    const quoted = `'${path.replaceAll("'", "'\\''")}'`
+    writeFileSync(join(dir, 'zdotdir', '.zprofile'), `export PATH=${quoted}\n`)
+  }
+  mkdirSync(join(dir, 'bin'), { recursive: true })
+  const bash = existsSync('/bin/bash') ? '/bin/bash' : 'bash'
+  writeFileSync(
+    join(dir, 'bin', 'bash'),
+    `#!/bin/sh\n${witness}; export ${SHELL_WITNESS.name}\nexec ${bash} --noprofile --norc "$@"\n`
+  )
+  chmodSync(join(dir, 'bin', 'bash'), 0o755)
+  return dir
+}
+
+/**
+ * Commande du terminal et ce qu'elle écrit, sans que la ligne tapée le contienne. Hors Windows,
+ * le témoin du shell isolé en plus : absent si la configuration de l'utilisateur était lue.
+ */
 export function terminalProbe(platform = process.platform) {
-  return platform === 'win32' ? 'Write-Output ("bob-" + 6*7)\r' : 'echo bob-$((6*7))\r'
+  return platform === 'win32'
+    ? { command: 'Write-Output ("bob-" + 6*7)\r', expected: 'bob-42' }
+    : ISOLATED_PROBE
 }
 
 /** Mots du Mac qui ne doivent pas s'afficher ailleurs (fiches 145, 229). */
@@ -116,6 +170,12 @@ export async function main(argv = process.argv.slice(2)) {
   const before = profiles()
   // Dossier de la conversation (le terminal s'y ouvre), jetable ; rien d'autre n'est touché.
   const workspace = mkdtempSync(join(tmpdir(), 'bobine-installed-'))
+  // Shell isolé, à côté (le terminal s'ouvre dans `workspace`) ; il garde le PATH de l'essai.
+  const shellDir = mkdtempSync(join(tmpdir(), 'bobine-installed-shell-'))
+  const shellEnv = isolatedShellEnv(
+    prepareIsolatedShell(shellDir, { path: process.env['PATH'] }),
+    process.env['SHELL']
+  )
   const child = spawn(
     executable,
     ['--profil-temporaire', `--remote-debugging-port=${port}`, '--use-mock-keychain'],
@@ -126,7 +186,8 @@ export async function main(argv = process.argv.slice(2)) {
         BOBINE_QUOTA: 'off',
         // Jamais GitHub dans un essai (fiche 274).
         BOBINE_UPDATE_CHECK: 'off',
-        BOBINE_DEFAULT_WORKSPACE: workspace
+        BOBINE_DEFAULT_WORKSPACE: workspace,
+        ...shellEnv
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: false
@@ -197,13 +258,17 @@ export async function main(argv = process.argv.slice(2)) {
       let out = ''
       const off = window.api.terminal.onData((e) => { if (e.tabId === tab.id) out += e.data })
       await new Promise((r) => setTimeout(r, 2500))
-      await window.api.terminal.write(activeId, tab.id, ${JSON.stringify(terminalProbe())})
-      for (let i = 0; i < 80 && !out.includes('bob-42'); i++) await new Promise((r) => setTimeout(r, 100))
+      await window.api.terminal.write(activeId, tab.id, ${JSON.stringify(terminalProbe().command)})
+      const expected = ${JSON.stringify(terminalProbe().expected)}
+      for (let i = 0; i < 80 && !out.includes(expected); i++) await new Promise((r) => setTimeout(r, 100))
       off()
       await window.api.terminal.close(activeId, tab.id)
-      return out.includes('bob-42')
+      return out.includes(expected) || out.slice(-300)
     })().catch((e) => String(e))`)
-    check(terminal === true, `un terminal s’ouvre et exécute une commande (${terminal})`)
+    check(
+      terminal === true,
+      `un terminal s’ouvre et exécute une commande, sans la configuration du shell de l’utilisateur (${JSON.stringify(terminal)})`
+    )
     // Une erreur interne du main (démarrage, terminal fermé…) s'affiche en bandeau (fiche 195).
     await sleep(5000)
     const alerts = await ev(`document.querySelector('[data-testid="app-alerts"]')?.innerText ?? ''`)
@@ -258,6 +323,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   check(!created.length, `profil temporaire effacé (${created.join(', ') || 'oui'})`)
   rmSync(workspace, { recursive: true, force: true })
+  rmSync(shellDir, { recursive: true, force: true })
   writeFileSync(join(captures, `packaged-${system}.log`), output)
   console.log(failures ? `\n✗ ${failures} échec(s)` : '\n✓ app installée : tout est bon')
   return failures ? 1 : 0
