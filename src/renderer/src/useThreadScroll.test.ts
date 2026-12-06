@@ -327,7 +327,10 @@ describe('suivi du bas du fil (fiche 050)', () => {
     el.remove()
   })
 
-  it('pointeur amené sur une carte : elle retient le fil, quel que soit l’ordre des évènements', () => {
+  it.each([
+    ['pointerover', 'pointermove'],
+    ['pointermove', 'pointerover']
+  ])('pointeur amené sur une carte (%s puis %s) : elle retient le fil', (first, second) => {
     const { box, el, rerender } = setup()
     document.body.append(el)
     const card = document.createElement('div')
@@ -338,10 +341,12 @@ describe('suivi du bas du fil (fiche 050)', () => {
         new MouseEvent('pointermove', { bubbles: true, clientX: 10, clientY: 10 })
       )
     })
-    // Entrée par un vrai mouvement : `pointerover` à la nouvelle position, avant le `pointermove`.
-    act(() => {
-      card.dispatchEvent(new MouseEvent('pointerover', { bubbles: true, clientX: 60, clientY: 40 }))
-    })
+    // Entrée par un vrai mouvement, à la nouvelle position, dans un ordre ou dans l'autre.
+    for (const type of [first, second]) {
+      act(() => {
+        card.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX: 60, clientY: 40 }))
+      })
+    }
     box.scrollHeight = 1500
     rerender({ conversation: 'c1', items: [1, 2], empty: false })
     expect(box.scrollTop).toBe(1000)
