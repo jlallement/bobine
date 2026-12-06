@@ -100,3 +100,9 @@ Aucune nouvelle dépendance.
   - **D10, liens** : l'aperçu reçoit `FileLinksContext` (la fonction de l'onglet Fichiers, liens
     relatifs au dossier de la discussion, où sont ses documents). Essai rouge avant.
   - e2e `files` : l'absence du point se vérifie par le sélecteur et les deux textes d'avant, en dur.
+- 2026-12-06 — CI rouge sous Windows seulement, après fusion dans 1.4 (`shell.test.mjs`, P4) :
+  la recherche des agents de `pathNote` découpait le PATH par `:` (cassé par `C:\…`), joignait
+  avec le séparateur du système (`\` contre les chemins `/` de l'essai) et ignorait PATHEXT.
+  Correctif à la cause : séparateur et règles de chemin du système visé (`path.win32` /
+  `path.posix`), `bob.cmd`, `opencode.exe`… selon PATHEXT sous Windows. Système passé
+  explicitement aux essais, plus un essai Windows (rouge avant).

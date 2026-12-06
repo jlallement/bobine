@@ -84,19 +84,34 @@ describe('shell des sessions pilotées (chasse 1.4, I1)', () => {
 
 describe('agents hors du PATH (recette rc.2, P4)', () => {
   const installed = (paths) => (file) => paths.includes(file)
+  // Système explicite : le même essai passe sur Mac, Linux et Windows (CI).
+  const unix = (opts, env, exists) => pathNote(opts, env, exists, 'darwin')
   it('sous-shell minimal : une note qui dit --shell-reel, sans toucher au PATH', () => {
     const env = { PATH: '/usr/bin:/bin' }
-    const note = pathNote({}, env, installed(['/opt/homebrew/bin/opencode']))
+    const note = unix({}, env, installed(['/opt/homebrew/bin/opencode']))
     expect(note).toContain('bob, opencode introuvables')
     expect(note).toContain('--shell-reel')
     expect(env.PATH).toBe('/usr/bin:/bin')
-    expect(pathNote({}, env, installed(['/usr/bin/bob']))).toContain('opencode introuvable dans')
+    expect(unix({}, env, installed(['/usr/bin/bob']))).toContain('opencode introuvable dans')
   })
   it('rien à dire : agents trouvés, --shell-reel ou agent factice', () => {
     const env = { PATH: '/opt/homebrew/bin:/usr/bin' }
     const both = installed(['/opt/homebrew/bin/opencode', '/usr/bin/bob'])
-    expect(pathNote({}, env, both)).toBeUndefined()
+    expect(unix({}, env, both)).toBeUndefined()
     expect(pathNote({ 'shell-reel': true }, { PATH: '/bin' }, () => false)).toBeUndefined()
     expect(pathNote({ 'agent-factice': 'demo' }, { PATH: '/bin' }, () => false)).toBeUndefined()
+  })
+  it('Windows : PATH découpé par « ; » (C:\\… garde son « : »), commandes en .cmd/.exe de PATHEXT', () => {
+    const env = {
+      PATH: 'C:\\Windows;C:\\Users\\me\\AppData\\Roaming\\npm',
+      PATHEXT: '.COM;.EXE;.CMD'
+    }
+    const win = (exists) => pathNote({}, env, exists, 'win32')
+    const both = installed([
+      'C:\\Users\\me\\AppData\\Roaming\\npm\\bob.cmd',
+      'C:\\Users\\me\\AppData\\Roaming\\npm\\opencode.exe'
+    ])
+    expect(win(both)).toBeUndefined()
+    expect(win(installed(['C:\\Windows\\bob.cmd']))).toContain('opencode introuvable dans')
   })
 })

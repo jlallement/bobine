@@ -19,7 +19,7 @@ import {
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { homedir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, posix, resolve, win32 } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isolatedShellEnv, prepareIsolatedShell } from '../../e2e/shell-isolation.mjs'
 import { connect, sleep } from './cdp.mjs'
@@ -202,16 +202,42 @@ const AGENT_COMMANDS = ['bob', 'opencode']
  * Bobine ne trouverait donc pas un agent installé (recette rc.2, P4) : la note le dit, et quoi
  * faire. Rien avec l'agent factice ou `--shell-reel`, ni quand tout est trouvé.
  */
-export function pathNote(options, env = process.env, exists = existsSync) {
+export function pathNote(
+  options,
+  env = process.env,
+  exists = existsSync,
+  platform = process.platform
+) {
   if (options['shell-reel'] || options['agent-factice']) return undefined
-  const dirs = (env.PATH ?? '').split(':').filter(Boolean)
-  const missing = AGENT_COMMANDS.filter((cmd) => !dirs.some((dir) => exists(join(dir, cmd))))
+  const found = (cmd) =>
+    pathDirs(env, platform).some((dir) =>
+      commandFiles(cmd, env, platform).some((file) => exists(pathFor(platform).join(dir, file)))
+    )
+  const missing = AGENT_COMMANDS.filter((cmd) => !found(cmd))
   if (!missing.length) return undefined
   return (
     `Note : ${missing.join(', ')} introuvable${missing.length > 1 ? 's' : ''} dans le PATH de ce terminal, ` +
     `que le pilote ne modifie pas : Bobine ne ${missing.length > 1 ? 'les' : 'le'} trouvera pas. Relancez avec --shell-reel ` +
     '(votre shell de connexion et son PATH), ou depuis votre terminal habituel'
   )
+}
+
+/** Règles de chemin du système visé : `;` et `\\` sous Windows, `:` et `/` ailleurs. */
+const pathFor = (platform) => (platform === 'win32' ? win32 : posix)
+
+/** Dossiers du PATH, découpés selon le système (`C:\\…` contient un `:`, d'où `path.delimiter`). */
+function pathDirs(env, platform) {
+  return (env.PATH ?? '').split(pathFor(platform).delimiter).filter(Boolean)
+}
+
+/**
+ * Noms de fichier sous lesquels une commande est trouvée : tel quel, plus, sous Windows, chaque
+ * extension de PATHEXT (`bob.cmd`, `opencode.exe`…), comme le fait le shell.
+ */
+function commandFiles(cmd, env, platform) {
+  if (platform !== 'win32') return [cmd]
+  const exts = (env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)
+  return [cmd, ...exts.map((ext) => cmd + ext.toLowerCase())]
 }
 
 /** Début de la ligne de Bobine qui donne le HOME des agents isolés (`AGENTS_HOME_LOG` de l'app). */
