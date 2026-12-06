@@ -27,15 +27,18 @@ export function DocumentsTab(props: {
   tab: string
   conversationId: string | null
   items: readonly TranscriptItem[]
-  /** Liens d'un document Markdown (relatifs au dossier de la discussion, où sont ses documents). */
-  openLink?: OpenFileLink | undefined
+  /**
+   * Liens d'un document Markdown : ceux de l'onglet Fichiers (relatifs au dossier de la
+   * discussion, où sont ses documents).
+   */
+  files?: { openLink: OpenFileLink } | undefined
 }) {
   if (props.tab !== 'documents' || !props.conversationId) return null
   return (
     <DocumentsPanel
       conversationId={props.conversationId}
       items={props.items}
-      openLink={props.openLink}
+      openLink={props.files?.openLink}
     />
   )
 }
