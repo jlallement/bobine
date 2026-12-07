@@ -16,7 +16,7 @@ Quatre restes de la 1.4, sans nouvelle fonction : fiabilité, robustesse, simpli
    et entre deux conversations : sinon le cache de l'agent (préfixe du contexte) est perdu.
 3. Les rôles fournis sont définis à un seul endroit.
 4. Le mode automatique du Code reviewer (`@code-reviewer`, `start_child`) relit la même portée que
-   « Faire relire… » (fiche 330) : un seul calcul.
+   « Faire relire… » (fiche 330) : un seul calcul. **Écarté après relecture** (journal).
 
 ## Critères d'acceptation
 
@@ -29,8 +29,7 @@ Quatre restes de la 1.4, sans nouvelle fonction : fiabilité, robustesse, simpli
 - [x] **2** Un essai : les définitions de `tools/list` (noms, ordre, schémas, octets) sont les
   mêmes pour deux lancements (modules recréés) et deux conversations du même dossier.
 - [x] **3** Les rôles fournis viennent d'une seule source ; comportement inchangé (essais).
-- [x] **4** `reviewTarget` n'a plus de mode `auto` : `@code-reviewer`, `start_child`, « Relancer »
-  et « Faire relire… » calculent la même portée ; essai qui le montre.
+- [ ] **4** ~~`reviewTarget` n'a plus de mode `auto`~~ : écarté après relecture (journal).
 - [x] Un essai qui échoue avant chaque correctif, agent factice seulement.
 
 ## Plan
@@ -49,7 +48,7 @@ Quatre restes de la 1.4, sans nouvelle fonction : fiabilité, robustesse, simpli
 - **4** `review-target.ts` : plus de paramètre `auto` (ni branche contre sa base hors worktree, ni
   repli « 5 derniers commits ») ; `children-review.ts` : `target()` sans mode ; essais
   `review-target.test.ts` réécrits sur la portée unique, et un essai `children-review.test.ts`
-  « `@code-reviewer` relit ce que « Faire relire… » annonce ».
+  « `@code-reviewer` relit ce que « Faire relire… » annonce ». Écarté après relecture.
 
 Pas de nouvelle dépendance. Pas d'interface touchée (le changement de portée se voit dans la
 carte du relecteur, pas dans un écran).
@@ -65,21 +64,15 @@ carte du relecteur, pas dans un écran).
   `LOOKS`, `LABELS`) n'est pas un doublon : un seul nom, les autres tables sont typées par lui
   (`Record<BuiltinName, …>`) et le compilateur refuse un oubli. Essai `builtin.test.ts`
   « fiche 333 » (rouge avant).
-- 2026-12-07 : **4** fait. `reviewTarget(run, source)` n'a plus de mode : `start`, `scope`
-  (dialogue) et `relaunch` font le même calcul. Disparus avec l'ancien mode d'office : la branche
-  courante contre sa base hors worktree (`currentBranch`, `MAIN_BRANCHES`) et le repli « 5 derniers
-  commits » (`RANGE_FALLBACK_COMMITS` ; l'origine `fallback` reste dans le type pour les cartes
-  enregistrées). **Écart au plan** : l'élargissement d'une fusion seule au point commun de ses
-  parents (`mergeBase`, fiche 267) est retiré aussi. Avec la règle de la fiche 330 (tous les
-  commits de la plage d'après le début), il ne pouvait qu'ajouter des commits d'avant la
-  conversation et faire refuser toute la plage (« rien de commité à relire ») ; sans lui, une
-  fusion seule est relue contre son premier parent, c'est-à-dire ce qu'elle apporte. Essais :
-  `children-review.test.ts` « fiche 333 : `@code-reviewer` relit la portée que « Faire relire… »
-  annonce » (rouge avant : `branch`, 3 fichiers dont un commit d'avant la conversation) ;
-  `review-target.test.ts` réécrit sur la portée unique (fusion seule : rouge avant, `mixed`) ;
-  trois essais existants mis à la nouvelle règle (branche `tri` : commits depuis la dernière
-  relecture ; « Relancer » : le commit défait, portée `uncommitted` ; tour de rôles de la fiche
-  263 : un fichier modifié pour que le Code reviewer ait de quoi relire).
+- 2026-12-07 : **4** écarté après relecture. Un premier essai retirait le mode d'office de
+  `reviewTarget` pour que `@code-reviewer` relise la portée de « Faire relire… » ; ses commits
+  (et la retouche de quatre suites e2e qui en découlait) sont annulés par `git revert`, sans
+  réécrire l'historique. Décision du tech lead après une relecture indépendante : la fiche 330
+  disait explicitement « le mode d'office de @code-reviewer est inchangé » ; le changement cassait
+  une demande explicite (« @code-reviewer relis la branche X » donnait « Rien à relire », sans
+  issue) ; avec une fusion de `git pull` ou sans `user.email`, les commits de la conversation
+  étaient écartés en silence et le message « aucun commit » devenait faux ; et aucun ADR ne couvre
+  ce changement. Le mode d'office reste celui de la fiche 330.
 - 2026-12-07 : **2** fait, rien à corriger. `tool-list-stability.test.ts` : vrai gestionnaire,
   vraies filles (rôles fournis), agent factice, modules de l'app sur des faux ; il compare les
   octets que `tools/list` enverra (définitions avec leurs indices) pour une conversation, la même

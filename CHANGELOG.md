@@ -11,10 +11,6 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   navigateur…) n’est plus envoyée entière à l’agent ; il en reçoit le début et la fin, avec une
   ligne « sortie coupée, N lignes de plus » qui lui dit comment en demander moins. Une capture
   d’écran renvoyée aussi par l’agent n’est plus gardée ni affichée deux fois.
-- **`@code-reviewer` relit comme « Faire relire… »** : cité dans la saisie ou lancé par l’agent,
-  le Code reviewer relit les commits faits depuis le début de la conversation (ou depuis la
-  dernière relecture) et les modifications non commitées, plus la branche entière ni les derniers
-  commits d’avant la conversation. S’il n’y a rien à relire, il le dit au lieu de partir.
 
 ## 1.4.0 — 6 décembre 2026
 

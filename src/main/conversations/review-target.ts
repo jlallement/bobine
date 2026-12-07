@@ -1,14 +1,17 @@
 /**
- * Ce que relit le Code reviewer (fiches 177, 265, 267, 330) : lu dans git, sans rien modifier. Une
- * seule portée, quel que soit le chemin (« Faire relire… », `@code-reviewer` tapé dans la saisie,
- * `start_child` de l'agent, « Relancer ») — fiche 333 : avant, le mode d'office (`auto`) relisait
- * encore une branche contre sa base, ou à défaut les 5 derniers commits, de n'importe qui.
+ * Ce que relit le Code reviewer (fiches 177, 265, 267) : lu dans git, sans rien modifier.
  *
  * - Un travail dans un worktree : tout depuis le départ de sa branche (`merge-base` avec sa
  *   branche de base, sinon son commit de départ), commits **et** modifications non commitées.
- * - Sinon (fiche 330, recette de la 1.4.0-rc.2 : « rien à relire » juste après un commit) : les
- *   commits faits depuis le début de la conversation (ou la dernière relecture, fiche 267) et le
- *   non commité — jamais une branche contre sa base, jamais les derniers commits d'avant. La plage
+ * - `auto` (`@code-reviewer` tapé dans la saisie, `start_child` de l'agent, fiche 265) — revu par
+ *   la fiche 267 (recette N1 : seul le dernier commit, une fusion, était relu) :
+ *   - une branche qui n'est pas la principale : la branche contre sa base, non commité compris ;
+ *   - sur la branche principale, les commits de la conversation (`conversationRange`) ; avec du
+ *     non commité, le non commité plus ces commits s'ils ne sont pas déjà relus ; à défaut, les
+ *     derniers commits (`fallback`).
+ * - « Faire relire… » (sans `auto`, fiche 330, recette de la 1.4.0-rc.2 : « rien à relire » juste
+ *   après un commit) : les commits faits depuis le début de la conversation (ou la dernière
+ *   relecture) et le non commité — jamais une branche contre sa base, jamais le repli. La plage
  *   n'est gardée que si **tous** ses commits, fusions comprises, sont de l'utilisateur
  *   (`user.email`) et d'après le début : un `git pull` qui fusionne le travail d'un collègue, ou
  *   une adresse inconnue, et seul le non commité est relu (`skipped` le dit).
@@ -40,10 +43,17 @@ const lines = (output: string) => output.split('\n').filter(Boolean)
 const unique = (files: string[]) => [...new Set(files)]
 const COMMIT_ID = /^[0-9a-f]{4,64}$/
 
+/** Branches principales reconnues, dans cet ordre, après celle du dépôt distant (`origin/HEAD`). */
+export const MAIN_BRANCHES = ['main', 'master', 'develop', 'trunk'] as const
+
 /** `undefined` : la commande a échoué ; `must` : elle doit réussir, sinon `ReviewListError`. */
 type Read = (args: string[], must?: boolean) => Promise<string | undefined>
 
-export async function reviewTarget(run: Run, author: TargetSource): Promise<ReviewTarget> {
+export async function reviewTarget(
+  run: Run,
+  author: TargetSource,
+  auto = false
+): Promise<ReviewTarget> {
   const read: Read = async (args, must = false) => {
     const result = await run('git', args, { cwd: author.workspace, timeoutMs: 30_000 })
     if (result.code === 0) return text(result.stdout)
@@ -92,10 +102,19 @@ export async function reviewTarget(run: Run, author: TargetSource): Promise<Revi
     reviewedHead: head,
     authorTitle
   })
+  if (auto) {
+    const branch = await currentBranch(read, untracked)
+    // Une branche de travail sans rien de changé : rien à relire (pas le commit d'un autre).
+    if (branch === 'fresh') return plain()
+    if (branch) return { ...branch, reviewedHead: head, authorTitle }
+  }
   const range = await conversationRange(read, head, author, uncommitted.length > 0)
   if (!range) return plain()
-  const skipped = await allOurs(read, range.base, head, author.startedAt)
-  if (skipped) return { ...plain(), skipped }
+  if (!auto) {
+    if (range.origin === 'fallback') return plain()
+    const skipped = await allOurs(read, range.base, head, author.startedAt)
+    if (skipped) return { ...plain(), skipped }
+  }
   const changed = await changedFiles(range.withUncommitted ? [range.base] : [range.base, head])
   return {
     scope: 'commits',
@@ -112,7 +131,7 @@ export async function reviewTarget(run: Run, author: TargetSource): Promise<Revi
   }
 }
 
-/** Commits de la plage regardés au plus ; au-delà, elle n'est pas retenue. */
+/** Commits d'une plage manuelle regardés au plus ; au-delà, elle n'est pas retenue. */
 const OURS_MAX_COMMITS = 500
 
 /**
@@ -184,6 +203,8 @@ async function changedIn(
 
 /** Commits de la conversation remontés au plus (premier parent) ; au-delà, coupé là. */
 export const RANGE_MAX_COMMITS = 50
+/** À défaut de commit de la conversation : les derniers commits relus. */
+export const RANGE_FALLBACK_COMMITS = 5
 
 interface LogEntry {
   sha: string
@@ -209,8 +230,7 @@ type Range = {
  *   lui : un commit d'un autre (un `git pull`) arrête la plage (`conversation`) ;
  * - tout est déjà relu jusqu'à HEAD : la même plage, relue de nouveau (`again`) ; avec du non
  *   commité (`dirty`), le non commité seul (`undefined`) ;
- * - sans commit de la conversation : aucune plage (`undefined`), jamais les derniers commits
- *   d'avant (fiches 330, 333).
+ * - sans commit de la conversation : les 5 derniers (`fallback`), sauf avec du non commité.
  */
 async function conversationRange(
   read: Read,
@@ -257,24 +277,26 @@ async function conversationRange(
       origin = reviewed === head ? 'again' : 'conversation'
     }
   }
-  if (cut === undefined) return undefined
+  if (cut === undefined) {
+    if (dirty) return undefined
+    cut = Math.min(RANGE_FALLBACK_COMMITS, log.length)
+    origin = 'fallback'
+  }
   cut = Math.min(cut, RANGE_MAX_COMMITS)
-  return rangeFrom(read, head, log, cut, { origin, dirty })
+  return rangeFrom(read, head, log, cut, { origin, dirty, start })
 }
 
 /**
  * La base de la plage `log[0..cut)` : le commit d'après, sinon le parent du dernier ; remontée au
  * premier commit, l'arbre vide — sauf dans un clone superficiel, où elle part du commit frontière
- * (`shallow`). Une plage réduite à un commit de fusion : contre son premier parent, ce que la fusion
- * apporte (fiche 333 : l'élargir au point commun de ses parents y ajoutait des commits d'avant la
- * conversation, et `allOurs` refusait alors toute la plage).
+ * (`shallow`). Une plage réduite à un commit de fusion : `mergeBase`.
  */
 async function rangeFrom(
   read: Read,
   head: string,
   log: LogEntry[],
   cut: number,
-  context: { origin: ReviewRangeOrigin; dirty: boolean }
+  context: { origin: ReviewRangeOrigin; dirty: boolean; start: number | undefined }
 ): Promise<Range | undefined> {
   const inRange = log.slice(0, cut)
   const last = inRange[inRange.length - 1]
@@ -290,6 +312,8 @@ async function rangeFrom(
     } else base = EMPTY_TREE
   }
   if (!base) return undefined
+  const only = inRange.length === 1 ? inRange[0] : undefined
+  if (only && only.parents.length > 1) base = await mergeBase(read, only, base, context.start)
   const counted = (
     await read([
       'rev-list',
@@ -305,4 +329,65 @@ async function rangeFrom(
     withUncommitted: context.dirty,
     ...(shallow ? { shallow } : {})
   }
+}
+
+/**
+ * Plage réduite à un commit de fusion (fiche 267, revue QA) : jamais la fusion seule contre son
+ * premier parent quand elle réunit des commits de la conversation — la base devient alors le point
+ * commun de ses parents, dans la limite de 50 commits ; sinon son premier parent.
+ */
+async function mergeBase(
+  read: Read,
+  merge: LogEntry,
+  first: string,
+  start: number | undefined
+): Promise<string> {
+  const others = merge.parents.slice(1)
+  const times = await Promise.all(
+    others.map(async (parent) =>
+      Number((await read(['log', '-1', '--format=%ct', '--end-of-options', parent, '--']))?.trim())
+    )
+  )
+  // Création inconnue : on ne sait pas d'où viennent les autres côtés, on relit ce qu'elle réunit.
+  if (start !== undefined && !times.some((time) => time > start)) return first
+  const common = (
+    await read(['merge-base', '--octopus', '--end-of-options', ...merge.parents])
+  )?.trim()
+  if (!common) return first
+  const count = Number(
+    (await read(['rev-list', '--count', '--end-of-options', `${common}..${merge.sha}`]))?.trim()
+  )
+  return count > 0 && count <= RANGE_MAX_COMMITS ? common : first
+}
+
+/**
+ * La branche courante, si ce n'est pas la branche principale, contre sa base (`merge-base`), avec
+ * ce qu'elle change ; `fresh` : rien de changé ; `undefined` : branche principale, tête détachée,
+ * base introuvable.
+ */
+async function currentBranch(
+  read: Read,
+  untracked: readonly string[] = []
+): Promise<Omit<ReviewTarget, 'authorTitle'> | 'fresh' | undefined> {
+  const name = (await read(['rev-parse', '--abbrev-ref', 'HEAD']))?.trim()
+  if (!name || name === 'HEAD') return undefined
+  const remote = (
+    await read(['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'])
+  )?.trim()
+  const candidates = [...(remote ? [remote] : []), ...MAIN_BRANCHES]
+  if (candidates.some((c) => c.replace(/^origin\//, '') === name)) return undefined
+  let baseBranch: string | undefined
+  for (const candidate of candidates) {
+    if ((await read(['rev-parse', '--verify', '--quiet', candidate])) !== undefined) {
+      baseBranch = candidate
+      break
+    }
+  }
+  if (!baseBranch) return undefined
+  const base = (await read(['merge-base', '--end-of-options', 'HEAD', baseBranch]))?.trim()
+  if (!base) return undefined
+  const changed = await changedIn(read, [base])
+  const files = unique([...changed.files, ...untracked])
+  if (files.length === 0) return 'fresh'
+  return { scope: 'branch', base, baseBranch, branch: name, files, ...submodules(changed.skipped) }
 }
