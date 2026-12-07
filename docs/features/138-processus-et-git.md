@@ -200,3 +200,8 @@ Aucune nouvelle dépendance.
   vise plus Bobine seule après son groupe ; deux nettoyages d'essais ne tuent plus un pid confirmé
   mort. Essais : quatre nouveaux, rouges avant le correctif (groupe vidé, processus seul sorti ou
   qui ignore SIGTERM, `bob chat` sorti).
+  Après le correctif, trois `./scripts/verify` de suite : 1 et 3 verts, le 2 mort en « Killed: 9 »
+  pendant les tests (vitest puis pnpm tués par SIGKILL, le bash de `verify` vivant : pas un arrêt
+  de groupe ; rien dans le journal du système, ni jetsam ni pression mémoire). Ce défaut n'était
+  donc pas la cause, ou pas la seule ; d'autres `verify` tournaient en même temps dans d'autres
+  worktrees (avec l'ancien code). Cause toujours inconnue.
