@@ -80,3 +80,17 @@ carte du relecteur, pas dans un écran).
   trois essais existants mis à la nouvelle règle (branche `tri` : commits depuis la dernière
   relecture ; « Relancer » : le commit défait, portée `uncommitted` ; tour de rôles de la fiche
   263 : un fichier modifié pour que le Code reviewer ait de quoi relire).
+- 2026-12-07 : **2** fait, rien à corriger. `tool-list-stability.test.ts` : vrai gestionnaire,
+  vraies filles (rôles fournis), agent factice, modules de l'app sur des faux ; il compare les
+  octets que `tools/list` enverra (définitions avec leurs indices) pour une conversation, la même
+  après « Relancer » (le contrôle du modèle est alors connu), une autre du même dossier, et la
+  première rouverte après un second lancement (tout recréé). Identiques. L'essai ne pouvait pas
+  être rouge avant : rien ne variait. Il attrape bien un écart (mutation à la main : l'identifiant
+  de la conversation glissé dans une description, essai rouge, retirée). Ce qui fait légitimement
+  changer la liste : le dossier (familles iOS, Android, filles), les familles coupées, les agents
+  disponibles, les rôles actifs et la langue de l'interface (descriptions des rôles dans
+  `start_child`) — tous des choix de l'utilisateur, pas du hasard. Remarque pour plus tard (hors
+  de ce lot, pas de changement) : l'argument `model` de `start_child` dépend des réglages de la
+  session (`choices().model`), inconnus quand la liste est faite (`AppToolsEndpoint.open`, à
+  `initialize`) ; il n'est donc jamais proposé, même à un profil qui le permet (fiche 160). Stable,
+  mais sans doute pas voulu.
