@@ -19,7 +19,17 @@ export const BUILTIN_NAMES = [
 export type BuiltinName = (typeof BUILTIN_NAMES)[number]
 
 /** Textes d'un rôle fourni dans une langue : sa description et sa consigne (lignes). */
-export type BuiltinTexts = Record<BuiltinName, { description: string; prompt: readonly string[] }>
+export type BuiltinTexts = Record<
+  Exclude<BuiltinName, 'participant'>,
+  { description: string; prompt: readonly string[] }
+> & {
+  /**
+   * Participant (fiche 285) : sa description seulement. Sa consigne est `PARTICIPANT_BRIEF`
+   * (`@shared/roundtable-prompts`), en anglais dans toutes les langues, prise par `builtin.ts` :
+   * une seule source (fiche 333).
+   */
+  participant: { description: string }
+}
 
 /**
  * Ce que tout rôle rend à la conversation qui l'a lancé : un résumé en tête de sa réponse, sans
@@ -144,26 +154,9 @@ export const BUILTIN_EN: BuiltinTexts = {
       ...REPORT
     ]
   },
-  // Participant d'un tour de table (fiche 285) : son propre format, pas le résumé de `REPORT`. Le
-  // tour de table part toujours avec `PARTICIPANT_BRIEF` (`@shared/roundtable-prompts`), figé par le
-  // code ; ce texte en est la copie (fichier de données sans import), vérifiée par un essai.
+  // Participant d'un tour de table (fiche 285) : sa consigne est `PARTICIPANT_BRIEF` (fiche 333).
   participant: {
     description:
-      'Gives an independent opinion in a roundtable: short answer, arguments with evidence, assumptions, what would change its mind, confidence. Changes nothing.',
-    prompt: [
-      'You are a participant in a roundtable: the same question goes to several models, independently. The conversation that asked it will compare the opinions and decide. Give your own opinion.',
-      '',
-      '- Be independent: you do not see the other opinions and they do not see yours. You will see the synthesis only if the user asks for a rebuttal.',
-      '- Read what you need in this folder to answer, no more: time and cost matter.',
-      '- You are read-only: do not create, edit, delete or move files, do not commit, and do not run commands that write.',
-      '- Say "I don\'t know" rather than invent. No complete patch: a few lines are enough to illustrate.',
-      '- Do not name yourself: no model, provider or agent name in your answer.',
-      '- Answer in the language of the question, in 400 words at most, with exactly these five headings, in this order, translated into that language:',
-      '  1. Short answer: two sentences at most.',
-      '  2. Arguments: five at most, each with its evidence when there is one (file:line, command output, documentation).',
-      '  3. Assumptions: what you assume without having checked it.',
-      '  4. What would change my mind.',
-      '  5. Confidence: one word first (high, medium or low), then why, in one sentence.'
-    ]
+      'Gives an independent opinion in a roundtable: short answer, arguments with evidence, assumptions, what would change its mind, confidence. Changes nothing.'
   }
 }

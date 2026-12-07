@@ -11,6 +11,7 @@ import { t } from 'i18next'
 import type { Language } from '@shared/i18n'
 import { frenchSpaces } from '@shared/i18n/typography'
 import type { RoleDefinition, Role } from '@shared/roles'
+import { PARTICIPANT_BRIEF } from '@shared/roundtable-prompts'
 import { currentLanguage } from '../i18n'
 import { BUILTIN_EN, BUILTIN_NAMES, type BuiltinName, type BuiltinTexts } from './builtin-en'
 import { BUILTIN_FR } from './builtin-fr'
@@ -57,11 +58,9 @@ export function builtinRoles(language: Language = currentLanguage()): Role[] {
     label: LABELS[name](language),
     ...LOOKS[name],
     description: typography(texts[name].description),
-    // Participant (fiche 285) : sa consigne anglaise dans toutes les langues, sans typographie.
-    prompt:
-      name === 'participant'
-        ? texts[name].prompt.join('\n')
-        : typography(texts[name].prompt.join('\n')),
+    // Participant (fiche 285) : la consigne du tour de table, en anglais dans toutes les langues,
+    // sans typographie ; une seule source (fiche 333).
+    prompt: name === 'participant' ? PARTICIPANT_BRIEF : typography(texts[name].prompt.join('\n')),
     scope: 'builtin',
     // « Participant » ne sert qu'au tour de table (fiche 285).
     ...(name === 'participant' ? { internal: true as const } : {})

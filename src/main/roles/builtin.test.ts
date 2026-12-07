@@ -3,7 +3,10 @@ import i18next from 'i18next'
 import { LANGUAGES } from '@shared/i18n'
 import { checkRole, roleSnapshot, type Role } from '@shared/roles'
 import { PARTICIPANT_BRIEF } from '@shared/roundtable-prompts'
+import { participantRole } from '../roundtable/participant-role'
 import { builtinRoles } from './builtin'
+import { BUILTIN_EN } from './builtin-en'
+import { BUILTIN_FR } from './builtin-fr'
 
 const NAMES = [
   'ux-ui-expert',
@@ -117,5 +120,19 @@ describe('rôles fournis (fiche 223, ADR-0046)', () => {
     // La même consigne en français : ce qu'« Installer dans… » écrit, et ce que le tour envoie.
     expect(named('participant', builtinRoles('fr')).prompt).toBe(PARTICIPANT_BRIEF)
     expect(named('participant', builtinRoles('fr')).label).toBe('Participant')
+  })
+
+  it('fiche 333 : Participant défini une fois — sa consigne n’est que `PARTICIPANT_BRIEF`, son rôle figé est le rôle fourni', () => {
+    // Plus de copie de la consigne dans les fichiers de textes (elle y était en double).
+    expect(Object.keys(BUILTIN_EN.participant)).toEqual(['description'])
+    expect(Object.keys(BUILTIN_FR.participant)).toEqual(['description'])
+    // Le tour de table fige exactement le rôle fourni, sans rien redéfinir à côté.
+    expect(participantRole()).toEqual(roleSnapshot(named('participant')))
+    expect(participantRole()).toMatchObject({
+      readOnly: true,
+      mcp: [],
+      prompt: PARTICIPANT_BRIEF,
+      scope: 'builtin'
+    })
   })
 })
