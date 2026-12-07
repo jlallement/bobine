@@ -430,12 +430,6 @@ export const roleBadge = (role: RoleDefinition): RoleBadge => ({
   ...(role.readOnly ? { readOnly: true as const } : {})
 })
 
-/**
- * Titre d'un travail confié à un rôle : « Expert sécurité · relisez le panier… ». Une seule forme
- * pour tous les travaux délégués, relecture comprise (fiche 335) : le rôle d'abord, puis le sujet.
- */
-export const roleWorkTitle = (label: string, subject: string): string => `${label} · ${subject}`
-
 export const roleStamp = (role: RoleDefinition): RoleStamp => ({
   ...roleBadge(role),
   ...(role.mcp ? { mcp: role.mcp } : {})

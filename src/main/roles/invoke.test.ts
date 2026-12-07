@@ -123,15 +123,15 @@ describe('startRoleChildren', () => {
     ])
   })
 
-  it('plusieurs rôles : chaque travail titré d’après son rôle ; un seul : titre de la demande (fiche 272)', async () => {
+  it('titre : le sujet seul, un rôle comme plusieurs (fiche 335 ; plus de « Rôle · sujet »)', async () => {
     const { fake, start } = host([
       role('a', { label: 'Tech lead' }),
       role('b', { label: 'Expert sécurité' })
     ])
     await startRoleChildren(fake, 'mere', { roles: ['a', 'b'], text: 'Donne ton avis.' })
     expect(start.mock.calls.map(([, request]) => (request as { title?: string }).title)).toEqual([
-      'Tech lead · Donne ton avis.',
-      'Expert sécurité · Donne ton avis.'
+      undefined,
+      undefined
     ])
     const one = host([role('a', { label: 'Tech lead' })])
     await startRoleChildren(one.fake, 'mere', { roles: ['a'], text: 'Donne ton avis.' })

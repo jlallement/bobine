@@ -168,10 +168,11 @@ describe('relecture avant fusion (fiche 177)', () => {
     // Fiche 265 : le rôle Code reviewer, en lecture seule ; sa consigne de relecture est dans le
     // bloc du rôle (repliée dans son fil), jamais affichée comme la demande.
     expect(reviewer.role).toMatchObject({ name: 'code-reviewer', readOnly: true })
-    // Fiche 335 : titré comme tout travail confié à un rôle, « Rôle · sujet ».
-    expect(env.children.summary(reviewer.id).title).toBe(
-      `${reviewer.role?.label} · ${env.children.summary(author).title}`
-    )
+    // Fiche 335 : titré du sujet seul, comme tout travail confié à un rôle (ni « Relecture : »
+    // ni « Code reviewer · ») ; le rôle est dit par l'icône et la sous-ligne.
+    const title = env.children.summary(reviewer.id).title
+    expect(title).toBe(env.children.summary(author).title)
+    expect(title).not.toContain(String(reviewer.role?.label))
     const first = env.items(reviewer.id).find((i) => i.kind === 'user')
     const opening = splitRoleBrief(first?.kind === 'user' ? first.text : '')
     // La demande à l'agent en anglais (ADR-0014) ; la bulle dans la langue de l'interface.
