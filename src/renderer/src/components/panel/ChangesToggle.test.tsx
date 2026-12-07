@@ -64,3 +64,32 @@ describe('raccourci des modifications de l’en-tête (fiche 021)', () => {
     expect(screen.getByTestId('changes-toggle').classList.contains('active')).toBe(true)
   })
 })
+
+describe('étiquette accessible du raccourci : jamais « +0 −0 » (fiche 335)', () => {
+  const label = (summary: ReturnType<typeof changesSummary>) => {
+    render(
+      <Tooltip.Provider>
+        <ChangesToggle changes={summary} open={false} onToggle={() => {}} />
+      </Tooltip.Provider>
+    )
+    return screen
+      .getByTestId('changes-toggle')
+      .getAttribute('aria-label')
+      ?.replace(/\u00a0/g, ' ')
+  }
+  const file = (added: number | null, removed: number | null, unknown = false) => ({
+    added,
+    removed,
+    unknown
+  })
+
+  it('aucun total connu : le nombre de fichiers seul', () => {
+    expect(label(changesSummary([file(0, 0, true)]))).toBe('Modifications de l’agent : 1 fichier')
+  })
+
+  it('mélangé : les totaux connus, puis les fichiers non comptés', () => {
+    expect(label(changesSummary([file(3, 1), file(0, 0, true)]))).toBe(
+      'Modifications de l’agent : 2 fichiers, +3 −1, 1 non compté'
+    )
+  })
+})
