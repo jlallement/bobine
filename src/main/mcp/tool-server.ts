@@ -14,9 +14,9 @@
  */
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
-import { APP_TOOLS_SERVER_NAME, type AppTool } from './tools'
+import { APP_TOOLS_SERVER_NAME, type AppTool, type ToolContent } from './tools'
 import { withHints } from './tool-hints'
-import { boundedResult } from './bounded-result'
+import { boundedResult, textLength } from './bounded-result'
 import { agentLog, logs, type LogScope } from '../log'
 import { excerpt } from '../log-redact'
 import { formatDuration } from '../agent/acp-log'
@@ -238,16 +238,18 @@ export class AppToolServer {
           const result = boundedResult(whole)
           agentLog.line(
             scope,
-            `MCP ← ${tool.definition.name} en ${formatDuration(Date.now() - started)} : ${resultText(result)}`
+            `MCP ← ${tool.definition.name} en ${formatDuration(Date.now() - started)} : ${resultText(result)}${cutNote(whole, result)}`
           )
           return reply(result)
         } catch (error) {
           const text = messageOf(error)
+          const whole = { content: [{ type: 'text' as const, text }] }
+          const result = boundedResult(whole)
           agentLog.line(
             scope,
-            `MCP ← ${tool.definition.name} en ${formatDuration(Date.now() - started)} : erreur « ${excerpt(text, 200)} »`
+            `MCP ← ${tool.definition.name} en ${formatDuration(Date.now() - started)} : erreur « ${excerpt(text, 200)} »${cutNote(whole, result)}`
           )
-          return reply({ content: [{ type: 'text', text }], isError: true })
+          return reply({ ...result, isError: true })
         }
       }
       default:
@@ -288,6 +290,13 @@ export async function callWithin(
     clearTimeout(timer)
     gone.removeEventListener('abort', abort)
   }
+}
+
+/** Pour le journal : la taille d'origine d'un résultat coupé pour l'agent (fiche 334). */
+function cutNote(whole: { content: ToolContent[] }, sent: { content: ToolContent[] }): string {
+  return whole === sent
+    ? ''
+    : ` (coupé pour l'agent : ${textLength(whole.content)} caractères à l'origine)`
 }
 
 /** Résultat d'un outil, pour le journal : textes, images, erreur ; extrait du texte en Trace. */
