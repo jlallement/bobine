@@ -596,7 +596,6 @@ async function reviewWithRoles(ui, onStart = () => {}) {
   await ui.waitFor(`!!document.querySelector('[data-testid=work-row-open]')`, 5000)
   await sleep(1500)
   await shot(ui, 'roles')
-  await ui.media()
 }
 
 async function askFirst(ui) {
@@ -677,6 +676,9 @@ try {
             console.log(`  ✓ roles.gif (${kb(gif)})`)
             if (!KEEP) rmSync(video.dir, { recursive: true, force: true })
           }
+          // Animations rendues une fois le film fini : rendues pendant, elles rejoueraient le fondu
+          // d'arrivée du fil dans les dernières images (fiche 335).
+          await ui.media()
           await askFirst(ui)
           await openTheShop(ui)
           await writeAnEmail(ui)
