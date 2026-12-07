@@ -3,11 +3,13 @@ import { useLayoutEffect, useState, type RefObject } from 'react'
 /**
  * Onglets du panneau (fiche 185, F1, D25, maquette 7) : un onglet montre son libellé entier ou son
  * icône seule, jamais un bout de mot ; l'onglet actif et son ✕ sont toujours entiers ; la rangée ne
- * déborde jamais (donc ne défile pas, aucune icône coupée au bord). Trois crans, dans l'ordre :
+ * déborde jamais (donc ne défile pas, aucune icône coupée au bord). Quatre crans, dans l'ordre :
  *
  * 1. `compact` : les inactifs en icône (le nom dans l'infobulle) ;
- * 2. `tight` : l'actif aussi en icône (compte et ✕ gardés) ;
- * 3. rangement : les inactifs qui ne tiennent toujours pas, les plus à droite d'abord, passent dans
+ * 2. `snug` : l'en-tête se resserre (écarts, boutons) et l'actif garde son nom — même règle dans
+ *    toutes les langues, « Navigateur » comme « Browser » (fiche 335) ;
+ * 3. `tight` : l'actif aussi en icône (compte et ✕ gardés) ;
+ * 4. rangement : les inactifs qui ne tiennent toujours pas, les plus à droite d'abord, passent dans
  *    le menu « + » (`data-overflow`) ; puis l'actif reprend son nom s'il tient.
  *
  * La mesure se fait dans le DOM, sans rendu : tout est remis à plat, puis les crans sont essayés
@@ -26,10 +28,11 @@ export function useCompactTabs(
     const over = () => element.scrollWidth > element.clientWidth + 1
     const fit = () => {
       const tabs = [...element.querySelectorAll<HTMLElement>('.side-panel-tab')]
-      element.classList.remove('compact', 'tight')
+      element.classList.remove('compact', 'snug', 'tight')
       for (const tab of tabs) tab.removeAttribute('data-overflow')
       const stored: string[] = []
       if (over()) element.classList.add('compact')
+      if (over()) element.classList.add('snug')
       if (over()) element.classList.add('tight')
       if (over()) {
         // Les inactifs les plus à droite partent d'abord ; l'actif ne part jamais.

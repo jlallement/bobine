@@ -5273,12 +5273,13 @@ select.field-input:not([multiple]) {
   padding: 0 7px;
 }
 
-.side-panel-head:has(> .side-panel-tabs.tight) {
+/* Resserré (`snug`, fiche 335) puis au plus serré : moins d'écart entre les éléments de l'en-tête,
+   Agrandir et Fermer à la petite taille des boutons d'en-tête (26 px). */
+.side-panel-head:has(> .side-panel-tabs:is(.snug, .tight)) {
   gap: 4px;
 }
 
-/* Au plus serré, Agrandir et Fermer passent à la petite taille des boutons d'en-tête (26 px). */
-.side-panel-head:has(> .side-panel-tabs.tight) > .icon-button:not(.small) {
+.side-panel-head:has(> .side-panel-tabs:is(.snug, .tight)) > .icon-button:not(.small) {
   width: 26px;
   height: 26px;
 }
