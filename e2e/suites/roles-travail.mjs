@@ -53,6 +53,9 @@ export async function rolesTravailSuite(scheme) {
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'init')
+  // Une modification à relire (fiche 333) : `@code-reviewer` relit comme « Faire relire… », il
+  // ne part pas sur un dossier sans rien de nouveau depuis le début de la conversation.
+  writeFileSync(join(workspace, 'README.md'), '# Carnet\n\nÀ relire avant la fusion.\n')
   const env = { BOBINE_WORKSPACE: workspace }
   // Verrou de fin de tour de l'agent factice (hors du dépôt : le garde-fou de la lecture seule
   // n'y voit rien) : tant qu'il existe, les filles ne finissent pas leur tour.

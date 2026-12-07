@@ -380,6 +380,9 @@ export async function parcoursMatineeSuite(scheme) {
           // Inventaire `roles-travail` n° 2-3 : renderer → preload → main → filles, sans message à
           // l'agent de la mère ; la conversation neuve entre dans l'historique.
           await newConversation(ui)
+          // De quoi relire (fiche 333) : `@code-reviewer` relit comme « Faire relire… », pas un
+          // dossier sans rien de nouveau ; l'étape suivante part de ce dossier modifié.
+          writeFileSync(join(workspace, 'plan.md'), '# Plan\n')
           await ui.ev(`${ui.$('composer-input')}.focus()`)
           await ui.type('@code-reviewer @ux-ui-expert relisez le README')
           await ui.press('Escape')

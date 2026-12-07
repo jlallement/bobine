@@ -65,6 +65,9 @@ export async function rolesExportSuite(scheme) {
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'init')
+  // Une modification à relire (fiche 333) : `@code-reviewer` relit comme « Faire relire… », il
+  // ne part pas sur un dossier sans rien de nouveau depuis le début de la conversation.
+  writeFileSync(join(workspace, 'README.md'), '# Boutique\n\nÀ relire.\n')
   const env = { BOBINE_WORKSPACE: workspace, BOBINE_CONFIG_HOME: home }
   try {
     await withApp(scheme, (ui) => bobRun(ui, { home, workspace }), undefined, 'streaming-texte', {

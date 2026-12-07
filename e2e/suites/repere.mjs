@@ -56,6 +56,9 @@ export async function repereSuite(scheme) {
   git('init', '-q', '-b', 'main')
   git('add', '.')
   git('commit', '-q', '-m', 'init')
+  // Une modification à relire (fiche 333) : `@code-reviewer` relit comme « Faire relire… », il
+  // ne part pas sur un dossier sans rien de nouveau depuis le début de la conversation.
+  writeFileSync(join(workspace, 'calc.js'), 'export const add = (a, b) => a + b\n')
   const locks = realpathSync(mkdtempSync(join(tmpdir(), 'bob-e2e-repere-verrou-')))
   const turnLock = join(locks, 'verrou')
   try {

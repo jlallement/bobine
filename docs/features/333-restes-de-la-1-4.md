@@ -116,3 +116,11 @@ carte du relecteur, pas dans un écran).
   `transcript-echoed-images.test.ts`. Laissé tel quel : le texte des cartes dans le fil, gardé
   entier à dessein (fiche 192 : l'affichage est plafonné, « Ouvrir dans l'éditeur » montre tout).
 
+- 2026-12-07 : e2e (`pnpm e2e --changed`, presque toute la suite puisque `transcript.ts` est
+  partagé) : 250 vertes, 8 rouges (`repere`, `roles-travail`, `roles-export`, `parcours-matinee`,
+  clair et sombre), toutes pour la même raison, attendue du point **4** : `@code-reviewer` cité
+  dans un dépôt sans rien de nouveau depuis le début de la conversation dit maintenant « Rien à
+  relire » au lieu de relire la branche. Les quatre suites laissent une modification non commitée
+  à relire avant de le citer (le correctif n'est pas contourné : c'est le comportement voulu) ;
+  relancées, vertes en clair et en sombre, captures regardées (seul écart : « 1 fichier non
+  commité » dans l'onglet Session).
