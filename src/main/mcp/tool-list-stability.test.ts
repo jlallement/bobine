@@ -5,7 +5,13 @@
  * le préfixe du contexte de l'agent change et son cache ne sert plus.
  *
  * Contre l'agent factice, avec le vrai gestionnaire, les vraies filles (rôles fournis) et les
- * modules de l'app sur des faux inertes : ce que le serveur MCP répond à `tools/list`.
+ * modules de l'app sur des faux inertes : la vraie réponse du serveur MCP à `tools/list`, lue sur
+ * le point d'accès de la session après la réponse de l'agent (la liste éventuellement remplacée
+ * par `AppToolsEndpoint` comprise, fiche 241).
+ *
+ * Limite : le « second lancement » recrée tout dans le même processus (serveur, gestionnaire,
+ * filles, modules) ; un vrai second processus de l'app (état de module, ordre de chargement) n'est
+ * pas couvert ici.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
@@ -29,9 +35,7 @@ import { builtinRoles } from '../roles/builtin'
 import type { TerminalManager } from '../terminal/terminal-manager'
 import { terminalToolsModule } from '../terminal/terminal-tools'
 import { childrenToolsModule } from './children-tools'
-import { withHints } from './tool-hints'
 import { AppToolServer, type ToolEndpoint } from './tool-server'
-import type { AppTool } from './tools'
 
 const stops: (() => void)[] = []
 afterEach(() => {
@@ -65,11 +69,25 @@ function repository(): { repo: string; root: string } {
 async function launch(repo: string, root: string) {
   const toolServer = new AppToolServer()
   await toolServer.start()
-  const listed: string[] = []
+  /** Points d'accès ouverts, un par session d'agent, dans l'ordre. */
+  const endpoints: ToolEndpoint[] = []
   const register = toolServer.register.bind(toolServer)
-  toolServer.register = (tools: readonly AppTool[], ...rest): ToolEndpoint | undefined => {
-    listed.push(JSON.stringify(tools.map((tool) => withHints(tool.definition))))
-    return register(tools, ...rest)
+  toolServer.register = (...args): ToolEndpoint | undefined => {
+    const endpoint = register(...args)
+    if (endpoint) endpoints.push(endpoint)
+    return endpoint
+  }
+  /** Ce que le serveur répond à `tools/list` sur le point d'accès de la dernière session. */
+  const listTools = async (): Promise<string> => {
+    const endpoint = endpoints.at(-1)
+    if (!endpoint) throw new Error('aucune session servie')
+    const response = await fetch(endpoint.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })
+    })
+    const body = (await response.json()) as { result: { tools: unknown[] } }
+    return JSON.stringify(body.result.tools)
   }
   const mock = (id: string): AgentProfile => ({
     id,
@@ -122,7 +140,7 @@ async function launch(repo: string, root: string) {
       10_000
     )
   }
-  return { manager, listed, talk, stop: () => stops.pop()?.() }
+  return { manager, endpoints, listTools, talk, stop: () => stops.pop()?.() }
 }
 
 describe('liste des outils de l’app annoncée aux agents (fiche 334)', () => {
@@ -132,28 +150,27 @@ describe('liste des outils de l’app annoncée aux agents (fiche 334)', () => {
     const a = first.manager.state().activeId
     await first.manager.startActive()
     await first.talk(a, 'Bonjour')
-    const fresh = first.listed.at(-1)
+    const fresh = await first.listTools()
     expect(fresh).toBeDefined()
     // Le contrôle du modèle est connu maintenant ; la session suivante ne doit pas en dépendre.
     await first.manager.restart(a)
     await first.talk(a, 'Encore')
-    const restarted = first.listed.at(-1)
+    const restarted = await first.listTools()
     // Une autre conversation du même dossier, du même agent.
     const b = (await first.manager.create()).summary.id
     expect(b).not.toBe(a)
     await first.talk(b, 'Salut')
-    const other = first.listed.at(-1)
-    // Une liste par session ouverte : A, A relancée, B.
-    expect(first.listed).toHaveLength(3)
+    const other = await first.listTools()
+    // Une session servie par conversation ouverte : A, A relancée, B.
+    expect(first.endpoints).toHaveLength(3)
     first.stop()
     // Second lancement : tout est recréé ; la conversation rouverte reçoit la même liste.
     const second = await launch(repo, root)
     second.manager.open(a)
     await second.talk(a, 'Je reviens')
-    const relaunched = second.listed.at(-1)
-    expect(second.listed).toHaveLength(1)
-    const names = (json: string | undefined) =>
-      (JSON.parse(json ?? '[]') as { name: string }[]).map((d) => d.name)
+    const relaunched = await second.listTools()
+    expect(second.endpoints).toHaveLength(1)
+    const names = (json: string) => (JSON.parse(json) as { name: string }[]).map((d) => d.name)
     expect(names(fresh)).toContain('start_child')
     expect({ restarted, other, relaunched }).toEqual({
       restarted: fresh,

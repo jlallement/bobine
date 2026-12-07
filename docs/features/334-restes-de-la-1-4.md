@@ -109,3 +109,18 @@ carte du relecteur, pas dans un écran).
   `transcript-echoed-images.test.ts`. Laissé tel quel : le texte des cartes dans le fil, gardé
   entier à dessein (fiche 192 : l'affichage est plafonné, « Ouvrir dans l'éditeur » montre tout).
 
+- 2026-12-07 : reprise après relecture indépendante (fiche renumérotée : le 333 est « Socle 1.5 »
+  dans `origin/1.5`, branche rebasée dessus). **1**, quatre défauts corrigés, chacun avec un essai
+  rouge avant : la coupe ne sépare plus une paire de substitution (emoji : `cutMiddle` recule ou
+  avance d'un cran, texte rendu bien formé) et une coupe dans une même ligne ne prétend plus
+  « 1 more line » (l'avis ne compte que les fins de ligne retirées) ; le budget est partagé à parts
+  égales, les parties les plus courtes d'abord, si bien qu'une petite partie après une longue
+  (l'erreur finale d'un outil, `filmstrip/device-tool.ts`) reste entière, et un avis plus long que
+  ce qu'il cache laisse le texte tel quel ; une capture n'est plus perdue quand le contenu de la
+  carte arrive avant les captures et qu'il y en a plus de 4 (`withToolImages` : la carte marquée
+  `echoedImages` rend au contenu l'image que `images` laisse partir ; essai à 6 images dans les
+  deux ordres) ; le chemin d'erreur de `tool-server.ts` est borné aussi, et le journal `MCP ←` dit
+  la taille d'origine d'un résultat coupé. **2** : l'essai lit maintenant la vraie réponse de
+  `tools/list` sur le point d'accès de chaque session (liste remplacée par `AppToolsEndpoint`
+  comprise) ; vérifié qu'il attrape une description qui change d'une session à l'autre. Limite
+  écrite dans l'essai : un vrai second processus de l'app n'est pas couvert.
