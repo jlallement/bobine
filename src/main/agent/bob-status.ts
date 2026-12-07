@@ -168,10 +168,13 @@ function readStatus(
       clearInterval(timer)
       clearTimeout(enter)
       context.signal?.removeEventListener('abort', abort)
-      try {
-        pty.kill()
-      } catch {
-        // Déjà arrêté.
+      // Jamais après sa sortie : `pty.kill()` vise son pid seul, peut-être déjà réattribué.
+      if (!exited) {
+        try {
+          pty.kill()
+        } catch {
+          // Déjà arrêté.
+        }
       }
       screen.dispose()
       resolve(run)

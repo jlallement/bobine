@@ -299,6 +299,7 @@ describe('planche contact de l’émulateur Android (fiche 076)', () => {
     let settled = false
     const filming = t.manager.film('c1', run, 10_000).finally(() => (settled = true))
     let frames: Awaited<typeof filming> = []
+    let adbDead = false
     try {
       await runDone
       await new Promise((resolve) => setImmediate(resolve))
@@ -319,12 +320,14 @@ describe('planche contact de l’émulateur Android (fiche 076)', () => {
         // Arrêté avec tout son groupe : le faux adb lui-même est mort, pas d'orphelin qui dort.
         const pid = Number(readFileSync(pidFile, 'utf8'))
         await vi.waitFor(() => expect(() => process.kill(pid, 0)).toThrow())
+        // Mort : son numéro peut déjà être à un autre processus, plus rien à lui envoyer.
+        adbDead = true
       }
     } finally {
       armed?.mockRestore()
       vi.useRealTimers()
       // En échec, le faux adb ne survit pas à l'essai (sous Windows, un pid est vite réattribué).
-      if (!ON_WINDOWS && existsSync(pidFile)) {
+      if (!ON_WINDOWS && !adbDead && existsSync(pidFile)) {
         try {
           process.kill(Number(readFileSync(pidFile, 'utf8')), 'SIGKILL')
         } catch {

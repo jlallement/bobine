@@ -154,6 +154,8 @@ describe.skipIf(!POSIX_MODES)('lancement du Python dédié (fiche 296)', () => {
       vi.useRealTimers()
       const target = pid
       await vi.waitFor(() => expect(() => process.kill(target, 0)).toThrow())
+      // Mort : son numéro peut déjà être à un autre processus, plus rien à lui envoyer.
+      pid = undefined
     } finally {
       vi.useRealTimers()
       if (pid !== undefined) {

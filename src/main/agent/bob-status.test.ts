@@ -73,7 +73,7 @@ describe('écran de `/status` de Bob (fiche 091)', () => {
 })
 
 /** Faux `bob chat` : une bannière, puis le panneau quand on tape `/status` et Entrée. */
-function fakeBobChat(screens: { banner: string; panel?: string }): {
+function fakeBobChat(screens: { banner: string; panel?: string; exits?: boolean }): {
   spawn: SpawnPty
   calls: { command: string; args: string[]; env: NodeJS.ProcessEnv }[]
   killed: () => boolean
@@ -83,15 +83,19 @@ function fakeBobChat(screens: { banner: string; panel?: string }): {
   const spawn: SpawnPty = (command, args, options) => {
     calls.push({ command, args, env: options.env })
     let onData: (data: string) => void = () => {}
+    let onExit: (code: number) => void = () => {}
     let typed = ''
     const pty: Pty = {
       pid: 1,
       process: 'bob',
       onData: (listener) => {
         onData = listener
-        setTimeout(() => onData(screens.banner.replaceAll('\n', '\r\n')), 5)
+        setTimeout(() => {
+          onData(screens.banner.replaceAll('\n', '\r\n'))
+          if (screens.exits) onExit(1)
+        }, 5)
       },
-      onExit: () => {},
+      onExit: (listener) => (onExit = listener),
       write: (data) => {
         typed += data
         if (typed.endsWith('/status\r') && screens.panel) {
@@ -157,6 +161,18 @@ describe('lecture du quota par `bob chat` (fiche 091)', () => {
     expect(reading.problem).toContain('pas de chiffres')
     expect(reading.leftovers).toEqual(['vide1'])
     expect(fake.killed()).toBe(true)
+  })
+
+  it('`bob chat` sorti de lui-même : jamais de signal à son pid (peut-être réattribué)', async () => {
+    const fake = fakeBobChat({ banner: 'Erreur fatale', exits: true })
+    const reading = await bobStatusQuota({ dbPath: '/nulle/part/bob.db', timings }).read({
+      cwd: '/reserve',
+      env: {},
+      spawnPty: fake.spawn,
+      timeoutMs: 2000
+    })
+    expect(reading.problem).toContain('arrêté')
+    expect(fake.killed()).toBe(false)
   })
 
   it('tâches vides du dossier réservé seulement ; base absente ou étrangère : aucune', () => {
