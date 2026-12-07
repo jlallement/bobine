@@ -150,7 +150,7 @@ export const M = (text) => say(text, MOCK_LANG)
 const frenchTypography = (text) =>
   text
     .replace(
-      /(?<![\p{L}\p{N}_’'])(de|que) (?=[AEIOUYÀÂÆÉÈÊËÎÏÔŒÛÜaeiouàâæéèêëîïôœûü])/gu,
+      /(?<![\p{L}\p{N}_’'])(de|que) (?=[AEIOUÀÂÆÉÈÊËÎÏÔŒÛÜaeiouàâæéèêëîïôœûü])/gu,
       (_, word) => (word === 'de' ? 'd’' : 'qu’')
     )
     .replace(/ ([:;?!%»])/g, '\u00a0$1')

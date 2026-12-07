@@ -20,6 +20,7 @@ describe('typographie du français (fiche 126)', () => {
     expect(frenchTypography('Lecture de hooks.ts, de yarn.lock')).toBe(
       'Lecture de hooks.ts, de yarn.lock'
     )
+    expect(frenchTypography('Modification de YAML.md')).toBe('Modification de YAML.md')
     expect(frenchTypography('Lecture de src/app.ts')).toBe('Lecture de src/app.ts')
   })
 

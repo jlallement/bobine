@@ -440,7 +440,8 @@ describe('textes et lancement', () => {
     for (const sample of [
       'Fichier de OpenCode : prêt ?',
       '« Bob » que IBM sert !',
-      'de index.html'
+      'de index.html',
+      'de YAML.md'
     ]) {
       expect(frenchTypography(sample)).toBe(appTypography(sample))
     }

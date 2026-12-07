@@ -14,11 +14,11 @@ const NBSP = ' '
 /**
  * « de » ou « que », mot entier, devant un nom qui commence par une voyelle (agent, fournisseur,
  * fichier : « d’OpenCode », « Modification d’E-mail au torréfacteur.md », « Lecture d’index.html »,
- * fiche 335). Pas devant « h » (muet ou aspiré : on ne sait pas), ni devant « y » minuscule
- * (« de yarn.lock »), qui se prononce comme une consonne. Les textes de `fr.json` n'ont aucun
+ * fiche 335). Pas devant « h » (muet ou aspiré : on ne sait pas), ni devant « y »
+ * (« de yarn.lock », « de YAML.md »), qui se prononce le plus souvent comme une consonne. Les textes de `fr.json` n'ont aucun
  * « de » ni « que » devant une voyelle : seules les valeurs insérées sont touchées.
  */
-const ELISION = /(?<![\p{L}\p{N}_’'])(de|que) (?=[AEIOUYÀÂÆÉÈÊËÎÏÔŒÛÜaeiouàâæéèêëîïôœûü])/gu
+const ELISION = /(?<![\p{L}\p{N}_’'])(de|que) (?=[AEIOUÀÂÆÉÈÊËÎÏÔŒÛÜaeiouàâæéèêëîïôœûü])/gu
 
 /** Espaces insécables seulement (texte libre, comme les pages du guide, fiche 186). */
 export const frenchSpaces = (text: string): string =>
