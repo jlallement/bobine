@@ -22,7 +22,7 @@ nouvelles.
 - [x] « de » et « que » s'élident devant un nom inséré qui commence par une voyelle, minuscule
       comprise (« Modification d’E-mail au torréfacteur.md », « Lecture d’index.html »), aussi sur
       la ligne d'outil (morceaux du libellé) ; `e2e/lib.mjs` suit.
-- [x] Une seule forme de titre pour les travaux délégués : « Rôle · sujet », relecture comprise.
+- [x] Une seule forme de titre pour les travaux délégués : le sujet seul, relecture comprise (décision du tech lead, voir le journal).
 - [x] Onglet du navigateur : libellé affiché en français comme en anglais quand la place le
       permet (même règle, un cran de plus avant l'icône seule).
 - [x] Images de tête françaises du README sans ligne coupée en haut du fil : invite française de
@@ -44,8 +44,9 @@ nouvelles.
    minuscules : h aspiré, « yaml ») ; `tool-label.ts` (`fileLabel`) : les morceaux du libellé
    calculés avec la première lettre de la cible, pour que l'élision s'y applique ; essais
    `typography.test.ts`, `tool-label.test.ts`.
-4. **Titres des travaux** : `roleWorkTitle(label, sujet)` partagé (`src/shared/roles.ts`), utilisé
-   par `roles/invoke.ts` et `children-review.ts` (clé `review.title` retirée) ; essais.
+4. **Titres des travaux** : le sujet seul (`roles/invoke.ts` ne pose plus de titre,
+   `children-review.ts` reprend le titre de la conversation relue ; clé `review.title` retirée) ;
+   essais.
 5. **Onglets** (`compact-tabs.ts`, `styles.css`) : cran `snug` entre `compact` et `tight` —
    espacements et boutons de l'en-tête resserrés, l'actif garde son libellé ; `tight` seulement
    s'il ne tient toujours pas.
@@ -75,3 +76,18 @@ nouvelles.
     `perf` clair rouge une fois (« streaming : aucune tâche > 400 ms », machine chargée au départ
     du lot, charge 12,6), verte relancée seule ; `--lang en` sur 10 suites touchées : vertes.
     Captures `pnpm vitrine` fr et en régénérées et relues.
+- 2026-12-07 — Relecture du tech lead, décisions appliquées :
+  - Titres : **le sujet seul**, un rôle ou plusieurs, relecture comprise (plus de « Rôle · sujet »
+    ni de « Relecture : ») ; le rôle est dit par l'icône et la sous-ligne. `roleWorkTitle` retiré.
+    Titres déjà enregistrés inchangés (pas de migration). Essais : `invoke.test.ts` (un rôle,
+    plusieurs), `children-review.test.ts` (relecture).
+  - Élision : pas devant « Y » majuscule non plus (« de YAML.md »), dans les trois copies.
+  - Étiquette accessible du raccourci d'en-tête : `a11y.changesNoTotals` (« … : 1 fichier ») quand
+    aucun total n'est connu, « , 1 non compté » ajouté dans le cas mélangé (`ChangesToggle.test.tsx`).
+  - Invite anglaise alignée : « Answer in the card (⇧⇥) or add a follow-up… ».
+  - Vitrine : espaces insécables avant « ? ! : ; » dans les textes français du scénario ; invites
+    avec majuscule ; GIF des rôles commencé sur l'accueil posé, animations réduites pendant le
+    passage filmé (coupes nettes, plus de fondu entre deux écrans) ; garde `checkTabLabels` : une
+    capture échoue si l'onglet actif est réduit à son icône alors que son libellé tiendrait.
+  - Ellipses : tous les textes de l'app écrivent « … » ; les « ... » visibles sont des coupes CSS
+    (`text-overflow`), laissées.
