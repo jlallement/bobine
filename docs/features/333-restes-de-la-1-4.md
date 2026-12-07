@@ -1,6 +1,6 @@
 # 333 — Restes de la 1.4
 
-- **Statut** : en cours
+- **Statut** : fait
 - **Dépend de** : 029 (serveur MCP de l'app), 047 (images des outils de l'app), 099 et 109
   (outils par famille), 192 (plafonds d'affichage), 223 (rôles), 265, 267 et 330 (portée du Code
   reviewer), 285 (tour de table)
@@ -20,18 +20,18 @@ Quatre restes de la 1.4, sans nouvelle fonction : fiabilité, robustesse, simpli
 
 ## Critères d'acceptation
 
-- [ ] **1** Ce qu'un outil de l'app renvoie à l'agent est borné au serveur MCP, quel que soit
+- [x] **1** Ce qu'un outil de l'app renvoie à l'agent est borné au serveur MCP, quel que soit
   l'outil ; au-delà, le début et la fin sont gardés et le milieu est remplacé par une ligne qui
   dit combien de lignes et de caractères manquent (jamais de perte silencieuse).
-- [ ] **1** Une image d'un outil de l'app que l'agent renvoie aussi dans le contenu de sa carte
+- [x] **1** Une image d'un outil de l'app que l'agent renvoie aussi dans le contenu de sa carte
   (OpenCode 2.3.0, trace `outils-de-l-app.ndjson`) n'est gardée qu'une fois dans le fil.
-- [ ] **1** Mesure avant et après (journal).
-- [ ] **2** Un essai : les définitions de `tools/list` (noms, ordre, schémas, octets) sont les
+- [x] **1** Mesure avant et après (journal).
+- [x] **2** Un essai : les définitions de `tools/list` (noms, ordre, schémas, octets) sont les
   mêmes pour deux lancements (modules recréés) et deux conversations du même dossier.
-- [ ] **3** Les rôles fournis viennent d'une seule source ; comportement inchangé (essais).
-- [ ] **4** `reviewTarget` n'a plus de mode `auto` : `@code-reviewer`, `start_child`, « Relancer »
+- [x] **3** Les rôles fournis viennent d'une seule source ; comportement inchangé (essais).
+- [x] **4** `reviewTarget` n'a plus de mode `auto` : `@code-reviewer`, `start_child`, « Relancer »
   et « Faire relire… » calculent la même portée ; essai qui le montre.
-- [ ] Un essai qui échoue avant chaque correctif, agent factice seulement.
+- [x] Un essai qui échoue avant chaque correctif, agent factice seulement.
 
 ## Plan
 
@@ -94,3 +94,25 @@ carte du relecteur, pas dans un écran).
   session (`choices().model`), inconnus quand la liste est faite (`AppToolsEndpoint.open`, à
   `initialize`) ; il n'est donc jamais proposé, même à un profil qui le permet (fiche 160). Stable,
   mais sans doute pas voulu.
+- 2026-12-07 : **1** fait. Relevé avant : chaque outil plafonne déjà ce qu'il lit (navigateur
+  20 000 à 30 000 caractères, `max_chars` jusqu'à 100 000 ; description du simulateur et d'Android
+  20 000 ; `logcat` 1 000 lignes), mais `terminal_read` seulement en lignes (2 000 lignes d'une
+  sortie sans fin de ligne, ou de lignes géantes, passaient entières) et rien ne bornait le
+  résultat d'un appel. `boundedResult` (`src/main/mcp/bounded-result.ts`) est appliqué par le
+  serveur MCP à tout `tools/call` : au-delà de 128 Kio de texte par appel, le début et la fin sont
+  gardés (coupés à une fin de ligne proche, sinon au caractère) et le milieu est remplacé par une
+  ligne, pour l'agent et en anglais, qui dit combien de lignes et de caractères manquent et
+  comment en demander moins. Les images ne sont pas touchées. Doublon : sur OpenCode 2.3.0
+  (trace `opencode-2.3.0/outils-de-l-app.ndjson`), la fin de la carte reprend le résultat MCP,
+  image comprise, alors que l'app l'a déjà posée sous la carte (`tool-media`, fiche 047) : le fil
+  la gardait, l'affichait (détails et dessous de la carte) et l'écrivait deux fois. Le réducteur
+  du fil retire du contenu de la carte les images identiques à celles posées par l'app
+  (`withoutEchoedImages`, `tool-call-kept.ts`), dans les deux ordres d'arrivée ; une autre image
+  de l'agent reste. **Mesure**, essais rouges avant : un outil qui rend 20 000 lignes de 80
+  caractères envoyait 1 620 073 octets à l'agent, il en envoie moins de 130 Kio, la coupe dite ;
+  une capture de 200 Kio était gardée deux fois dans le fil (≈ 400 Kio sur le disque par
+  capture), une fois maintenant. Essais : `bounded-result.test.ts` (rien de perdu en silence : ce
+  qui reste plus ce qui est dit manquer redonne exactement la longueur et le nombre de lignes),
+  `transcript-echoed-images.test.ts`. Laissé tel quel : le texte des cartes dans le fil, gardé
+  entier à dessein (fiche 192 : l'affichage est plafonné, « Ouvrir dans l'éditeur » montre tout).
+

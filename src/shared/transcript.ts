@@ -68,7 +68,7 @@ export { noticeText } from './transcript-notice'
 import type { Handover } from './handover'
 import type { WorktreeStart } from './worktree-cycle'
 import { reduceWorktreeSetup, type WorktreeSetup } from './worktree-setup'
-import { contentOrKept } from './tool-call-kept'
+import { contentOrKept, withoutEchoedImages } from './tool-call-kept'
 import { withToolMarks } from './tool-marks'
 import { blocksText, compactionReply, findCompaction } from './compaction-reply'
 import { withCompactionDone, withUsageUpdate } from './context-estimate'
@@ -529,10 +529,10 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
       return replaceAt(state, index, (current) => {
         const tool = current as Extract<TranscriptItem, { kind: 'tool' }>
         // Les dernières seulement : un fil n'a pas à garder chaque capture d'une longue session.
-        return {
+        return withoutEchoedImages({
           ...tool,
           images: [...(tool.images ?? []), ...event.images].slice(-MAX_TOOL_IMAGES)
-        }
+        })
       })
     }
     case 'panel-open':
@@ -820,7 +820,7 @@ function applyUpdateItems(state: TranscriptState, update: SessionUpdate): Transc
       }
       return replaceAt(state, index, (current) => {
         const tool = current as Extract<TranscriptItem, { kind: 'tool' }>
-        return {
+        return withoutEchoedImages({
           ...tool,
           ...withToolMarks(update, tool),
           ...calledToolsField(update),
@@ -833,7 +833,7 @@ function applyUpdateItems(state: TranscriptState, update: SessionUpdate): Transc
           ...withCommand(update.rawInput, tool.command),
           ...withTodos(update.rawInput, tool, update.kind ?? tool.toolKind),
           plan: planOf(update.rawInput) ?? tool.plan
-        }
+        })
       })
     }
     case 'plan': {

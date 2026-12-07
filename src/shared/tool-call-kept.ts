@@ -20,3 +20,21 @@ export function contentOrKept(
     locations: update.locations?.length ? update.locations : (tool?.locations ?? [])
   }
 }
+
+type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
+
+/**
+ * Image d'un outil de l'app que l'agent renvoie aussi dans le contenu de sa carte (OpenCode 2.3.0,
+ * trace `opencode-2.3.0/outils-de-l-app.ndjson`) : déjà sous la carte (`images`, fiche 047), elle
+ * n'est gardée qu'une fois (fiche 333) ; avant, le fil la gardait, l'affichait et l'écrivait deux
+ * fois. Seules les images identiques à l'une de `images` quittent le contenu ; rien d'autre n'y est
+ * touché.
+ */
+export function withoutEchoedImages(tool: ToolItem): ToolItem {
+  if (!tool.images?.length) return tool
+  const shown = new Set(tool.images.map((image) => image.data))
+  const content = tool.content.filter(
+    (c) => !(c.type === 'content' && c.content.type === 'image' && shown.has(c.content.data))
+  )
+  return content.length === tool.content.length ? tool : { ...tool, content }
+}

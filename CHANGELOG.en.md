@@ -7,6 +7,10 @@ What changes for you, version by version. Shown in Settings › What’s new.
 ### Fixes
 
 - **Security**: Mermaid diagrams rely on DOMPurify 3.5.1, which fixes two HTML sanitizing flaws.
+- **Tool output bounded**: a very long output from a Bobine tool (terminal, browser…) is no
+  longer sent whole to the agent; it gets the beginning and the end, with a line saying how many
+  lines were cut and how to ask for less. A screenshot the agent also sends back is no longer kept
+  or shown twice.
 - **`@code-reviewer` reviews like “Request review…”**: mentioned in the input or started by the
   agent, the Code reviewer reviews the commits made since the conversation started (or since the
   last review) and the uncommitted changes, no longer the whole branch or the last commits from

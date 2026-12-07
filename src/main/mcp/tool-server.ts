@@ -16,6 +16,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { APP_TOOLS_SERVER_NAME, type AppTool } from './tools'
 import { withHints } from './tool-hints'
+import { boundedResult } from './bounded-result'
 import { agentLog, logs, type LogScope } from '../log'
 import { excerpt } from '../log-redact'
 import { formatDuration } from '../agent/acp-log'
@@ -232,7 +233,9 @@ export class AppToolServer {
           `MCP → ${tool.definition.name}${logs('trace') ? ` : ${excerpt(args)}` : ''}`
         )
         try {
-          const { refused: _refused, ...result } = await callWithin(tool, args, gone)
+          const { refused: _refused, ...whole } = await callWithin(tool, args, gone)
+          // Borné pour l'agent (fiche 333) : la coupe est dite dans le texte, jamais silencieuse.
+          const result = boundedResult(whole)
           agentLog.line(
             scope,
             `MCP ← ${tool.definition.name} en ${formatDuration(Date.now() - started)} : ${resultText(result)}`
