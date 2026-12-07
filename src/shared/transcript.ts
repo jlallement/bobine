@@ -68,7 +68,7 @@ export { noticeText } from './transcript-notice'
 import type { Handover } from './handover'
 import type { WorktreeStart } from './worktree-cycle'
 import { reduceWorktreeSetup, type WorktreeSetup } from './worktree-setup'
-import { contentOrKept, withoutEchoedImages } from './tool-call-kept'
+import { contentOrKept, withoutEchoedImages, withToolImages } from './tool-call-kept'
 import { withToolMarks } from './tool-marks'
 import { blocksText, compactionReply, findCompaction } from './compaction-reply'
 import { withCompactionDone, withUsageUpdate } from './context-estimate'
@@ -153,6 +153,11 @@ export type TranscriptItem =
       terminalId?: string
       /** Images renvoyées par un outil de l'app (captures), que l'agent ne retransmet pas. */
       images?: ToolImage[]
+      /**
+       * L'agent renvoie aussi ces images dans le contenu de la carte (fiche 334) : retirées du
+       * contenu tant qu'elles sont dans `images`, rendues au contenu si `images` les laisse.
+       */
+      echoedImages?: true
       /** Outil de l'app : ce qu'il fait, en clair (fiche 047), à la place du titre de l'agent. */
       appTool?: AppToolLabel
       /**
@@ -529,10 +534,7 @@ export function reduceTranscript(state: TranscriptState, event: AgentEvent): Tra
       return replaceAt(state, index, (current) => {
         const tool = current as Extract<TranscriptItem, { kind: 'tool' }>
         // Les dernières seulement : un fil n'a pas à garder chaque capture d'une longue session.
-        return withoutEchoedImages({
-          ...tool,
-          images: [...(tool.images ?? []), ...event.images].slice(-MAX_TOOL_IMAGES)
-        })
+        return withToolImages(tool, event.images, MAX_TOOL_IMAGES)
       })
     }
     case 'panel-open':

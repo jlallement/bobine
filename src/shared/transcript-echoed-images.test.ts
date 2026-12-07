@@ -83,4 +83,38 @@ describe('image d’un outil de l’app renvoyée par l’agent (fiche 334)', ()
     const state = run(started, echoed([DATA]), media)
     expect(occurrences(JSON.stringify(state), DATA)).toBe(1)
   })
+
+  it('plus de 4 captures, dans les deux ordres : chaque image gardée une fois, aucune perdue', () => {
+    const shots = Array.from({ length: 6 }, (_, i) => `iVBORw0KGgo${i}`.padEnd(4096, 'C'))
+    const mediaOf = (data: string): AgentEvent =>
+      ({
+        type: 'tool-media',
+        toolCallId: 'call_1',
+        images: [{ mimeType: 'image/png', data }]
+      }) as never
+    const orders = {
+      'contenu d’abord, captures une à une': [started, echoed(shots), ...shots.map(mediaOf)],
+      'captures une à une, contenu ensuite': [started, ...shots.map(mediaOf), echoed(shots)],
+      'contenu d’abord, captures d’un coup': [
+        started,
+        echoed(shots),
+        { ...(media as object), images: shots.map((data) => ({ mimeType: 'image/png', data })) }
+      ]
+    } as Record<string, AgentEvent[]>
+    for (const [order, events] of Object.entries(orders)) {
+      const state = run(...events)
+      const json = JSON.stringify(state)
+      expect(
+        shots.map((data) => occurrences(json, data)),
+        order
+      ).toEqual(shots.map(() => 1))
+      const tool = state.items.find((i) => i.kind === 'tool')
+      if (tool?.kind !== 'tool') throw new Error('carte attendue')
+      // Sous la carte : les 4 dernières, comme avant.
+      expect(
+        tool.images?.map((i) => i.data),
+        order
+      ).toEqual(shots.slice(-4))
+    }
+  })
 })

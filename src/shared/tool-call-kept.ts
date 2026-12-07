@@ -5,6 +5,7 @@
  * sans emplacements) garde donc ceux de la carte ; s'il en a, ils remplacent les siens.
  */
 import type { ToolCallContent, ToolCallLocation } from './acp-sdk.mts'
+import type { ToolImage } from './agent'
 import type { TranscriptItem } from './transcript'
 
 export function contentOrKept(
@@ -28,7 +29,8 @@ type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
  * trace `opencode-2.3.0/outils-de-l-app.ndjson`) : déjà sous la carte (`images`, fiche 047), elle
  * n'est gardée qu'une fois (fiche 334) ; avant, le fil la gardait, l'affichait et l'écrivait deux
  * fois. Seules les images identiques à l'une de `images` quittent le contenu ; rien d'autre n'y est
- * touché.
+ * touché. La carte est marquée (`echoedImages`) : une image que `images` laisse ensuite partir
+ * revient au contenu (`withToolImages`).
  */
 export function withoutEchoedImages(tool: ToolItem): ToolItem {
   if (!tool.images?.length) return tool
@@ -36,5 +38,32 @@ export function withoutEchoedImages(tool: ToolItem): ToolItem {
   const content = tool.content.filter(
     (c) => !(c.type === 'content' && c.content.type === 'image' && shown.has(c.content.data))
   )
-  return content.length === tool.content.length ? tool : { ...tool, content }
+  return content.length === tool.content.length ? tool : { ...tool, content, echoedImages: true }
+}
+
+/**
+ * Captures d'un outil de l'app ajoutées sous la carte, les `max` dernières seulement. Si l'agent
+ * renvoie ces images dans le contenu de la carte (`echoedImages`), une capture qui sort de
+ * `images` y revient : sans quoi, contenu arrivé avant les captures et plus de `max` images, elle
+ * disparaissait des deux côtés (fiche 334). Sans écho (Bob, autres serveurs), la limite reste.
+ */
+export function withToolImages(tool: ToolItem, added: readonly ToolImage[], max: number): ToolItem {
+  const all = [...(tool.images ?? []), ...added]
+  const images = all.slice(-max)
+  const next = withoutEchoedImages({ ...tool, images })
+  if (!next.echoedImages || images.length === all.length) return next
+  const kept = new Set([
+    ...images.map((image) => image.data),
+    ...next.content.flatMap((c) =>
+      c.type === 'content' && c.content.type === 'image' ? [c.content.data] : []
+    )
+  ])
+  const back = all
+    .slice(0, all.length - images.length)
+    .filter((image) => !kept.has(image.data) && (kept.add(image.data), true))
+    .map((image) => ({
+      type: 'content' as const,
+      content: { type: 'image' as const, mimeType: image.mimeType, data: image.data }
+    }))
+  return back.length ? { ...next, content: [...next.content, ...back] } : next
 }
