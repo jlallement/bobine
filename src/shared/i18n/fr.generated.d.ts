@@ -256,7 +256,7 @@ export type FrResources = {
       readonly starting: 'Démarrage de l’agent…'
       readonly busy: 'Ajouter une suite (envoyée à la fin de la réponse)…'
       readonly busyModelToChoose: 'Ajouter une suite (envoyée une fois le modèle choisi)…'
-      readonly waiting: 'Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…'
+      readonly waiting: 'Répondez dans la carte (⇧⇥) ou ajoutez une suite…'
       readonly error: 'L’agent n’a pas pu démarrer : écrivez pour réessayer'
       readonly exited: 'Écrivez pour relancer l’agent…'
       readonly 'needs-action': 'Action requise avant de commencer'
@@ -2406,10 +2406,9 @@ export type FrResources = {
       readonly revealLabel: 'Afficher le worktree de « {{title}} » dans le Finder'
       readonly editorLabel: 'Ouvrir le worktree de « {{title}} » dans {{editor}}'
     }
-    readonly noTotals: 'sans compte de lignes'
-    readonly someNoTotals_one: '{{count}} sans compte de lignes'
-    readonly someNoTotals_many: '{{count}} sans compte de lignes'
-    readonly someNoTotals_other: '{{count}} sans compte de lignes'
+    readonly someNoTotals_one: '{{count}} non compté'
+    readonly someNoTotals_many: '{{count}} non comptés'
+    readonly someNoTotals_other: '{{count}} non comptés'
     readonly someBinary_one: '{{count}} binaire'
     readonly someBinary_many: '{{count}} binaires'
     readonly someBinary_other: '{{count}} binaires'
@@ -4945,7 +4944,6 @@ export type FrResources = {
       readonly reviewing: 'Une relecture de « {{title}} » est déjà en cours : attendez sa fin.'
       readonly listFailed: 'La relecture n’a pas pu lister les fichiers à relire (git n’a pas répondu à temps). Réessayez.'
     }
-    readonly title: 'Relecture : {{title}}'
     readonly dialog: {
       readonly title: 'Faire relire « {{title}} »'
       readonly description: 'Le Code reviewer relit ce travail sans rien modifier ; ses remarques arrivent dans le fil et sur le diff.'

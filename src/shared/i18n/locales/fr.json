@@ -254,7 +254,7 @@
       "starting": "Démarrage de l’agent…",
       "busy": "Ajouter une suite (envoyée à la fin de la réponse)…",
       "busyModelToChoose": "Ajouter une suite (envoyée une fois le modèle choisi)…",
-      "waiting": "Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…",
+      "waiting": "Répondez dans la carte (⇧⇥) ou ajoutez une suite…",
       "error": "L’agent n’a pas pu démarrer : écrivez pour réessayer",
       "exited": "Écrivez pour relancer l’agent…",
       "needs-action": "Action requise avant de commencer",
@@ -2446,10 +2446,9 @@
       "revealLabel": "Afficher le worktree de « {{title}} » dans le Finder",
       "editorLabel": "Ouvrir le worktree de « {{title}} » dans {{editor}}"
     },
-    "noTotals": "sans compte de lignes",
-    "someNoTotals_one": "{{count}} sans compte de lignes",
-    "someNoTotals_many": "{{count}} sans compte de lignes",
-    "someNoTotals_other": "{{count}} sans compte de lignes",
+    "someNoTotals_one": "{{count}} non compté",
+    "someNoTotals_many": "{{count}} non comptés",
+    "someNoTotals_other": "{{count}} non comptés",
     "someBinary_one": "{{count}} binaire",
     "someBinary_many": "{{count}} binaires",
     "someBinary_other": "{{count}} binaires",
@@ -5121,7 +5120,6 @@
       "reviewing": "Une relecture de « {{title}} » est déjà en cours : attendez sa fin.",
       "listFailed": "La relecture n’a pas pu lister les fichiers à relire (git n’a pas répondu à temps). Réessayez."
     },
-    "title": "Relecture : {{title}}",
     "dialog": {
       "title": "Faire relire « {{title}} »",
       "description": "Le Code reviewer relit ce travail sans rien modifier ; ses remarques arrivent dans le fil et sur le diff.",

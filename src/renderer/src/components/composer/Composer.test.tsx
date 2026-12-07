@@ -797,9 +797,7 @@ describe('Composer : invite pendant une demande de l’agent (fiche 304)', () =>
   it('question ou autorisation en attente → répondre dans la carte (⇧⇥), ou une suite', () => {
     for (const waiting of ['question', 'permission'] as const) {
       const t = setup({ status: 'busy' }, { waiting })
-      expect(t.input.placeholder, waiting).toBe(
-        'Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…'
-      )
+      expect(t.input.placeholder, waiting).toBe('Répondez dans la carte (⇧⇥) ou ajoutez une suite…')
       cleanup()
     }
   })
@@ -809,7 +807,7 @@ describe('Composer : invite pendant une demande de l’agent (fiche 304)', () =>
       for (const extra of [{}, { controls: modes('code') }, { controls: modes('plan') }]) {
         const t = setup({ status: 'ready', ...extra }, { waiting })
         expect(t.input.placeholder, `${waiting} ${JSON.stringify(extra)}`).toBe(
-          'Répondez dans la carte ci-dessus (⇧⇥), ou ajoutez une suite…'
+          'Répondez dans la carte (⇧⇥) ou ajoutez une suite…'
         )
         cleanup()
       }
@@ -820,9 +818,7 @@ describe('Composer : invite pendant une demande de l’agent (fiche 304)', () =>
     setKeyNotation(false)
     try {
       const t = setup({ status: 'ready' }, { waiting: 'question' })
-      expect(t.input.placeholder).toBe(
-        'Répondez dans la carte ci-dessus (Maj+⇥), ou ajoutez une suite…'
-      )
+      expect(t.input.placeholder).toBe('Répondez dans la carte (Maj+⇥) ou ajoutez une suite…')
     } finally {
       setKeyNotation(true)
     }

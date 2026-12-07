@@ -2343,9 +2343,8 @@
       "revealLabel": "Show the worktree of “{{title}}” in Finder",
       "editorLabel": "Open the worktree of “{{title}}” in {{editor}}"
     },
-    "noTotals": "without line counts",
-    "someNoTotals_one": "{{count}} without line counts",
-    "someNoTotals_other": "{{count}} without line counts",
+    "someNoTotals_one": "{{count}} not counted",
+    "someNoTotals_other": "{{count}} not counted",
     "someBinary_one": "{{count}} binary",
     "someBinary_other": "{{count}} binary",
     "git": {
@@ -4925,7 +4924,6 @@
       "reviewing": "A review of “{{title}}” is already running: wait until it ends.",
       "listFailed": "The review could not list the files to review (git did not answer in time). Try again."
     },
-    "title": "Review: {{title}}",
     "dialog": {
       "title": "Request a review of “{{title}}”",
       "description": "The Code reviewer reviews this work without changing anything; its comments arrive in the thread and on the diff.",
