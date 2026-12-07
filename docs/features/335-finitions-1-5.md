@@ -1,6 +1,6 @@
 # 335 — Finitions 1.5
 
-- **Statut** : en cours
+- **Statut** : fait
 - **Dépend de** : 272 (totaux des modifications), 126 (typographie du français), 185 (onglets du
   panneau), 263 et 265 (travaux délégués, relecture par rôle), 278 et 198 (sonde d'OpenCode)
 - **Agents** : les deux — textes et mise en page génériques ; la sonde ne touche que la référence
@@ -16,20 +16,20 @@ nouvelles.
 
 ## Critères d'acceptation
 
-- [ ] Un fichier écrit sans diff connu ne dit plus « sans compte de lignes » : seul, rien de plus
+- [x] Un fichier écrit sans diff connu ne dit plus « sans compte de lignes » : seul, rien de plus
       que le nombre de fichiers (« 1 fichier ») ; à côté de totaux connus, une mention courte et
       naturelle.
-- [ ] « de » et « que » s'élident devant un nom inséré qui commence par une voyelle, minuscule
+- [x] « de » et « que » s'élident devant un nom inséré qui commence par une voyelle, minuscule
       comprise (« Modification d’E-mail au torréfacteur.md », « Lecture d’index.html »), aussi sur
       la ligne d'outil (morceaux du libellé) ; `e2e/lib.mjs` suit.
-- [ ] Une seule forme de titre pour les travaux délégués : « Rôle · sujet », relecture comprise.
-- [ ] Onglet du navigateur : libellé affiché en français comme en anglais quand la place le
+- [x] Une seule forme de titre pour les travaux délégués : « Rôle · sujet », relecture comprise.
+- [x] Onglet du navigateur : libellé affiché en français comme en anglais quand la place le
       permet (même règle, un cran de plus avant l'icône seule).
-- [ ] Images de tête françaises du README sans ligne coupée en haut du fil : invite française de
+- [x] Images de tête françaises du README sans ligne coupée en haut du fil : invite française de
       la saisie sur une ligne ; captures fr et en régénérées et relues (aucune ligne coupée, aucun
       chemin de la machine).
-- [ ] `pnpm opencode-probe --offline` vert sur OpenCode 2.4.5 ; référence et `docs/acp.md` à jour.
-- [ ] `./scripts/verify` ; e2e touchées (`--changed`, fr et en).
+- [x] `pnpm opencode-probe --offline` vert sur OpenCode 2.4.5 ; référence et `docs/acp.md` à jour.
+- [x] `./scripts/verify` ; e2e touchées (`--changed`, fr et en).
 
 ## Plan
 
@@ -57,3 +57,21 @@ nouvelles.
 
 - 2026-12-07 — Fiche créée, plan écrit. Sonde : OpenCode 2.4.5 annonce `browser`, `opencode`,
   `report` en plus ; contrat 12/12.
+- 2026-12-07 — Fait, selon le plan. Écarts et précisions :
+  - Totaux : fichiers sans diff connu **et** binaires, sans totaux connus : « 1 binaire » (le
+    binaire reste dit). L'étiquette accessible du raccourci d'en-tête dit toujours « +0 −0 » pour
+    un fichier sans diff connu (`a11y.changes`) : non touché ici, à reprendre.
+  - Élision : les morceaux de la ligne d'outil sont calculés avec la première lettre de la cible
+    devant le repère, retirée ensuite ; copie de la règle aussi dans `scripts/pilote/textes.mjs`.
+    Formes nouvelles vues dans les essais : « Diff d’app.js déplié », « Écran d’iPhone 17 ».
+  - Titres : `roleWorkTitle` ; clé `review.title` retirée (« Code reviewer · sujet »).
+  - Onglets : cran `snug` (écart 4 px, Agrandir et Fermer à 26 px) ; « Navigateur » et « Session »
+    gardent leur libellé dans les images du README. « Modifications » et « Documents », plus
+    longs, restent en icône à cette largeur de panneau.
+  - Invite anglaise inchangée (elle tenait déjà sur une ligne).
+  - Essais : `LineTotals.test.tsx`, `TurnSummary.test.tsx`, `typography.test.ts`,
+    `tool-label.test.ts`, `children-review.test.ts`, `Composer.test.tsx`, `GitView.test.tsx`,
+    `SimulatorTab.test.tsx`. `pnpm e2e --changed` (258 tâches, clair et sombre) : 257 vertes,
+    `perf` clair rouge une fois (« streaming : aucune tâche > 400 ms », machine chargée au départ
+    du lot, charge 12,6), verte relancée seule ; `--lang en` sur 10 suites touchées : vertes.
+    Captures `pnpm vitrine` fr et en régénérées et relues.
