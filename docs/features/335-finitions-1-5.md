@@ -91,3 +91,10 @@ nouvelles.
     capture échoue si l'onglet actif est réduit à son icône alors que son libellé tiendrait.
   - Ellipses : tous les textes de l'app écrivent « … » ; les « ... » visibles sont des coupes CSS
     (`text-overflow`), laissées.
+  - Fondus du GIF : la cause était le retour des animations (`ui.media()`) pendant le film, qui
+    rejouait le fondu d'arrivée du fil ; elles ne reviennent plus qu'après le film. GIF fr et en
+    relus image par image : première image nette, coupes nettes.
+  - Onglets : la garde `checkTabLabels` passe sur toutes les captures : là où l'actif est en icône
+    (Modifications, Documents), son libellé ne tient vraiment pas ; la mesure est juste.
+  - `./scripts/verify` vert ; `pnpm e2e --changed` (258 tâches) vert ; `--lang en` sur 11 suites
+    touchées vert.
