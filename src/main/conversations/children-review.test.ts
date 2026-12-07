@@ -445,21 +445,48 @@ describe('relecture avant fusion (fiche 177)', () => {
     await waitFor(() => env.card(author)?.status === 'reported')
     await env.idle(next.started[0]?.childId ?? '')
     await env.reviews.settled(next.started[0]?.childId ?? '')
-    // Une branche de travail (pas main), sans rien de non commité : la branche contre main.
+    // Une branche de travail (pas main) : ses commits de la conversation depuis la dernière
+    // relecture, comme « Faire relire… » (fiche 333 ; avant : la branche entière contre main).
+    const reviewed = env.git('rev-parse', 'HEAD')
     env.git('checkout', '-q', '-b', 'tri')
     writeFileSync(join(env.repo, 'tri.js'), 'export const tri = 1\n')
-    env.git('add', '.')
-    env.git('commit', '-q', '-m', 'tri')
+    env.commitAt('tri', 120)
     const second = await startRoleChildren(env.children, author, {
       roles: ['code-reviewer'],
       text: 'Et la branche ?'
     })
     expect(second.failed).toEqual([])
-    const review = env.card(author)
-    expect(review).toMatchObject({ scope: 'branch', baseBranch: 'main', files: 1 })
-    expect(review?.base).toBe(env.git('rev-parse', '--short=7', 'main'))
+    expect(env.card(author)).toMatchObject({
+      scope: 'commits',
+      origin: 'reviewed',
+      since: reviewed,
+      commits: 1,
+      files: 1
+    })
     const bubble = env.items(author).findLast((i) => i.kind === 'role-request')
     expect(bubble?.kind === 'role-request' && bubble.text).toBe('Et la branche ?')
+  })
+
+  it('fiche 333 : `@code-reviewer` relit la portée que « Faire relire… » annonce, pas la branche entière', async () => {
+    const env = await environment()
+    // Une branche de travail avec un commit d'avant la conversation.
+    env.git('checkout', '-q', '-b', 'tri')
+    writeFileSync(join(env.repo, 'vieux.js'), 'export const vieux = 1\n')
+    env.commitAt('vieux', -120)
+    // README.md modifié, src/app.js créé, rien de commité pendant la conversation.
+    const author = await env.author()
+    const announced = await env.reviews.scope(author)
+    expect(announced).toMatchObject({ scope: 'uncommitted', files: 2 })
+    const started = await startRoleChildren(env.children, author, {
+      roles: ['code-reviewer'],
+      text: 'Relis'
+    })
+    expect(started.failed).toEqual([])
+    // Avant : `branch` contre main, 3 fichiers (vieux.js, d'avant la conversation, compris).
+    expect(env.card(author)).toMatchObject({ scope: 'uncommitted', files: 2 })
+    expect(env.card(author)?.baseBranch).toBeUndefined()
+    await waitFor(() => env.card(author)?.status === 'reported')
+    await env.idle(started.started[0]?.childId ?? '')
   })
 
   it('`start_child` de l’agent avec le rôle Code reviewer : la même relecture, sur sa ligne de carte', async () => {
@@ -559,14 +586,11 @@ describe('relecture avant fusion (fiche 177)', () => {
     const reviewer = started.started[0]?.childId ?? ''
     await waitFor(() => env.card(author)?.status === 'failed')
     expect(env.card(author)).toMatchObject({ scope: 'commits', commits: 1 })
-    // Entre-temps, le travail passe sur une branche : la portée devient la branche.
-    env.git('checkout', '-q', '-b', 'tri')
-    writeFileSync(join(env.repo, 'tri.js'), 'export const tri = 1\n')
-    env.git('add', '.')
-    env.git('commit', '-q', '-m', 'tri')
+    // Entre-temps, le commit est défait (ses changements gardés) : la portée devient le non commité.
+    env.git('reset', '-q', '--soft', 'HEAD~1')
     refuse = false
     expect(env.children.reply(author, reviewer, 'Relis', { retry: true })).toBe('sent')
-    await waitFor(() => env.card(author)?.scope === 'branch')
+    await waitFor(() => env.card(author)?.scope === 'uncommitted')
     const card = env.card(author)
     expect(card?.commits).toBeUndefined()
     expect(card?.head).toBeUndefined()

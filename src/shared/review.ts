@@ -61,8 +61,9 @@ export type ReviewScope = 'branch' | 'uncommitted' | 'commit' | 'commits'
 
 /**
  * D'où part une portée `commits` (fiche 267) : la dernière relecture (`reviewed`), la création de
- * la conversation (`conversation`), la même plage relue de nouveau (`again`), ou, à défaut, les
- * derniers commits (`fallback`).
+ * la conversation (`conversation`), la même plage relue de nouveau (`again`). `fallback` (les
+ * derniers commits, à défaut) n'est plus produit depuis la fiche 333 : gardé pour les cartes
+ * enregistrées avant.
  */
 export type ReviewRangeOrigin = 'reviewed' | 'conversation' | 'again' | 'fallback'
 

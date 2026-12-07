@@ -377,6 +377,9 @@ describe('rôles contre l’agent factice (fiche 223)', () => {
 
   it('fiche 263 : une bulle pour le message, avant les lancements ; rôle refusé absent ; réponse entière gardée', async () => {
     const env = await environment()
+    // De quoi relire pour le Code reviewer (fiche 333 : plus les derniers commits d'avant la
+    // conversation, à défaut).
+    writeFileSync(join(env.repo, 'README.md'), '# Carnet\n\nSuite\n')
     const result = await startRoleChildren(env.children, env.mother, {
       roles: ['security-expert', 'astronaute', 'code-reviewer'],
       text: 'Propose une direction.\n/scenario avis-long'

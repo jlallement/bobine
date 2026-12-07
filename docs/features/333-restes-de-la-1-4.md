@@ -57,3 +57,26 @@ carte du relecteur, pas dans un écran).
 ## Journal
 
 - 2026-12-07 : fiche créée, plan écrit avant de coder.
+- 2026-12-07 : **3** fait. Doublon trouvé : la consigne de « Participant » en trois exemplaires
+  (`PARTICIPANT_BRIEF`, `builtin-en.ts`, `builtin-fr.ts`, tenus d'accord par un essai) et son
+  allure en deux (`LOOKS` et `participant-role.ts`). `builtin.ts` prend `PARTICIPANT_BRIEF` ; les
+  fichiers de textes ne gardent que sa description (type `BuiltinTexts`) ; `participantRole()`
+  fige le rôle fourni sans rien redéfinir. Le reste de la liste (`BUILTIN_NAMES`, clés des textes,
+  `LOOKS`, `LABELS`) n'est pas un doublon : un seul nom, les autres tables sont typées par lui
+  (`Record<BuiltinName, …>`) et le compilateur refuse un oubli. Essai `builtin.test.ts`
+  « fiche 333 » (rouge avant).
+- 2026-12-07 : **4** fait. `reviewTarget(run, source)` n'a plus de mode : `start`, `scope`
+  (dialogue) et `relaunch` font le même calcul. Disparus avec l'ancien mode d'office : la branche
+  courante contre sa base hors worktree (`currentBranch`, `MAIN_BRANCHES`) et le repli « 5 derniers
+  commits » (`RANGE_FALLBACK_COMMITS` ; l'origine `fallback` reste dans le type pour les cartes
+  enregistrées). **Écart au plan** : l'élargissement d'une fusion seule au point commun de ses
+  parents (`mergeBase`, fiche 267) est retiré aussi. Avec la règle de la fiche 330 (tous les
+  commits de la plage d'après le début), il ne pouvait qu'ajouter des commits d'avant la
+  conversation et faire refuser toute la plage (« rien de commité à relire ») ; sans lui, une
+  fusion seule est relue contre son premier parent, c'est-à-dire ce qu'elle apporte. Essais :
+  `children-review.test.ts` « fiche 333 : `@code-reviewer` relit la portée que « Faire relire… »
+  annonce » (rouge avant : `branch`, 3 fichiers dont un commit d'avant la conversation) ;
+  `review-target.test.ts` réécrit sur la portée unique (fusion seule : rouge avant, `mixed`) ;
+  trois essais existants mis à la nouvelle règle (branche `tri` : commits depuis la dernière
+  relecture ; « Relancer » : le commit défait, portée `uncommitted` ; tour de rôles de la fiche
+  263 : un fichier modifié pour que le Code reviewer ait de quoi relire).

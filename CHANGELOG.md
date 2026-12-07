@@ -7,6 +7,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 ### Corrections
 
 - **Sécurité** : les diagrammes Mermaid s’appuient sur DOMPurify 3.5.1, qui corrige deux failles de nettoyage du HTML.
+- **`@code-reviewer` relit comme « Faire relire… »** : cité dans la saisie ou lancé par l’agent,
+  le Code reviewer relit les commits faits depuis le début de la conversation (ou depuis la
+  dernière relecture) et les modifications non commitées, plus la branche entière ni les derniers
+  commits d’avant la conversation. S’il n’y a rien à relire, il le dit au lieu de partir.
 
 ## 1.4.0 — 6 décembre 2026
 

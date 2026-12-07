@@ -7,6 +7,10 @@ What changes for you, version by version. Shown in Settings › What’s new.
 ### Fixes
 
 - **Security**: Mermaid diagrams rely on DOMPurify 3.5.1, which fixes two HTML sanitizing flaws.
+- **`@code-reviewer` reviews like “Request review…”**: mentioned in the input or started by the
+  agent, the Code reviewer reviews the commits made since the conversation started (or since the
+  last review) and the uncommitted changes, no longer the whole branch or the last commits from
+  before the conversation. When there is nothing to review, it says so instead of starting.
 
 ## 1.4.0 — December 6, 2026
 

@@ -72,8 +72,8 @@ export interface ReviewRequest {
   model?: ChildRequest['model']
   /**
    * Rôle Code reviewer demandé ailleurs que par « Faire relire » (fiche 265) : `@code-reviewer` de
-   * la saisie, `start_child` de l'agent, « Lancer en parallèle… ». Portée choisie d'office
-   * (`reviewTarget`, `auto`) ; la conversation relue est celle qui demande.
+   * la saisie, `start_child` de l'agent, « Lancer en parallèle… ». Même portée que « Faire
+   * relire… » (`reviewTarget`, fiche 333) ; la conversation relue est celle qui demande.
    */
   auto?: true
   /** La bulle du message de la saisie, partagée avec les autres rôles cités (complétée en place). */
@@ -146,7 +146,7 @@ export class ChildReviews {
     const { children, conversations } = this.deps
     const author = children.summary(authorId)
     const motherId = this.refusal(author, request)
-    const target = await this.target(author, !!request.auto)
+    const target = await this.target(author)
     if (target.files.length === 0) throw new Error(t('review.error.nothing'))
     // La portée annoncée par le dialogue a changé depuis (fiche 330) : dit, jamais relue en silence.
     if (request.expect !== undefined && scopeKey(target) !== request.expect)
@@ -243,7 +243,7 @@ export class ChildReviews {
     const author = this.deps.children.summary(authorId)
     // Les refus du lancement, dits avant le clic : jamais une portée annoncée qui échouera.
     this.refusal(author, {})
-    const target = await this.target(author, false)
+    const target = await this.target(author)
     const branch = author.branch ?? target.branch
     const commits =
       target.scope === 'commits'
@@ -618,7 +618,7 @@ export class ChildReviews {
     this.watching.set(reviewerId, { ...watch, reported: false })
     // La portée relue à nouveau (le dossier a pu changer) : la carte la dit ; rien à relire, refusé.
     const kept = this.current(author.id, reviewerId)
-    const target = await this.target(author, !!kept && kept.scope !== 'uncommitted')
+    const target = await this.target(author)
     if (target.files.length === 0) throw new Error(t('review.error.nothing'))
     if (kept) {
       // La portée d'avant ne survit pas à la nouvelle (revue QA) : ni base, ni plage, ni compte.
@@ -664,22 +664,18 @@ export class ChildReviews {
     void this.launch(reviewer, { role, asked, brief: reviewBrief(target, kept?.focus) }, undefined)
   }
 
-  /** Ce qui est relu (`review-target.ts`) ; `auto` : portée d'office de `@code-reviewer`. */
-  private target(author: ConversationSummary, auto: boolean): Promise<ReviewTarget> {
+  /** Ce qui est relu (`review-target.ts`) : la même portée par tous les chemins (fiche 333). */
+  private target(author: ConversationSummary): Promise<ReviewTarget> {
     const worktree = this.deps.conversations.worktreeOf(author.id)?.worktree
     const startedAt = author.createdAt ? Date.parse(author.createdAt) : NaN
     const lastReviewed = this.lastReviewed(author.id)
-    return reviewTarget(
-      this.deps.run,
-      {
-        workspace: author.workspace,
-        title: author.title,
-        worktree,
-        ...(Number.isFinite(startedAt) ? { startedAt } : {}),
-        ...(lastReviewed ? { lastReviewed } : {})
-      },
-      auto
-    ).catch((error: unknown) => {
+    return reviewTarget(this.deps.run, {
+      workspace: author.workspace,
+      title: author.title,
+      worktree,
+      ...(Number.isFinite(startedAt) ? { startedAt } : {}),
+      ...(lastReviewed ? { lastReviewed } : {})
+    }).catch((error: unknown) => {
       // git en échec ou trop lent : dit tel quel, jamais « rien à relire » (revue QA, fiche 267).
       if (error instanceof ReviewListError) {
         log.warn('Relecture : portée illisible :', error.message)
