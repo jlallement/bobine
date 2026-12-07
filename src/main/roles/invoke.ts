@@ -25,6 +25,7 @@ import type { ChildConversations } from '../conversations/children'
 import { resolveChoice } from '../mcp/children-tools'
 import { roleDefaults } from './choice'
 import type { RoleRequest } from '@shared/role-request'
+import { roleWorkTitle } from '@shared/roles'
 
 export type RoleInvokeHost = Pick<ChildConversations, 'start' | 'choices' | 'findRole' | 'reply'>
 
@@ -118,7 +119,7 @@ export async function startRoleChildren(
         // Plusieurs rôles pour une même demande : chaque travail se nomme d'après son rôle, sinon
         // les lignes et la barre latérale disent deux fois le même titre (fiche 272, recette).
         ...(request.roles.length > 1
-          ? { title: `${role.label} · ${titleFrom(request.text)}` }
+          ? { title: roleWorkTitle(role.label, titleFrom(request.text)) }
           : {}),
         ...(notices.length ? { notices } : {}),
         ...(request.uncommitted ? { uncommitted: request.uncommitted } : {}),

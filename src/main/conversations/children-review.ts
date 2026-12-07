@@ -43,7 +43,7 @@ import {
 } from '@shared/review'
 import type { IpcHandlers } from '@shared/ipc'
 import { reviewRange } from '@shared/review-scope'
-import { roleBadge, roleStamp, type RoleSnapshot } from '@shared/roles'
+import { roleBadge, roleStamp, roleWorkTitle, type RoleSnapshot } from '@shared/roles'
 import type { RoleRequest } from '@shared/role-request'
 import { builtinRoles } from '../roles/builtin'
 import { roleFirstMessage } from '../roles/launch'
@@ -160,7 +160,7 @@ export class ChildReviews {
       of: author.id,
       role: roleStamp(role)
     })
-    conversations.rename(created.id, t('review.title', { title: author.title }))
+    conversations.rename(created.id, roleWorkTitle(role.label, author.title))
     const reviewer = children.summary(created.id)
     this.watching.set(reviewer.id, { reported: false })
     // La demande dans le fil de la mère (fiche 265) : la bulle, puis le lancement qui la nomme ;
