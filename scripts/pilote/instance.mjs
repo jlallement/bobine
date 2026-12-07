@@ -341,17 +341,14 @@ export async function launch(options) {
 
 /**
  * SIGKILL au groupe de processus de Bobine (le pilote l'a lancée `detached` : ce groupe est le
- * sien, avec ce qu'elle a lancé dedans), à Bobine seule si le groupe n'existe plus. Jamais les
- * deux : Bobine tuée avec son groupe rend son numéro, qu'un autre processus a pu reprendre.
+ * sien, avec ce qu'elle a lancé dedans). Jamais à son pid seul : tant que Bobine vit, son groupe
+ * existe ; sans groupe, ce pid ne peut être que libre ou repris par un autre processus.
  */
 function killGroup(pid) {
-  for (const target of [-pid, pid]) {
-    try {
-      process.kill(target, 'SIGKILL')
-      return
-    } catch {
-      // Pas (ou plus) de groupe : Bobine seule ; déjà partie : rien.
-    }
+  try {
+    process.kill(-pid, 'SIGKILL')
+  } catch {
+    // Déjà partie, avec tout son groupe.
   }
 }
 

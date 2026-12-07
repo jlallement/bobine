@@ -87,9 +87,41 @@ export async function settleStoppedGroups(waitMs = 1500, stepMs = 50): Promise<n
 }
 
 /**
- * Arrête un processus lancé par l'app et son groupe. Déjà sorti : ce qui reste de son groupe est
- * arrêté (fiche 195), sans jamais viser son pid seul. Processus seul (pas un groupe) : arrêt par
+ * Fenêtre après la sortie d'un chef de groupe pendant laquelle ce qui reste de son groupe est
+ * encore arrêté par `stopGroup` (fiche 195 : l'hôte d'agent le fait dans son écouteur `exit`).
+ * Passé ce délai, le groupe a pu se vider et son numéro être repris par un autre programme (tout
+ * processus lancé par un shell à contrôle de tâches devient chef de son groupe) : plus jamais visé.
+ * Les restes plus tardifs sont arrêtés en quittant (`stopTrackedChildren`) ou au démarrage suivant
+ * (`reapOrphans`), après vérification par `ps` (registre, fiche 138). Les pid sont attribués à la
+ * suite sous macOS et Linux : un numéro n'est repris qu'après un tour complet, jamais en 1 s.
+ */
+export const LEFTOVERS_WINDOW_MS = 1000
+
+/** Heure de sortie des processus notés par `noteExit`. */
+const exitedAt = new WeakMap<ChildProcess, number>()
+
+/**
+ * Note l'heure de sortie d'un processus lancé par l'app (`startProcess`). À appeler tout de suite
+ * après `spawn` : l'écouteur passe avant ceux de l'appelant, qui peuvent appeler `stopGroup`.
+ */
+export function noteExit(child: ChildProcess): void {
+  child.once('exit', () => exitedAt.set(child, Date.now()))
+}
+
+/** Sorti il y a moins de `LEFTOVERS_WINDOW_MS` ; heure inconnue : non (rien n'est visé). */
+function exitedRecently(child: ChildProcess): boolean {
+  const at = exitedAt.get(child)
+  return at !== undefined && Date.now() - at <= LEFTOVERS_WINDOW_MS
+}
+
+/**
+ * Arrête un processus lancé par l'app et son groupe. Sorti à l'instant (`LEFTOVERS_WINDOW_MS`) :
+ * ce qui reste de son groupe est arrêté (fiche 195), sans jamais viser son pid seul ; sorti depuis
+ * plus longtemps, ou heure de sortie inconnue : rien. Processus seul (pas un groupe) : arrêt par
  * son handle, dont le SIGKILL différé ne part que s'il n'est pas sorti.
+ *
+ * Risque restant, accepté : le SIGKILL au groupe 3 s après le SIGTERM part même si le groupe s'est
+ * vidé entre-temps ; il faudrait que son numéro soit repris dans ces 3 s (tour complet des pid).
  */
 export function stopGroup(
   child: ChildProcess,
@@ -101,7 +133,7 @@ export function stopGroup(
     return
   }
   if (child.exitCode !== null || child.signalCode !== null) {
-    if (child.pid !== undefined) terminateLeftovers(child.pid, graceMs)
+    if (child.pid !== undefined && exitedRecently(child)) terminateLeftovers(child.pid, graceMs)
     return
   }
   if (child.pid === undefined) child.kill()

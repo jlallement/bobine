@@ -8,7 +8,7 @@
  */
 import type { ChildProcess, SpawnOptions } from 'node:child_process'
 import { launchProgram, type LaunchPlan } from './process-launch'
-import { settleStoppedGroups, stopGroup, stoppingGroups } from './process-group'
+import { noteExit, settleStoppedGroups, stopGroup, stoppingGroups } from './process-group'
 import { stopTrackedChildren, trackChild } from './process-registry'
 import type { WindowsTrees } from './process-tree-windows'
 
@@ -40,6 +40,8 @@ export function startProcess(
   const launched = launchProgram(command, args, options, shellCommand)
   // Tout de suite après `spawn` : un petit-enfant lancé avant serait hors du job.
   windows?.adopt(launched.child)
+  // Avant tout écouteur de l'appelant : un arrêt dans son `exit` voit l'heure de sortie.
+  noteExit(launched.child)
   // Noté pour être arrêté au prochain démarrage si le main plante (fiche 138).
   trackChild(
     launched.child,

@@ -11,7 +11,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   navigateur…) n’est plus envoyée entière à l’agent ; il en reçoit le début et la fin, avec une
   ligne « sortie coupée, N lignes de plus » qui lui dit comment en demander moins. Une capture
   d’écran renvoyée aussi par l’agent n’est plus gardée ni affichée deux fois.
-- **Arrêt des processus plus sûr** : en arrêtant un agent ou un outil déjà sorti, Bobine pouvait, 3 s plus tard, tuer un autre programme qui avait repris son numéro de processus. Elle ne vise plus que ce qu’elle a lancé.
+- **Arrêt des processus plus sûr** : quand un agent ou un outil s’arrêtait normalement dans les 3 s suivant la demande d’arrêt, Bobine envoyait quand même, à la fin de ces 3 s, un arrêt forcé à son ancien numéro de processus, qu’un autre programme avait pu reprendre. Cet arrêt forcé ne vise plus que le groupe de processus lancé par Bobine ; de même, Bobine ne vise plus le groupe d’un agent sorti depuis longtemps.
 
 ## 1.4.0 — 6 décembre 2026
 

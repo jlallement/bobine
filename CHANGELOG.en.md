@@ -11,7 +11,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
   longer sent whole to the agent; it gets the beginning and the end, with a line saying how many
   lines were cut and how to ask for less. A screenshot the agent also sends back is no longer kept
   or shown twice.
-- **Safer process shutdown**: when stopping an agent or tool that had already exited, Bobine could, 3 s later, kill another program that had taken over its process number. It now only targets what it launched.
+- **Safer process shutdown**: when an agent or tool stopped normally within 3 s of being asked to, Bobine still sent, at the end of those 3 s, a forced stop to its former process number, which another program might have taken over. The forced stop now only targets the process group Bobine launched; likewise, Bobine no longer targets the group of an agent that exited long ago.
 
 ## 1.4.0 — December 6, 2026
 

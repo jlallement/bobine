@@ -44,6 +44,7 @@ défauts de fond, invisibles tant que tout va bien, qui laissent des traces quan
 **1. Arrêt sûr** — nouveau `src/main/process-group.ts` (sans `electron`) :
 `signalGroup(pid, signal)` (le groupe, sinon le processus seul), `terminateGroup(pid, graceMs)`
 (SIGTERM puis SIGKILL au groupe après le délai, minuterie `unref`) et `stopGroup(child)`.
+*(Note du 2026-12-07 : `signalGroup` retiré, voir le journal à cette date.)*
 `killTree` (`agent/process-utils.ts`) et `DevServers.stopServer` (`preview/dev-servers.ts`)
 l'appellent ; le `killGroup` local de `dev-servers.ts` disparaît.
 
@@ -121,6 +122,7 @@ Aucune nouvelle dépendance.
   - **Arrêt sûr** : `process-group.ts` (`signalGroup`, `terminateGroup`, `stopGroup`) ; `killTree`
     et `DevServers.stopServer` l'appellent, le `killGroup` de `dev-servers.ts` a disparu. Tests à
     fausse horloge (`process-group.test.ts`).
+    *(Note du 2026-12-07 : `signalGroup` retiré, voir le journal à cette date.)*
   - **Registre** : `process-registry.ts`, branché dans `spawnAgent`, `mcp-probe.ts` et
     `DevServers.spawn`. Tests unitaires (lecture de `ps`, commande, pid réattribué, chef disparu,
     fichier abîmé, retrait quand le groupe est vide) et test d'intégration : un vrai processus
@@ -205,3 +207,22 @@ Aucune nouvelle dépendance.
   de groupe ; rien dans le journal du système, ni jetsam ni pression mémoire). Ce défaut n'était
   donc pas la cause, ou pas la seule ; d'autres `verify` tournaient en même temps dans d'autres
   worktrees (avec l'ancien code). Cause toujours inconnue.
+- 2026-12-07 : suites de la relecture indépendante.
+  - Le cas fautif courant était l'arrêt normal : un groupe qui s'arrête sur SIGTERM pendant les 3 s,
+    puis le SIGKILL retombait sur le pid seul du chef (groupe disparu). CHANGELOG corrigé.
+  - **Groupe d'un chef sorti depuis longtemps** (préexistant) : `stopGroup` sur un enfant déjà sorti
+    arrêtait son groupe à toute heure, alors que ce numéro de groupe a pu être repris par un autre
+    programme (session fermée longtemps après un plantage). Désormais l'heure de sortie est notée
+    (`noteExit`, branché dans `startProcess` avant les écouteurs de l'appelant) et les restes ne sont
+    arrêtés que dans `LEFTOVERS_WINDOW_MS` (1 s) après la sortie : c'est le cas de l'hôte d'agent,
+    qui le fait dans son écouteur `exit` (fiche 195). Heure inconnue ou plus tard : aucun signal.
+    Les restes plus tardifs ne restent pas orphelins : ils sont arrêtés en quittant
+    (`stopTrackedChildren`) ou au démarrage suivant (`reapOrphans`), après vérification par `ps`.
+  - **Risque restant, accepté** : le SIGKILL au groupe 3 s après le SIGTERM part même si le groupe
+    s'est vidé entre-temps ; il faudrait que son numéro soit repris en 3 s, soit un tour complet des
+    pid (attribués à la suite sous macOS et Linux).
+  - **`bob-status.ts`** : il reste une fenêtre étroite entre le `waitpid` de node-pty (pid libéré)
+    et son `onExit` côté JavaScript, pendant laquelle `pty.kill()` viserait un pid libre. Pas de
+    garde simple et fiable (node-pty n'expose que `kill`, au pid) ; risque accepté, même argument
+    du tour complet des pid.
+  - Pilote : `killGroup` ne vise plus que le groupe (Bobine y est lancée `detached`).

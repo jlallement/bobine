@@ -3,6 +3,8 @@ import type { ChildProcess } from 'node:child_process'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   groupAlive,
+  LEFTOVERS_WINDOW_MS,
+  noteExit,
   settleStoppedGroups,
   STOP_GRACE_MS,
   stopGroup,
@@ -18,6 +20,17 @@ function fakeChild(pid: number | undefined): ChildProcess {
     signalCode: null,
     kill: vi.fn(() => true)
   }) as unknown as ChildProcess
+}
+
+/** Sortie notée comme par `startProcess` (`noteExit`), puis émise. */
+function exited(
+  child: ChildProcess,
+  end: { exitCode?: number; signalCode?: NodeJS.Signals }
+): ChildProcess {
+  noteExit(child)
+  Object.assign(child, end)
+  child.emit('exit', end.exitCode ?? null, end.signalCode ?? null)
+  return child
 }
 
 describe('arrêt d’un groupe de processus', () => {
@@ -54,8 +67,8 @@ describe('arrêt d’un groupe de processus', () => {
     expect(kill).toHaveBeenLastCalledWith(-4242, 'SIGKILL')
   })
 
-  it('chef déjà sorti, groupe encore peuplé (fiche 195) : SIGTERM puis SIGKILL au groupe seul', () => {
-    const child = Object.assign(fakeChild(4242), { signalCode: 'SIGKILL' })
+  it('chef sorti à l’instant, groupe encore peuplé (fiche 195) : SIGTERM puis SIGKILL au groupe seul', () => {
+    const child = exited(fakeChild(4242), { signalCode: 'SIGKILL' })
     stopGroup(child, STOP_GRACE_MS, 'darwin')
     vi.advanceTimersByTime(STOP_GRACE_MS)
     expect(kill.mock.calls).toEqual([
@@ -65,12 +78,29 @@ describe('arrêt d’un groupe de processus', () => {
     expect(child.kill).not.toHaveBeenCalled()
   })
 
-  it('chef déjà sorti, groupe vide : rien, et jamais le pid seul', () => {
+  it('chef sorti depuis longtemps : aucun signal (son numéro de groupe a pu être repris)', () => {
+    const child = exited(fakeChild(4242), { exitCode: 1 })
+    vi.advanceTimersByTime(LEFTOVERS_WINDOW_MS + 1)
+    stopGroup(child, STOP_GRACE_MS, 'darwin')
+    vi.advanceTimersByTime(STOP_GRACE_MS)
+    expect(kill).not.toHaveBeenCalled()
+    expect(child.kill).not.toHaveBeenCalled()
+  })
+
+  it('chef sorti, heure de sortie inconnue (pas lancé par `startProcess`) : aucun signal', () => {
+    const child = Object.assign(fakeChild(4242), { exitCode: 0 })
+    stopGroup(child, STOP_GRACE_MS, 'darwin')
+    vi.advanceTimersByTime(STOP_GRACE_MS)
+    expect(kill).not.toHaveBeenCalled()
+    expect(child.kill).not.toHaveBeenCalled()
+  })
+
+  it('chef sorti à l’instant, groupe vide : rien, et jamais le pid seul', () => {
     kill.mockImplementation((pid: number) => {
       if (pid < 0) throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' })
       return true
     })
-    const child = Object.assign(fakeChild(4242), { exitCode: 0 })
+    const child = exited(fakeChild(4242), { exitCode: 0 })
     stopGroup(child, STOP_GRACE_MS, 'darwin')
     vi.advanceTimersByTime(STOP_GRACE_MS)
     expect(kill.mock.calls.every(([pid]: unknown[]) => (pid as number) < 0)).toBe(true)
