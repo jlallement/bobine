@@ -4,6 +4,7 @@
  * temporaires. Les Pythons réels essayés : `BOBINE_REVUE_PYTHONS` (séparés par `:`), sinon ceux
  * trouvés sur la machine ; en CI sur macOS, de 3.10 à 3.14 par `office-pythons.yml`.
  */
+import { allowKill } from '../test-kill-guard'
 import { execFileSync } from 'node:child_process'
 import {
   chmodSync,
@@ -317,7 +318,12 @@ describe.skipIf(!POSIX_MODES)('Python dédié qui ignore SIGTERM', () => {
       expect(out).toBeUndefined()
     } finally {
       vi.useRealTimers()
-      if (existsSync(sleeper)) process.kill(Number(readFileSync(sleeper, 'utf8')), 'SIGKILL')
+      if (existsSync(sleeper)) {
+        // Petit-enfant de l'essai (son faux Python l'a lancé), orphelin une fois ce dernier tué.
+        const pid = Number(readFileSync(sleeper, 'utf8'))
+        allowKill(pid)
+        process.kill(pid, 'SIGKILL')
+      }
     }
   }, 10_000)
 })

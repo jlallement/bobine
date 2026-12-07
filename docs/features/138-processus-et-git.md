@@ -226,3 +226,14 @@ Aucune nouvelle dépendance.
     garde simple et fiable (node-pty n'expose que `kill`, au pid) ; risque accepté, même argument
     du tour complet des pid.
   - Pilote : `killGroup` ne vise plus que le groupe (Bobine y est lancée `detached`).
+- 2026-12-07 : **garde-fou des signaux dans les essais** (`src/main/test-kill-guard.ts`, installé
+  par `src/main/test-setup.ts`, projet « node », macOS et Linux). Un espion de `process.kill`
+  (chargé par `NODE_OPTIONS` pendant un `verify` sur l'ancien `process-group.ts`) a relevé
+  1 117 SIGKILL de repli au pid seul, tirés par des minuteurs après la sortie de processus lancés
+  par les essais, dont un arrivé à un processus vivant. Désormais, dans les essais, un signal
+  destructif vers une cible vivante n'est envoyé que si elle est à eux : processus lancé par le
+  worker et pas encore sorti (ou son groupe), sinon descendant du worker ou membre du groupe d'un
+  processus lancé (lu par `ps`), ou pid permis par l'essai (`allowKill`, pour un petit-enfant
+  orphelin : `revue-296.test.ts`). Sinon il n'est pas envoyé et l'essai en cours échoue en le
+  nommant. Trou accepté : le groupe d'un processus lancé et sorti reste permis (il faudrait que son
+  numéro soit repris pendant les essais, tour complet des pid).

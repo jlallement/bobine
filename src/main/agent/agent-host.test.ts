@@ -1,3 +1,4 @@
+import { allowKill } from '../test-kill-guard'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
@@ -1705,6 +1706,8 @@ describe('AgentHost', () => {
           await new Promise((resolve) => setTimeout(resolve, 3500))
           // Toujours là : hors de notre groupe, elle n'est pas à nous (comportement documenté).
           expect(stillSleeping(sleep, DETACHED_SLEEP)).toBe(true)
+          // Petit-enfant de l'essai (relevé parmi ses descendants), orphelin depuis l'arrêt de l'agent.
+          allowKill(sleep)
           process.kill(sleep, 'SIGKILL')
         })
       }

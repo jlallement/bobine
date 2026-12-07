@@ -1,3 +1,6 @@
+import { afterEach } from 'vitest'
+import { installKillGuard, takeViolations } from './test-kill-guard'
+
 /**
  * Préparation des essais du projet « node » propre au main (fiche 229, lot 7a).
  */
@@ -21,4 +24,12 @@ if (process.platform === 'win32') {
   configureProcessTrees(createWindowsTrees(process.env, undefined, 0))
 }
 
-export {}
+// macOS et Linux : aucun signal destructif vers un processus que les essais n'ont pas lancé (fiche
+// 138, 2026-12-07) ; un signal refusé fait échouer l'essai en cours.
+installKillGuard()
+afterEach(() => {
+  const refused = takeViolations()
+  if (refused.length > 0) {
+    throw new Error(`signal(s) vers des processus étrangers aux essais :\n${refused.join('\n')}`)
+  }
+})
