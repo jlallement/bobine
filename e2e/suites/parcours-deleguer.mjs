@@ -94,7 +94,10 @@ export async function parcoursDeleguerSuite(scheme) {
           await ui.send(MOTHER)
           await ui.ready()
           await ui.send('/scenario fusion-trois')
-          await ui.waitFor(`!!${ui.$('work-group-start-all')}`, 30000)
+          // Actif, pas seulement affiché : tant que le dossier de lancement est en lecture, le
+          // bouton est désactivé et l'appui n'y fait rien (« clic manqué… clic sur rien » sous
+          // charge, 2026-12-07).
+          await ui.waitFor(`${ui.$('work-group-start-all')}?.disabled === false`, 30000)
           mother = await activeId(ui)
           await ui.click(ui.$('work-group-start-all'))
           await ui.waitFor(

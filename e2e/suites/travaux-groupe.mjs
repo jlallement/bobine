@@ -138,6 +138,8 @@ async function groupRun(ui, { workspace, git, commitAll, turnLock }) {
 
   // 2 · En cours : retenus par le verrou ; la carte reste à sa place et change sur place.
   writeFileSync(turnLock, '')
+  // Actif, pas seulement affiché (dossier de lancement encore en lecture : bouton désactivé).
+  await ui.waitFor(`${ui.$('work-group-start-all')}?.disabled === false`, 30000)
   await ui.click(ui.$('work-group-start-all'))
   await ui.waitFor(`${rows}.length === 3`, 30000)
   await heldTurns(turnLock, 3)
