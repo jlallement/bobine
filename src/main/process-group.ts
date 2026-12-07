@@ -15,39 +15,23 @@ export const STOP_GRACE_MS = 3000
  */
 const stopping = new Set<number>()
 
-/** Signal au groupe, sinon au processus seul ; `false` s'il n'y a plus personne à qui l'envoyer. */
-export function signalGroup(pid: number, signal: NodeJS.Signals | 0): boolean {
+/**
+ * Le groupe (ou, à défaut, le processus) a-t-il encore un membre vivant ? Sondage par le signal 0,
+ * sans effet sur personne. Aucun signal destructif ne part jamais au pid seul dans ce module : un
+ * processus sorti rend son numéro, que le système peut donner à un autre processus (tué à sa place).
+ */
+export function groupAlive(pid: number): boolean {
   try {
-    process.kill(-pid, signal)
+    process.kill(-pid, 0)
     return true
   } catch {
     try {
-      process.kill(pid, signal)
+      process.kill(pid, 0)
       return true
     } catch {
       return false // Déjà arrêté.
     }
   }
-}
-
-/** Le groupe (ou le processus) a-t-il encore un membre vivant ? */
-export const groupAlive = (pid: number): boolean => signalGroup(pid, 0)
-
-/**
- * SIGTERM au groupe, puis SIGKILL au groupe après `graceMs`. Le SIGKILL part même si le chef est
- * déjà sorti : ses descendants restent dans le groupe, et l'identifiant d'un groupe n'est pas
- * réattribué tant qu'un membre vit ; s'il n'en reste aucun, l'envoi échoue sans effet.
- */
-export function terminateGroup(pid: number, graceMs = STOP_GRACE_MS): boolean {
-  // Seul un vrai groupe (lancé `detached`) est attendu en quittant : un pid seul pourrait être
-  // réattribué entre-temps, le SIGKILL final ne vise que des groupes.
-  if (signalOnlyGroup(pid, 'SIGTERM')) stopping.add(pid)
-  else if (!signalGroup(pid, 'SIGTERM')) return false
-  setTimeout(() => {
-    stopping.delete(pid)
-    signalGroup(pid, 'SIGKILL')
-  }, graceMs).unref()
-  return true
 }
 
 /** Signal au groupe seulement, sans repli sur le processus seul. */
@@ -59,6 +43,28 @@ function signalOnlyGroup(pid: number, signal: NodeJS.Signals | 0): boolean {
     return false
   }
 }
+
+/**
+ * SIGTERM au groupe, puis SIGKILL au groupe après `graceMs` ; au groupe seulement, jamais au pid
+ * seul. Le SIGKILL part même si le chef est déjà sorti : ses descendants restent dans le groupe, et
+ * l'identifiant d'un groupe n'est pas réattribué tant qu'un membre vit ; s'il n'en reste aucun,
+ * l'envoi échoue sans effet. Rend `false` (rien envoyé, rien programmé) s'il n'y a pas de groupe.
+ *
+ * Sert aussi aux restes d'un groupe dont le chef est sorti (agent tué par `kill -9`, fiche 195) et
+ * aux groupes du lancement précédent (fiche 138), vérifiés par `ps` avant l'arrêt.
+ */
+export function terminateGroup(pgid: number, graceMs = STOP_GRACE_MS): boolean {
+  if (!signalOnlyGroup(pgid, 'SIGTERM')) return false
+  stopping.add(pgid)
+  setTimeout(() => {
+    stopping.delete(pgid)
+    signalOnlyGroup(pgid, 'SIGKILL')
+  }, graceMs).unref()
+  return true
+}
+
+/** Ce qui reste du groupe d'un chef sorti : même arrêt, au groupe seulement (fiche 195). */
+export const terminateLeftovers = terminateGroup
 
 /** Groupes arrêtés dont un membre vit encore (essais, journal). */
 export function stoppingGroups(): number[] {
@@ -81,24 +87,9 @@ export async function settleStoppedGroups(waitMs = 1500, stepMs = 50): Promise<n
 }
 
 /**
- * Le chef d'un groupe est sorti, ses descendants vivent peut-être encore (commande lancée par un
- * agent tué par `kill -9`, fiche 195) : SIGTERM au groupe, puis SIGKILL au bout de `graceMs`. Au
- * groupe seulement, jamais au pid seul : un identifiant de groupe n'est pas réattribué tant qu'un
- * membre vit, et un groupe vide fait échouer l'envoi sans effet. Rend vrai s'il restait quelqu'un.
- */
-export function terminateLeftovers(pgid: number, graceMs = STOP_GRACE_MS): boolean {
-  if (!signalOnlyGroup(pgid, 'SIGTERM')) return false
-  stopping.add(pgid)
-  setTimeout(() => {
-    stopping.delete(pgid)
-    signalOnlyGroup(pgid, 'SIGKILL')
-  }, graceMs).unref()
-  return true
-}
-
-/**
  * Arrête un processus lancé par l'app et son groupe. Déjà sorti : ce qui reste de son groupe est
- * arrêté (fiche 195), sans jamais viser son pid seul.
+ * arrêté (fiche 195), sans jamais viser son pid seul. Processus seul (pas un groupe) : arrêt par
+ * son handle, dont le SIGKILL différé ne part que s'il n'est pas sorti.
  */
 export function stopGroup(
   child: ChildProcess,
@@ -113,16 +104,18 @@ export function stopGroup(
     if (child.pid !== undefined) terminateLeftovers(child.pid, graceMs)
     return
   }
-  if (child.pid === undefined || !terminateGroup(child.pid, graceMs)) child.kill()
+  if (child.pid === undefined) child.kill()
+  // Pas un groupe (lancé sans `detached`) : par son handle, jamais par son numéro.
+  else if (!terminateGroup(child.pid, graceMs)) stopByHandle(child, graceMs)
 }
 
 /**
- * Sous Windows sans objets de tâche (essais, sondes, scripts : `process-tree.ts` n'est configuré que
- * par l'app ; fiche 229, lot 7a) : ni groupes ni signaux, et `process.kill(pid)` tue **ce numéro**,
- * que Windows réattribue très vite (le plus petit libre). Le SIGKILL différé d'un processus déjà
- * sorti tuait ainsi un autre processus (relevé : processus de vitest morts avec le code 1). Arrêt
- * par le handle du processus lancé (`child.kill`), qui ne vise jamais un autre processus ; rien si
- * il est déjà sorti.
+ * Arrêt par le handle du processus lancé (`child.kill`), qui ne vise jamais un autre processus ;
+ * rien s'il est déjà sorti. Sous Windows sans objets de tâche (essais, sondes, scripts :
+ * `process-tree.ts` n'est configuré que par l'app ; fiche 229, lot 7a) : ni groupes ni signaux, et
+ * `process.kill(pid)` tue **ce numéro**, que Windows réattribue très vite (le plus petit libre). Le SIGKILL différé d'un processus déjà
+ * sorti tuait ainsi un autre processus (relevé : processus de vitest morts avec le code 1). Sous
+ * macOS et Linux, même chose pour un processus lancé hors de son propre groupe.
  */
 function stopByHandle(child: ChildProcess, graceMs: number): void {
   const running = () => child.exitCode === null && child.signalCode === null

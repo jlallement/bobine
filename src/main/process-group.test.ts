@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   groupAlive,
   settleStoppedGroups,
-  signalGroup,
   STOP_GRACE_MS,
   stopGroup,
   stoppingGroups,
@@ -95,17 +94,58 @@ describe('arrêt d’un groupe de processus', () => {
     expect(kill.mock.calls.filter((call: unknown[]) => call[1] === 'SIGKILL')).toEqual([])
   })
 
-  it('groupe refusé (pas un chef de groupe) : signal au processus seul', () => {
+  it('groupe refusé (pas un chef de groupe) : sondage du processus seul, sans signal destructif', () => {
     kill.mockImplementation((pid: number) => {
       if (pid < 0) throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' })
       return true
     })
-    expect(signalGroup(77, 'SIGTERM')).toBe(true)
-    expect(kill.mock.calls).toEqual([
-      [-77, 'SIGTERM'],
-      [77, 'SIGTERM']
-    ])
     expect(groupAlive(77)).toBe(true)
+    expect(kill.mock.calls).toEqual([
+      [-77, 0],
+      [77, 0]
+    ])
+  })
+
+  it('groupe vidé avant le SIGKILL : rien au pid seul (il a pu être réattribué)', () => {
+    let groupGone = false
+    kill.mockImplementation((pid: number) => {
+      if (pid < 0 && groupGone) throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' })
+      return true
+    })
+    expect(terminateGroup(4242)).toBe(true)
+    groupGone = true
+    vi.advanceTimersByTime(STOP_GRACE_MS)
+    expect(kill.mock.calls).toEqual([
+      [-4242, 'SIGTERM'],
+      [-4242, 'SIGKILL']
+    ])
+  })
+
+  it('processus seul (pas un groupe) : arrêt par son handle, jamais de SIGKILL à son pid', () => {
+    kill.mockImplementation((pid: number) => {
+      if (pid < 0) throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' })
+      return true
+    })
+    const child = fakeChild(4242)
+    stopGroup(child, STOP_GRACE_MS, 'darwin')
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM')
+    // Sorti pendant le délai : son pid a pu être réattribué à un autre processus.
+    Object.assign(child, { signalCode: 'SIGTERM' })
+    vi.advanceTimersByTime(STOP_GRACE_MS)
+    expect(kill.mock.calls.filter((call: unknown[]) => call[0] === 4242)).toEqual([])
+    expect(child.kill).toHaveBeenCalledTimes(1)
+  })
+
+  it('processus seul qui ignore SIGTERM : SIGKILL par son handle au bout du délai', () => {
+    kill.mockImplementation((pid: number) => {
+      if (pid < 0) throw Object.assign(new Error('kill ESRCH'), { code: 'ESRCH' })
+      return true
+    })
+    const child = fakeChild(4242)
+    stopGroup(child, STOP_GRACE_MS, 'darwin')
+    vi.advanceTimersByTime(STOP_GRACE_MS)
+    expect(child.kill).toHaveBeenLastCalledWith('SIGKILL')
+    expect(kill.mock.calls.filter((call: unknown[]) => call[0] === 4242)).toEqual([])
   })
 
   it('terminateGroup : rend `false` et ne programme rien si le groupe a disparu', () => {
@@ -147,9 +187,11 @@ describe('en quittant : SIGKILL des groupes arrêtés (fiche 195)', () => {
       if (pid < 0) throw new Error('ESRCH')
       return true
     })
-    expect(terminateGroup(7171, NEVER)).toBe(true)
+    // Pas un groupe : rien envoyé ni programmé (l'arrêt d'un processus seul passe par son handle).
+    expect(terminateGroup(7171, NEVER)).toBe(false)
     expect(stoppingGroups()).toEqual([])
     expect(await settleStoppedGroups(30, 5)).toBe(0)
+    expect(kill).not.toHaveBeenCalledWith(7171, 'SIGTERM')
     expect(kill).not.toHaveBeenCalledWith(7171, 'SIGKILL')
     expect(kill).not.toHaveBeenCalledWith(-7171, 'SIGKILL')
   })

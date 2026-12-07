@@ -186,3 +186,17 @@ Aucune nouvelle dépendance.
   - **Constat** : quand git refuse, la branche `bobine/…` a déjà été créée et reste, vide. Sans
     effet dans l'app (la file git empêche ce chevauchement entre ses créations) ; à nettoyer si un
     jour la création relance sur cette erreur.
+- 2026-12-07 : défaut d'arrêt (branche `1.5-process-group`). `terminateGroup` retombait sur le pid
+  seul (`signalGroup`) pour son SIGKILL différé : un processus lancé sans `detached`, ou un groupe
+  vidé pendant le délai, faisait partir 3 s plus tard un `kill(pid, 'SIGKILL')` vers un numéro
+  peut-être réattribué à un autre processus. Suspect (non prouvé) de deux `./scripts/verify` morts
+  en « Killed: 9 ». Désormais : aucun signal destructif au pid seul dans `process-group.ts`
+  (`signalGroup` retiré, `groupAlive` ne fait que sonder par le signal 0) ; `terminateGroup` vise
+  le groupe seulement (SIGTERM et SIGKILL), `terminateLeftovers` en est le même arrêt ;
+  `reapOrphans` en hérite (le repli pouvait viser au pid seul une entrée du lancement précédent).
+  Un processus qui n'est pas chef de groupe est arrêté par son handle (`child.kill`, SIGKILL différé
+  seulement s'il n'est pas sorti), comme sous Windows. Même regard ailleurs : `bob-status.ts` ne
+  tue plus `bob chat` déjà sorti (`pty.kill()` vise le pid seul) ; le pilote (`killGroup`) ne
+  vise plus Bobine seule après son groupe ; deux nettoyages d'essais ne tuent plus un pid confirmé
+  mort. Essais : quatre nouveaux, rouges avant le correctif (groupe vidé, processus seul sorti ou
+  qui ignore SIGTERM, `bob chat` sorti).
