@@ -3,8 +3,9 @@ import { countText } from '@shared/i18n/format'
 
 /**
  * Totaux « +12 −4 » d'un ensemble de fichiers (en-tête, Modifications, pied du tour, Session).
- * Jamais « +0 −0 » inventé (fiche 272) : un fichier écrit sans diff connu dit « sans compte de lignes », un
- * fichier binaire « binaire » ; seuls, à la place des totaux ; à côté d'autres, en plus d'eux.
+ * Jamais « +0 −0 » inventé (fiche 272). Fichiers écrits sans diff connu : seuls, rien (le nombre de
+ * fichiers, à côté, suffit : « 1 fichier », fiche 335) ; à côté de totaux connus, « · 1 non
+ * compté ». Fichier binaire : « binaire », seul à la place des totaux, à côté d'autres en plus.
  */
 export function LineTotals({
   files,
@@ -26,9 +27,10 @@ export function LineTotals({
 }) {
   const { t } = useTranslation()
   if (files > 0 && unknown + binary >= files) {
+    if (binary === 0) return null
     return (
-      <span className="muted" data-testid="line-totals-unknown">
-        {unknown > 0 ? t('changes.noTotals') : t('changes.binaryBadge')}
+      <span className="muted" data-testid="line-totals-binary">
+        {unknown > 0 ? t('changes.someBinary', { count: binary }) : t('changes.binaryBadge')}
       </span>
     )
   }

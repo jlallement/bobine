@@ -64,7 +64,7 @@ describe('fichier écrit sans diff connu (fiche 272)', () => {
     locations: [{ path }]
   })
 
-  it('jamais « +0 −0 » : « sans compte de lignes », seul ou à côté des totaux connus', () => {
+  it('jamais « +0 −0 » : rien de plus seul, « non compté » à côté des totaux connus (fiche 335)', () => {
     const only: TranscriptItem[] = [
       { kind: 'user', id: 1, text: 'Réécris', at: 0 },
       written(2, '/p/a.js'),
@@ -73,15 +73,16 @@ describe('fichier écrit sans diff connu (fiche 272)', () => {
     const facts = lastTurnFacts(only, undefined)
     expect(facts).toMatchObject({ files: 1, unknown: 1 })
     renderFoot(facts as TurnFacts)
-    expect(footText()).toContain('1 fichier sans compte de lignes')
+    expect(footText()).toContain('1 fichier')
     expect(footText()).not.toContain('+0')
+    expect(footText()).not.toContain('compt')
     const mixed: TranscriptItem[] = [
       ...only.slice(0, 2),
       edit(4, 'a\n', 'b\n'),
       { kind: 'agent', id: 5, text: 'Fait', at: 2_000 }
     ]
     renderFoot(lastTurnFacts(mixed, undefined) as TurnFacts)
-    expect(footText()).toContain('2 fichiers +1 −1 · 1 sans compte de lignes')
+    expect(footText()).toContain('2 fichiers +1 −1 · 1 non compté')
   })
 })
 

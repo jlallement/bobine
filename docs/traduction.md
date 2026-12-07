@@ -133,7 +133,7 @@ Un terme se traduit toujours de la même façon. Quand un mot français a plusie
 | exécuter le plan | run the plan | |
 | compaction, résumer la conversation | compaction, summarize the conversation | |
 | commande « / » | slash command | |
-| sans totaux (fichier modifié sans diff connu) | without line counts | Fiche 272 : jamais « +0 −0 » ; « 1 sans totaux » → « 1 without line counts ». |
+| non compté (fichier modifié sans diff connu) | not counted | Fiches 272 et 335 : jamais « +0 −0 » ; seul, rien après « 1 fichier » ; à côté de totaux, « +3 −1 · 1 non compté » → « +3 −1 · 1 not counted ». |
 | commande personnelle / du projet | personal command / project command | Comme Claude Code. |
 | commande de l'app | app command | |
 | rôle ; rôle fourni / personnel / du projet | role; built-in / personal / project role | Fiche 223 (phase 3A). Jamais « agent » ni « mode » pour un rôle. |
