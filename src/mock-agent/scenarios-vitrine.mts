@@ -277,7 +277,7 @@ function fix(lang: Lang): Step[] {
       text:
         lang === 'en'
           ? 'Fixed: the discount now starts at exactly 20 €, as the test expects. All 5 tests pass.'
-          : 'C’est corrigé : la remise commence à 20 € pile, comme le test l’attend. Les 5 tests passent.'
+          : 'C’est corrigé\u00a0: la remise commence à 20 € pile, comme le test l’attend. Les 5 tests passent.'
     }
   ]
   return [
@@ -353,7 +353,7 @@ const FIX_THE_TEST: Step = bilingual((lang) => [
     text:
       lang === 'en'
         ? 'The discount starts **above** 20 €, but the test expects it **at** 20 €: `>` should be `>=`.\n\n'
-        : 'La remise commence **au-dessus** de 20 €, mais le test l’attend **à** 20 € : `>` doit devenir `>=`.\n\n'
+        : 'La remise commence **au-dessus** de 20 €, mais le test l’attend **à** 20 €\u00a0: `>` doit devenir `>=`.\n\n'
   },
   ...fix(lang)
 ])
@@ -371,7 +371,7 @@ const SECURITY_REVIEW: Step = bilingual((lang) => [
     text:
       lang === 'en'
         ? '**Security review of the cart — nothing blocking.**\n\n- Prices are computed on the server, in `cart.py`: the page cannot change them.\n- `subtotal()` trusts `quantity`: a negative quantity would lower the total. Reject quantities below 1.\n- No secret in the repository.'
-        : '**Audit de sécurité du panier — rien de bloquant.**\n\n- Les prix sont calculés côté serveur, dans `panier.py` : la page ne peut pas les changer.\n- `sous_total()` fait confiance à `quantite` : une quantité négative baisserait le total. Refuser les quantités inférieures à 1.\n- Aucun secret dans le dépôt.'
+        : '**Audit de sécurité du panier — rien de bloquant.**\n\n- Les prix sont calculés côté serveur, dans `panier.py`\u00a0: la page ne peut pas les changer.\n- `sous_total()` fait confiance à `quantite`\u00a0: une quantité négative baisserait le total. Refuser les quantités inférieures à 1.\n- Aucun secret dans le dépôt.'
   }
 ])
 
@@ -387,7 +387,7 @@ const CODE_REVIEW: Step = bilingual((lang) => [
     text:
       lang === 'en'
         ? '**Review — ready to merge after one small change.**\n\n- The threshold is now tested at exactly 20 €: good.\n- `total()` rounds twice; rounding once at the end is enough.\n- Add a test for an empty cart.'
-        : '**Relecture — prête à fusionner après un petit changement.**\n\n- Le seuil est maintenant testé à 20 € pile : très bien.\n- `total()` arrondit deux fois ; un seul arrondi à la fin suffit.\n- Ajouter un test pour un panier vide.'
+        : '**Relecture — prête à fusionner après un petit changement.**\n\n- Le seuil est maintenant testé à 20 € pile\u00a0: très bien.\n- `total()` arrondit deux fois\u00a0; un seul arrondi à la fin suffit.\n- Ajouter un test pour un panier vide.'
   }
 ])
 
@@ -466,7 +466,7 @@ const ASK_FIRST: Step = bilingual((lang) => {
             title: en ? 'Format' : 'Format',
             description: en
               ? 'Which format for the order export?'
-              : 'Quel format pour l’export des commandes ?',
+              : 'Quel format pour l’export des commandes\u00a0?',
             oneOf: [
               {
                 const: 'CSV',
@@ -517,7 +517,7 @@ const OPEN_THE_SHOP: Step[] = [
         args: { scale: 0.5 },
         onResult: () => [
           text(
-            '\n\nLa page s’affiche bien : trois produits, le panier en haut à droite. Le bouton «\u00a0Ajouter\u00a0» de la tarte est trop près du bord sur un petit écran ; je peux le corriger.',
+            '\n\nLa page s’affiche bien\u00a0: trois produits, le panier en haut à droite. Le bouton «\u00a0Ajouter\u00a0» de la tarte est trop près du bord sur un petit écran\u00a0; je peux le corriger.',
             '\n\nThe page looks right: three products, the cart at the top right. The “Add” button of the tart is too close to the edge on a small screen; I can fix it.'
           )
         ]
@@ -532,7 +532,7 @@ const WRITE_AN_EMAIL: Step = bilingual((lang) => {
   const file = en ? 'Email to the roaster.md' : 'E-mail au torréfacteur.md'
   const draft = en
     ? 'Subject: 10 kg more for Friday\n\nHello Marc,\n\nOur Saturday market went better than planned: could you add **10 kg of the house blend** to Friday’s delivery? Same grind as usual.\n\nThank you, and see you on Friday!\n\nLéa, La Bobinette'
-    : 'Objet : 10 kg de plus pour vendredi\n\nBonjour Marc,\n\nLe marché de samedi a mieux marché que prévu : pourriez-vous ajouter **10 kg du mélange maison** à la livraison de vendredi ? Même mouture que d’habitude.\n\nMerci, et à vendredi !\n\nLéa, La Bobinette'
+    : 'Objet\u00a0: 10 kg de plus pour vendredi\n\nBonjour Marc,\n\nLe marché de samedi a mieux marché que prévu\u00a0: pourriez-vous ajouter **10 kg du mélange maison** à la livraison de vendredi\u00a0? Même mouture que d’habitude.\n\nMerci, et à vendredi\u00a0!\n\nLéa, La Bobinette'
   const id = 'vitrine_email'
   const title = en ? `Writing ${file}` : `Écriture de ${file}`
   const status = (value: 'completed' | 'failed'): Step => ({
@@ -548,7 +548,7 @@ const WRITE_AN_EMAIL: Step = bilingual((lang) => {
       kind: 'text',
       text: en
         ? 'Here is a short, friendly draft:\n\n'
-        : 'Voici un brouillon court et cordial :\n\n'
+        : 'Voici un brouillon court et cordial\u00a0:\n\n'
     },
     {
       kind: 'text',
@@ -582,7 +582,7 @@ const WRITE_AN_EMAIL: Step = bilingual((lang) => {
       kind: 'text',
       text: en
         ? `I also saved it in your documents: **${file}**.`
-        : `Je l’ai aussi gardé dans vos documents : **${file}**.`
+        : `Je l’ai aussi gardé dans vos documents\u00a0: **${file}**.`
     }
   ]
 })

@@ -88,17 +88,17 @@ const DENY = [
 const PROMPTS = EN
   ? {
       fix: 'The discount test fails. Can you fix it?',
-      review: 'review the cart before the release',
+      review: 'Review the cart before the release',
       questions: 'Add an export of the orders',
       browser: 'Open the shop and check the page',
       email: 'Write an email to our coffee roaster: we need 10 kg more for Friday.'
     }
   : {
-      fix: 'Le test de la remise échoue, tu peux corriger ?',
-      review: 'relisez le panier avant la mise en ligne',
+      fix: 'Le test de la remise échoue, tu peux corriger\u00a0?',
+      review: 'Relisez le panier avant la mise en ligne',
       questions: 'Ajoute un export des commandes',
       browser: 'Ouvre la boutique et vérifie la page',
-      email: 'Écris un e-mail au torréfacteur : il nous faut 10 kg de plus pour vendredi.'
+      email: 'Écris un e-mail au torréfacteur\u00a0: il nous faut 10 kg de plus pour vendredi.'
     }
 
 /** Page de la boutique servie au navigateur intégré. */
@@ -171,6 +171,22 @@ async function checkClean(ui, name) {
 }
 
 /**
+ * Onglet actif du panneau réduit à son icône (`tight`, fiche 185) : seulement si son libellé ne
+ * tient vraiment pas (fiche 335). Mesuré sans le cran, puis remis, dans la même image.
+ */
+async function checkTabLabels(ui, name) {
+  const fits = await ui.ev(`(() => {
+    const list = document.querySelector('.side-panel-tabs')
+    if (!list || !list.classList.contains('tight')) return false
+    list.classList.remove('tight')
+    const fit = list.scrollWidth <= list.clientWidth + 1
+    list.classList.add('tight')
+    return fit
+  })()`)
+  if (fits) throw new Error(`capture « ${name} » : l'onglet actif tiendrait avec son libellé`)
+}
+
+/**
  * Une capture à la fois : une image de la vidéo prise pendant une capture d'écran la gâche
  * (image de tête en mosaïque).
  */
@@ -184,6 +200,7 @@ function exclusive(fn) {
 /** Capture contrôlée, réduite à `README_WIDTH` dans le dossier du README. */
 async function shot(ui, name, scheme = 'light') {
   await checkClean(ui, name)
+  await checkTabLabels(ui, name)
   // Aucun survol dans l'image (poignée de la barre latérale, infobulle) : la fenêtre est à
   // l'écran, le vrai pointeur de la machine peut passer dessus. Le temps de la capture seulement.
   await ui.hover({ x: WIDTH - 4, y: HEIGHT - 4 })
@@ -541,12 +558,21 @@ async function fixTheTest(ui, theme, { changes = true } = {}) {
   return raw
 }
 
-/** Deux rôles appelés d'un message : menu `@`, jetons, deux filles en parallèle. */
-async function reviewWithRoles(ui) {
+/**
+ * Deux rôles appelés d'un message : menu `@`, jetons, deux filles en parallèle. Le GIF commence
+ * (`onStart`) sur l'accueil posé, jamais pendant le passage d'un écran à l'autre ; animations
+ * réduites le temps du passage filmé, pour des coupes nettes plutôt que des fondus où deux écrans
+ * se superposent (fiche 335).
+ */
+async function reviewWithRoles(ui, onStart = () => {}) {
+  await ui.media({ 'prefers-reduced-motion': 'reduce' })
   await ui.click(ui.$('new-conversation'))
   await ui.waitFor(`${ui.$('composer-input')}?.value === ''`)
   await sleep(500)
   await ui.closePanel()
+  // Accueil rendu, panneau fermé, sans animation : la première image du GIF est nette.
+  await ui.frames()
+  onStart()
   await typeSlowly(ui, '@')
   await ui.waitFor(`!!document.querySelector('[data-testid=role-item]')`)
   await sleep(600)
@@ -570,6 +596,7 @@ async function reviewWithRoles(ui) {
   await ui.waitFor(`!!document.querySelector('[data-testid=work-row-open]')`, 5000)
   await sleep(1500)
   await shot(ui, 'roles')
+  await ui.media()
 }
 
 async function askFirst(ui) {
@@ -635,8 +662,7 @@ try {
           await sleep(600)
           const video = WITH_VIDEO ? record(ui) : undefined
           heroRaw.light = await fixTheTest(ui, THEMES[0])
-          video?.mark('roles')
-          await reviewWithRoles(ui)
+          await reviewWithRoles(ui, () => video?.mark('roles'))
           await sleep(1500)
           if (video) {
             const recording = await video.stop()
