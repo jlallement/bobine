@@ -6,6 +6,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
+- **Textes plus justes** : un fichier modifié dont on ne connaît pas le nombre de lignes ne dit plus « sans compte de lignes » (« 1 fichier » suffit ; à côté d’autres, « · 1 non compté ») ; « de » s’élide devant tout nom qui commence par une voyelle (« Modification d’E-mail au torréfacteur.md ») ; les travaux confiés à des rôles s’appellent tous « Rôle · demande », relecture comprise (plus de « Relecture : … » à côté) ; l’onglet du navigateur intégré garde son nom quand il tient, en français comme en anglais ; l’invite de la saisie, quand une carte attend, tient sur une ligne.
 - **Sécurité** : les diagrammes Mermaid s’appuient sur DOMPurify 3.5.1, qui corrige deux failles de nettoyage du HTML.
 - **Sorties d’outils bornées** : une sortie très longue d’un outil de Bobine (terminal,
   navigateur…) n’est plus envoyée entière à l’agent ; il en reçoit le début et la fin, avec une

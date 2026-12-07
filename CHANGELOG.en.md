@@ -6,6 +6,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
+- **Better wording**: a changed file whose line count is unknown no longer says “without line counts” (“1 file” is enough; next to others, “· 1 not counted”); delegated works are all titled “Role · request”, reviews included (no more “Review: …” next to them); the built-in browser tab keeps its name when it fits, in French as in English.
 - **Security**: Mermaid diagrams rely on DOMPurify 3.5.1, which fixes two HTML sanitizing flaws.
 - **Tool output bounded**: a very long output from a Bobine tool (terminal, browser…) is no
   longer sent whole to the agent; it gets the beginning and the end, with a line saying how many
