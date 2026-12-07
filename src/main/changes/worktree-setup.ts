@@ -26,7 +26,7 @@ import {
   type WorktreeConfig,
   type WorktreeSetup
 } from '@shared/worktree-setup'
-import { startProcess, stopTree } from '../process-tree'
+import { startProcess, treeStopper } from '../process-tree'
 import type { Run } from '../simulator/run'
 import { copyIncluded } from './worktree-include'
 import type { WorktreeInfo } from './worktrees'
@@ -60,7 +60,9 @@ export const shellRun: ShellRun = (command, { cwd, env, timeoutMs, onOutput, sig
     const child = startProcess(command, [], { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] }, true, [
       command
     ]).child as ChildProcessByStdio<null, Readable, Readable>
-    const stop = () => stopTree(child)
+    // Arrêté aussi dès la sortie de `sh` : un reste qui garderait la sortie ouverte retiendrait
+    // `close` (et la préparation) sans fin.
+    const stop = treeStopper(child)
     const timer = setTimeout(() => {
       timedOut = true
       stop()

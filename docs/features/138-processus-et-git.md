@@ -237,3 +237,23 @@ Aucune nouvelle dépendance.
   orphelin : `revue-296.test.ts`). Sinon il n'est pas envoyé et l'essai en cours échoue en le
   nommant. Trou accepté : le groupe d'un processus lancé et sorti reste permis (il faudrait que son
   numéro soit repris pendant les essais, tour complet des pid).
+- 2026-12-07 : contre-relecture des arrêts « dans la fenêtre ». Avec `LEFTOVERS_WINDOW_MS`, un
+  appelant qui n'arrête l'arbre qu'après une attente manquait les restes d'un chef déjà sorti.
+  Arrêt dès la sortie du chef (une seule fois), désormais :
+  - connexion OAuth d'un serveur MCP (`mcp-oauth.ts`) : `npx mcp-remote` sorti, petit-enfant qui
+    garde la sortie (et le port local du retour) ; la fin n'arrivait qu'après `exitWaitMs`. Essai
+    réel (`mcp-oauth-process.test.ts`, faux agent `FAKE_MCP_AUTH_HOLD_OUTPUT`) ;
+  - agent lancé pour l'occasion (`short-lived-agent.ts`) : agent mort pendant `use` ; essai avec
+    l'agent factice (`plantage-signal`) ;
+  - sonde MCP en stdio (`mcp-probe.ts`) ;
+  - commandes de préparation d'un worktree (`worktree-setup.ts`) : un reste en arrière-plan qui
+    gardait la sortie retenait `close` ; après le premier correctif, sans fin (l'arrêt au délai ne
+    visait plus rien). Essai réel ;
+  - film de l'écran Android (`android-manager.ts`).
+  Utilitaire commun : `treeStopper` (`process-tree.ts`). Revus sans changement : l'hôte d'agent
+  (arrêt dans son écouteur `exit`), `stop-watch` et `killIfConnectionLost` (processus vivant), le
+  flux Android (arrêt dans son écouteur `exit`), les serveurs de développement (enfant oublié à sa
+  sortie, comme avant), les travaux de commande (le démon laissé en arrière-plan l'était déjà ;
+  restes arrêtés en quittant par le registre).
+  Garde-fou des essais : un refus tardif est relu en `afterAll` (après le dernier fichier du
+  worker : écrit sur la sortie d'erreur) ; un processus lancé est oublié 5 s après sa sortie.

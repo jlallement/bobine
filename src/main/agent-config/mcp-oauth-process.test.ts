@@ -113,4 +113,63 @@ describe('connexion par l’agent : vrai processus, vrai arrêt de l’arbre (fi
     )
     expect(states.map((s) => s.status)).toEqual(['connecting', 'to-connect'])
   }, 60_000)
+
+  it('commande sortie, petit-enfant qui garde la sortie : arrêté dès la sortie, sans attendre la fin', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mcp-oauth-hold-'))
+    const beat = join(dir, 'battement')
+    beats.push(beat)
+    const states: McpAuthState[] = []
+    const profile = fakeAgent()
+    const engine = new McpOAuth({
+      profiles: () => [profile],
+      servers: () => [
+        {
+          name: 'figma',
+          transport: 'http',
+          url: 'https://mcp.figma.com/mcp',
+          enabled: true,
+          scope: 'global',
+          file: join(dir, 'opencode.json')
+        }
+      ],
+      fallbackCwd: dir,
+      env: async () => ({
+        ...process.env,
+        FAKE_MCP_AUTH_BEAT: beat,
+        FAKE_MCP_AUTH_HOLD_OUTPUT: '1'
+      }),
+      findCommand: (command) => command,
+      openExternal: () => {},
+      onState: (state) => states.push(state),
+      // Repli sur ce délai si la sortie reste ouverte : hors de portée de l'essai.
+      limits: { exitWaitMs: 600_000 },
+      start: (command: string, args: readonly string[], options: SpawnOptions) => {
+        const child = startProcess(command, args, options).child
+        launched.push(child)
+        return child
+      }
+    })
+    expect(await engine.connect(profile.id, 'figma', dir)).toEqual({ started: true })
+    const attempt = launched[0]
+    if (!attempt) throw new Error('tentative non lancée')
+    await new Promise<void>((resolve) => attempt.once('exit', () => resolve()))
+    // Le petit-enfant arrêté dès la sortie ferme la sortie : la fin arrive par `close`, bien avant
+    // `exitWaitMs` (600 s). Sans l'arrêt à la sortie, il la gardait ouverte une minute.
+    await vi.waitFor(
+      () => expect(states.map((s) => s.status)).toEqual(['connecting', 'error']),
+      WAIT
+    )
+    // Et il est bien mort : son battement ne bouge plus.
+    let previous = -1
+    await vi.waitFor(
+      () => {
+        const now = beatOf(beat)
+        const still = now === previous
+        previous = now
+        if (!still) throw new Error(`l’enfant bat encore (${now})`)
+      },
+      { timeout: 30_000, interval: 1_500 }
+    )
+    engine.cancel(profile.id, 'figma')
+  }, 60_000)
 })

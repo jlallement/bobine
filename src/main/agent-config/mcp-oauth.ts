@@ -115,6 +115,8 @@ interface Attempt {
   urlSeen: boolean
   /** Le processus est sorti (`exit`) : plus aucune adresse n'est prise. */
   processEnded: boolean
+  /** Arbre déjà arrêté (à la sortie du processus) : `finish` ne l'arrête pas une seconde fois. */
+  treeStopped?: boolean
   /** Lignes de sortie non reconnues (comptées, jamais journalisées). */
   unread: number
   told: Told
@@ -622,6 +624,11 @@ export class McpOAuth {
         attempt.markExited()
         return
       }
+      // Arrêté dès la sortie, sans attendre `finish` : ce qui reste de l'arbre (un petit-enfant qui
+      // garde la sortie, et peut-être le port local du retour OAuth) ne se vise plus que dans la
+      // seconde qui suit (`LEFTOVERS_WINDOW_MS`, process-group.ts).
+      attempt.treeStopped = true
+      this.stopTree(child)
       const late = setTimeout(() => {
         attempt.markExited()
         this.finish(attempt, { kind: 'exit' })
@@ -687,7 +694,7 @@ export class McpOAuth {
     attempt.ending = ending
     for (const timer of attempt.timers) clearTimeout(timer)
     const { child } = attempt
-    if (child) this.stopTree(child)
+    if (child && !attempt.treeStopped) this.stopTree(child)
     if (ending.kind === 'quit') {
       if (child) this.live.delete(child)
       if (this.current === attempt) this.current = undefined

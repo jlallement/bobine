@@ -165,10 +165,19 @@ function stdioChannel(server: McpServer, options: ProbeOptions): Channel & { std
     for (const p of pending.values()) p.reject(error)
     pending.clear()
   }
+  // Arrêté une fois : à la sortie du serveur (ce qui reste de son groupe ne se vise que dans la
+  // seconde qui suit, `LEFTOVERS_WINDOW_MS`), ou à la fermeture de la sonde.
+  let stopped = false
+  const stop = () => {
+    if (stopped) return
+    stopped = true
+    killTree(child)
+  }
   child.once('error', (error) => failAll(spawnError(error, server.command ?? '')))
-  child.once('exit', (code, signal) =>
+  child.once('exit', (code, signal) => {
+    stop()
     failAll(new Error(t('mcpProbe.exited', { status: signal ?? `code ${String(code)}` })))
-  )
+  })
   child.stdin.on('error', () => {})
   let buffer = ''
   child.stdout.on('data', (d: Buffer) => {
@@ -212,7 +221,7 @@ function stdioChannel(server: McpServer, options: ProbeOptions): Channel & { std
     close: () => {
       failAll(new Error(t('mcpProbe.closed')))
       child.stdin.end()
-      killTree(child)
+      stop()
     }
   }
 }

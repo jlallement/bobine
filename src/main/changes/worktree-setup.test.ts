@@ -290,4 +290,22 @@ describe('préparation des worktrees (fiche 175)', () => {
     )
     expect(slow).toEqual({ code: null, timedOut: true })
   })
+
+  it.skipIf(ON_WINDOWS)(
+    'commande sortie, reste en arrière-plan qui garde la sortie : arrêté, la préparation finit',
+    async () => {
+      const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'bob-shell-')))
+      dirs.push(cwd)
+      // Le `sleep` hérite de la sortie de `sh` : sans arrêt à la sortie de `sh`, `close` n'arrive
+      // qu'au bout du délai (10 min ici, bien au-delà de l'essai).
+      const result = await shellRun('echo prêt; sleep 30 & exit 0', {
+        cwd,
+        env: process.env,
+        timeoutMs: 600_000,
+        signal: new AbortController().signal,
+        onOutput: () => {}
+      })
+      expect(result).toEqual({ code: 0, timedOut: false })
+    }
+  )
 })

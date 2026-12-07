@@ -16,7 +16,7 @@ import { formatUiDump, parseUiDump } from './ui-dump'
 import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
 import { delay } from '../delay'
-import { startProcess, stopTree } from '../process-tree'
+import { startProcess, stopTree, treeStopper } from '../process-tree'
 
 export interface AndroidManagerOptions {
   run: Run
@@ -353,6 +353,8 @@ export class AndroidManager {
       false,
       [this.options.adb, 'exec-out', 'screenrecord']
     )
+    // Tout le groupe (fiche 208), une fois : à la fin du film, ou dès la sortie d'`adb`.
+    const stopFilm = treeStopper(child)
     const splitter = new RawFrameSplitter()
     const received: { time: number; jpeg: Buffer }[] = []
     let problem: string | undefined
@@ -372,7 +374,7 @@ export class AndroidManager {
         }
       } catch (error) {
         problem = messageOf(error)
-        stopTree(child)
+        stopFilm()
         firstFrame()
       }
     })
@@ -401,7 +403,7 @@ export class AndroidManager {
       if (left > 0) await delay(left)
     } finally {
       // Tout le groupe (fiche 208) : un `adb` qui lance des enfants ne les laisse pas derrière lui.
-      stopTree(child)
+      stopFilm()
     }
     return received.map((frame) => ({ at: Math.max(0, frame.time - start), jpeg: frame.jpeg }))
   }

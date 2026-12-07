@@ -56,6 +56,23 @@ export function stopTree(child: ChildProcess, graceMs?: number): void {
   else stopGroup(child, graceMs)
 }
 
+/**
+ * Arrêt de l'arbre une seule fois : à la demande (la fonction rendue), ou dès la sortie du chef.
+ * Ce qui reste de son groupe ne se vise que dans la seconde qui suit sa sortie
+ * (`LEFTOVERS_WINDOW_MS`, process-group.ts) : un appelant qui n'arrête l'arbre qu'après une
+ * attente (fin de la sortie, délai, fin d'un film) le manquerait sans cet arrêt à la sortie.
+ */
+export function treeStopper(child: ChildProcess, graceMs?: number): () => void {
+  let stopped = false
+  const stop = () => {
+    if (stopped) return
+    stopped = true
+    stopTree(child, graceMs)
+  }
+  child.once('exit', stop)
+  return stop
+}
+
 /** Des arbres sont en cours d'arrêt (en quittant, `will-quit` les attend). */
 export function treesStopping(): boolean {
   return windows ? windows.stopping() > 0 : stoppingGroups().length > 0

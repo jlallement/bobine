@@ -23,6 +23,9 @@ interface GuardState {
 }
 
 const KEY = Symbol.for('bobine.testKillGuard')
+
+/** Délai après la sortie d'un processus lancé avant de l'oublier (arrêt des restes, SIGKILL). */
+const FORGET_AFTER_MS = 5000
 type Guarded = typeof process & { [KEY]?: GuardState }
 
 /** État du garde-fou de ce worker (installé par `installKillGuard`). */
@@ -92,6 +95,15 @@ export function installKillGuard(): void {
   const guarded = process as Guarded
   if (guarded[KEY] || process.platform === 'win32') return
   const guard: GuardState = { spawned: new Map(), allowed: new Set(), violations: [] }
+  const realSetTimeout = globalThis.setTimeout
+  // Refus restés sans essai pour échouer (après le dernier fichier du worker) : dits, pas perdus.
+  process.once('exit', () => {
+    if (guard.violations.length > 0) {
+      process.stderr.write(
+        `Garde-fou des essais, signal(s) refusé(s) :\n${guard.violations.join('\n')}\n`
+      )
+    }
+  })
   guarded[KEY] = guard
 
   // `ChildProcess.prototype.spawn` : appelé par `spawn`, `execFile`, `exec` et `fork` ; interne à
@@ -102,7 +114,17 @@ export function installKillGuard(): void {
   const spawn = proto.spawn
   proto.spawn = function (this: ChildProcess, ...args: unknown[]) {
     const result = spawn.apply(this, args)
-    if (this.pid !== undefined) guard.spawned.set(this.pid, this)
+    const pid = this.pid
+    if (pid !== undefined) {
+      guard.spawned.set(pid, this)
+      // Oublié après sa sortie, une fois passés l'arrêt de ce qui reste de son groupe et son
+      // SIGKILL différé (3 s) ; vrai minuteur, que les fausses horloges des essais ne figent pas.
+      this.once('exit', () => {
+        realSetTimeout(() => {
+          if (guard.spawned.get(pid) === this) guard.spawned.delete(pid)
+        }, FORGET_AFTER_MS).unref()
+      })
+    }
     return result
   }
 

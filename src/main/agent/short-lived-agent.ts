@@ -84,7 +84,16 @@ export async function withAgent<T>(
     cwd: options.cwd,
     ...(options.credentials ? { credentials: options.credentials } : {})
   })
-  options.onStop?.(() => killTree(child))
+  // Arrêté une fois : à la demande, à la sortie de l'agent (ce qui reste de son groupe ne se vise
+  // que dans la seconde qui suit, `LEFTOVERS_WINDOW_MS`), ou après `use`.
+  let stopped = false
+  const stop = () => {
+    if (stopped) return
+    stopped = true
+    killTree(child)
+  }
+  child.once('exit', stop)
+  options.onStop?.(stop)
   const scope: LogScope = {
     agent: options.purpose ? `${profile.id} · ${options.purpose}` : profile.id
   }
@@ -133,6 +142,6 @@ export async function withAgent<T>(
   } finally {
     if (onAbort) signal?.removeEventListener('abort', onAbort)
     connection.close()
-    killTree(child)
+    stop()
   }
 }
