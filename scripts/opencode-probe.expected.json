@@ -24,7 +24,16 @@
       "legacyModes": false,
       "options": ["mode:mode", "model:model"],
       "modes": ["build", "plan"],
-      "commands": ["automation", "compact", "goal", "init", "review"]
+      "commands": [
+        "automation",
+        "browser",
+        "compact",
+        "goal",
+        "init",
+        "opencode",
+        "report",
+        "review"
+      ]
     },
     "session/list": {
       "fields": ["cwd", "sessionId", "title", "updatedAt"],
@@ -347,7 +356,7 @@
     }
   },
   "offline": {
-    "opencodeVersion": "2.4.1",
-    "recordedAt": "2026-11-23"
+    "opencodeVersion": "2.4.5",
+    "recordedAt": "2026-12-07"
   }
 }

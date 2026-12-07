@@ -723,7 +723,7 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       // contrat vert, sous-agents toujours en arrière-plan (fiche 232) ; 2.4.1 : `--offline` en CI
       // le 2026-11-23, contrat 12/12 (fiche 278). Pas de `minVersion` : aucune casse relevée avec
       // une version plus ancienne (seulement un avertissement).
-      testedVersions: ['1.19', '2.0.31', '2.0.32', '2.2.5', '2.3.0', '2.4.1'],
+      testedVersions: ['1.19', '2.0.31', '2.0.32', '2.2.5', '2.3.0', '2.4.1', '2.4.5'],
       subagentFormat: OPENCODE_SUBAGENT_FORMAT,
       subagentReplay: true,
       subagentStream: OPENCODE_SUBAGENT_STREAM,
