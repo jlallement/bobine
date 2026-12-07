@@ -141,7 +141,7 @@ export const BUILTIN_FR: BuiltinTexts = {
       ...REPORT
     ]
   },
-  // Participant (fiche 285) : sa consigne est `PARTICIPANT_BRIEF`, en anglais (fiche 333).
+  // Participant (fiche 285) : sa consigne est `PARTICIPANT_BRIEF`, en anglais (fiche 334).
   participant: {
     description:
       'Donne un avis indépendant dans un tour de table : réponse courte, arguments avec leurs preuves, hypothèses, ce qui le ferait changer d’avis, confiance. Ne modifie rien.'

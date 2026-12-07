@@ -1,5 +1,5 @@
 /**
- * Capture d'un outil de l'app renvoyée aussi par l'agent (fiche 333) : à la forme relevée sur
+ * Capture d'un outil de l'app renvoyée aussi par l'agent (fiche 334) : à la forme relevée sur
  * OpenCode 2.3.0 (`src/main/agent/__traces__/opencode-2.3.0/outils-de-l-app.ndjson`), la fin de la
  * carte reprend le résultat MCP, texte et image. L'app a déjà posé l'image sous la carte
  * (`tool-media`, fiche 047) : le fil ne la garde qu'une fois.
@@ -51,7 +51,7 @@ const echoed = (images: string[]): AgentEvent =>
     }
   }) as never
 
-describe('image d’un outil de l’app renvoyée par l’agent (fiche 333)', () => {
+describe('image d’un outil de l’app renvoyée par l’agent (fiche 334)', () => {
   it('gardée une fois : sous la carte, plus dans son contenu ; le texte reste', () => {
     const state = run(started, media, echoed([DATA]))
     const tool = state.items.find((i) => i.kind === 'tool')

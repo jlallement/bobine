@@ -1,4 +1,4 @@
-# 333 — Restes de la 1.4
+# 334 — Restes de la 1.4
 
 - **Statut** : fait
 - **Dépend de** : 029 (serveur MCP de l'app), 047 (images des outils de l'app), 099 et 109
@@ -63,7 +63,7 @@ carte du relecteur, pas dans un écran).
   fige le rôle fourni sans rien redéfinir. Le reste de la liste (`BUILTIN_NAMES`, clés des textes,
   `LOOKS`, `LABELS`) n'est pas un doublon : un seul nom, les autres tables sont typées par lui
   (`Record<BuiltinName, …>`) et le compilateur refuse un oubli. Essai `builtin.test.ts`
-  « fiche 333 » (rouge avant).
+  « fiche 334 » (rouge avant).
 - 2026-12-07 : **4** écarté après relecture. Un premier essai retirait le mode d'office de
   `reviewTarget` pour que `@code-reviewer` relise la portée de « Faire relire… » ; ses commits
   (et la retouche de quatre suites e2e qui en découlait) sont annulés par `git revert`, sans

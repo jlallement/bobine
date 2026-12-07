@@ -1,5 +1,5 @@
 /**
- * Liste des outils de l'app annoncée aux agents (fiche 333) : les mêmes octets (noms, ordre,
+ * Liste des outils de l'app annoncée aux agents (fiche 334) : les mêmes octets (noms, ordre,
  * descriptions, schémas, indices) d'une conversation à l'autre du même dossier, d'une session à la
  * suivante de la même conversation (agent relancé) et d'un lancement de l'app au suivant. Sinon,
  * le préfixe du contexte de l'agent change et son cache ne sert plus.
@@ -125,7 +125,7 @@ async function launch(repo: string, root: string) {
   return { manager, listed, talk, stop: () => stops.pop()?.() }
 }
 
-describe('liste des outils de l’app annoncée aux agents (fiche 333)', () => {
+describe('liste des outils de l’app annoncée aux agents (fiche 334)', () => {
   it('les mêmes octets pour deux conversations, une session relancée et un second lancement', async () => {
     const { repo, root } = repository()
     const first = await launch(repo, root)

@@ -234,7 +234,7 @@ export class AppToolServer {
         )
         try {
           const { refused: _refused, ...whole } = await callWithin(tool, args, gone)
-          // Borné pour l'agent (fiche 333) : la coupe est dite dans le texte, jamais silencieuse.
+          // Borné pour l'agent (fiche 334) : la coupe est dite dans le texte, jamais silencieuse.
           const result = boundedResult(whole)
           agentLog.line(
             scope,

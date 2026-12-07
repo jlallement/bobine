@@ -13,7 +13,7 @@ function notice(text: string): { lines: number; chars: number } | undefined {
   return match ? { lines: Number(match[1]), chars: Number(match[2]) } : undefined
 }
 
-describe('sorties des outils de l’app bornées pour l’agent (fiche 333)', () => {
+describe('sorties des outils de l’app bornées pour l’agent (fiche 334)', () => {
   it('sous la limite : le résultat tel quel, le même objet', () => {
     const result = { content: [{ type: 'text' as const, text: lines(100) }] }
     expect(boundedResult(result)).toBe(result)
@@ -71,7 +71,7 @@ describe('sorties des outils de l’app bornées pour l’agent (fiche 333)', ()
   })
 })
 
-describe('serveur MCP : ce que reçoit l’agent (fiche 333)', () => {
+describe('serveur MCP : ce que reçoit l’agent (fiche 334)', () => {
   const servers: AppToolServer[] = []
   afterEach(() => servers.splice(0).forEach((s) => s.stop()))
 
@@ -100,7 +100,7 @@ describe('serveur MCP : ce que reçoit l’agent (fiche 333)', () => {
     const body = await response.text()
     const reply = JSON.parse(body) as { result: { content: { type: string; text: string }[] } }
     const text = reply.result.content[0]?.text ?? ''
-    // Mesure (fiche 333) : 1 600 000 caractères avant, la limite après.
+    // Mesure (fiche 334) : 1 600 000 caractères avant, la limite après.
     expect(big.length).toBe(1_600_000)
     expect(body.length).toBeLessThan(130 * 1024)
     expect(notice(text)?.lines).toBeGreaterThan(18_000)

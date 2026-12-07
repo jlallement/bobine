@@ -1,5 +1,5 @@
 /**
- * Ce qu'un outil de l'app renvoie à l'agent, borné (fiche 333) : chaque outil plafonne déjà ce
+ * Ce qu'un outil de l'app renvoie à l'agent, borné (fiche 334) : chaque outil plafonne déjà ce
  * qu'il lit (lignes, `max_chars`), mais pas toujours en caractères (une ligne de journal géante,
  * du JSON minifié), et rien ne bornait l'ensemble. Au-delà de `RESULT_MAX_CHARS` de texte par
  * appel, le début et la fin sont gardés (la fin d'une commande ou d'un journal est ce qui compte,

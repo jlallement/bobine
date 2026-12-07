@@ -4,7 +4,7 @@
  * langue de l'interface, consigne anglaise `PARTICIPANT_BRIEF`, lecture seule, sans famille
  * d'outils de Bobine), quoi qu'un rôle personnel ou du projet du même nom dise. C'est aussi ce que
  * « Installer dans… » écrit : un mode natif installé ainsi correspond (pas d'avis « installation
- * périmée »). Une seule définition : celle des rôles fournis (fiche 333).
+ * périmée »). Une seule définition : celle des rôles fournis (fiche 334).
  */
 import { ROUNDTABLE_PARTICIPANT_ROLE } from '@shared/roundtable'
 import { roleSnapshot, type RoleSnapshot } from '@shared/roles'

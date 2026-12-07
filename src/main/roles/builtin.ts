@@ -59,7 +59,7 @@ export function builtinRoles(language: Language = currentLanguage()): Role[] {
     ...LOOKS[name],
     description: typography(texts[name].description),
     // Participant (fiche 285) : la consigne du tour de table, en anglais dans toutes les langues,
-    // sans typographie ; une seule source (fiche 333).
+    // sans typographie ; une seule source (fiche 334).
     prompt: name === 'participant' ? PARTICIPANT_BRIEF : typography(texts[name].prompt.join('\n')),
     scope: 'builtin',
     // « Participant » ne sert qu'au tour de table (fiche 285).

@@ -26,7 +26,7 @@ export type BuiltinTexts = Record<
   /**
    * Participant (fiche 285) : sa description seulement. Sa consigne est `PARTICIPANT_BRIEF`
    * (`@shared/roundtable-prompts`), en anglais dans toutes les langues, prise par `builtin.ts` :
-   * une seule source (fiche 333).
+   * une seule source (fiche 334).
    */
   participant: { description: string }
 }
@@ -154,7 +154,7 @@ export const BUILTIN_EN: BuiltinTexts = {
       ...REPORT
     ]
   },
-  // Participant d'un tour de table (fiche 285) : sa consigne est `PARTICIPANT_BRIEF` (fiche 333).
+  // Participant d'un tour de table (fiche 285) : sa consigne est `PARTICIPANT_BRIEF` (fiche 334).
   participant: {
     description:
       'Gives an independent opinion in a roundtable: short answer, arguments with evidence, assumptions, what would change its mind, confidence. Changes nothing.'

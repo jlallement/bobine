@@ -122,7 +122,7 @@ describe('rôles fournis (fiche 223, ADR-0046)', () => {
     expect(named('participant', builtinRoles('fr')).label).toBe('Participant')
   })
 
-  it('fiche 333 : Participant défini une fois — sa consigne n’est que `PARTICIPANT_BRIEF`, son rôle figé est le rôle fourni', () => {
+  it('fiche 334 : Participant défini une fois — sa consigne n’est que `PARTICIPANT_BRIEF`, son rôle figé est le rôle fourni', () => {
     // Plus de copie de la consigne dans les fichiers de textes (elle y était en double).
     expect(Object.keys(BUILTIN_EN.participant)).toEqual(['description'])
     expect(Object.keys(BUILTIN_FR.participant)).toEqual(['description'])

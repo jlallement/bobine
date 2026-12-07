@@ -26,7 +26,7 @@ type ToolItem = Extract<TranscriptItem, { kind: 'tool' }>
 /**
  * Image d'un outil de l'app que l'agent renvoie aussi dans le contenu de sa carte (OpenCode 2.3.0,
  * trace `opencode-2.3.0/outils-de-l-app.ndjson`) : déjà sous la carte (`images`, fiche 047), elle
- * n'est gardée qu'une fois (fiche 333) ; avant, le fil la gardait, l'affichait et l'écrivait deux
+ * n'est gardée qu'une fois (fiche 334) ; avant, le fil la gardait, l'affichait et l'écrivait deux
  * fois. Seules les images identiques à l'une de `images` quittent le contenu ; rien d'autre n'y est
  * touché.
  */
