@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- **Security**: Mermaid diagrams rely on DOMPurify 3.5.1, which fixes two HTML sanitizing flaws.
+
 ## 1.4.0 — December 6, 2026
 
 Final release of 1.4: the content of 1.4.0-rc.3, with one touch-up: unfolding a delegated task no longer shows the “not yet sent” notice twice.

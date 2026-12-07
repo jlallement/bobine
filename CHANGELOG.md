@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Sécurité** : les diagrammes Mermaid s’appuient sur DOMPurify 3.5.1, qui corrige deux failles de nettoyage du HTML.
+
 ## 1.4.0 — 6 décembre 2026
 
 Version finale de la 1.4 : le contenu de la 1.4.0-rc.3, avec une seule retouche : quand vous dépliez un travail délégué, l’avis « pas encore transmise » ne s’affiche plus deux fois.

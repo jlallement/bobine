@@ -105,7 +105,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [decode-named-character-reference](https://github.com/wooorm/decode-named-character-reference) | 1.3.0 | MIT | interface | [T32](#t32) |
 | [devlop](https://github.com/wooorm/devlop) | 1.1.0 | MIT | interface | [T33](#t33) |
 | [diff](https://github.com/kpdecker/jsdiff) | 9.0.0 | BSD-3-Clause | main process, interface | [T34](#t34) |
-| [dompurify](https://github.com/cure53/DOMPurify) | 3.4.17 | Apache-2.0 | interface | [T4](#t4) |
+| [dompurify](https://github.com/cure53/DOMPurify) | 3.5.1 | Apache-2.0 | interface | [T4](#t4) |
 | [elkjs](https://github.com/kieler/elkjs) | 0.12.1 | EPL-2.0 | interface | [T35](#t35) |
 | [es-toolkit](https://github.com/toss/es-toolkit) | 1.52.0 | MIT | interface | [T36](#t36) |
 | [escape-string-regexp](https://github.com/sindresorhus/escape-string-regexp) | 5.0.0 | MIT | interface | [T37](#t37) |
@@ -214,7 +214,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 
 ## Dual-licensed packages: license chosen
 
-- **dompurify 3.4.17** is offered under `(MPL-2.0 OR Apache-2.0)`; Bobine distributes it under **Apache-2.0**. It is not modified. Source code: https://github.com/cure53/DOMPurify (version 3.4.17).
+- **dompurify 3.5.1** is offered under `(MPL-2.0 OR Apache-2.0)`; Bobine distributes it under **Apache-2.0**. It is not modified. Source code: https://github.com/cure53/DOMPurify (version 3.5.1).
 - **elkjs 0.12.1** is offered under `EPL-2.0 OR GPL-3.0-or-later`; Bobine distributes it under **EPL-2.0**. It is not modified. Source code: https://github.com/kieler/elkjs (version 0.12.1).
 
 ## AXe and idb (macOS app only)
@@ -621,7 +621,7 @@ SOFTWARE.
 
 ### T4
 
-Used by: @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.4.17, Office skills (Anthropic).
+Used by: @chevrotain/gast 13.2.0, @chevrotain/regexp-to-ast 13.2.0, @chevrotain/utils 13.2.0, chevrotain 13.2.0, dompurify 3.5.1, Office skills (Anthropic).
 
 ```text
 
