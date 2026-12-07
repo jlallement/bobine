@@ -517,7 +517,7 @@ describe('vue Git : rien de coché, rangé par état (fiche 312, D1)', () => {
     fireEvent.click(document.activeElement as HTMLElement)
     expect(box('src/app.js').checked).toBe(true)
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: 'ArrowRight' })
-    expect(plain(screen.getByTestId('git-said').textContent)).toBe('Diff de app.js déplié')
+    expect(plain(screen.getByTestId('git-said').textContent)).toBe('Diff d’app.js déplié')
     await waitFor(() =>
       expect((screen.getByTestId('changes-commit-confirm') as HTMLButtonElement).disabled).toBe(
         false

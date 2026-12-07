@@ -11,7 +11,16 @@ describe('typographie du français (fiche 126)', () => {
     expect(frenchTypography('celui que IBM Bob choisit')).toBe('celui qu’IBM Bob choisit')
     expect(frenchTypography('Fichier de Bob, de 3 fichiers')).toBe('Fichier de Bob, de 3 fichiers')
     expect(frenchTypography('Suède Orient')).toBe('Suède Orient')
-    expect(frenchTypography('Modification de index.html')).toBe('Modification de index.html')
+    // Fiche 335 : devant un nom de fichier aussi, minuscule comprise ; jamais devant « h » ni « y ».
+    expect(frenchTypography('Modification de E-mail au torréfacteur.md')).toBe(
+      'Modification d’E-mail au torréfacteur.md'
+    )
+    expect(frenchTypography('Modification de index.html')).toBe('Modification d’index.html')
+    expect(frenchTypography('Lecture de écran.png')).toBe('Lecture d’écran.png')
+    expect(frenchTypography('Lecture de hooks.ts, de yarn.lock')).toBe(
+      'Lecture de hooks.ts, de yarn.lock'
+    )
+    expect(frenchTypography('Lecture de src/app.ts')).toBe('Lecture de src/app.ts')
   })
 
   it('espace insécable avant « : ; ? ! % » » et après « « » (recette C1)', () => {

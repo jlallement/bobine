@@ -149,8 +149,9 @@ export const M = (text) => say(text, MOCK_LANG)
  */
 const frenchTypography = (text) =>
   text
-    .replace(/(?<![\p{L}\p{N}_’'])(de|que) (?=[AEIOUYÀÂÆÉÈÊËÎÏÔŒÛÜ])/gu, (_, word) =>
-      word === 'de' ? 'd’' : 'qu’'
+    .replace(
+      /(?<![\p{L}\p{N}_’'])(de|que) (?=[AEIOUYÀÂÆÉÈÊËÎÏÔŒÛÜaeiouàâæéèêëîïôœûü])/gu,
+      (_, word) => (word === 'de' ? 'd’' : 'qu’')
     )
     .replace(/ ([:;?!%»])/g, '\u00a0$1')
     .replace(/« /g, '«\u00a0')

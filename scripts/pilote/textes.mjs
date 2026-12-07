@@ -32,8 +32,9 @@ function messages(lang) {
  */
 export const frenchTypography = (text) =>
   text
-    .replace(/(?<![\p{L}\p{N}_’'])(de|que) (?=[AEIOUYÀÂÆÉÈÊËÎÏÔŒÛÜ])/gu, (_, word) =>
-      word === 'de' ? 'd’' : 'qu’'
+    .replace(
+      /(?<![\p{L}\p{N}_’'])(de|que) (?=[AEIOUYÀÂÆÉÈÊËÎÏÔŒÛÜaeiouàâæéèêëîïôœûü])/gu,
+      (_, word) => (word === 'de' ? 'd’' : 'qu’')
     )
     .replace(/ ([:;?!%»])/g, ' $1')
     .replace(/« /g, '« ')

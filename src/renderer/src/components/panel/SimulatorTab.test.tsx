@@ -168,7 +168,7 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     expect(screen.getByTestId('simulator-tab').textContent).toContain('iPhone 17')
     // Le runtime part de la barre (fiche 324, C25) : il reste dans l'infobulle du nom.
     expect(screen.getByTestId('device-name').getAttribute('title')).toBe('iPhone 17 · iOS 26.5')
-    expect(screen.getByAltText('Écran de iPhone 17').getAttribute('src')).toBe(
+    expect(screen.getByAltText('Écran d’iPhone 17').getAttribute('src')).toBe(
       'data:image/jpeg;base64,U0hPVA=='
     )
     const axe = screen.getByText('AXe 1.8.0')

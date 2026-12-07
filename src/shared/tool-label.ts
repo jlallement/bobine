@@ -342,15 +342,28 @@ function fileLabel(
   workspace: string | undefined,
   rootName?: string
 ): Pick<ToolLabel, 'text' | 'detail' | 'file'> {
-  const slot =
-    target.others > 0 ? t('toolCall.label.others', { target: SLOT, count: target.others }) : SLOT
-  const around = t(key, { target: slot }).split(SLOT)
   const { dir, name } = filePathParts(target.first, workspace, rootName)
+  // La première lettre affichée devant le repère : la typographie du français voit la cible et
+  // élide « de » devant une voyelle (« Modification d’E-mail… », fiche 335) ; retirée ensuite.
+  const lead = [...(dir || name)][0] ?? ''
+  const slot =
+    target.others > 0
+      ? t('toolCall.label.others', { target: `${lead}${SLOT}`, count: target.others })
+      : `${lead}${SLOT}`
+  const around = t(key, { target: slot }).split(SLOT)
+  const before = around[0] ?? ''
   return {
     text: t(key, { target: target.text }),
     detail: target.detail,
-    ...(around.length === 2 && name
-      ? { file: { before: around[0] ?? '', dir, name, after: around[1] ?? '' } }
+    ...(around.length === 2 && name && before.endsWith(lead)
+      ? {
+          file: {
+            before: before.slice(0, before.length - lead.length),
+            dir,
+            name,
+            after: around[1] ?? ''
+          }
+        }
       : {})
   }
 }

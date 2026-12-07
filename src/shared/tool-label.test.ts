@@ -106,10 +106,10 @@ describe('toolLabel (fiche 107)', () => {
       text(tool({ toolKind: 'edit', title: 'edit', locations: [{ path: 'README.md' }] }))
     ).toBe('Modification de README.md')
     expect(text(tool({ toolKind: 'delete', locations: [{ path: 'old.txt' }] }))).toBe(
-      'Suppression de old.txt'
+      'Suppression d’old.txt'
     )
     expect(text(tool({ toolKind: 'move', locations: [{ path: 'a.txt' }] }))).toBe(
-      'Déplacement de a.txt'
+      'Déplacement d’a.txt'
     )
   })
 
@@ -128,12 +128,12 @@ describe('toolLabel (fiche 107)', () => {
       locations: [{ path: `${WS}/a.ts` }, { path: `${WS}/b.ts` }, { path: `${WS}/c.ts` }]
     })
     expect(toolLabel(patch, WS)).toEqual({
-      text: 'Modification de a.ts et 2 autres',
+      text: 'Modification d’a.ts et 2 autres',
       detail: `${WS}/a.ts\n${WS}/b.ts\n${WS}/c.ts`,
-      file: { before: 'Modification de ', dir: '', name: 'a.ts', after: ' et 2 autres' }
+      file: { before: 'Modification d’', dir: '', name: 'a.ts', after: ' et 2 autres' }
     })
     expect(text(tool({ toolKind: 'edit', locations: [{ path: 'a.ts' }, { path: 'b.ts' }] }))).toBe(
-      'Modification de a.ts et 1 autre'
+      'Modification d’a.ts et 1 autre'
     )
   })
 
@@ -311,7 +311,7 @@ describe('titres bruts nettoyés (fiche 125)', () => {
     const edit = (extra: Partial<LabelledTool>) =>
       tool({ title: 'patch', toolKind: 'edit', status: 'pending', ...extra })
     // Avec une cible : le libellé de la cible, comme avant.
-    expect(text(edit({ locations: [{ path: 'a.ts' }] }))).toBe('Modification de a.ts')
+    expect(text(edit({ locations: [{ path: 'a.ts' }] }))).toBe('Modification d’a.ts')
     // Autorisation en attente : la carte dit déjà ce qu'on demande, le titre reste.
     expect(toolLabel(edit({ permission: { state: 'pending' } }))).toBeUndefined()
     // Déjà en cours ou fini : le titre de l'agent, comme avant.
@@ -337,7 +337,7 @@ describe('titres bruts nettoyés (fiche 125)', () => {
     expect(text(ended('failed', { toolKind: 'read' }))).toBe('Lecture')
     expect(text(ended('failed', { toolKind: 'fetch' }))).toBe('Page web')
     // Avec une cible, c'est elle qui parle ; fini, le titre de l'agent reste.
-    expect(text(ended('cancelled', { locations: [{ path: 'a.ts' }] }))).toBe('Modification de a.ts')
+    expect(text(ended('cancelled', { locations: [{ path: 'a.ts' }] }))).toBe('Modification d’a.ts')
     expect(toolLabel(ended('completed'))).toBeUndefined()
     expect(toolLabel(ended('cancelled', { toolKind: 'other' }))).toBeUndefined()
   })
