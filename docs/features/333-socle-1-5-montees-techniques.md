@@ -1,6 +1,6 @@
 # 333 — Socle 1.5 : montées techniques
 
-- **Statut** : en cours
+- **Statut** : fait (1.5, en relecture)
 - **Dépend de** : 273 (montées de la 1.1), 233 (override de minimatch), 217 (avis de licence),
   218 (Dependabot), 288 (plancher d'Electron) ; ADR-0057
 - **Agents** : les deux (aucun code propre à un agent)
@@ -15,16 +15,16 @@ reprises ici ; le propriétaire les fermera après la fusion du lot.
 
 ## Critères d'acceptation
 
-- [ ] Inventaire fait (`pnpm outdated`, `pnpm audit`, notes de version) et consigné ci-dessous.
-- [ ] Electron sur la dernière 45.x ; `@agentclientprotocol/sdk` sur la dernière version.
-- [ ] Contenu des PR Dependabot 31, 32 et 33 repris (actions épinglées par empreinte de commit,
+- [x] Inventaire fait (`pnpm outdated`, `pnpm audit`, notes de version) et consigné ci-dessous.
+- [x] Electron sur la dernière 45.x ; `@agentclientprotocol/sdk` sur la dernière version.
+- [x] Contenu des PR Dependabot 31, 32 et 33 repris (actions épinglées par empreinte de commit,
       étiquette de version en commentaire, comme l'existant).
-- [ ] Alertes de `pnpm audit` traitées quand un correctif tient dans la plage, sinon expliquées.
-- [ ] TypeScript 7 seulement si typescript-eslint le prend officiellement en charge.
-- [ ] Un commit par famille, `./scripts/verify` à 0 entre chaque ; avis de licence régénérés si une
+- [x] Alertes de `pnpm audit` traitées quand un correctif tient dans la plage, sinon expliquées.
+- [x] TypeScript 7 seulement si typescript-eslint le prend officiellement en charge.
+- [x] Un commit par famille, `./scripts/verify` à 0 entre chaque ; avis de licence régénérés si une
       dépendance livrée change.
 - [ ] `pnpm opencode-probe --offline` à 0 ; `pnpm bob-probe` lancé s'il ne coûte rien.
-- [ ] `pnpm build && pnpm e2e` (suite complète, clair et sombre) à 0 ; `pnpm package --dry-run`
+- [x] `pnpm build && pnpm e2e` (suite complète, clair et sombre) à 0 ; `pnpm package --dry-run`
       si Electron ou electron-builder bouge.
 
 ## Inventaire (2026-12-07)
@@ -78,6 +78,31 @@ Aucune nouvelle dépendance.
 ## Journal
 
 - 2026-12-07 — fiche ouverte, inventaire fait (branche `1.5-socle`, depuis `origin/1.5`).
+  - Lot 1 (`c0e8ffbc`) : `actions/setup-node` 7.2.0 et `actions/setup-python` 7.1.0 dans les six
+    workflows, mêmes empreintes que les PR 31 et 32. `verify` : 0.
+  - Lot 2 (`f6267606`) : `@types/node` 24.19.4, même verrou que la PR 33. `verify` : 0.
+  - Lot 3 (`e8b42f31`) : dompurify 3.5.1 (`pnpm update dompurify`, 4 lignes du verrou). Notes de
+    version 3.5.0 et 3.5.1 relues : changements de comportement sur l'entrée en nœuds DOM,
+    `IN_PLACE`, `SAFE_FOR_TEMPLATES` et les éléments personnalisés en SVG ; Bobine passe à
+    DOMPurify le SVG de Mermaid en niveau strict (`MermaidBlock.tsx`), couvert par les e2e.
+    `pnpm build && pnpm third-party-notices` : seule la version de dompurify change (inventaire
+    remis au format de Prettier), `--check` à 0. Nouveautés : une ligne FR et EN. `verify` : 0.
+  - Lot 4 (`a85c5132`) : override de minimatch en 11.0.10 ; plus aucune 11.0.8. `pnpm audit` :
+    restent les 4 alertes laissées exprès (cross-spawn ×3, glob). `verify` : un premier passage
+    tué par le système pendant les tests (SIGKILL, code 137, sans échec de test ; une autre suite
+    vitest tournait dans un autre worktree), relancé : 0.
+  - `pnpm opencode-probe --offline` (OpenCode 2.4.5 installé) : **code 1**. Contrat de l'app
+    12/12 vert ; seul écart avec la référence sans modèle (2.4.1, 2026-11-23) :
+    `session/new.commands` liste en plus `browser`, `opencode` et `report` (commandes d'OpenCode
+    lui-même). Sans lien avec ce lot ; référence non mise à jour ici.
+  - `pnpm bob-probe` : **non lancé**. Il parle au vrai Bob avec la session de l'utilisateur
+    (`~/.bob`), que ce lot ne doit pas toucher ; à lancer par Jérôme (0 bobcoin).
+  - `pnpm package --dry-run` : non lancé, ni Electron ni electron-builder n'ont bougé.
+  - Fin : `pnpm build` puis `pnpm e2e` (suite complète, sous le verrou partagé) : **code 0**,
+    149/149 tâches (clair partout, sombre pour les suites qui le vérifient), 9 min 12 s ; captures
+    de `mermaid` regardées (diagrammes rendus comme avant).
+  - Écart au plan : aucun. Critère des sondes rempli à moitié : `opencode-probe --offline` rouge sur
+    un écart de référence d'OpenCode (contrat vert), `bob-probe` à faire par Jérôme.
 
 ## Hors lot (non fait, à décider)
 
