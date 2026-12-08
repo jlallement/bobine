@@ -477,3 +477,16 @@
   line-height: 1.5;
   text-wrap: balance;
 }
+
+/* « Lecture de l'écran : AXe » (fiche 337) : cédée la première quand la barre manque de place,
+   puis masquée en panneau étroit, plutôt que de rogner le nom de l'appareil. */
+.simulator-bar .simulator-reading {
+  flex-shrink: 4;
+  min-width: 0;
+}
+
+@container (max-width: 460px) {
+  .simulator-bar .simulator-reading {
+    display: none;
+  }
+}

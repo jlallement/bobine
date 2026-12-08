@@ -348,7 +348,7 @@ exit 0
           )
           check(!axeCalls().includes('axe stream-video'), 'moteur natif : AXe ne filme pas')
           await ui.waitFor(
-            `${ui.$('simulator-accessibility-by')}?.innerText.trim() === ${JSON.stringify(L('simulator.accessibilityBy', { name: L('simulator.engines.axe') }))}`
+            `${ui.$('simulator-accessibility-by')}?.textContent.trim() === ${JSON.stringify(L('simulator.accessibilityBy', { name: L('simulator.engines.axe') }))}`
           )
           const video = await ui.ev(
             `(() => { const r = ${ui.$('simulator-video')}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 4, w: r.width } })()`
@@ -382,10 +382,15 @@ exit 0
             'moteur natif : aucun geste par AXe, la lecture de l’écran seulement'
           )
           await ui.shot('28g-simulateur-natif')
+          // Panneau étroit : le libellé cède sa place au nom de l'appareil (infobulle de l'onglet inchangée).
+          check(
+            await ui.ev(`${ui.$('simulator-accessibility-by')}.offsetParent === null`),
+            'moteur natif, panneau étroit : « Lecture de l’écran » masquée au profit du nom'
+          )
           // Panneau agrandi : la barre de l'appareil dit en entier qui lit l'écran (AXe).
           await ui.click(ui.$('panel-maximize'))
           await ui.waitFor(
-            `(() => { const el = ${ui.$('simulator-accessibility-by')}; return !!el && el.scrollWidth <= el.clientWidth + 1 })()`
+            `(() => { const el = ${ui.$('simulator-accessibility-by')}; return !!el && el.offsetParent !== null && el.scrollWidth <= el.clientWidth + 1 })()`
           )
           await ui.shot('28h-simulateur-natif-lecture-axe')
           await ui.click(ui.$('panel-maximize'))

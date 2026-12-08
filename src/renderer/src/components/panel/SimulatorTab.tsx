@@ -313,7 +313,7 @@ export function SimulatorTab({
           {streaming && <LiveBadge testId="simulator-live" />}
           {streaming && fps !== null ? (
             <span
-              className="simulator-name"
+              className="simulator-name simulator-fps"
               title={
                 state.axe?.version
                   ? t('simulator.fpsWithAxe', { version: state.axe.version })
@@ -341,7 +341,7 @@ export function SimulatorTab({
           {/* Lecture de l'écran déléguée à un autre moteur (fiche 337) : dite seulement alors. */}
           {state.accessibilityBy && state.touch && (
             <span
-              className="simulator-name"
+              className="simulator-name simulator-reading"
               title={t('simulator.accessibilityByTitle')}
               data-testid="simulator-accessibility-by"
             >

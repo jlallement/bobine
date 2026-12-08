@@ -6123,6 +6123,17 @@ select.field-input:not([multiple]) {
   color: var(--muted);
 }
 
+/* « en direct », cadence puis « Lecture de l'écran : … » (fiche 337) : séparés, et la cadence
+   jamais coupée. */
+.simulator-name + .simulator-name,
+.simulator-live + .simulator-name {
+  margin-left: 6px;
+}
+
+.simulator-fps {
+  flex-shrink: 0;
+}
+
 .simulator-hint {
   padding: 6px 12px;
   font-size: 12.5px;
