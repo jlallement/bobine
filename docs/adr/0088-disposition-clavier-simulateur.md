@@ -13,16 +13,18 @@ GPL-3.0 : ni code ni binaire (ADR-0087). Fiche 338.
 Relevé sur iOS 27.2 (fiche 338) : tant que la liste des claviers n'a jamais été réglée
 (`AppleKeyboardsExpanded` ≠ 1, cas d'un appareil neuf), la disposition est celle de la première
 langue (`AppleLanguages`) ; sinon celle du mode de saisie en cours (`KeyboardLastUsed` du domaine
-`com.apple.Preferences`), à défaut du premier d'`AppleKeyboards`, avec son `hw=` explicite ou la
-disposition par défaut du mode. Les noms de disposition d'iOS sont ceux de macOS.
+`com.apple.keyboard.preferences`, écrit par iOS à chaque changement de clavier, même sans
+redémarrage ; celui de `com.apple.Preferences` est ignoré), à défaut du premier
+d'`AppleKeyboards`, avec son `hw=` explicite ou la disposition par défaut du mode. Les noms de disposition d'iOS sont ceux de macOS.
 
 ## Décision
 
 1. **Lire la disposition sur l'appareil à chaque saisie touche par touche** : `xcrun simctl
    bootstatus <udid>` (appareil prêt, `cfprefsd` compris), puis un instantané de chacun des deux
-   domaines, `simctl spawn <udid> defaults export -g -` et `… export com.apple.Preferences -`
-   (commandes publiques, lecture seule, valeurs vues par `cfprefsd` de l'appareil, donc à jour ;
-   une clé absente est absente du plist, une lecture en échec est une erreur, jamais confondues).
+   domaines, `simctl spawn <udid> defaults export -g -` et `… export
+   com.apple.keyboard.preferences -` (commandes publiques, lecture seule, valeurs vues par
+   `cfprefsd` de l'appareil, donc à jour ; une clé absente est absente du plist, une lecture en
+   échec est une erreur, jamais confondues).
    Aucune lecture directe des fichiers du dossier de l'appareil, aucune écriture.
 2. **Table « caractère → frappes » calculée par l'aide native** (`bobine-sim-helper --keymap
    <identifiant>`, ADR-0087), avec les seules API publiques de macOS (`TISCreateInputSourceList`,

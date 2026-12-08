@@ -6,7 +6,7 @@
  *   chaque domaine (`simctl spawn … defaults export`). Relevé sur iOS 27.2 (fiche 338) : tant que la
  *   liste des claviers n'a pas été réglée (`AppleKeyboardsExpanded` ≠ 1), iOS ignore
  *   `AppleKeyboards` et prend la disposition de la première langue ; sinon celle du mode de saisie
- *   en cours (`KeyboardLastUsed`), à défaut du premier de la liste. Un mode dit sa disposition
+ *   en cours (`KeyboardLastUsed` de `com.apple.keyboard.preferences`), à défaut du premier de la liste. Un mode dit sa disposition
  *   (`hw=`), ou `Automatic` : celle du mode.
  * - **Table** « caractère → frappes » : calculée par l'aide native (`bobine-sim-helper --keymap`,
  *   API publiques de macOS), gardée en mémoire par disposition ; les noms de disposition d'iOS sont
@@ -322,6 +322,13 @@ const strings = (value: PlistValue | undefined): string[] =>
  */
 const BOOTSTATUS_TIMEOUT_MS = 15_000
 
+/**
+ * Domaine où iOS 27.2 note le mode de saisie en cours (`KeyboardLastUsed`), écrit à chaque
+ * changement de clavier, même sans redémarrage, et suivi au démarrage. Le `KeyboardLastUsed` de
+ * `com.apple.Preferences` est ignoré par iOS (relevé de la contre-relecture, fiche 338).
+ */
+export const KEYBOARD_DOMAIN = 'com.apple.keyboard.preferences'
+
 export async function readDevicePrefs(run: Run, xcrun: string, udid: string): Promise<DevicePrefs> {
   const exportDomain = async (domain: string): Promise<Record<string, PlistValue>> => {
     const result = await run(xcrun, ['simctl', 'spawn', udid, 'defaults', 'export', domain, '-'], {
@@ -348,12 +355,9 @@ export async function readDevicePrefs(run: Run, xcrun: string, udid: string): Pr
     const reason = ready.stderr.trim().split('\n').at(-1) || `code ${ready.code}`
     throw new Error(`simctl bootstatus: ${reason}`)
   }
-  const [global, preferences] = await Promise.all([
-    exportDomain('-g'),
-    exportDomain('com.apple.Preferences')
-  ])
+  const [global, keyboard] = await Promise.all([exportDomain('-g'), exportDomain(KEYBOARD_DOMAIN)])
   const expanded = global['AppleKeyboardsExpanded']
-  const lastUsed = preferences['KeyboardLastUsed']
+  const lastUsed = keyboard['KeyboardLastUsed']
   return {
     expanded: expanded === 1 || expanded === true,
     lastUsed: typeof lastUsed === 'string' ? lastUsed : undefined,

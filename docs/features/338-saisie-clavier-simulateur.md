@@ -49,7 +49,8 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
   réglage) : tant que `AppleKeyboardsExpanded` ≠ 1 (liste des claviers jamais réglée), iOS
   **ignore** `AppleKeyboards` et `KeyboardLastUsed` et prend la disposition de la **première
   langue** (`en_US` noté sur un appareil en `fr-FR` → AZERTY). Liste réglée : le **mode de saisie
-  en cours** (`KeyboardLastUsed`, domaine `com.apple.Preferences`), sinon le **premier** de
+  en cours** (`KeyboardLastUsed`, domaine `com.apple.keyboard.preferences` — corrigé à la
+  contre-relecture, voir le journal), sinon le **premier** de
   `AppleKeyboards` (`de_DE`, `en_US` → QWERTZ). `hw=U.S.` explicite : touches américaines sous un
   clavier logiciel AZERTY ; `hw=Automatic` : la disposition par défaut du mode (données du runtime :
   `fr_FR` → `French`, `de_DE` → `German`, `en_GB` → `British`…).
@@ -67,7 +68,8 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
   `<dict/>` (code 0) ; `simctl bootstatus` sur un appareil prêt : ≈ 0,13 s.
 - Appareil neuf, jamais réglé (export réel, `fixtures/prefs-new-device-*.xml`) : `-g` sans
   `AppleKeyboards` ni `AppleKeyboardsExpanded`, `AppleLanguages = (fr-FR)` ;
-  `com.apple.Preferences` sans aucune clé de clavier.
+  `com.apple.Preferences` sans aucune clé de clavier ; `com.apple.keyboard.preferences` vide
+  (`<dict/>`, `fixtures/prefs-new-device-keyboard.xml`).
 
 ## Plan
 
@@ -83,7 +85,7 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
    - Essais `swift test` : AZERTY, QWERTZ, britannique, US (sur les dispositions de la machine).
 2. **Main** (`src/main/simulator/keyboard-layout.ts`) :
    - lecture de la disposition (revue : `simctl bootstatus`, puis `simctl spawn <udid> defaults
-     export` de `-g` et de `com.apple.Preferences`, en parallèle) ; règle des constats ; `hw=`
+     export` de `-g` et de `com.apple.keyboard.preferences`, en parallèle) ; règle des constats ; `hw=`
      explicite, sinon défaut du mode (table relevée du runtime) ; indéterminable → refus ;
    - tables par l'aide (`--keymap`, sous `sandbox-exec`, gardées en mémoire par disposition) ;
      aide absente → table US intégrée pour la seule disposition US, refus sinon ;
@@ -198,4 +200,25 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
   - **Noté, pas changé** : un mode `en_*` de région inconnue (`en_IE`, `en_PH`…) prend la
     disposition US (règle « langue seule » : `en` → `en_US`), alors qu'iOS pourrait lui donner la
     britannique ; à revoir avec un relevé sur l'appareil si un utilisateur en a besoin.
+- **2026-12-08 — Essai réel M2 : défaut trouvé et corrigé (bascule à chaud).**
+  - Premier essai complet (après la contre-relecture) : appareil neuf jamais réglé, langue
+    `fr-FR` → « French » lu, « Zoé a 12 € @home #1 » juste avec les **deux** moteurs ; `fr_FR`,
+    `de_DE`, `en_GB`, `en_US` justes avec AXe (le moteur natif n'a pas tourné : `openurl` en échec
+    juste après le redémarrage, défaut de l'essai, voir plus bas). **Bascule** `fr_FR` → `en_US`
+    par ⌃Espace : iOS est passé en US, mais Bobine a lu « French » et tapé
+    « Wo2 q !@ ‘ §ho;e ±! » (deux moteurs) : la relecture ne suivait pas.
+  - **Cause, relevée sur un simulateur dédié** (`bobine-338e`, supprimé) : après ⌃Espace, iOS
+    écrit `KeyboardLastUsed`, `KeyboardsCurrentAndNext` et `KeyboardLastUsedForLanguage` dans
+    **`com.apple.keyboard.preferences`** (en 0,5 s), rien dans `com.apple.Preferences`. Au
+    démarrage, iOS suit ce domaine-là et **ignore** le `KeyboardLastUsed` de
+    `com.apple.Preferences` (trois cas, touches 0x14 et 0x1C tapées puis lues : `keyboard` = en,
+    `Preferences` = fr → US ; `keyboard` = fr, `Preferences` = en → AZERTY ; `keyboard` absent,
+    `Preferences` = en, liste [fr, en] → AZERTY, le premier de la liste). Les essais d'avant
+    passaient parce que leurs listes n'avaient qu'un clavier.
+  - **Correctif** : `KeyboardLastUsed` lu dans `com.apple.keyboard.preferences`
+    (`KEYBOARD_DOMAIN`) ; fixtures réelles `prefs-new-device-keyboard.xml` (appareil neuf :
+    `<dict/>`) et `prefs-set-list-keyboard.xml` ; le script d'essai règle ce domaine-là.
+  - **Défaut de l'essai, pas du produit** : `simctl openurl` juste après un démarrage échoue
+    (« Operation timed out ») tant que Safari n'est pas lancé ; le script lance Safari
+    (`simctl launch`, qui rend la main une fois l'app lancée) avant d'ouvrir la page, sans relance.
 

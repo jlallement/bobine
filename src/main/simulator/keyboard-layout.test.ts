@@ -197,10 +197,11 @@ describe('disposition de l’appareil', () => {
     const set = parsePlistXml(fixture('prefs-set-list-global.xml'))
     expect(set['AppleKeyboardsExpanded']).toBe(1)
     expect(set['AppleKeyboards']).toEqual(['en_US@sw=QWERTY;hw=Automatic'])
-    expect(parsePlistXml(fixture('prefs-new-device-preferences.xml'))).toMatchObject({
-      'ranSoundMigrator13.0': true,
-      locationHomeKitMigrationVersionHash: -6631042078203184308
-    })
+    expect(parsePlistXml(fixture('prefs-new-device-keyboard.xml'))).toEqual({})
+    const keyboard = parsePlistXml(fixture('prefs-set-list-keyboard.xml'))
+    expect(keyboard['KeyboardLastUsed']).toBeUndefined()
+    expect(keyboard['DictationLanguagesEnabled']).toEqual({ en_US: true, fr_FR: true })
+    expect(keyboard['KeyboardInputModeUpdateDate']).toBe('2026-12-08T15:45:05Z')
     // Domaine absent : `defaults export` rend un dictionnaire vide, code 0.
     expect(parsePlistXml(plist(''))).toEqual({})
     expect(parsePlistXml(plist('<key>a&amp;b</key><string>x &lt; y &#233;</string>'))).toEqual({
@@ -300,14 +301,23 @@ describe('readDevicePrefs', () => {
     expect(calls).toEqual([
       ['xcrun', 'simctl', 'bootstatus', 'U1'],
       ['xcrun', 'simctl', 'spawn', 'U1', 'defaults', 'export', '-g', '-'],
-      ['xcrun', 'simctl', 'spawn', 'U1', 'defaults', 'export', 'com.apple.Preferences', '-']
+      [
+        'xcrun',
+        'simctl',
+        'spawn',
+        'U1',
+        'defaults',
+        'export',
+        'com.apple.keyboard.preferences',
+        '-'
+      ]
     ])
   })
 
   it('appareil neuf (exports réels) : liste jamais réglée, langue fr-FR', async () => {
     const { run } = fakeRun({
       global: fixture('prefs-new-device-global.xml'),
-      preferences: fixture('prefs-new-device-preferences.xml')
+      preferences: fixture('prefs-new-device-keyboard.xml')
     })
     const prefs = await readDevicePrefs(run, 'xcrun', 'U1')
     expect(prefs).toEqual({

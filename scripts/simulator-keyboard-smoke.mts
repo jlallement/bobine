@@ -191,18 +191,24 @@ async function main(): Promise<void> {
   const setKeyboards = (modes: string[], current: string) => {
     spawnDefaults('-g', 'AppleKeyboardsExpanded', '-int', '1')
     spawnDefaults('-g', 'AppleKeyboards', '-array', ...modes)
-    spawnDefaults('com.apple.Preferences', 'KeyboardLastUsed', current)
-    spawnDefaults('com.apple.Preferences', 'KeyboardLastChosen', current)
-    spawnDefaults('com.apple.Preferences', 'KeyboardsCurrentAndNext', '-array', current, current)
+    spawnDefaults('com.apple.keyboard.preferences', 'KeyboardLastUsed', current)
+    spawnDefaults('com.apple.keyboard.preferences', 'KeyboardLastChosen', current)
+    spawnDefaults(
+      'com.apple.keyboard.preferences',
+      'KeyboardsCurrentAndNext',
+      '-array',
+      current,
+      current
+    )
   }
-  /** Page ouverte, champ au point (par AXe : seul compte ici le moteur qui tape). */
-  const openField = async (label: string) => {
+  /** Page ouverte, champ au point par le moteur qui tape ensuite. */
+  const openField = async (label: string, driver: typeof native | typeof axe) => {
     page.reset()
     xcrun('simctl', 'openurl', udid, `${page.url}?${Date.now()}`)
     // Essai manuel : on attend ce que la page signale (chargée, champ au point), borné.
     for (let i = 0; i < 120 && !page.loaded(); i++) await sleep(250)
     for (let i = 0; i < 10 && !page.focused(); i++) {
-      await axe.tap(udid, { x: 200, y: 140 })
+      await driver.tap(udid, { x: 200, y: 140 })
       for (let j = 0; j < 8 && !page.focused(); j++) await sleep(250)
     }
     check(page.focused(), `${label} : champ au point`)
@@ -213,23 +219,28 @@ async function main(): Promise<void> {
       ['moteur natif', native],
       ['AXe 2.0.4', axe]
     ] as const) {
-      await openField(label)
-      const plan = await keyboard.plan(udid, TEXT)
-      check(
-        plan.note === `Typed for the simulator's ${expectedLayout} keyboard layout.`,
-        `${label} : disposition lue`,
-        plan.note
-      )
-      await driver.typeStrokes(udid, plan.strokes)
-      for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)
-      const shot = join(CAPTURES, `338-${step}-${label.startsWith('AXe') ? 'axe' : 'natif'}.png`)
-      // Par un fichier : avec Xcode 27, `screenshot -` écrit un fichier nommé « - » (simctl.ts).
-      execFileSync('xcrun', ['simctl', 'io', udid, 'screenshot', shot], { stdio: 'ignore' })
-      check(
-        page.value() === TEXT,
-        `${label} : « ${page.value()} »`,
-        `${plan.strokes.length} frappes ; ${shot}`
-      )
+      // Un moteur en échec est rouge et n'empêche pas l'autre (ni relance ni contournement).
+      try {
+        await openField(label, driver)
+        const plan = await keyboard.plan(udid, TEXT)
+        check(
+          plan.note === `Typed for the simulator's ${expectedLayout} keyboard layout.`,
+          `${label} : disposition lue`,
+          plan.note
+        )
+        await driver.typeStrokes(udid, plan.strokes)
+        for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)
+        const shot = join(CAPTURES, `338-${step}-${label.startsWith('AXe') ? 'axe' : 'natif'}.png`)
+        // Par un fichier : avec Xcode 27, `screenshot -` écrit un fichier nommé « - » (simctl.ts).
+        execFileSync('xcrun', ['simctl', 'io', udid, 'screenshot', shot], { stdio: 'ignore' })
+        check(
+          page.value() === TEXT,
+          `${label} : « ${page.value()} »`,
+          `${plan.strokes.length} frappes ; ${shot}`
+        )
+      } catch (error) {
+        check(false, `${label} : échec`, String(error).split('\n')[0])
+      }
     }
   }
   const layoutName = (mode: string) => {
@@ -239,14 +250,17 @@ async function main(): Promise<void> {
   }
 
   /**
-   * Condition attendue avant le premier geste : l'appareil démarré (`bootstatus -b`), puis **une**
-   * lecture de l'écran par AXe. Si elle échoue (sur un appareil neuf : « Timed out creating the
-   * simulator remote automation session », défaut connu hors fiche 338), l'essai s'arrête rouge :
-   * ni relance ni contournement.
+   * Condition attendue avant le premier geste : l'appareil démarré (`bootstatus -b`), Safari lancé
+   * (`simctl launch` rend la main une fois l'app lancée : un `openurl` juste après un démarrage a
+   * échoué à chaque fois, « Operation timed out »), puis la page qui signale « chargée » et
+   * « champ au point » (états réels, relevés par la page). Pas de
+   * lecture d'écran par AXe ici : juste après un démarrage, `axe describe-ui` a échoué à chaque
+   * essai (« Timed out creating the simulator remote automation session », défaut connu hors fiche
+   * 338) alors que toucher et taper marchaient. Un geste en échec est rouge, sans relance.
    */
   const screenReady = () => {
     xcrun('simctl', 'bootstatus', udid, '-b')
-    execFileSync(axeBinary, ['describe-ui', '--udid', udid], { stdio: 'pipe' })
+    xcrun('simctl', 'launch', udid, 'com.apple.mobilesafari')
   }
 
   try {
@@ -256,7 +270,8 @@ async function main(): Promise<void> {
     const language = /<key>AppleLanguages<\/key>\s*<array>\s*<string>([^<]+)</.exec(global)?.[1]
     console.log(`— appareil neuf, langue ${language}`)
     check(
-      !global.includes('AppleKeyboards') && !exported('com.apple.Preferences').includes('Keyboard'),
+      !global.includes('AppleKeyboards') &&
+        !exported('com.apple.keyboard.preferences').includes('Keyboard'),
       'appareil neuf : aucune liste de claviers ni mode noté'
     )
     if (!language) throw new Error('appareil neuf sans langue')
@@ -278,13 +293,13 @@ async function main(): Promise<void> {
       setKeyboards([inputMode(first), inputMode(second)], inputMode(first))
       reboot()
       await typeAndCheck(`bascule-avant-${first}`, layoutName(first))
-      await openField('bascule')
+      await openField('bascule', native)
       // ⌃Espace : clavier suivant (Contrôle gauche 224, Espace 44).
       execFileSync(axeBinary, ['key-combo', '--modifiers', '224', '--key', '44', '--udid', udid])
       // Lecture bornée de ce qu'iOS note du mode en cours (aucun seuil de temps jugé).
       let noted = ''
       for (let i = 0; i < 20; i++) {
-        noted = exported('com.apple.Preferences')
+        noted = exported('com.apple.keyboard.preferences')
         if (noted.includes(`<string>${inputMode(second)}</string>`)) break
         await sleep(250)
       }
