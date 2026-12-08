@@ -44,9 +44,9 @@ Mesures de la fiche 337 : toucher en 0,8 s contre ≈ 1,6 s, flux de 28 images/s
 5. **Plus de mention « bêta »** pour le moteur natif : réglage, onglet Simulateur, messages.
 6. **Essais isolés** : `BOBINE_SIM_HELPER` vide veut dire « aucune aide » (comme `BOBINE_AXE`),
    pour que les essais de bout en bout restent sur AXe en « Automatique » même sur un Mac où
-   `pnpm build` a construit l'aide. Dans l'app installée, la variable est ignorée, sauf pour l'essai
-   de l'app packagée marqué `BOBINE_PACKAGED_TEST=1` : l'environnement ne désigne jamais le
-   programme lancé par l'app d'un utilisateur.
+   `pnpm build` a construit l'aide. Dans l'app installée, la variable est toujours ignorée, sans
+   exception : l'environnement ne désigne jamais le programme lancé par l'app d'un utilisateur, qui
+   tournerait sinon hors du bac à sable de l'aide livrée.
 
 ## Alternatives écartées
 

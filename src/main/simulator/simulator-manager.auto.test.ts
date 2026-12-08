@@ -227,6 +227,24 @@ describe('moteur « Automatique » : natif qui ne démarre pas (fiche 339)', () 
     expect(ends).toEqual(['Simulator device disconnected'])
   })
 
+  it('moteur changé, le nouveau flux finit aussitôt : sa raison reste la seule fin annoncée', async () => {
+    const choice: { current: SimulatorDriverChoice | undefined } = { current: 'axe' }
+    const { manager, nativeDriver } = setup(choice, XCODE_27)
+    const ends: string[] = []
+    expect(
+      await manager.startStream(
+        'c1',
+        () => {},
+        (reason) => ends.push(reason)
+      )
+    ).toBe(true)
+    nativeDriver.endImmediately = 'Simulator device disconnected'
+    choice.current = 'native'
+    await manager.driverChanged()
+    expect(nativeDriver.videos).toHaveLength(1)
+    expect(ends).toEqual(['Simulator device disconnected'])
+  })
+
   it('deux conversations reçoivent l’échec en même temps : chacune fait son geste une fois par AXe, une seule bascule (m6)', async () => {
     const { manager, axe, nativeDriver, created, fallbackLines } = setup(
       { current: 'auto' },

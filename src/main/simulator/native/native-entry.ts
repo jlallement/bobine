@@ -7,7 +7,7 @@
  * ; la version de CoreSimulator n'est alors pas lue (l'aide décide). Vide (comme `BOBINE_AXE`) :
  * aucune aide, même construite — les essais restent sur AXe en « Automatique » (fiche 339).
  * Dans l'app installée, la variable est ignorée (l'aide livrée sert, jamais un programme désigné par
- * l'environnement), sauf pour l'essai de l'app packagée, marqué par `BOBINE_PACKAGED_TEST=1`.
+ * l'environnement), sans exception.
  */
 import type { DriverEntry } from '../drivers'
 import type { Run } from '../run'
@@ -30,7 +30,7 @@ export interface NativeEntryOptions {
   accessibility: () => AccessibilityDriver | undefined
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
-  /** App installée (`app.isPackaged`) : `BOBINE_SIM_HELPER` ignorée hors essai marqué. */
+  /** App installée (`app.isPackaged`) : `BOBINE_SIM_HELPER` toujours ignorée. */
   packaged?: boolean
 }
 
@@ -44,8 +44,8 @@ export async function selectedXcode(run: Run): Promise<string | undefined> {
 export function nativeDriverEntry(options: NativeEntryOptions): DriverEntry {
   const env = options.env ?? process.env
   const platform = options.platform ?? process.platform
-  const trusted = !options.packaged || env['BOBINE_PACKAGED_TEST'] === '1'
-  const forced = trusted ? env['BOBINE_SIM_HELPER'] : undefined
+  // App installée : jamais d'aide désignée par l'environnement (elle tournerait hors bac à sable).
+  const forced = options.packaged ? undefined : env['BOBINE_SIM_HELPER']
   const locate = (): HelperLocation | undefined =>
     forced === ''
       ? undefined

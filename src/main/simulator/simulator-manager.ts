@@ -777,8 +777,14 @@ export class SimulatorManager {
     if (!shown) return
     const { conversationId, onFrame, onEnd } = shown
     if (shown.driver !== driver && onFrame && onEnd) {
-      const started = await this.startStream(conversationId, onFrame, onEnd).catch(() => false)
-      if (!started) onEnd('simulator engine changed')
+      // Une fin déjà annoncée par le nouveau flux garde sa vraie raison : pas de seconde fin.
+      let ended = false
+      const end = (reason: string) => {
+        ended = true
+        onEnd(reason)
+      }
+      const started = await this.startStream(conversationId, onFrame, end).catch(() => false)
+      if (!started && !ended) onEnd('simulator engine changed')
     }
     this.changed(conversationId)
   }

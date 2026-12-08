@@ -112,13 +112,14 @@ journal). Captures 28f, 28g, 28h, 28i, en clair et en sombre.
   « démarré » qui arrive après la fin. Un essai de chaque côté.
 - **m2** : la portée du repli (toute l'app) et le sort des gestes en cours dans d'autres
   conversations sont écrits dans l'ADR-0089.
-- **m3** : l'avis de repli dit comment réessayer (« changez ce réglage ou relancez Bobine »). Il
-  est sur sa propre ligne, sous l'aide (`Row.note`, `settings-row-note`), avec une icône ; la
-  couleur d'alerte n'est que sur l'icône.
+- **m3** : l'avis de repli dit comment réessayer (« choisissez Natif, ou relancez Bobine », formule
+  précisée à la contre-relecture). Il est sur sa propre ligne, sous l'aide (`Row.note`,
+  `settings-row-note`), avec une icône ; la couleur d'alerte n'est que sur l'icône.
 - **m4** : événement `simulator:driversChanged`, émis à la bascule ; la ligne des Réglages
   l'écoute, sans relecture régulière.
-- **m5** : dans l'app installée, `BOBINE_SIM_HELPER` est ignorée, sauf avec
-  `BOBINE_PACKAGED_TEST=1`. Aucun essai ne pose cette marque aujourd'hui.
+- **m5** : dans l'app installée, `BOBINE_SIM_HELPER` est ignorée. L'exception
+  `BOBINE_PACKAGED_TEST=1` d'abord prévue a été retirée à la contre-relecture : aucun essai ne s'en
+  servait, et elle ouvrait un chemin vers un binaire quelconque, hors bac à sable.
 - **m6** : essais ajoutés pour deux conversations en échec en même temps, une bascule pendant un
   appui du doigt et la saisie en plusieurs morceaux.
 - **m7, smoke** : plus de « (bêta) ». Le collage, le toucher, la saisie longue et le doigt en
@@ -138,3 +139,18 @@ déjà vu au premier tour : vert deux fois de suite en clair et en sombre, seul,
 natif 14/14 les deux fois, collage compris (toucher 1,7 et 3,0 s, 1 200 caractères en 31 s,
 76-77 images). AXe 10/11 : seul le débit du flux MJPEG de secours, que ce lot ne touche pas, reste
 sous son seuil (2,3 et 3,3 i/s pour 5). Le flux BGRA du panneau est à 23-24 i/s.
+
+### 2026-12-08 (contre-relecture : quatre mineurs)
+
+- `BOBINE_SIM_HELPER` est toujours ignorée dans l'app installée. L'exception
+  `BOBINE_PACKAGED_TEST` est retirée (ADR-0089, point 6).
+- Quand le moteur change, si le nouveau flux annonce déjà sa fin, `switchDriver` ne la remplace plus
+  par « simulator engine changed ». Un essai le vérifie.
+- L'avis de repli dit « choisissez Natif, ou relancez Bobine » (en : « choose Native, or restart
+  Bobine »). Captures 28i refaites, en clair et en sombre.
+- Smoke : chaque refus de lancement de Réglages est écrit, avec sa cause. Le `sleep(2500)` qui suit
+  existait avant ce lot et reste tel quel.
+
+Essais : prettier, ESLint et typecheck passent sur les fichiers touchés ; 540 essais du simulateur,
+des Réglages et de l'i18n passent ; e2e `simulator` vert en clair et en sombre. Le `verify` complet
+attend une charge raisonnable.

@@ -230,12 +230,14 @@ async function main(): Promise<void> {
     if (!booted) return
 
     // Juste après le démarrage, SpringBoard peut refuser le lancement (machine chargée) : réessayé
-    // pendant 30 s au plus.
-    for (const until = Date.now() + 30_000; ;) {
+    // pendant 30 s au plus, chaque refus dit avec sa cause.
+    for (let attempt = 1, until = Date.now() + 30_000; ; attempt++) {
       try {
         await simctl.launch(udid, 'com.apple.Preferences')
         break
       } catch (error) {
+        const cause = error instanceof Error ? error.message : String(error)
+        console.log(`  … lancement de Réglages refusé (essai ${attempt}) : ${cause.trim()}`)
         if (Date.now() >= until) throw error
         await sleep(2000)
       }

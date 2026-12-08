@@ -84,7 +84,7 @@ describe('Réglage du moteur du simulateur (fiche 336)', () => {
     expect(select.options[0]?.textContent).toBe('Automatique (AXe)')
     const note = screen.getByTestId('settings-simulator-driver-fellback')
     expect(note.textContent).toMatch(/Le moteur natif n’a pas démarré/)
-    expect(note.textContent).toMatch(/changez ce réglage/)
+    expect(note.textContent).toMatch(/choisissez Natif, ou relancez Bobine/)
     expect(note.querySelector('svg')).toBeTruthy()
     // Pas dans l'aide de la ligne : une ligne à part.
     expect(note.classList.contains('settings-row-hint')).toBe(false)
