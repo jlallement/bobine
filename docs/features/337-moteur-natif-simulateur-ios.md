@@ -417,3 +417,12 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
     --themes both` sous le verrou : **258/258 verts** ; essai réel dans l'app (bobine-337c, iOS 27.2, vraie
     aide sous le nouveau bac à sable) : 0 échec (outils `ios_*`, glisser en direct, toucher bref,
     bascules natif ↔ AXe, aucune aide ni AXe restant à la fermeture).
+- **2026-12-08 (CI macOS de `1.5`, `swift test`)** — `ChangeWaiterTests` mesurait des durées
+  réelles avec un seuil (93 ms contre 90 sur un runner chargé). Corrigé à la cause : `waitForChange`
+  lit l'horloge et attend les images par `FrameClock` (`FrameSignal` dans l'aide : horloge monotone
+  `systemUptime`, rappels du simulateur) ; les essais tournent sur une fausse horloge avancée à la
+  main : rendu au premier changement, images sans changement, borne exacte sans dépassement (13
+  sondages de 8 ms), sondage sans rappel, déjà changé, écran illisible avant et pendant l'attente ;
+  `FrameSignal` essayé sur ce qu'il rend (réveil par un autre fil, borne, image d'avant l'attente),
+  sans durée mesurée. `swift test` : 20 fois de suite vert sous charge (≈ 41). Aucun autre essai de la
+  337 ne borne une durée réelle.

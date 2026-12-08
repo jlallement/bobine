@@ -2,10 +2,23 @@
 // diffère-t-il de son empreinte d'avant le dernier évènement ? On regarde à chaque image présentée
 // par le simulateur (rappel « frame »), et toutes les `poll` secondes sans rappel ; au bout de
 // `timeout`, on rend la main quand même (`changed` faux). Code de Bobine.
+//
+// L'horloge et l'arrivée des images passent par `FrameClock` : l'aide emploie `FrameSignal`
+// (horloge monotone, rappels du simulateur) ; les essais, une fausse horloge avancée à la main
+// (aucune durée réelle mesurée, fiche 326).
 import Foundation
 
-/// Compteur des images présentées, que l'attente surveille.
-public final class FrameSignal: @unchecked Sendable {
+/// Horloge et images présentées, que l'attente surveille.
+public protocol FrameClock: AnyObject {
+  /// Secondes d'une horloge monotone.
+  func now() -> TimeInterval
+  /// Attend une image présentée après cet appel, au plus jusqu'à `deadline` (même horloge). Rend
+  /// vrai si une image est arrivée.
+  @discardableResult func waitForFrame(until deadline: TimeInterval) -> Bool
+}
+
+/// Compteur des images présentées par le simulateur, sur l'horloge monotone du système.
+public final class FrameSignal: FrameClock, @unchecked Sendable {
   private let condition = NSCondition()
   private var presented: UInt64 = 0
 
@@ -19,28 +32,34 @@ public final class FrameSignal: @unchecked Sendable {
     condition.unlock()
   }
 
-  /// Attend une image après `seen`, au plus jusqu'à `deadline`.
-  func wait(until deadline: Date) {
+  public func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+  @discardableResult public func waitForFrame(until deadline: TimeInterval) -> Bool {
     condition.lock()
+    defer { condition.unlock() }
     let seen = presented
-    while presented == seen, condition.wait(until: deadline) {}
-    condition.unlock()
+    while presented == seen {
+      let remaining = deadline - now()
+      if remaining <= 0 || !condition.wait(until: Date(timeIntervalSinceNow: remaining)) { break }
+    }
+    return presented != seen
   }
 }
 
 /// Attend que `fingerprint()` diffère de `before`, au plus `timeout` secondes. Sans empreinte de
-/// départ (écran illisible), rend la main tout de suite. Rend si un changement a été vu, et le temps
-/// attendu.
+/// départ (écran illisible), rend la main tout de suite ; une empreinte illisible en cours d'attente
+/// compte comme « pas changé ». Rend si un changement a été vu, et le temps attendu.
 public func waitForChange(
-  from before: UInt64?, timeout: TimeInterval, poll: TimeInterval = 0.008, frames: FrameSignal,
+  from before: UInt64?, timeout: TimeInterval, poll: TimeInterval = 0.008, frames: FrameClock,
   fingerprint: () -> UInt64?
 ) -> (changed: Bool, waited: TimeInterval) {
-  let start = Date()
   guard let before else { return (false, 0) }
-  let deadline = start.addingTimeInterval(timeout)
+  let start = frames.now()
+  let deadline = start + timeout
   while true {
-    if let now = fingerprint(), now != before { return (true, -start.timeIntervalSinceNow) }
-    if Date() >= deadline { return (false, -start.timeIntervalSinceNow) }
-    frames.wait(until: min(deadline, Date().addingTimeInterval(poll)))
+    if let now = fingerprint(), now != before { return (true, frames.now() - start) }
+    let now = frames.now()
+    if now >= deadline { return (false, now - start) }
+    frames.waitForFrame(until: min(deadline, now + poll))
   }
 }
