@@ -156,9 +156,10 @@ jobs:
   dmg:
     name: .dmg (macOS arm64)
     needs: guard
-    # macos-26 (fiche 337) : l'aide native du simulateur, construite par `pnpm package --strict`,
-    # demande Swift 6.2 (Xcode 26) ; l'image macos-15 n'a que Xcode 16 par défaut. L'app reste
-    # installable dès macOS 15 (`minimumSystemVersion`, electron-builder.yml).
+    # macos-26 (fiche 337) : `pnpm package --strict` construit l'aide native du simulateur, que
+    # `scripts/build-sim-helper` construit avec Swift 6.2 (Xcode 26) ou plus récent, l'Xcode par
+    # défaut de cette image. L'app et l'aide visent macOS 15 (`minimumSystemVersion`, Package.swift) :
+    # le job `dmg-macos-15` ouvre ce .dmg sur macOS 15 et y refait l'essai natif.
     runs-on: macos-26
     timeout-minutes: 70
     steps:
@@ -302,9 +303,70 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Le .dmg construit, ouvert sur le plus ancien macOS Apple Silicon de GitHub (fiche 250, audit
-  # R13 / REL-4) : le minimum annoncé est 13, aucun runner arm64 ne l'a ; 14 est le plus proche.
-  # Même essai natif que le job `dmg` (agent factice, aucun secret, jeton en lecture).
+  # Le .dmg construit sur macos-26, ouvert sur macOS 15, le minimum annoncé (fiches 250, 337) : même
+  # essai natif que le job `dmg` (agent factice, aucun secret), et l'aide native du simulateur
+  # livrée démarre ici sous son bac à sable (`--version` : elle ne touche à aucun simulateur).
+  dmg-macos-15:
+    name: .dmg essayé sur macOS 15
+    needs: dmg
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # L'agent factice de l'essai vient du dépôt (e2e/packaged-ci.mjs).
+      - run: pnpm install --frozen-lockfile
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bobine-dmg
+          path: dist
+
+      - name: Essai natif du DMG sur macOS 15 (agent factice, aide du simulateur)
+        run: |
+          sw_vers
+          test "$(sw_vers -productVersion | cut -d. -f1)" = 15
+          test "$(node -p 'process.arch')" = arm64
+          version="$(node -p "require('./package.json').version")"
+          (cd dist && shasum -a 256 -c SHA256SUMS-macos-arm64.txt)
+          smoke_mount="$(mktemp -d "$RUNNER_TEMP/bobine-dmg-smoke.XXXXXX")"
+          cleanup() {
+            for _ in 1 2 3 4 5; do
+              hdiutil detach "$smoke_mount" && break
+              sleep 3
+            done
+            if grep -q " on $smoke_mount " < <(mount); then hdiutil detach -force "$smoke_mount"; fi
+            if [[ -d "$smoke_mount" ]]; then rmdir "$smoke_mount"; fi
+          }
+          trap cleanup EXIT
+          hdiutil attach -readonly -nobrowse -mountpoint "$smoke_mount" "dist/Bobine-$version-arm64.dmg"
+          helper="$smoke_mount/Bobine.app/Contents/Resources/sim-helper"
+          helper_tmp="$(mktemp -d "$RUNNER_TEMP/bobine-sim-helper.XXXXXX")"
+          out="$(sandbox-exec -f "$helper/sandbox.sb" -D TMP="$helper_tmp" "$helper/bobine-sim-helper" --version)"
+          echo "$out"
+          node -e 'const v = JSON.parse(process.argv[1]); if (v.protocol !== 1 || !v.helper) process.exit(1)' "$out"
+          BOBINE_PACKAGED_APP="$smoke_mount/Bobine.app" node e2e/packaged-ci.mjs
+
+      - name: Capture de l’essai sur macOS 15
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bobine-dmg-smoke-macos-15
+          path: e2e/captures/packaged.png
+          if-no-files-found: ignore
+          retention-days: 7
+
   linux:
     name: .deb (Linux ${{ matrix.arch }})
     needs: guard
@@ -435,13 +497,14 @@ jobs:
 
   publish:
     name: Release GitHub
-    needs: [dmg, linux, windows]
-    # Au tag seulement, .dmg construit et essayé (macOS 15 ; aucun runner macOS plus ancien chez
-    # GitHub depuis le retrait de macos-14, fiche 250) ; Linux et Windows construits,
+    needs: [dmg, dmg-macos-15, linux, windows]
+    # Au tag seulement, .dmg construit (macOS 26) et essayé sur macOS 26 et 15 (aucun runner macOS
+    # plus ancien chez GitHub depuis le retrait de macos-14, fiches 250, 337) ; Linux et Windows construits,
     # ou sautés faute de BOBINE_LINUX_RELEASE / BOBINE_WINDOWS_RELEASE. Un échec de l'un d'eux
     # (activé) ne publie rien : pas de Release à moitié.
     if: >-
       !cancelled() && github.ref_type == 'tag' && needs.dmg.result == 'success' &&
+      needs.dmg-macos-15.result == 'success' &&
       (needs.linux.result == 'success' || needs.linux.result == 'skipped') &&
       (needs.windows.result == 'success' || needs.windows.result == 'skipped')
     runs-on: ubuntu-26.04
