@@ -174,6 +174,16 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     const axe = screen.getByText('AXe 1.8.0')
     expect(axe.parentElement?.getAttribute('title')).toContain('/app/axe')
     expect(screen.queryByTestId('simulator-fps')).toBeNull()
+    // Moteur qui lit l'écran lui-même (AXe) : rien de plus n'est dit.
+    expect(screen.queryByTestId('simulator-accessibility-by')).toBeNull()
+  })
+
+  it('lecture de l’écran déléguée à un autre moteur : dite dans la barre (fiches 336, 337)', async () => {
+    main({ state: { ...STATE, driver: 'native', accessibilityBy: 'axe' } })
+    show()
+    const by = await screen.findByTestId('simulator-accessibility-by')
+    expect(by.textContent).toMatch(/^Lecture de l’écran\s:\sAXe$/)
+    expect(by.getAttribute('title')).toContain('accessibilité')
   })
 
   it('appareil de la conversation arrêté : c’est dit, sans écran, avec « Démarrer » (fiche 324)', async () => {

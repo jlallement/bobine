@@ -24,6 +24,7 @@ import type { Run } from './run'
 import { Simctl, toMacRoman } from './simctl'
 import type { FilmFrame } from '../filmstrip/sheet'
 import { messageOf } from '@shared/errors'
+import { FrameKeeper } from './stream-capture'
 import { delay } from '../delay'
 
 export type { EncodeBgra } from './driver'
@@ -35,6 +36,12 @@ const MAX_FILM_FRAMES = 300
 const MEASURE_RETRY_MS = 5000
 /** Nouvelles tentatives lancées par le main lui-même ; ensuite, à la relecture suivante de l'état. */
 const MEASURE_AUTO_RETRIES = 3
+/**
+ * Appareil démarré gardé par conversation au plus ce temps (fiche 336) : plus de `simctl list`
+ * (≈ 80 ms) avant chaque geste. Oublié avant par l'arrêt, le démarrage, le changement d'appareil,
+ * l'état relu et l'échec d'un geste ; ce délai n'est qu'un filet.
+ */
+const BOOTED_MAX_AGE_MS = 60_000
 /** Un moteur absent ou inutilisable est revérifié après ce délai (installé entre-temps…). */
 const DRIVER_RECHECK_MS = 10_000
 
@@ -85,7 +92,12 @@ interface StreamHandle {
   onEnd?: (reason: string) => void
   /** Planches contact en cours (fiche 075) : elles reçoivent aussi chaque image. */
   watchers: Set<(jpeg: Buffer) => void>
+  /** Dernière image, pour les captures servies depuis le flux (fiche 336). */
+  frames: FrameKeeper
 }
+
+/** D'où vient une capture (fiche 336) : le flux ouvert, le moteur, ou `simctl io screenshot`. */
+export type ScreenshotSource = 'stream' | 'driver' | 'simctl'
 
 export class SimulatorManager {
   readonly simctl: Simctl
@@ -94,6 +106,15 @@ export class SimulatorManager {
   /** Moteur servi au dernier usage : un autre choisi arrête ce que celui-ci a lancé. */
   private active: SimulatorDriver | undefined
   private readonly selected = new Map<string, string>()
+  /** Fin du dernier geste par appareil (horloge monotone) : une image plus ancienne est périmée. */
+  private readonly lastGesture = new Map<string, number>()
+  /** Appareil démarré de chaque conversation, mémorisé pour les gestes (fiche 336). */
+  private readonly booted = new Map<string, { device: SimDevice; at: number }>()
+  /**
+   * Compte des oublis : une liste lue avant un oubli (arrêt en cours, échec) ne remémorise rien,
+   * elle peut dire « démarré » d'un appareil qui vient de s'arrêter.
+   */
+  private forgets = 0
   /** Mesures d'écran en cours, par appareil : les conversations à prévenir (revue 324-onglets, M2). */
   private readonly measuring = new Map<string, Set<string>>()
   /** Dernière mesure ratée, par appareil : quand (horloge monotone) et combien de fois de suite. */
@@ -121,7 +142,7 @@ export class SimulatorManager {
 
   constructor(options: SimulatorManagerOptions) {
     this.options = options
-    this.simctl = new Simctl(options.run, options.xcrun)
+    this.simctl = new Simctl(options.run, options.xcrun, (udid) => this.forget(udid))
     this.drivers = options.drivers ?? axeOnly(options.run, options.axeBinary)
   }
 
@@ -167,19 +188,59 @@ export class SimulatorManager {
     )
   }
 
-  /** Appareil démarré de la conversation, ou une erreur qui dit quoi faire. */
+  /**
+   * Appareil démarré de la conversation, ou une erreur qui dit quoi faire. Mémorisé (fiche 336) :
+   * relu par `simctl list` seulement s'il n'est pas connu ou plus sûr.
+   */
   async bootedDevice(conversationId: string): Promise<SimDevice> {
+    const known = this.booted.get(conversationId)
+    if (known && this.monotonic() - known.at < BOOTED_MAX_AGE_MS) return known.device
+    const forgets = this.forgets
     const device = await this.device(conversationId)
     if (!device) throw new Error('No booted simulator. Call ios_devices then ios_boot first.')
     if (device.state !== 'Booted') {
+      this.booted.delete(conversationId)
       throw new Error(`Simulator "${device.name}" is ${device.state}. Call ios_boot first.`)
     }
+    if (forgets === this.forgets) this.booted.set(conversationId, { device, at: this.monotonic() })
     return device
+  }
+
+  /**
+   * Geste sur l'appareil démarré de la conversation, par le moteur. Un échec sur un appareil
+   * mémorisé le fait relire : arrêté entre-temps, l'erreur dit de le démarrer ; sinon l'erreur du
+   * moteur, telle quelle. Le geste n'est jamais rejoué.
+   */
+  private async onDevice<T>(
+    conversationId: string,
+    act: (driver: SimulatorDriver, udid: string) => Promise<T>
+  ): Promise<T> {
+    const driver = await this.requireDriver()
+    const remembered = this.booted.has(conversationId)
+    const { udid } = await this.bootedDevice(conversationId)
+    try {
+      return await act(driver, udid)
+    } catch (error) {
+      this.forget(udid)
+      if (remembered) await this.bootedDevice(conversationId)
+      throw error
+    }
+  }
+
+  /**
+   * L'appareil démarre, s'arrête ou n'a pas répondu : ce qui en était mémorisé s'oublie (appareil
+   * des conversations, écran actif et doigt du moteur).
+   */
+  forget(udid: string): void {
+    this.forgets++
+    for (const [id, known] of this.booted) if (known.device.udid === udid) this.booted.delete(id)
+    this.active?.forget(udid)
   }
 
   select(conversationId: string, udid: string): void {
     this.selected.set(conversationId, udid)
     this.refs.delete(conversationId)
+    this.booted.delete(conversationId)
   }
 
   /** Appareil choisi pour la conversation (même arrêté), s'il y en a un. */
@@ -199,20 +260,53 @@ export class SimulatorManager {
     this.boots = boots
   }
 
-  /** Capture en points × `scale` : les pixels de l'image sont les coordonnées des touchers. */
+  /**
+   * Capture en points × `scale` : les pixels de l'image sont les coordonnées des touchers. Servie
+   * depuis le flux ouvert quand il a une image prise après le dernier geste et assez grande pour la
+   * taille demandée (fiche 336) ; sinon la capture du moteur, ou `simctl io screenshot`.
+   */
   async screenshot(
     conversationId: string,
     scale = 1
-  ): Promise<{ data: string; mimeType: string; width: number; height: number }> {
-    const device = await this.bootedDevice(conversationId)
-    const jpeg = await this.simctl.screenshot(device.udid)
-    const screen = await this.screenOf(device.udid, jpeg)
+  ): Promise<{
+    data: string
+    mimeType: string
+    width: number
+    height: number
+    source: ScreenshotSource
+  }> {
+    const { udid } = await this.bootedDevice(conversationId)
+    const screen = this.screens.get(udid)
+    const wanted = screen
+      ? { width: Math.round(screen.width * scale), height: Math.round(screen.height * scale) }
+      : null
+    const streamed = wanted ? await this.streamFrame(udid) : null
+    if (streamed && wanted) {
+      const image = this.options.resize(streamed, wanted.width, wanted.height)
+      // Jamais agrandie : une image du flux plus petite que demandé laisse la place à la capture.
+      if (image.sourceWidth >= wanted.width) return { ...this.shot(image), source: 'stream' }
+    }
+    const usable = (await this.driverCheck()).ok
+    const fast = usable ? this.active?.screenshot?.bind(this.active) : undefined
+    const jpeg = fast ? await fast(udid) : await this.simctl.screenshot(udid)
+    const size = await this.screenOf(udid, jpeg)
     const image = this.options.resize(
       jpeg,
-      Math.round(screen.width * scale),
-      Math.round(screen.height * scale)
+      Math.round(size.width * scale),
+      Math.round(size.height * scale)
     )
+    return { ...this.shot(image), source: fast ? 'driver' : 'simctl' }
+  }
+
+  private shot(image: { data: string; width: number; height: number }) {
     return { data: image.data, mimeType: 'image/jpeg', width: image.width, height: image.height }
+  }
+
+  /** Image du flux ouvert sur cet appareil, prise après le dernier geste ; `null` sinon. */
+  private streamFrame(udid: string): Promise<Buffer | null> {
+    const stream = this.stream
+    if (!stream || stream.udid !== udid) return Promise.resolve(null)
+    return stream.frames.fresh(this.lastGesture.get(udid) ?? -Infinity, () => this.monotonic())
   }
 
   /** Taille de l'écran en points (AXe la donne ; sinon déduite de la capture, échelle 3 ou 2). */
@@ -224,16 +318,18 @@ export class SimulatorManager {
 
   /** Écran lu par l'accessibilité, une ligne par élément avec sa référence. */
   async describe(conversationId: string, maxChars: number) {
-    const driver = await this.requireDriver()
-    const device = await this.bootedDevice(conversationId)
     const refs = new Map<string, { x: number; y: number }>()
-    const formatted = formatScreen(await driver.describe(device.udid), maxChars, (center) => {
+    const { udid, roots } = await this.onDevice(conversationId, async (driver, udid) => ({
+      udid,
+      roots: await driver.describe(udid)
+    }))
+    const formatted = formatScreen(roots, maxChars, (center) => {
       const ref = `ref_${refs.size + 1}`
       refs.set(ref, center)
       return ref
     })
     this.refs.set(conversationId, refs)
-    if (formatted.screen) this.screens.set(device.udid, formatted.screen)
+    if (formatted.screen) this.screens.set(udid, formatted.screen)
     return formatted
   }
 
@@ -244,15 +340,11 @@ export class SimulatorManager {
   }
 
   async tap(conversationId: string, point: { x: number; y: number }, holdSeconds?: number) {
-    const driver = await this.requireDriver()
-    await driver.tap((await this.bootedDevice(conversationId)).udid, point, holdSeconds)
-    this.changed(conversationId)
+    await this.gesture(conversationId, (driver, udid) => driver.tap(udid, point, holdSeconds))
   }
 
   async tapLabel(conversationId: string, label: string) {
-    const driver = await this.requireDriver()
-    await driver.tapLabel((await this.bootedDevice(conversationId)).udid, label)
-    this.changed(conversationId)
+    await this.gesture(conversationId, (driver, udid) => driver.tapLabel(udid, label))
   }
 
   async swipe(
@@ -261,9 +353,9 @@ export class SimulatorManager {
     to: { x: number; y: number },
     durationSeconds: number
   ) {
-    const driver = await this.requireDriver()
-    await driver.swipe((await this.bootedDevice(conversationId)).udid, from, to, durationSeconds)
-    this.changed(conversationId)
+    await this.gesture(conversationId, (driver, udid) =>
+      driver.swipe(udid, from, to, durationSeconds)
+    )
   }
 
   /**
@@ -272,8 +364,6 @@ export class SimulatorManager {
    * caractères du clavier américain seulement (limite d'AXe), correction d'iOS appliquée.
    */
   async type(conversationId: string, text: string, keystrokes = false) {
-    const driver = await this.requireDriver()
-    const { udid } = await this.bootedDevice(conversationId)
     if (keystrokes) {
       const other = [...new Set([...text].filter((c) => !/^[\x20-\x7e\n]$/.test(c)))]
       if (other.length) {
@@ -281,23 +371,69 @@ export class SimulatorManager {
           `Key-by-key typing only supports US keyboard characters (not: ${other.join(' ')}). Omit keystrokes to paste the exact text.`
         )
       }
-      await driver.typeKeys(udid, text)
-    } else {
-      const encoded = toMacRoman(text)
-      if ('missing' in encoded) {
-        throw new Error(
-          `These characters cannot be sent to the simulator: ${encoded.missing.join(' ')}`
-        )
-      }
+      await this.gesture(conversationId, (driver, udid) => driver.typeKeys(udid, text))
+      return
+    }
+    const encoded = toMacRoman(text)
+    if ('missing' in encoded) {
+      throw new Error(
+        `These characters cannot be sent to the simulator: ${encoded.missing.join(' ')}`
+      )
+    }
+    await this.gesture(conversationId, async (driver, udid) => {
       await this.simctl.pbcopy(udid, encoded.bytes)
       await driver.paste(udid)
+    })
+  }
+
+  async button(conversationId: string, button: HardwareButton) {
+    await this.gesture(conversationId, (driver, udid) => driver.button(udid, button))
+  }
+
+  /**
+   * Doigt en direct du panneau (fiche 336) : appui, déplacement (n'attend rien), relâchement. Un
+   * appui raté fait oublier l'appareil (relu au geste suivant).
+   */
+  async touch(
+    conversationId: string,
+    phase: 'down' | 'move' | 'up',
+    point: { x: number; y: number }
+  ): Promise<void> {
+    const driver = await this.requireDriver()
+    if (!driver.liveTouch) throw new Error('Live touch is not available with this simulator driver')
+    const { udid } = await this.bootedDevice(conversationId)
+    this.lastGesture.set(udid, this.monotonic())
+    if (phase === 'move') {
+      driver.touchMove(udid, point)
+      return
+    }
+    if (phase === 'down') {
+      await driver.touchDown(udid, point).catch((error: unknown) => {
+        this.forget(udid)
+        throw error
+      })
+      return
+    }
+    try {
+      await driver.touchUp(udid, point)
+    } finally {
+      this.lastGesture.set(udid, this.monotonic())
     }
     this.changed(conversationId)
   }
 
-  async button(conversationId: string, button: HardwareButton) {
-    const driver = await this.requireDriver()
-    await driver.button((await this.bootedDevice(conversationId)).udid, button)
+  /** Geste qui change l'écran : noté (une capture plus ancienne n'est plus servie), onglet prévenu. */
+  private async gesture(
+    conversationId: string,
+    act: (driver: SimulatorDriver, udid: string) => Promise<void>
+  ): Promise<void> {
+    await this.onDevice(conversationId, async (driver, udid) => {
+      try {
+        await act(driver, udid)
+      } finally {
+        this.lastGesture.set(udid, this.monotonic())
+      }
+    })
     this.changed(conversationId)
   }
 
@@ -313,8 +449,10 @@ export class SimulatorManager {
         ...(boot ? { boot } : {})
       }
     }
+    const forgets = this.forgets
     const devices = await this.simctl.devices().catch(() => null)
     const device = devices ? this.deviceIn(conversationId, devices) : null
+    if (devices && forgets === this.forgets) this.refreshBooted(conversationId, devices, device)
     // Appareil arrêté (ou qui redémarre) : l'échec de mesure d'avant ne vaut plus. Au redémarrage,
     // l'onglet repart de la roue, et les nouvelles tentatives du main de zéro (revue 3, m-9).
     if (device && device.state !== 'Booted') this.measureFailed.delete(device.udid)
@@ -334,6 +472,10 @@ export class SimulatorManager {
     const driver = this.driver()
     const check = await this.driverCheck()
     const version = check.version
+    // Premier appui du doigt en direct plus rapide : l'écran actif est lu d'avance.
+    if (check.ok && driver.liveTouch && device?.state === 'Booted' && !bootingHere) {
+      driver.prepareTouch?.(device.udid)
+    }
     const error = driver.problemText(check, this.options.axeInstallHint)
     const unreadable = device?.state === 'Booted' && !screen && this.screenFailed(device.udid)
     return {
@@ -345,6 +487,7 @@ export class SimulatorManager {
       touch: check.ok,
       ...(check.ok && driver.liveTouch ? { liveTouch: true as const } : {}),
       driver: driver.id,
+      ...(driver.accessibilityBy ? { accessibilityBy: driver.accessibilityBy } : {}),
       axe: {
         ...(version ? { version } : {}),
         ...(error ? { error } : {}),
@@ -433,7 +576,13 @@ export class SimulatorManager {
     }
     this.stopStream(true)
     const udid = device.udid
-    const stream: StreamHandle = { conversationId, udid, driver, watchers: new Set() }
+    const stream: StreamHandle = {
+      conversationId,
+      udid,
+      driver,
+      watchers: new Set(),
+      frames: new FrameKeeper()
+    }
     this.stream = stream
     const encode = this.options.encodeBgra
     const pixels = encode ? await this.pixelSize(udid) : null
@@ -444,10 +593,12 @@ export class SimulatorManager {
       {
         frame: (jpeg) => {
           if (this.stream !== stream) return
+          stream.frames.push(jpeg, this.monotonic())
           stream.onFrame?.(jpeg)
           for (const watch of stream.watchers) watch(jpeg)
         },
         end: (reason) => {
+          stream.frames.end()
           if (this.stream !== stream) return
           this.stream = undefined
           stream.onEnd?.(reason)
@@ -476,6 +627,7 @@ export class SimulatorManager {
     }
     this.stream = undefined
     stream.video?.stop()
+    stream.frames.end()
   }
 
   /** Taille de l'écran en pixels (une capture `simctl`, gardée par appareil) ; `null` si impossible. */
@@ -541,6 +693,21 @@ export class SimulatorManager {
     }
     if (this.options.scheduleRetry) this.options.scheduleRetry(retry, MEASURE_RETRY_MS)
     else setTimeout(retry, MEASURE_RETRY_MS).unref?.()
+  }
+
+  /**
+   * Liste relue (état de l'onglet, toutes les 3 s) : l'appareil mémorisé de la conversation est
+   * rafraîchi, celui de toute conversation qui n'est plus démarré oublié.
+   */
+  private refreshBooted(conversationId: string, devices: SimDevice[], device: SimDevice | null) {
+    const booted = new Set(devices.filter((d) => d.state === 'Booted').map((d) => d.udid))
+    for (const [id, known] of this.booted) {
+      if (!booted.has(known.device.udid)) this.forget(known.device.udid)
+      else if (id === conversationId && known.device.udid !== device?.udid) this.booted.delete(id)
+    }
+    if (device?.state === 'Booted') {
+      this.booted.set(conversationId, { device, at: this.monotonic() })
+    }
   }
 
   /** Dernière mesure ratée de cet appareil : l'onglet le dit au lieu d'attendre sans fin (m-1). */

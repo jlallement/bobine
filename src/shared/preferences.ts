@@ -6,6 +6,7 @@ import { CHILD_PROPOSALS, type ChildProposals } from './children'
 import { parseEditorId, type EditorId } from './editors'
 import type { RoundtableChoice } from './roundtable'
 import { parseRoundtableChoices } from './roundtable-ipc'
+import { DEFAULT_SIMULATOR_DRIVER, isSimulatorDriverId, type SimulatorDriverId } from './simulator'
 
 /** Mode : celui de macOS, clair ou sombre ; c'est le `nativeTheme.themeSource` du main. */
 export type ThemePreference = 'system' | 'light' | 'dark'
@@ -181,6 +182,11 @@ export interface Preferences {
    */
   childProposals: ChildProposals
   /**
+   * Moteur du simulateur iOS (fiche 336) : AXe par défaut ; « natif » (bêta, fiche 337) seulement
+   * s'il est disponible, sinon AXe sert quand même.
+   */
+  simulatorDriver: SimulatorDriverId
+  /**
    * Conversations gardées actives (agent vivant) au plus (fiche 102) : au-delà, les plus anciennes
    * au repos sont mises en veille. `BOBINE_MAX_LIVE` l'emporte (essais).
    */
@@ -272,6 +278,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
   tipsEnabled: true,
   maxChildren: 5,
   childProposals: 'whenFitting',
+  simulatorDriver: DEFAULT_SIMULATOR_DRIVER,
   // Environ 300 Mo par agent vivant, mesurés (fiche 102).
   maxLive: 6,
   stalledCommandMinutes: 3,
@@ -442,6 +449,7 @@ export function parsePreferences(raw: unknown): Partial<Preferences> {
   if (CHILD_PROPOSALS.includes(obj['childProposals'] as ChildProposals)) {
     result.childProposals = obj['childProposals'] as ChildProposals
   }
+  if (isSimulatorDriverId(obj['simulatorDriver'])) result.simulatorDriver = obj['simulatorDriver']
   const maxLive = obj['maxLive']
   if (
     typeof maxLive === 'number' &&

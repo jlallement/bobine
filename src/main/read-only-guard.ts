@@ -198,6 +198,8 @@ export const READ_ONLY_SAFE = [
   'simulator:tap',
   'simulator:swipe',
   'simulator:button',
+  'simulator:touch',
+  'simulator:drivers',
   'simulator:startStream',
   'simulator:stopStream',
   'android:getState',

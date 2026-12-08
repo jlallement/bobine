@@ -88,6 +88,12 @@ export interface SimulatorDriver {
   readonly id: SimulatorDriverId
   /** Chemin du programme du moteur, montré dans l'onglet ; absent s'il n'y en a pas. */
   readonly path?: string
+  /**
+   * Moteur qui lit l'écran (`describe`) à la place de celui-ci, s'il en délègue la lecture (fiche
+   * 337 : le moteur natif s'appuie sur AXe) ; repris dans l'état de l'onglet, qui le montre. Absent :
+   * le moteur lit l'écran lui-même.
+   */
+  readonly accessibilityBy?: SimulatorDriverId
 
   /**
    * Vérifie que le moteur répond. Peut lancer un processus : le gestionnaire garde le résultat
@@ -123,6 +129,12 @@ export interface SimulatorDriver {
   touchUp: (udid: string, point: Point) => Promise<void>
   /** Le doigt en direct est-il possible avec ce moteur (sinon le panneau rejoue ses gestes) ? */
   readonly liveTouch: boolean
+  /**
+   * Facultatif : prépare le doigt sur cet appareil (lit d'avance ce qu'il faut au premier appui).
+   * Appelé souvent (à chaque état relu de l'onglet) : sans effet s'il n'y a rien à faire ; ne
+   * rejette jamais.
+   */
+  prepareTouch?: (udid: string) => void
 
   /** Saisie touche par touche, clavier américain (le gestionnaire filtre les autres caractères). */
   typeKeys: (udid: string, text: string) => Promise<void>

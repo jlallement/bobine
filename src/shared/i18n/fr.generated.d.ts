@@ -1301,6 +1301,18 @@ export type FrResources = {
         }
         readonly preview: 'Aperçu, pour un nouveau fichier dans composer/ :'
       }
+      readonly simulatorDriver: {
+        readonly label: 'Moteur du simulateur iOS'
+        readonly hint: 'Ce qui touche l’écran du simulateur, dans le panneau et pour l’agent.'
+        readonly options: { readonly axe: 'AXe (par défaut)'; readonly native: 'Natif (bêta)' }
+        readonly unavailable: '{{name}} : {{reason}}.'
+        readonly reason: {
+          readonly notYet: 'pas encore disponible dans cette version'
+          readonly notMac: 'demande macOS'
+          readonly missing: 'programme introuvable'
+          readonly needsXcode27: 'nécessite Xcode 27'
+        }
+      }
     }
     readonly fontSize: { readonly smaller: 'Plus petit'; readonly larger: 'Plus grand' }
     readonly conversation: {
@@ -1964,6 +1976,7 @@ export type FrResources = {
     readonly discussion: 'discussion chat espace documents'
     readonly officeSkills: 'skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic'
     readonly commitMessage: 'commit message git conventional commits gitmoji émoji type portée format'
+    readonly simulatorDriver: 'moteur simulateur iOS AXe natif bêta toucher iPhone'
   }
   readonly diagnostics: {
     readonly group: {
@@ -2839,6 +2852,9 @@ export type FrResources = {
     readonly axeVersion: 'Version d’AXe (touchers, lecture, vidéo)'
     readonly axeVersionAt: 'Version d’AXe (touchers, lecture, vidéo) : {{path}}'
     readonly axe: 'AXe {{version}}'
+    readonly accessibilityBy: 'Lecture de l’écran : {{name}}'
+    readonly accessibilityByTitle: 'Moteur qui lit l’écran par l’accessibilité, pour l’agent'
+    readonly engines: { readonly axe: 'AXe'; readonly native: 'Natif' }
     readonly axeInstallHint: 'Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.'
     readonly streamStopped: 'flux arrêté (code {{code}})'
     readonly native: {

@@ -153,6 +153,15 @@ describe('SimulatorManager et moteurs', () => {
     expect(state.driver).toBe('native')
     expect(state.touch).toBe(true)
     expect(state.liveTouch).toBe(true)
+    // Le moteur lit l'écran lui-même : pas de moteur de lecture dans l'état.
+    expect('accessibilityBy' in state).toBe(false)
+  })
+
+  it('lecture de l’écran déléguée : l’état dit par quel moteur', async () => {
+    const choice = { current: 'native' as SimulatorDriverId }
+    const { manager, nativeDriver } = managerWith(choice)
+    nativeDriver.accessibilityBy = 'axe'
+    expect((await manager.state('c1')).accessibilityBy).toBe('axe')
   })
 
   it('un moteur qui ne répond pas : l’agent reçoit son explication', async () => {
@@ -179,5 +188,58 @@ describe('SimulatorManager et moteurs', () => {
     axe.emitFrame(Buffer.from('b'))
     expect(frames.map(String)).toEqual(['a'])
     expect(axe.videos[0]?.stopped).toBe(true)
+  })
+
+  it('doigt en direct : appui, déplacement, relâchement au moteur ; l’onglet prévenu à la fin', async () => {
+    const choice = { current: 'native' as SimulatorDriverId }
+    const { manager, nativeDriver } = managerWith(choice)
+    await manager.touch('c1', 'down', { x: 10, y: 10 })
+    await manager.touch('c1', 'move', { x: 10, y: 60 })
+    await manager.touch('c1', 'up', { x: 10, y: 60 })
+    expect(nativeDriver.touches).toEqual(['down 10,10', 'move 10,60', 'up 10,60'])
+  })
+
+  it('doigt en direct refusé par un moteur qui ne le permet pas', async () => {
+    const choice = { current: 'native' as SimulatorDriverId }
+    const { manager, nativeDriver } = managerWith(choice)
+    nativeDriver.liveTouch = false
+    await expect(manager.touch('c1', 'down', { x: 1, y: 1 })).rejects.toThrow('Live touch')
+    expect((await manager.state('c1')).liveTouch).toBeUndefined()
+  })
+
+  it('appui raté : l’appareil est oublié (relu au geste suivant)', async () => {
+    const choice = { current: 'native' as SimulatorDriverId }
+    const { manager, nativeDriver } = managerWith(choice)
+    nativeDriver.failNextDown = true
+    await expect(manager.touch('c1', 'down', { x: 1, y: 1 })).rejects.toThrow('touch down failed')
+    expect(nativeDriver.calls).toContain('forget FAUX-1')
+  })
+
+  it('capture : image du flux prise après le geste, sinon simctl', async () => {
+    const choice = { current: 'axe' as SimulatorDriverId }
+    const { manager, axe } = managerWith(choice)
+    await manager.describe('c1', 10_000) // taille de l'écran connue
+    manager.simctl.screenshot = async () => Buffer.from('capture simctl')
+    expect((await manager.screenshot('c1')).source).toBe('simctl')
+    await manager.startStream(
+      'c1',
+      () => {},
+      () => {}
+    )
+    const ticker = setInterval(() => axe.emitFrame(Buffer.from('frame')), 10)
+    try {
+      await new Promise((r) => setTimeout(r, 80))
+      expect((await manager.screenshot('c1')).source).toBe('stream')
+      await manager.tap('c1', { x: 1, y: 1 })
+      const shot = await manager.screenshot('c1')
+      expect(shot.source).toBe('stream')
+      expect([shot.width, shot.height]).toEqual([402, 874])
+      clearInterval(ticker)
+      // Plus d'image après le geste : capture ordinaire, jamais l'image d'avant.
+      await manager.tap('c1', { x: 2, y: 2 })
+      expect((await manager.screenshot('c1')).source).toBe('simctl')
+    } finally {
+      clearInterval(ticker)
+    }
   })
 })

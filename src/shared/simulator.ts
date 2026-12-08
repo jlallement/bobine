@@ -40,6 +40,11 @@ export interface SimulatorState {
   driver?: SimulatorDriverId
   /** Le doigt peut suivre le pointeur (`simulator:touch` : appui, déplacements, relâchement). */
   liveTouch?: true
+  /**
+   * Moteur qui lit l'écran par l'accessibilité, quand ce n'est pas le moteur en service lui-même
+   * (fiche 337 : le moteur natif s'appuie sur AXe pour la lecture) ; absent : le moteur en service.
+   */
+  accessibilityBy?: SimulatorDriverId
 }
 
 /**
@@ -56,7 +61,7 @@ export function isSimulatorDriverId(value: unknown): value is SimulatorDriverId 
 }
 
 /** Pourquoi un moteur ne peut pas être choisi ; une clé de texte par raison (i18n). */
-export const SIMULATOR_DRIVER_REASONS = ['notYet', 'notMac', 'missing'] as const
+export const SIMULATOR_DRIVER_REASONS = ['notYet', 'notMac', 'missing', 'needsXcode27'] as const
 export type SimulatorDriverReason = (typeof SIMULATOR_DRIVER_REASONS)[number]
 
 /** Un moteur tel que le montre le réglage (canal `simulator:drivers`). */
