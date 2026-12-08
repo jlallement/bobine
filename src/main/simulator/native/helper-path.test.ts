@@ -1,5 +1,13 @@
+import { join, sep } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { compareVersions, coreSimulatorVersion, findHelper, nativeUnavailable } from './helper-path'
+import {
+  HELPER_BINARY,
+  HELPER_SANDBOX,
+  compareVersions,
+  coreSimulatorVersion,
+  findHelper,
+  nativeUnavailable
+} from './helper-path'
 
 describe('aide native : emplacement et disponibilité', () => {
   it('compare les versions de CoreSimulator', () => {
@@ -20,17 +28,21 @@ describe('aide native : emplacement et disponibilité', () => {
     ).toBeUndefined()
   })
 
+  // Chemins du système (`join`) : `\b\bobine-sim-helper` sous Windows, où la CI joue aussi ces essais.
   it('trouve l’aide et son profil de bac à sable dans le premier dossier qui l’a', () => {
-    const files = new Set(['/b/bobine-sim-helper', '/b/sandbox.sb', '/c/bobine-sim-helper'])
-    expect(findHelper(['/a', '/b', '/c'], (p) => files.has(p))).toEqual({
-      binary: '/b/bobine-sim-helper',
-      sandbox: '/b/sandbox.sb'
+    const a = join(sep, 'a')
+    const b = join(sep, 'b')
+    const c = join(sep, 'c')
+    const files = new Set([join(b, HELPER_BINARY), join(b, HELPER_SANDBOX), join(c, HELPER_BINARY)])
+    expect(findHelper([a, b, c], (p) => files.has(p))).toEqual({
+      binary: join(b, 'bobine-sim-helper'),
+      sandbox: join(b, 'sandbox.sb')
     })
-    expect(findHelper(['/c'], (p) => files.has(p))).toEqual({
-      binary: '/c/bobine-sim-helper',
+    expect(findHelper([c], (p) => files.has(p))).toEqual({
+      binary: join(c, 'bobine-sim-helper'),
       sandbox: undefined
     })
-    expect(findHelper(['/a'], (p) => files.has(p))).toBeUndefined()
+    expect(findHelper([a], (p) => files.has(p))).toBeUndefined()
   })
 
   it('raisons : hors Mac ou aide absente (`missing`), Xcode < 27 ; CoreSimulator inconnu ne refuse pas', () => {
