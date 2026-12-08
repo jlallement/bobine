@@ -3,11 +3,13 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { KeyStroke } from './driver'
 import {
+  defaultFor,
   helperKeymap,
   KeyboardLayouts,
   layoutSourceId,
-  parseDefaultsArray,
   parseKeymap,
+  parsePlistXml,
+  readDevicePrefs,
   resolveLayout,
   translate,
   US_TABLE,
@@ -19,7 +21,8 @@ import type { Run, RunResult } from './run'
  * Saisie selon la disposition du clavier du simulateur (fiche 338). La table AZERTY est celle que
  * rend `bobine-sim-helper --keymap com.apple.keylayout.French` (macOS, 2026-12-08), figée ici.
  */
-const FRENCH = parseKeymap(readFileSync(join(__dirname, 'fixtures', 'keymap-french.json'), 'utf8'))
+const fixture = (name: string) => readFileSync(join(__dirname, 'fixtures', name), 'utf8')
+const FRENCH = parseKeymap(fixture('keymap-french.json'))
 
 const k = (usage: number, shift = false, option = false): KeyStroke => ({ usage, shift, option })
 const strokes = (text: string, table: KeyTable) => {
@@ -59,7 +62,14 @@ describe('table AZERTY (aide native)', () => {
   })
 
   it('forme décomposée (e + accent) : normalisée avant la table', () => {
-    expect(strokes('é', FRENCH)).toEqual([k(0x1f)])
+    expect(strokes('e\u0301', FRENCH)).toEqual([k(0x1f)])
+  })
+
+  it('majuscules accentuées : touche directe, ou touche morte (avec modificateurs) puis Maj', () => {
+    expect(strokes('É', FRENCH)).toEqual([k(0x1e, true, true), k(0x08, true)]) // ⌥⇧& puis ⇧E
+    expect(strokes('Ê', FRENCH)).toEqual([k(0x08, true, true)])
+    expect(strokes('Ö', FRENCH)).toEqual([k(0x2f, true), k(0x12, true)])
+    expect(strokes('À', FRENCH)).toEqual([k(0x31), k(0x14, true)])
   })
 })
 
@@ -88,50 +98,110 @@ describe('disposition de l’appareil', () => {
   })
 
   it('liste réglée : mode en cours (`hw=` explicite, sinon défaut du mode), sinon premier de la liste', () => {
-    expect(
-      resolveLayout({ expanded: true, lastUsed: 'fr_FR@sw=AZERTY;hw=U.S.', languages: ['fr-FR'] })
-    ).toEqual({ name: 'U.S.', sourceId: 'com.apple.keylayout.US', from: 'keyboard' })
-    expect(
-      resolveLayout({
-        expanded: true,
-        lastUsed: 'de_DE@sw=QWERTZ;hw=Automatic',
-        languages: ['fr-FR']
-      })
-    ).toMatchObject({ name: 'German', from: 'keyboard' })
-    expect(resolveLayout({ expanded: true, lastUsed: 'en_GB', languages: [] })).toMatchObject({
-      name: 'British'
+    const set = { expanded: true, keyboards: [], languages: ['fr-FR'] }
+    expect(resolveLayout({ ...set, lastUsed: 'fr_FR@sw=AZERTY;hw=U.S.' })).toEqual({
+      name: 'U.S.',
+      sourceId: 'com.apple.keylayout.US',
+      from: 'keyboard'
     })
+    expect(resolveLayout({ ...set, lastUsed: 'de_DE@sw=QWERTZ;hw=Automatic' })).toMatchObject({
+      name: 'German',
+      from: 'keyboard'
+    })
+    expect(resolveLayout({ ...set, lastUsed: 'en_GB' })).toMatchObject({ name: 'British' })
     expect(
       resolveLayout({
-        expanded: true,
-        keyboards: ['de_DE@sw=QWERTZ;hw=Automatic', 'en_US@sw=QWERTY;hw=Automatic'],
-        languages: ['fr-FR']
+        ...set,
+        keyboards: ['de_DE@sw=QWERTZ;hw=Automatic', 'en_US@sw=QWERTY;hw=Automatic']
       })
     ).toMatchObject({ name: 'German', from: 'keyboard' })
   })
 
-  it('liste pas réglée : la langue, même avec un mode ou une liste notés (relevé sur iOS 27.2)', () => {
+  it('émojis ou dictée en cours : le clavier d’avant dans la liste, sinon la langue', () => {
+    const base = { expanded: true, languages: ['de-DE'] }
+    expect(
+      resolveLayout({
+        ...base,
+        lastUsed: 'emoji@sw=Emoji',
+        keyboards: ['emoji@sw=Emoji', 'fr_FR@sw=AZERTY;hw=Automatic']
+      })
+    ).toMatchObject({ name: 'French', from: 'keyboard' })
+    expect(
+      resolveLayout({ ...base, lastUsed: 'emoji@sw=Emoji', keyboards: ['emoji@sw=Emoji'] })
+    ).toMatchObject({ name: 'German', from: 'language' })
+  })
+
+  it('région inconnue ou absente : disposition de la langue ; de_AT a la sienne', () => {
+    expect(defaultFor('de_AT')).toBe('German')
+    expect(defaultFor('fr_LU')).toBe('French')
+    expect(defaultFor('fr')).toBe('French')
+    expect(defaultFor('en_IE')).toBe('US')
+    expect(defaultFor('xx_YY')).toBeUndefined()
+    expect(defaultFor('es_MX')).toBeUndefined() // Spanish - ISO ou Latin America : on ne choisit pas
+    const set = { expanded: true, keyboards: [], languages: [] }
+    expect(resolveLayout({ ...set, lastUsed: 'fr_LU@sw=AZERTY;hw=Automatic' })).toMatchObject({
+      name: 'French'
+    })
+    expect(resolveLayout({ expanded: false, keyboards: [], languages: ['de-AT'] })).toMatchObject({
+      name: 'German',
+      from: 'language'
+    })
+  })
+
+  it('liste jamais réglée, rien de noté : la langue (relevé sur iOS 27.2)', () => {
+    const none = { expanded: false, keyboards: [] }
     const fr = { name: 'French', sourceId: 'com.apple.keylayout.French', from: 'language' }
-    expect(
-      resolveLayout({
-        lastUsed: 'en_US@sw=QWERTY;hw=Automatic',
-        keyboards: ['en_US@sw=QWERTY;hw=Automatic'],
-        languages: ['fr-FR']
+    expect(resolveLayout({ ...none, languages: ['fr-FR', 'en-US'] })).toEqual(fr)
+    expect(resolveLayout({ ...none, languages: ['fr'] })).toEqual(fr)
+    expect(resolveLayout({ ...none, languages: ['en'] })).toMatchObject({ name: 'US' })
+  })
+
+  it('indéterminable : refus motivé, jamais une disposition devinée', () => {
+    const none = { expanded: false, keyboards: [] }
+    expect(resolveLayout({ ...none, languages: [] })).toEqual({ unknown: 'it has no language set' })
+    expect(resolveLayout({ ...none, languages: ['xx-YY'] })).toEqual({
+      unknown: 'no known hardware layout for the language xx-YY'
+    })
+    // Liste ou mode notés sans liste réglée : l'état incohérent d'une lecture trop tôt (M1).
+    for (const noted of [
+      { keyboards: ['en_US@sw=QWERTY;hw=Automatic'] },
+      { lastUsed: 'en_US@sw=QWERTY;hw=Automatic' }
+    ])
+      expect(resolveLayout({ ...none, ...noted, languages: ['fr-FR'] })).toMatchObject({
+        unknown: expect.stringContaining('AppleKeyboardsExpanded')
       })
-    ).toEqual(fr)
-    expect(resolveLayout({ languages: ['fr-FR', 'en-US'] })).toEqual(fr)
-    expect(resolveLayout({ languages: ['fr'] })).toEqual(fr)
-    expect(resolveLayout({ languages: ['en'] })).toMatchObject({ name: 'US' })
-    expect(resolveLayout({ languages: ['pt-BR'] })).toBeUndefined()
-    expect(resolveLayout({ languages: [] })).toBeUndefined()
-    expect(resolveLayout({ expanded: true, languages: ['de-DE'] })).toMatchObject({
-      name: 'German'
+    expect(
+      resolveLayout({ expanded: true, keyboards: [], lastUsed: 'es_MX@sw=QWERTY', languages: [] })
+    ).toEqual({ unknown: 'no known hardware layout for the es_MX@sw=QWERTY keyboard' })
+  })
+
+  it('plist XML de `defaults export` : sorties réelles d’un appareil (iOS 27.2)', () => {
+    const fresh = parsePlistXml(fixture('prefs-new-device-global.xml'))
+    expect(fresh['AppleLanguages']).toEqual(['fr-FR'])
+    expect(fresh['AppleKeyboards']).toBeUndefined()
+    expect(fresh['AddingEmojiKeybordHandled']).toBe(true)
+    expect(fresh['PKLogNotificationServiceResponsesKey']).toBe(false)
+    expect(fresh['com.apple.gms.availability.key']).toEqual([0])
+    const set = parsePlistXml(fixture('prefs-set-list-global.xml'))
+    expect(set['AppleKeyboardsExpanded']).toBe(1)
+    expect(set['AppleKeyboards']).toEqual(['en_US@sw=QWERTY;hw=Automatic'])
+    expect(parsePlistXml(fixture('prefs-new-device-preferences.xml'))).toMatchObject({
+      'ranSoundMigrator13.0': true,
+      locationHomeKitMigrationVersionHash: -6631042078203184308
+    })
+    // Domaine absent : `defaults export` rend un dictionnaire vide, code 0.
+    expect(parsePlistXml(plist(''))).toEqual({})
+    expect(parsePlistXml(plist('<key>a&amp;b</key><string>x &lt; y &#233;</string>'))).toEqual({
+      'a&b': 'x < y é'
     })
   })
 
-  it('sortie de `defaults read` : tableau entre parenthèses, guillemets facultatifs', () => {
-    expect(parseDefaultsArray('(\n    "fr-FR",\n    en\n)')).toEqual(['fr-FR', 'en'])
-    expect(parseDefaultsArray('fr-FR')).toEqual([])
+  it('plist mal formé ou tronqué : refusé (jamais lu comme « rien de réglé »)', () => {
+    expect(() => parsePlistXml('Domain -g does not exist')).toThrow(/not a property list/)
+    expect(() => parsePlistXml('<plist><dict><key>a</key>')).toThrow(/not a property list/)
+    expect(() => parsePlistXml(plist('<key>a</key>'))).toThrow(/value expected/)
+    expect(() => parsePlistXml('<plist><dict><key>a</key></plist>')).toThrow(/truncated/)
+    expect(() => parsePlistXml('<plist><array/></plist>')).toThrow(/not a dictionary/)
   })
 
   it('table mal formée : refusée', () => {
@@ -141,45 +211,124 @@ describe('disposition de l’appareil', () => {
   })
 })
 
-/** Faux `xcrun simctl spawn … defaults read` et fausse aide `--keymap`. */
+const plist = (inner: string) =>
+  `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0">\n<dict>${inner}</dict>\n</plist>\n`
+
+const array = (items: string[]) =>
+  `<array>${items.map((i) => `<string>${i}</string>`).join('')}</array>`
+
+interface FakePrefs {
+  expanded?: boolean
+  keyboards?: string[]
+  lastUsed?: string
+  languages?: string[]
+}
+
+/** Exports d'un appareil réglé ainsi, comme `defaults export` les rend. */
+function exportsOf(prefs: FakePrefs) {
+  return {
+    global: plist(
+      (prefs.expanded ? '<key>AppleKeyboardsExpanded</key><integer>1</integer>' : '') +
+        (prefs.keyboards ? `<key>AppleKeyboards</key>${array(prefs.keyboards)}` : '') +
+        (prefs.languages ? `<key>AppleLanguages</key>${array(prefs.languages)}` : '')
+    ),
+    preferences: plist(
+      prefs.lastUsed ? `<key>KeyboardLastUsed</key><string>${prefs.lastUsed}</string>` : ''
+    )
+  }
+}
+
+const ok = (out: string): RunResult => ({ code: 0, stdout: Buffer.from(out), stderr: '' })
+const failed = (code: number, stderr: string): RunResult => ({
+  code,
+  stdout: Buffer.from(''),
+  stderr
+})
+
+/** Faux `xcrun simctl` (`bootstatus`, `spawn … defaults export`) et fausse aide `--keymap`. */
 function fakeRun(
-  prefs: { lastUsed?: string; languages?: string; keyboards?: string },
-  keymap?: RunResult
+  prefs: FakePrefs | { global: string; preferences: string },
+  keymap?: RunResult,
+  bootstatus: RunResult = ok('')
 ) {
   const calls: string[][] = []
+  const exports = 'global' in prefs ? prefs : exportsOf(prefs)
   const run: Run = (file, args) => {
     calls.push([file, ...args])
-    const ok = (out: string): Promise<RunResult> =>
-      Promise.resolve({ code: 0, stdout: Buffer.from(`${out}\n`), stderr: '' })
-    const absent: RunResult = { code: 1, stdout: Buffer.from(''), stderr: 'does not exist' }
-    if (args.includes('--keymap')) return Promise.resolve(keymap ?? absent)
-    // Un mode noté vaut liste réglée (comme après Réglages › Claviers).
-    if (args.includes('AppleKeyboardsExpanded'))
-      return prefs.lastUsed || prefs.keyboards ? ok('1') : Promise.resolve(absent)
-    if (args.includes('AppleKeyboards'))
-      return prefs.keyboards ? ok(prefs.keyboards) : Promise.resolve(absent)
-    if (args.includes('KeyboardLastUsed'))
-      return prefs.lastUsed ? ok(prefs.lastUsed) : Promise.resolve(absent)
-    if (args.includes('AppleLanguages'))
-      return prefs.languages ? ok(prefs.languages) : Promise.resolve(absent)
-    return Promise.resolve(absent)
+    if (args.includes('--keymap')) return Promise.resolve(keymap ?? failed(65, 'no keymap'))
+    if (args[1] === 'bootstatus') return Promise.resolve(bootstatus)
+    if (args.includes('export'))
+      return Promise.resolve(ok(args.includes('-g') ? exports.global : exports.preferences))
+    return Promise.resolve(failed(1, `unexpected ${args.join(' ')}`))
   }
   return { run, calls }
 }
 
-const FRENCH_JSON: RunResult = {
-  code: 0,
-  stdout: Buffer.from(readFileSync(join(__dirname, 'fixtures', 'keymap-french.json'))),
-  stderr: ''
-}
+const FRENCH_JSON = ok(fixture('keymap-french.json'))
 const helper = {
   binary: '/app/sim-helper/bobine-sim-helper',
   sandbox: '/app/sim-helper/sandbox.sb'
 }
+const PASTE = 'Omit keystrokes to paste the exact text.'
+
+describe('readDevicePrefs', () => {
+  it('attend que l’appareil soit prêt, puis un export par domaine', async () => {
+    const { run, calls } = fakeRun({
+      expanded: true,
+      keyboards: ['de_DE@sw=QWERTZ;hw=Automatic'],
+      lastUsed: 'de_DE@sw=QWERTZ;hw=Automatic',
+      languages: ['fr-FR']
+    })
+    expect(await readDevicePrefs(run, 'xcrun', 'U1')).toEqual({
+      expanded: true,
+      keyboards: ['de_DE@sw=QWERTZ;hw=Automatic'],
+      lastUsed: 'de_DE@sw=QWERTZ;hw=Automatic',
+      languages: ['fr-FR']
+    })
+    expect(calls).toEqual([
+      ['xcrun', 'simctl', 'bootstatus', 'U1'],
+      ['xcrun', 'simctl', 'spawn', 'U1', 'defaults', 'export', '-g', '-'],
+      ['xcrun', 'simctl', 'spawn', 'U1', 'defaults', 'export', 'com.apple.Preferences', '-']
+    ])
+  })
+
+  it('appareil neuf (exports réels) : liste jamais réglée, langue fr-FR', async () => {
+    const { run } = fakeRun({
+      global: fixture('prefs-new-device-global.xml'),
+      preferences: fixture('prefs-new-device-preferences.xml')
+    })
+    const prefs = await readDevicePrefs(run, 'xcrun', 'U1')
+    expect(prefs).toEqual({
+      expanded: false,
+      keyboards: [],
+      lastUsed: undefined,
+      languages: ['fr-FR']
+    })
+    expect(resolveLayout(prefs)).toMatchObject({ name: 'French', from: 'language' })
+  })
+
+  it('appareil pas prêt, export en échec ou illisible : rejet avec la cause', async () => {
+    await expect(
+      readDevicePrefs(fakeRun({}, undefined, failed(149, 'Invalid device state')).run, 'x', 'U1')
+    ).rejects.toThrow('simctl bootstatus: Invalid device state')
+    const run: Run = (_f, args) =>
+      Promise.resolve(
+        args.includes('export') && args.includes('-g')
+          ? failed(1, 'Could not export domain -g')
+          : ok(plist(''))
+      )
+    await expect(readDevicePrefs(run, 'x', 'U1')).rejects.toThrow(
+      'defaults export -g: Could not export domain -g'
+    )
+    const garbled: Run = (_f, args) =>
+      Promise.resolve(ok(args.includes('export') ? '<?xml version="1.0"?><plist><dict><key>' : ''))
+    await expect(readDevicePrefs(garbled, 'x', 'U1')).rejects.toThrow(/defaults export -g: /)
+  })
+})
 
 describe('KeyboardLayouts', () => {
   it('AZERTY de la langue : frappes de la table de l’aide, sous bac à sable, gardée en mémoire', async () => {
-    const { run, calls } = fakeRun({ languages: '(\n    "fr-FR"\n)' }, FRENCH_JSON)
+    const { run, calls } = fakeRun({ languages: ['fr-FR'] }, FRENCH_JSON)
     const layouts = new KeyboardLayouts({
       run,
       xcrun: 'xcrun',
@@ -189,8 +338,7 @@ describe('KeyboardLayouts', () => {
     expect(plan.strokes).toEqual([k(0x14), k(0x1e, true)])
     expect(plan.note).toBe("Typed for the simulator's French keyboard layout.")
     await layouts.plan('U1', 'q')
-    const keymaps = calls.filter((c) => c.includes('--keymap'))
-    expect(keymaps).toEqual([
+    expect(calls.filter((c) => c.includes('--keymap'))).toEqual([
       [
         '/usr/bin/sandbox-exec',
         '-f',
@@ -202,70 +350,57 @@ describe('KeyboardLayouts', () => {
         'com.apple.keylayout.French'
       ]
     ])
-    expect(calls.filter((c) => c.includes('KeyboardLastUsed'))[0]).toEqual([
-      'xcrun',
-      'simctl',
-      'spawn',
-      'U1',
-      'defaults',
-      'read',
-      'com.apple.Preferences',
-      'KeyboardLastUsed'
-    ])
   })
 
   it('caractère impossible : refus qui le nomme, avec la disposition et le collage', async () => {
-    const { run } = fakeRun({ languages: '(\n    "fr-FR"\n)' }, FRENCH_JSON)
+    const { run } = fakeRun({ languages: ['fr-FR'] }, FRENCH_JSON)
     const layouts = new KeyboardLayouts({
       run,
       xcrun: 'xcrun',
       keymap: helperKeymap(run, () => helper, '/t')
     })
     await expect(layouts.plan('U1', 'ok ✓\n')).rejects.toThrow(
-      "These characters cannot be typed key by key with the simulator's French keyboard layout: ✓. Omit keystrokes to paste the exact text."
+      `These characters cannot be typed key by key with the simulator's French keyboard layout: ✓. ${PASTE}`
     )
   })
 
-  it('aide absente : table américaine, et l’agent sait que la disposition n’est pas suivie', async () => {
-    const { run } = fakeRun({ lastUsed: 'de_DE@sw=QWERTZ;hw=Automatic' })
-    const layouts = new KeyboardLayouts({
-      run,
-      xcrun: 'xcrun',
-      keymap: helperKeymap(run, () => undefined, '/t')
+  it('aide absente : refus pour une disposition non américaine, table intégrée pour l’américaine', async () => {
+    const german = new KeyboardLayouts({
+      run: fakeRun({ expanded: true, lastUsed: 'de_DE@sw=QWERTZ;hw=Automatic' }).run,
+      xcrun: 'x',
+      keymap: helperKeymap(fakeRun({}).run, () => undefined, '/t')
     })
-    const plan = await layouts.plan('U1', 'y')
-    expect(plan.strokes).toEqual([k(0x1c)])
-    expect(plan.note).toMatch(
-      /^The simulator uses the German keyboard layout, which Bobine cannot map \(the native simulator helper is not installed\): typed as U\.S\. keys/
+    await expect(german.plan('U1', 'y')).rejects.toThrow(
+      `The simulator uses the German keyboard layout, which Bobine cannot map (the native simulator helper is not installed). ${PASTE}`
     )
+    const us = new KeyboardLayouts({ run: fakeRun({ languages: ['en-US'] }).run, xcrun: 'x' })
+    expect(await us.plan('U1', 'a')).toEqual({
+      strokes: [k(0x04)],
+      note: "Typed for the simulator's US keyboard layout."
+    })
   })
 
-  it('disposition inconnue : table américaine, dit à l’agent ; US sans aide : rien à redire', async () => {
-    const unknown = new KeyboardLayouts({
-      run: fakeRun({ languages: '(\n    "pt-BR"\n)' }).run,
-      xcrun: 'x'
-    })
-    expect((await unknown.plan('U1', 'a')).note).toMatch(
-      /could not be determined: typed as U\.S\. keys/
+  it('disposition indéterminable : refus motivé qui propose le collage', async () => {
+    const unknown = new KeyboardLayouts({ run: fakeRun({ languages: ['xx-YY'] }).run, xcrun: 'x' })
+    await expect(unknown.plan('U1', 'a')).rejects.toThrow(
+      `Bobine cannot tell the simulator's keyboard layout: no known hardware layout for the language xx-YY. ${PASTE}`
     )
-    const us = new KeyboardLayouts({
-      run: fakeRun({ languages: '(\n    "en-US"\n)' }).run,
-      xcrun: 'x'
+    // Liste notée sans `AppleKeyboardsExpanded` (lecture incohérente, M1) : pas de langue devinée.
+    const early = new KeyboardLayouts({
+      run: fakeRun({ keyboards: ['en_US@sw=QWERTY;hw=Automatic'], languages: ['fr-FR'] }).run,
+      xcrun: 'x',
+      keymap: () => Promise.resolve(FRENCH)
     })
-    expect((await us.plan('U1', 'a')).note).toBe("Typed for the simulator's US keyboard layout.")
+    await expect(early.plan('U1', 'a')).rejects.toThrow(/AppleKeyboardsExpanded/)
   })
 
-  it('lecture des réglages en échec (pas une clé absente) : disposition inconnue, dit à l’agent', async () => {
-    const run: Run = (_file, args) =>
-      Promise.resolve(
-        args.includes('AppleKeyboardsExpanded')
-          ? { code: 1, stdout: Buffer.from(''), stderr: 'timed out' }
-          : { code: 0, stdout: Buffer.from('(\n    "fr-FR"\n)\n'), stderr: '' }
-      )
+  it('réglages illisibles : refus avec la cause, jamais des frappes américaines', async () => {
+    const run: Run = (_f, args) =>
+      Promise.resolve(args.includes('-g') ? failed(1, 'Could not export domain -g') : ok(plist('')))
     const layouts = new KeyboardLayouts({ run, xcrun: 'x', keymap: () => Promise.resolve(FRENCH) })
-    const plan = await layouts.plan('U1', 'a')
-    expect(plan.note).toMatch(/could not be determined/)
-    expect(plan.strokes).toEqual([k(0x04)])
+    await expect(layouts.plan('U1', 'a')).rejects.toThrow(
+      `Bobine could not read the simulator's keyboard settings (defaults export -g: Could not export domain -g), so it cannot tell which keys to press. ${PASTE}`
+    )
   })
 
   it('un échec de la table se retente la fois suivante (pas gardé)', async () => {
@@ -273,32 +408,48 @@ describe('KeyboardLayouts', () => {
     const keymap = (id: string): Promise<KeyTable> =>
       fail ? Promise.reject(new Error(`no ${id}`)) : Promise.resolve(FRENCH)
     const layouts = new KeyboardLayouts({
-      run: fakeRun({ languages: '(\n    "fr-FR"\n)' }).run,
+      run: fakeRun({ languages: ['fr-FR'] }).run,
       xcrun: 'x',
       keymap
     })
-    expect((await layouts.plan('U1', 'a')).strokes).toEqual([k(0x04)])
+    await expect(layouts.plan('U1', 'a')).rejects.toThrow(/no com\.apple\.keylayout\.French/)
     fail = false
     expect((await layouts.plan('U1', 'a')).strokes).toEqual([k(0x14)])
   })
 
   it('aide en échec (`--keymap` refusé) : sa raison va à l’agent', async () => {
     const { run } = fakeRun(
-      { lastUsed: 'xx_XX@sw=QWERTY;hw=Nope' },
-      {
-        code: 65,
-        stdout: Buffer.from(''),
-        stderr:
-          '[sim-helper] keyboard layout com.apple.keylayout.Nope is not installed on this Mac\n'
-      }
+      { expanded: true, lastUsed: 'xx_XX@sw=QWERTY;hw=Nope' },
+      failed(
+        65,
+        '[sim-helper] keyboard layout com.apple.keylayout.Nope is not installed on this Mac\n'
+      )
     )
     const layouts = new KeyboardLayouts({
       run,
       xcrun: 'x',
       keymap: helperKeymap(run, () => helper, '/t')
     })
-    expect((await layouts.plan('U1', 'a')).note).toContain(
+    await expect(layouts.plan('U1', 'a')).rejects.toThrow(
       'The simulator uses the Nope keyboard layout, which Bobine cannot map (keyboard layout com.apple.keylayout.Nope is not installed on this Mac)'
     )
+  })
+
+  it('relue à chaque saisie : un changement de clavier sans redémarrage est suivi', async () => {
+    const prefs: FakePrefs = {
+      expanded: true,
+      keyboards: ['fr_FR@sw=AZERTY;hw=Automatic', 'en_US@sw=QWERTY;hw=Automatic'],
+      lastUsed: 'fr_FR@sw=AZERTY;hw=Automatic',
+      languages: ['fr-FR']
+    }
+    const run: Run = (file, args) => fakeRun({ ...prefs }).run(file, args)
+    const keymap = (id: string) => Promise.resolve(id.endsWith('.French') ? FRENCH : US_TABLE)
+    const layouts = new KeyboardLayouts({ run, xcrun: 'x', keymap })
+    expect((await layouts.plan('U1', 'a')).strokes).toEqual([k(0x14)])
+    prefs.lastUsed = 'en_US@sw=QWERTY;hw=Automatic'
+    expect(await layouts.plan('U1', 'a')).toEqual({
+      strokes: [k(0x04)],
+      note: "Typed for the simulator's US keyboard layout."
+    })
   })
 })

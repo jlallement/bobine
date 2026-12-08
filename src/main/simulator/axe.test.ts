@@ -12,6 +12,7 @@ import {
   formatScreen,
   MIN_AXE_VERSION,
   parseAxeVersion,
+  strokeGroups,
   type AxeElement
 } from './axe'
 import type { Run } from './run'
@@ -194,5 +195,55 @@ describe.runIf(MACOS_FEATURES)('version d’AXe', () => {
     expect(findAxe({ PATH: join(dir, 'nulle-part') }, [join(dir, 'absent')])).toBe(
       findAxe({ PATH: '' })
     )
+  })
+})
+
+describe('frappes par AXe : paquets (fiche 338)', () => {
+  const plain = (usage: number) => ({ usage, shift: false, option: false })
+
+  it('touches sans modificateur par paquets de 100 au plus, une combinaison seule entre deux', () => {
+    const deadKey = { usage: 0x1e, shift: true, option: true } // ⌥⇧& de « É »
+    const letter = { usage: 0x08, shift: true, option: false } // ⇧E
+    const strokes = [
+      ...Array.from({ length: 100 }, () => plain(0x04)),
+      deadKey,
+      letter,
+      ...Array.from({ length: 101 }, () => plain(0x05)),
+      plain(0x06)
+    ]
+    const groups = strokeGroups(strokes)
+    expect(groups.map((g) => (Array.isArray(g) ? g.length : 'combo'))).toEqual([
+      100,
+      'combo',
+      'combo',
+      100,
+      2
+    ])
+    // Ordre des frappes inchangé, touche morte et sa lettre côte à côte à la frontière du paquet.
+    expect(groups[1]).toEqual(deadKey)
+    expect(groups[2]).toEqual(letter)
+    expect(groups.flatMap((g) => (Array.isArray(g) ? g : [g.usage]))).toEqual(
+      strokes.map((s) => s.usage)
+    )
+  })
+
+  it('alternance : chaque modificateur coupe le paquet, rien de vide', () => {
+    const groups = strokeGroups([
+      plain(4),
+      { usage: 4, shift: true, option: false },
+      plain(5),
+      { usage: 0x30, shift: false, option: true },
+      { usage: 0x30, shift: false, option: true },
+      plain(6)
+    ])
+    expect(groups).toEqual([
+      [4],
+      { usage: 4, shift: true, option: false },
+      [5],
+      { usage: 0x30, shift: false, option: true },
+      { usage: 0x30, shift: false, option: true },
+      [6]
+    ])
+    expect(strokeGroups([])).toEqual([])
   })
 })

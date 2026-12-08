@@ -416,13 +416,15 @@ export class SimulatorManager {
     keystrokes = false
   ): Promise<string | undefined> {
     if (keystrokes) {
-      let note: string | undefined
+      // Plan calculé avant le geste : un refus (disposition, caractère) ne touche pas l'appareil,
+      // ne l'oublie pas et ne date pas de geste (revue 338, mineur 2).
+      const { udid: planned } = await this.bootedDevice(conversationId)
+      const plan = await this.keyboard.plan(planned, text)
       await this.gesture(conversationId, async (driver, udid) => {
-        const plan = await this.keyboard.plan(udid, text)
-        note = plan.note
+        if (udid !== planned) throw new Error('The simulator changed while typing; try again.')
         await driver.typeStrokes(udid, plan.strokes)
       })
-      return note
+      return plan.note
     }
     const encoded = toMacRoman(text)
     if ('missing' in encoded) {

@@ -2,19 +2,24 @@
  * Saisie touche par touche selon la disposition du clavier matériel du simulateur (fiche 338,
  * ADR-0088).
  *
- * - **Disposition** : relue à chaque saisie dans les réglages de l'appareil (`simctl spawn …
- *   defaults read`). Relevé sur iOS 27.2 (fiche 338) : tant que la liste des claviers n'a pas été
- *   réglée (`AppleKeyboardsExpanded` ≠ 1), iOS ignore `AppleKeyboards` et prend la disposition de
- *   la première langue ; sinon celle du mode de saisie en cours (`KeyboardLastUsed`), à défaut du
- *   premier de la liste. Un mode dit sa disposition (`hw=`), ou `Automatic` : celle du mode.
+ * - **Disposition** : relue à chaque saisie dans les réglages de l'appareil, par un instantané de
+ *   chaque domaine (`simctl spawn … defaults export`). Relevé sur iOS 27.2 (fiche 338) : tant que la
+ *   liste des claviers n'a pas été réglée (`AppleKeyboardsExpanded` ≠ 1), iOS ignore
+ *   `AppleKeyboards` et prend la disposition de la première langue ; sinon celle du mode de saisie
+ *   en cours (`KeyboardLastUsed`), à défaut du premier de la liste. Un mode dit sa disposition
+ *   (`hw=`), ou `Automatic` : celle du mode.
  * - **Table** « caractère → frappes » : calculée par l'aide native (`bobine-sim-helper --keymap`,
  *   API publiques de macOS), gardée en mémoire par disposition ; les noms de disposition d'iOS sont
- *   ceux de macOS. Sans aide, ou disposition inconnue : table américaine intégrée, et l'agent le sait.
+ *   ceux de macOS. Table américaine intégrée pour la seule disposition américaine.
+ * - Réglages illisibles, disposition indéterminable ou sans table : **refus** qui propose le
+ *   collage, jamais de frappes américaines à l'aveugle.
  * - Un caractère que la disposition ne sait pas taper est **refusé avec son nom**, jamais remplacé.
  */
 import type { KeyStroke } from './driver'
 import type { HelperLocation } from './native/helper-path'
 import type { Run } from './run'
+import { messageOf } from '@shared/errors'
+import { log } from '../log'
 
 /**
  * Disposition matérielle par défaut de chaque mode de saisie (`hw=Automatic`), relevée dans les
@@ -81,6 +86,29 @@ export function layoutSourceId(name: string): string {
   return `com.apple.keylayout.${id}`
 }
 
+/**
+ * Modes de saisie sans disposition de la table ci-dessus dont iOS ne donne qu'**une** disposition
+ * possible (`HardwareKeyboardSupport.plist` d'iOS 27.2, `MatchedModes`).
+ */
+export const MATCHED_HW_LAYOUTS: Readonly<Record<string, string>> = {
+  ars: 'Arabic',
+  ca_ES: 'Spanish - ISO',
+  de_AT: 'German',
+  en_NZ: 'US',
+  en_SG: 'US',
+  en_ZA: 'US',
+  et_EE: 'Swedish - Pro',
+  ga_IE: 'British',
+  hi_Latn: 'US',
+  id_ID: 'US',
+  ms_MY: 'US',
+  pt_BR: 'US',
+  uk_UA: 'Ukrainian',
+  'vi_VN-Telex': 'US',
+  'vi_VN-VIQR': 'US',
+  'vi_VN-VNI': 'US'
+}
+
 export interface DeviceLayout {
   /** Nom de la disposition chez iOS (`French`, `U.S.`…), montré à l'agent. */
   name: string
@@ -89,78 +117,231 @@ export interface DeviceLayout {
   from: 'keyboard' | 'language'
 }
 
+/** Disposition indéterminable, et pourquoi (anglais : va à l'agent). */
+export interface UnknownLayout {
+  unknown: string
+}
+
 export interface DevicePrefs {
   /** `AppleKeyboardsExpanded` vaut 1 : la liste des claviers a été réglée, iOS la suit. */
-  expanded?: boolean
+  expanded: boolean
   /** Mode de saisie en cours (`fr_FR@sw=AZERTY;hw=Automatic`), s'il est noté. */
   lastUsed?: string | undefined
   /** `AppleKeyboards` : modes de saisie de l'appareil, dans l'ordre. */
-  keyboards?: string[]
+  keyboards: string[]
   /** `AppleLanguages` de l'appareil (`fr-FR`…). */
   languages: string[]
 }
 
-/** Disposition par défaut d'un mode (`fr_FR`) ; un mode sans région (`fr`) prend `fr_FR`. */
-function defaultFor(mode: string): string | undefined {
-  const exact = DEFAULT_HW_LAYOUTS[mode]
+/**
+ * Modes à **plusieurs** dispositions possibles (`MatchedModes` d'iOS 27.2) : celle qu'iOS prend
+ * n'est pas connue ici, donc ni devinée ni tirée de la langue.
+ */
+const AMBIGUOUS_HW_MODES = new Set([
+  'en_IN',
+  'es_419',
+  'es_MX',
+  'hr_HR',
+  'ja_JP-Kana',
+  'yue_Hant-Cangjie',
+  'yue_Hant-Sucheng',
+  'yue_Hant-Wubihua',
+  'zh_Hans-Shuangpin',
+  'zh_Hans-Wubihua',
+  'zh_Hant-Cangjie',
+  'zh_Hant-Pinyin',
+  'zh_Hant-Shuangpin',
+  'zh_Hant-Sucheng',
+  'zh_Hant-Wubihua'
+])
+
+const tableLayout = (mode: string): string | undefined =>
+  DEFAULT_HW_LAYOUTS[mode] ?? MATCHED_HW_LAYOUTS[mode]
+
+/**
+ * Disposition par défaut d'un mode (`fr_FR`, `de_AT`) : celle d'iOS ; sinon, région inconnue
+ * (`fr_LU`) ou absente (`fr`), celle de la langue (`fr_FR`, `en_US` pour l'anglais) ; mode à
+ * plusieurs dispositions possibles (`es_MX`) : aucune.
+ */
+export function defaultFor(mode: string): string | undefined {
+  const exact = tableLayout(mode)
   if (exact) return exact
-  if (!/^[a-z]{2,3}$/.test(mode)) return undefined
-  if (mode === 'en') return DEFAULT_HW_LAYOUTS['en_US']
-  return DEFAULT_HW_LAYOUTS[`${mode}_${mode.toUpperCase()}`]
+  if (AMBIGUOUS_HW_MODES.has(mode)) return undefined
+  const language = /^([a-z]{2,3})(?:[_-]|$)/.exec(mode)?.[1]
+  if (!language) return undefined
+  if (language === 'en') return DEFAULT_HW_LAYOUTS['en_US']
+  return tableLayout(`${language}_${language.toUpperCase()}`) ?? tableLayout(language)
 }
 
-/** La disposition matérielle en cours, ou `undefined` si les réglages ne la disent pas. */
-export function resolveLayout(prefs: DevicePrefs): DeviceLayout | undefined {
-  const mode = prefs.expanded ? prefs.lastUsed?.trim() || prefs.keyboards?.[0]?.trim() : undefined
-  if (mode) {
-    const hw = /[@;]hw=([^;]+)/.exec(mode)?.[1]?.trim()
-    const name = hw && hw !== 'Automatic' ? hw : defaultFor(mode.split('@')[0] ?? '')
-    return name ? { name, sourceId: layoutSourceId(name), from: 'keyboard' } : undefined
+/** Modes sans clavier matériel à eux (émojis, dictée) : iOS garde la disposition d'avant. */
+const withoutHardware = (mode: string) => /^(emoji|dictation)(@|$)/i.test(mode)
+
+const layoutOf = (name: string, from: DeviceLayout['from']): DeviceLayout => ({
+  name,
+  sourceId: layoutSourceId(name),
+  from
+})
+
+/**
+ * La disposition matérielle en cours (règle relevée sur iOS 27.2, fiche 338) :
+ * - liste réglée (`AppleKeyboardsExpanded` = 1) : mode en cours, sinon le premier de la liste (hors
+ *   émojis et dictée) ; `hw=` explicite, sinon la disposition par défaut du mode ;
+ * - liste jamais réglée et rien de noté : la première langue ;
+ * - liste ou mode notés **sans** liste réglée : indéterminable (iOS suit alors la langue d'après
+ *   l'essai, mais une lecture faite pendant un changement donnerait le même tableau : on ne devine
+ *   pas).
+ */
+export function resolveLayout(prefs: DevicePrefs): DeviceLayout | UnknownLayout {
+  if (prefs.expanded) {
+    const mode = [prefs.lastUsed, ...prefs.keyboards]
+      .map((m) => m?.trim())
+      .find((m): m is string => !!m && !withoutHardware(m))
+    if (mode) {
+      const hw = /[@;]hw=([^;]+)/.exec(mode)?.[1]?.trim()
+      const name = hw && hw !== 'Automatic' ? hw : defaultFor(mode.split('@')[0] ?? '')
+      return name
+        ? layoutOf(name, 'keyboard')
+        : { unknown: `no known hardware layout for the ${mode} keyboard` }
+    }
+  } else if (prefs.keyboards.length || prefs.lastUsed) {
+    return {
+      unknown:
+        'its keyboard list is set but not marked as in use (AppleKeyboardsExpanded), so the layout iOS applies is uncertain'
+    }
   }
   const language = prefs.languages[0]
-  if (!language) return undefined
-  // `fr-FR` → `fr_FR` ; `zh-Hans-CN` → `zh_Hans-CN` (pas dans la table : inconnu).
+  if (!language) return { unknown: 'it has no language set' }
   const name = defaultFor(language.replace('-', '_'))
-  return name ? { name, sourceId: layoutSourceId(name), from: 'language' } : undefined
+  return name
+    ? layoutOf(name, 'language')
+    : { unknown: `no known hardware layout for the language ${language}` }
 }
 
-/** Valeur de `defaults read` : une chaîne telle quelle, ou les éléments d'un tableau `( … )`. */
-export function parseDefaultsArray(text: string): string[] {
-  const body = /^\s*\(([\s\S]*)\)\s*$/.exec(text)?.[1]
-  if (body === undefined) return []
-  return body
-    .split('\n')
-    .map((line) => line.trim().replace(/,$/, ''))
-    .filter(Boolean)
-    .map((item) => (item.startsWith('"') && item.endsWith('"') ? item.slice(1, -1) : item))
+type PlistValue = string | number | boolean | PlistValue[] | { [key: string]: PlistValue }
+
+const XML_ENTITIES: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'"
+}
+const decodeXml = (text: string) =>
+  text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (whole, name: string) =>
+    name.startsWith('#x') || name.startsWith('#X')
+      ? String.fromCodePoint(Number.parseInt(name.slice(2), 16))
+      : name.startsWith('#')
+        ? String.fromCodePoint(Number(name.slice(1)))
+        : (XML_ENTITIES[name] ?? whole)
+  )
+
+/**
+ * Plist XML (sortie de `defaults export … -`) → objet de premier niveau. Sous-ensemble utile :
+ * dictionnaires, tableaux, chaînes, nombres, booléens ; `data` et `date` gardés en texte. Rejette
+ * ce qui n'est pas un plist bien formé (sortie tronquée, message d'erreur).
+ */
+export function parsePlistXml(xml: string): Record<string, PlistValue> {
+  const body = /<plist[^>]*>([\s\S]*)<\/plist>/.exec(xml)?.[1]
+  if (body === undefined) throw new Error('not a property list')
+  const tokens = [...body.matchAll(/<(\/?)([a-z]+)\s*(\/?)>|([^<]+)/gi)]
+    .map((m) => ({ close: m[1] === '/', tag: m[2], empty: m[3] === '/', text: m[4] }))
+    .filter((t) => t.tag !== undefined || (t.text ?? '').trim() !== '')
+  let at = 0
+  const next = () => {
+    const token = tokens[at++]
+    if (!token) throw new Error('truncated property list')
+    return token
+  }
+  const textUntil = (tag: string): string => {
+    let text = ''
+    for (let t = next(); !(t.close && t.tag === tag); t = next()) {
+      if (t.tag !== undefined) throw new Error(`unexpected <${t.tag}> in <${tag}>`)
+      text += t.text ?? ''
+    }
+    return decodeXml(text)
+  }
+  const value = (): PlistValue => {
+    const t = next()
+    if (t.tag === undefined || t.close) throw new Error('property list value expected')
+    switch (t.tag) {
+      case 'true':
+      case 'false':
+        if (!t.empty) textUntil(t.tag)
+        return t.tag === 'true'
+      case 'string':
+      case 'data':
+      case 'date':
+        return t.empty ? '' : textUntil(t.tag)
+      case 'integer':
+      case 'real':
+        return Number(textUntil(t.tag))
+      case 'array': {
+        const items: PlistValue[] = []
+        if (t.empty) return items
+        while (!(tokens[at]?.close && tokens[at]?.tag === 'array')) items.push(value())
+        at++
+        return items
+      }
+      case 'dict': {
+        const dict: Record<string, PlistValue> = {}
+        if (t.empty) return dict
+        for (let k = next(); !(k.close && k.tag === 'dict'); k = next()) {
+          if (k.tag !== 'key' || k.close) throw new Error('property list key expected')
+          dict[textUntil('key')] = value()
+        }
+        return dict
+      }
+      default:
+        throw new Error(`unsupported <${t.tag}>`)
+    }
+  }
+  const top = value()
+  if (typeof top !== 'object' || Array.isArray(top))
+    throw new Error('property list is not a dictionary')
+  return top
 }
 
-/** Réglages de clavier de l'appareil, lus par `simctl spawn … defaults read` (≈ 0,3 s, en parallèle). */
+const strings = (value: PlistValue | undefined): string[] =>
+  Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+
+/**
+ * Réglages de clavier de l'appareil, une fois l'appareil prêt (`simctl bootstatus`) : `simctl spawn …
+ * defaults export <domaine> -`, deux domaines en parallèle (≈ 0,4 s). Un export est un instantané cohérent de son domaine (liste réglée, liste et
+ * langues lues ensemble) ; un domaine ou une clé absents n'y sont simplement pas. Tout le reste
+ * (code non nul, sortie qui n'est pas un plist) rejette avec la cause : jamais confondu avec une
+ * liste jamais réglée.
+ */
 export async function readDevicePrefs(run: Run, xcrun: string, udid: string): Promise<DevicePrefs> {
-  const read = async (args: string[]): Promise<string | undefined> => {
-    const result = await run(xcrun, ['simctl', 'spawn', udid, 'defaults', 'read', ...args], {
+  const exportDomain = async (domain: string): Promise<Record<string, PlistValue>> => {
+    const result = await run(xcrun, ['simctl', 'spawn', udid, 'defaults', 'export', domain, '-'], {
       timeoutMs: 10_000
     })
-    if (result.code === 0) return result.stdout.toString('utf8').trim()
-    // Clé absente (« Could not find key », ou « does not exist » selon la version) : réglage non
-    // noté. Tout autre échec (appareil qui démarre, délai) rejette : une lecture ratée ne doit pas
-    // passer pour une liste de claviers jamais réglée.
-    if (/could not find key|does not exist/i.test(result.stderr)) return undefined
-    throw new Error(
-      `defaults read ${args.join(' ')}: ${result.stderr.trim().split('\n').at(-1) || `code ${result.code}`}`
-    )
+    const reason = () => result.stderr.trim().split('\n').at(-1) || `code ${result.code}`
+    if (result.code !== 0) throw new Error(`defaults export ${domain}: ${reason()}`)
+    try {
+      return parsePlistXml(result.stdout.toString('utf8'))
+    } catch (error) {
+      throw new Error(`defaults export ${domain}: ${messageOf(error)}`, { cause: error })
+    }
   }
-  const [expanded, lastUsed, keyboards, languages] = await Promise.all([
-    read(['-g', 'AppleKeyboardsExpanded']),
-    read(['com.apple.Preferences', 'KeyboardLastUsed']),
-    read(['-g', 'AppleKeyboards']),
-    read(['-g', 'AppleLanguages'])
+  // `simctl` dit « Booted » avant que l'appareil soit prêt (`cfprefsd` compris) : on attend qu'il
+  // le soit (≈ 0,1 s sur un appareil prêt), pour ne jamais lire des réglages pas encore chargés.
+  const ready = await run(xcrun, ['simctl', 'bootstatus', udid], { timeoutMs: 120_000 })
+  if (ready.code !== 0) {
+    const reason = ready.stderr.trim().split('\n').at(-1) || `code ${ready.code}`
+    throw new Error(`simctl bootstatus: ${reason}`)
+  }
+  const [global, preferences] = await Promise.all([
+    exportDomain('-g'),
+    exportDomain('com.apple.Preferences')
   ])
+  const expanded = global['AppleKeyboardsExpanded']
+  const lastUsed = preferences['KeyboardLastUsed']
   return {
-    expanded: expanded === '1',
-    lastUsed,
-    keyboards: keyboards ? parseDefaultsArray(keyboards) : [],
-    languages: languages ? parseDefaultsArray(languages) : []
+    expanded: expanded === 1 || expanded === true,
+    lastUsed: typeof lastUsed === 'string' ? lastUsed : undefined,
+    keyboards: strings(global['AppleKeyboards']),
+    languages: strings(global['AppleLanguages'])
   }
 }
 
@@ -327,40 +508,51 @@ export class KeyboardLayouts {
     return pending
   }
 
-  /** Frappes pour `text` sur cet appareil, ou rejet qui nomme les caractères impossibles. */
+  /**
+   * Frappes pour `text` sur cet appareil. Rejette, sans rien taper, avec un message pour l'agent
+   * qui propose le collage : réglages illisibles (cause journalisée), disposition indéterminable,
+   * disposition connue sans table (aide absente ou en échec ; seule l'américaine a une table
+   * intégrée), caractère que la disposition ne sait pas taper. Jamais de frappes américaines « à
+   * l'aveugle ».
+   */
   async plan(udid: string, text: string): Promise<TypingPlan> {
-    const prefs = await readDevicePrefs(this.options.run, this.options.xcrun, udid).catch(
-      () => undefined
-    )
-    const layout = prefs ? resolveLayout(prefs) : undefined
-    let table: KeyTable = US_TABLE
-    /** Disposition dont la table sert vraiment (dite dans un refus). */
-    let tableName = 'U.S.'
-    let note: string
-    if (!layout) {
-      note =
-        "The simulator's keyboard layout could not be determined: typed as U.S. keys, check the result. " +
-        PASTE_HINT
-    } else {
-      try {
-        table = await this.table(layout.sourceId)
-        tableName = layout.name
-        note = `Typed for the simulator's ${layout.name} keyboard layout.`
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error)
-        if (layout.sourceId === US_LAYOUT_ID) tableName = layout.name
-        note =
-          layout.sourceId === US_LAYOUT_ID
-            ? `Typed for the simulator's ${layout.name} keyboard layout.`
-            : `The simulator uses the ${layout.name} keyboard layout, which Bobine cannot map (${reason}): typed as U.S. keys, characters may differ. ${PASTE_HINT}`
+    let prefs: DevicePrefs
+    try {
+      prefs = await readDevicePrefs(this.options.run, this.options.xcrun, udid)
+    } catch (error) {
+      log.warn(`Simulateur ${udid} : réglages de clavier illisibles (${messageOf(error)})`)
+      throw new Error(
+        `Bobine could not read the simulator's keyboard settings (${messageOf(error)}), so it cannot tell which keys to press. ${PASTE_HINT}`,
+        { cause: error }
+      )
+    }
+    const layout = resolveLayout(prefs)
+    if ('unknown' in layout) {
+      throw new Error(
+        `Bobine cannot tell the simulator's keyboard layout: ${layout.unknown}. ${PASTE_HINT}`
+      )
+    }
+    let table: KeyTable
+    try {
+      table = await this.table(layout.sourceId)
+    } catch (error) {
+      if (layout.sourceId !== US_LAYOUT_ID) {
+        throw new Error(
+          `The simulator uses the ${layout.name} keyboard layout, which Bobine cannot map (${messageOf(error)}). ${PASTE_HINT}`,
+          { cause: error }
+        )
       }
+      table = US_TABLE
     }
     const result = translate(text, table)
     if ('missing' in result) {
       throw new Error(
-        `These characters cannot be typed key by key with the simulator's ${tableName} keyboard layout: ${result.missing.map(showChar).join(' ')}. ${PASTE_HINT}`
+        `These characters cannot be typed key by key with the simulator's ${layout.name} keyboard layout: ${result.missing.map(showChar).join(' ')}. ${PASTE_HINT}`
       )
     }
-    return { strokes: result.strokes, note }
+    return {
+      strokes: result.strokes,
+      note: `Typed for the simulator's ${layout.name} keyboard layout.`
+    }
   }
 }

@@ -45,9 +45,13 @@ function fakeEnvironment(options: { booted?: boolean; axeVersion?: string } = {}
           })
         )
       }
-      // Réglages de clavier de l'appareil (fiche 338) : langue anglaise, aucun mode noté.
-      if (sub === 'spawn' && args.includes('AppleLanguages')) return ok('(\n    "en-US"\n)\n')
-      if (sub === 'spawn') return { code: 1, stdout: Buffer.alloc(0), stderr: 'does not exist' }
+      // Réglages de clavier de l'appareil (fiche 338) : langue anglaise, liste jamais réglée.
+      if (sub === 'spawn' && args.includes('export'))
+        return ok(
+          args.includes('-g')
+            ? '<plist version="1.0"><dict><key>AppleLanguages</key><array><string>en-US</string></array></dict></plist>\n'
+            : '<plist version="1.0"><dict/></plist>\n'
+        )
       if (sub === 'boot') booted = true
       if (sub === 'launch') return ok('com.demo.app: 77')
       if (sub === 'io') return ok(Buffer.from('jpeg'))

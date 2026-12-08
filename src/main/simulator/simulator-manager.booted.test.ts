@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { DriverRegistry } from './drivers'
 import { FakeDriver } from './fake-driver'
+import { KeyboardLayouts } from './keyboard-layout'
 import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
 
 /** Appareil démarré mémorisé (fiche 336) : plus de `simctl list` avant chaque geste. */
 
-function bench(options: { listDelays?: number[] } = {}) {
+function bench(options: { listDelays?: number[]; keyboard?: KeyboardLayouts } = {}) {
   const listDelays = [...(options.listDelays ?? [])]
   const devices = [
     { udid: 'A', name: 'iPhone A', state: 'Booted' },
@@ -45,6 +46,7 @@ function bench(options: { listDelays?: number[] } = {}) {
     run,
     axeBinary: undefined,
     drivers,
+    ...(options.keyboard ? { keyboard: options.keyboard } : {}),
     monotonic: () => now,
     resize: (_jpeg, width, height) => ({
       data: '',
@@ -56,7 +58,8 @@ function bench(options: { listDelays?: number[] } = {}) {
     emitState: () => {}
   })
   // L'onglet relit l'état après chaque geste (`changed`) ; ici, seuls les gestes comptent.
-  manager.changed = () => {}
+  let changes = 0
+  manager.changed = () => void changes++
   const lists = () => calls.filter((c) => c === 'simctl list').length
   const set = (udid: string, state: string) => {
     for (const d of devices) if (d.udid === udid) d.state = state
@@ -66,6 +69,7 @@ function bench(options: { listDelays?: number[] } = {}) {
     driver,
     set,
     lists,
+    changes: () => changes,
     availability: () => availabilityCalls,
     advance: (ms: number) => (now += ms),
     settle: () => new Promise((r) => setTimeout(r, 0))
@@ -197,5 +201,35 @@ describe('appareil démarré mémorisé (fiche 336)', () => {
     for (let y = 2; y < 12; y++) await b.manager.touch('c1', 'move', { x: 1, y })
     await b.manager.touch('c1', 'up', { x: 1, y: 12 })
     expect(b.availability() - before).toBe(0)
+  })
+})
+
+describe('saisie touche par touche : plan avant le geste (fiche 338, revue mineur 2)', () => {
+  /** Réglages d'un appareil dont la langue n'a pas de disposition connue : refus. */
+  const unknownLayout = new KeyboardLayouts({
+    run: (_file, args) =>
+      Promise.resolve({
+        code: 0,
+        stdout: Buffer.from(
+          args.includes('-g')
+            ? '<plist><dict><key>AppleLanguages</key><array><string>xx-YY</string></array></dict></plist>'
+            : '<plist><dict/></plist>'
+        ),
+        stderr: ''
+      }),
+    xcrun: 'xcrun'
+  })
+
+  it('refus : rien tapé, appareil gardé en mémoire, aucun geste noté ni onglet prévenu', async () => {
+    const b = bench({ keyboard: unknownLayout })
+    await b.manager.tap('c1', { x: 1, y: 1 })
+    const [lists, changes] = [b.lists(), b.changes()]
+    await expect(b.manager.type('c1', 'abc', true)).rejects.toThrow(
+      /cannot tell the simulator's keyboard layout/
+    )
+    expect(b.driver.strokes).toEqual([])
+    expect(b.changes()).toBe(changes)
+    await b.manager.tap('c1', { x: 2, y: 2 })
+    expect(b.lists()).toBe(lists) // pas oublié : pas de nouveau `simctl list`
   })
 })
