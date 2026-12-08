@@ -70,6 +70,13 @@ exit 0
 if [ "$1" = "--version" ]; then echo v2.0.4; exit 0; fi
 echo "axe $*" >> '${log}'
 if [ "$1" = "describe-ui" ]; then echo '${screen}'; fi
+# Doigt en direct (fiche 336) : écran actif, puis jeton de contact (AXe 2.0.4, entrée selected).
+if [ "$1" = "--output" ] && [ "$3" = "displays" ]; then
+  echo '{"data":{"result":{"activeScreen":{"id":1,"uuid":"ECRAN-1","width":402,"height":874}}},"didError":false}'
+fi
+if [ "$1" = "--output" ] && [ "$3" = "touch" ]; then
+  echo '{"data":{"result":{"outcome":"completed","token":"JETON-1"}},"didError":false}'
+fi
 if [ "$1" = "stream-video" ] && [ "$5" = "bgra" ]; then
   i=0
   while [ $i -lt 80 ]; do
@@ -164,14 +171,55 @@ exit 0
         const video = await ui.ev(
           `(() => { const r = ${ui.$('simulator-video')}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 4, w: r.width } })()`
         )
+        const since = () => {
+          const before = calls().length
+          return () => calls().slice(before)
+        }
+        let after = since()
         await ui.drag(video, video)
         await sleep(500)
-        // Glisser vers la gauche sur un tiers de l'écran : balayage (changement de page).
+        check(
+          /axe tap -x \d+ -y \d+ --udid FAUX-1/.test(after()) && !after().includes(' touch '),
+          'clic bref : un toucher ordinaire, pas de doigt en direct'
+        )
+        // Glisser vers la gauche sur un tiers de l'écran : le doigt suit le pointeur (fiche 336).
+        after = since()
         await ui.drag(
           { x: video.x + video.w / 4, y: video.y },
           { x: video.x - video.w / 4, y: video.y }
         )
         await sleep(500)
+        const live = after()
+        // Étapes du doigt dans l'ordre reçu par AXe : appui, déplacements, relâchement (revue 336).
+        const phases = live
+          .split('\n')
+          .filter((line) => / touch /.test(line))
+          .map((line) =>
+            line.includes('--up') ? 'up' : line.includes('--contact-token') ? 'move' : 'down'
+          )
+          .join(' ')
+        check(
+          /^down( move)+ up$/.test(phases),
+          `glisser : appui, déplacements, relâchement dans l’ordre (${phases})`
+        )
+        check(
+          /touch -x \d+ -y \d+ --down --input-mode selected --screen-id 1 --screen-uuid ECRAN-1 --udid FAUX-1/.test(
+            live
+          ) &&
+            /--down --input-mode selected .*--contact-token JETON-1/.test(live) &&
+            /--up --input-mode selected .*--contact-token JETON-1/.test(live) &&
+            !live.includes('axe swipe'),
+          'glisser : doigt posé, déplacé, relevé en direct (pas de balayage rejoué au relâchement)'
+        )
+        // Appui tenu sans bouger : le doigt se pose puis se relève (appui long dans le panneau).
+        after = since()
+        await ui.hold({ x: video.x, y: video.y + 40 }, 700)
+        await sleep(300)
+        check(
+          /--down --input-mode selected/.test(after()) &&
+            /--up --input-mode selected/.test(after()),
+          'appui tenu : appui long en direct'
+        )
         // Molette vers le bas sur l'écran : un balayage court vers le haut, à l'endroit du pointeur.
         await ui.wheel({ x: video.x, y: video.y }, 0, 240)
         await sleep(600)

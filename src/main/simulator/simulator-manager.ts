@@ -99,6 +99,14 @@ interface StreamHandle {
 /** D'où vient une capture (fiche 336) : le flux ouvert, le moteur, ou `simctl io screenshot`. */
 export type ScreenshotSource = 'stream' | 'driver' | 'simctl'
 
+export interface Screenshot {
+  data: string
+  mimeType: string
+  width: number
+  height: number
+  source: ScreenshotSource
+}
+
 export class SimulatorManager {
   readonly simctl: Simctl
   readonly drivers: DriverRegistry
@@ -108,6 +116,8 @@ export class SimulatorManager {
   private readonly selected = new Map<string, string>()
   /** Fin du dernier geste par appareil (horloge monotone) : une image plus ancienne est périmée. */
   private readonly lastGesture = new Map<string, number>()
+  /** Remise au moteur des étapes du doigt, dans l'ordre, par conversation (revue 336, M2). */
+  private readonly touchChains = new Map<string, Promise<void>>()
   /** Appareil démarré de chaque conversation, mémorisé pour les gestes (fiche 336). */
   private readonly booted = new Map<string, { device: SimDevice; at: number }>()
   /**
@@ -216,24 +226,56 @@ export class SimulatorManager {
     act: (driver: SimulatorDriver, udid: string) => Promise<T>
   ): Promise<T> {
     const driver = await this.requireDriver()
+    return this.onBooted(conversationId, (device) => act(driver, device.udid))
+  }
+
+  /**
+   * Action sur l'appareil démarré de la conversation (moteur ou `simctl`). Un échec sur un appareil
+   * mémorisé le fait relire : arrêté entre-temps, l'erreur dit de le démarrer ; sinon l'erreur telle
+   * quelle. Un échec oublie seulement l'appareil mémorisé : le doigt posé du panneau reste à
+   * l'utilisateur (revue 336, M1).
+   */
+  private async onBooted<T>(conversationId: string, act: (device: SimDevice) => Promise<T>) {
     const remembered = this.booted.has(conversationId)
-    const { udid } = await this.bootedDevice(conversationId)
+    const device = await this.bootedDevice(conversationId)
     try {
-      return await act(driver, udid)
+      return await act(device)
     } catch (error) {
-      this.forget(udid)
+      this.unremember(device.udid)
       if (remembered) await this.bootedDevice(conversationId)
       throw error
     }
   }
 
   /**
-   * L'appareil démarre, s'arrête ou n'a pas répondu : ce qui en était mémorisé s'oublie (appareil
-   * des conversations, écran actif et doigt du moteur).
+   * Action de l'agent qui change l'écran hors des gestes (lancer une app, ouvrir un lien,
+   * installer) : notée comme un geste, pour que la capture ne serve plus une image du flux
+   * d'avant (revue 336, M4) ; onglet prévenu.
    */
-  forget(udid: string): void {
+  async screenAction<T>(conversationId: string, act: (device: SimDevice) => Promise<T>) {
+    const result = await this.onBooted(conversationId, async (device) => {
+      try {
+        return await act(device)
+      } finally {
+        this.lastGesture.set(device.udid, this.monotonic())
+      }
+    })
+    this.changed(conversationId)
+    return result
+  }
+
+  /** L'appareil n'est plus sûr (geste raté) : relu au prochain usage. */
+  private unremember(udid: string): void {
     this.forgets++
     for (const [id, known] of this.booted) if (known.device.udid === udid) this.booted.delete(id)
+  }
+
+  /**
+   * L'appareil démarre ou s'arrête : ce qui en était mémorisé s'oublie (appareil des conversations,
+   * puis écran actif et doigt du moteur, relevé d'abord).
+   */
+  forget(udid: string): void {
+    this.unremember(udid)
     this.active?.forget(udid)
   }
 
@@ -265,17 +307,11 @@ export class SimulatorManager {
    * depuis le flux ouvert quand il a une image prise après le dernier geste et assez grande pour la
    * taille demandée (fiche 336) ; sinon la capture du moteur, ou `simctl io screenshot`.
    */
-  async screenshot(
-    conversationId: string,
-    scale = 1
-  ): Promise<{
-    data: string
-    mimeType: string
-    width: number
-    height: number
-    source: ScreenshotSource
-  }> {
-    const { udid } = await this.bootedDevice(conversationId)
+  async screenshot(conversationId: string, scale = 1): Promise<Screenshot> {
+    return this.onBooted(conversationId, ({ udid }) => this.screenshotOf(udid, scale))
+  }
+
+  private async screenshotOf(udid: string, scale: number): Promise<Screenshot> {
     const screen = this.screens.get(udid)
     const wanted = screen
       ? { width: Math.round(screen.width * scale), height: Math.round(screen.height * scale) }
@@ -399,27 +435,48 @@ export class SimulatorManager {
     phase: 'down' | 'move' | 'up',
     point: { x: number; y: number }
   ): Promise<void> {
+    // Les étapes passent au moteur dans l'ordre d'arrivée, même si l'appareil doit être relu (une
+    // liste lente pour l'appui ne laisse pas le relâchement passer devant, revue 336, M2). Seule la
+    // remise au moteur est en file : les déplacements n'attendent pas la fin de l'appui.
+    const previous = this.touchChains.get(conversationId) ?? Promise.resolve()
+    const handed = previous.then(() => this.handTouch(conversationId, phase, point))
+    this.touchChains.set(
+      conversationId,
+      handed.then(
+        () => {},
+        () => {}
+      )
+    )
+    const { done } = await handed
+    await done
+    if (phase === 'up') this.changed(conversationId)
+  }
+
+  /** Remet une étape du doigt au moteur ; `done` : sa fin. */
+  private async handTouch(
+    conversationId: string,
+    phase: 'down' | 'move' | 'up',
+    point: { x: number; y: number }
+  ): Promise<{ done: Promise<void> }> {
     const driver = await this.requireDriver()
     if (!driver.liveTouch) throw new Error('Live touch is not available with this simulator driver')
     const { udid } = await this.bootedDevice(conversationId)
     this.lastGesture.set(udid, this.monotonic())
     if (phase === 'move') {
       driver.touchMove(udid, point)
-      return
+      return { done: Promise.resolve() }
     }
     if (phase === 'down') {
-      await driver.touchDown(udid, point).catch((error: unknown) => {
-        this.forget(udid)
-        throw error
-      })
-      return
+      return {
+        done: driver.touchDown(udid, point).catch((error: unknown) => {
+          this.unremember(udid)
+          throw error
+        })
+      }
     }
-    try {
-      await driver.touchUp(udid, point)
-    } finally {
-      this.lastGesture.set(udid, this.monotonic())
+    return {
+      done: driver.touchUp(udid, point).finally(() => this.lastGesture.set(udid, this.monotonic()))
     }
-    this.changed(conversationId)
   }
 
   /** Geste qui change l'écran : noté (une capture plus ancienne n'est plus servie), onglet prévenu. */

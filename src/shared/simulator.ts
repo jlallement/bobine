@@ -61,7 +61,7 @@ export function isSimulatorDriverId(value: unknown): value is SimulatorDriverId 
 }
 
 /** Pourquoi un moteur ne peut pas être choisi ; une clé de texte par raison (i18n). */
-export const SIMULATOR_DRIVER_REASONS = ['notYet', 'notMac', 'missing', 'needsXcode27'] as const
+export const SIMULATOR_DRIVER_REASONS = ['notYet', 'missing', 'needsXcode27'] as const
 export type SimulatorDriverReason = (typeof SIMULATOR_DRIVER_REASONS)[number]
 
 /** Un moteur tel que le montre le réglage (canal `simulator:drivers`). */

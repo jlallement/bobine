@@ -1,10 +1,16 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import type { ToolContext } from '../mcp/tools'
 import type { SimulatorDriverId } from '@shared/simulator'
 import { driverContractSuite } from './driver-contract.testing'
-import { DriverRegistry, type DriverAvailability } from './drivers'
+import { AVAILABILITY_TTL_MS, DriverRegistry, type DriverAvailability } from './drivers'
 import { FakeDriver } from './fake-driver'
 import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
+import { simulatorToolsModule } from './simulator-tools'
+import { XcodeBuilds } from './xcode'
 
 /** Registre et choix du moteur (fiche 336), avec le faux moteur. */
 
@@ -33,7 +39,8 @@ const registry = (native: DriverAvailability = { available: false, reason: 'notY
   const axe = new FakeDriver('axe', '/vendor/axe')
   const nativeDriver = new FakeDriver('native')
   const created: SimulatorDriverId[] = []
-  const r = new DriverRegistry()
+  const clock = { t: 0 }
+  const r = new DriverRegistry(() => clock.t)
   r.register({
     id: 'axe',
     beta: false,
@@ -52,6 +59,7 @@ const registry = (native: DriverAvailability = { available: false, reason: 'notY
     axe,
     nativeDriver,
     created,
+    clock,
     setNative: (a: DriverAvailability) => (nativeAvailability = a)
   }
 }
@@ -76,13 +84,24 @@ describe('DriverRegistry', () => {
   })
 
   it('le choix indisponible retombe sur AXe ; disponible, il sert ; créé une fois', () => {
-    const { r, axe, nativeDriver, created, setNative } = registry()
+    const { r, axe, nativeDriver, created, setNative, clock } = registry()
     expect(r.resolve('native')).toBe(axe)
     setNative({ available: true })
+    // Disponibilité gardée 10 s pour les gestes ; relue ensuite.
+    expect(r.resolve('native')).toBe(axe)
+    clock.t += AVAILABILITY_TTL_MS
     expect(r.resolve('native')).toBe(nativeDriver)
     expect(r.resolve('native')).toBe(nativeDriver)
     expect(r.resolve('axe')).toBe(axe)
     expect(created).toEqual(['axe', 'native'])
+  })
+
+  it('les Réglages relisent la disponibilité ; les gestes suivent aussitôt', () => {
+    const { r, nativeDriver, setNative, axe } = registry()
+    expect(r.resolve('native')).toBe(axe)
+    setNative({ available: true })
+    expect(r.list().find((d) => d.id === 'native')?.available).toBe(true)
+    expect(r.resolve('native')).toBe(nativeDriver)
   })
 
   it('sans AXe inscrit, le repli est une erreur claire', () => {
@@ -212,7 +231,14 @@ describe('SimulatorManager et moteurs', () => {
     const { manager, nativeDriver } = managerWith(choice)
     nativeDriver.failNextDown = true
     await expect(manager.touch('c1', 'down', { x: 1, y: 1 })).rejects.toThrow('touch down failed')
-    expect(nativeDriver.calls).toContain('forget FAUX-1')
+    // Seul l'appareil mémorisé s'oublie (relu au geste suivant) ; le moteur n'oublie rien.
+    expect(nativeDriver.calls).not.toContain('forget FAUX-1')
+    const lists = () =>
+      vi.mocked(fakeRun).mock.calls.filter(([, args]) => args.includes('list')).length
+    manager.changed = () => {} // l'onglet relirait aussi la liste
+    const before = lists()
+    await manager.tap('c1', { x: 1, y: 1 })
+    expect(lists()).toBe(before + 1)
   })
 
   it('capture : image du flux prise après le geste, sinon simctl', async () => {
@@ -241,5 +267,75 @@ describe('SimulatorManager et moteurs', () => {
     } finally {
       clearInterval(ticker)
     }
+  })
+})
+
+/** Outils de l'agent branchés sur un gestionnaire au faux moteur. */
+function toolsOf(manager: SimulatorManager) {
+  const module = simulatorToolsModule({
+    manager,
+    builds: new XcodeBuilds(mkdtempSync(join(tmpdir(), 'dd-'))),
+    run: fakeRun,
+    budgetMs: 200,
+    imageCodec: {
+      bitmap: () => ({ width: 1, height: 1, data: new Uint8Array(4) }),
+      jpeg: () => Buffer.from('p')
+    }
+  })
+  const context: ToolContext = {
+    workspace: mkdtempSync(join(tmpdir(), 'ios-')),
+    conversationId: 'c1',
+    ask: vi.fn(async () => ['Compiler']),
+    proposeChild: async () => ({ action: 'refuse' as const }),
+    tellAgent: () => {}
+  }
+  const tools = module.tools(context)
+  return (name: string, args: unknown = {}) =>
+    tools.find((t) => t.definition.name === name)?.call(args)
+}
+
+describe('capture du flux et actions qui changent l’écran (revue 336, M4)', () => {
+  for (const [tool, args] of [
+    ['ios_launch', { bundle_id: 'com.demo.app' }],
+    ['ios_open_url', { url: 'demo://accueil' }]
+  ] as const) {
+    it(`après ${tool}, jamais l’image du flux d’avant`, async () => {
+      const choice = { current: 'axe' as SimulatorDriverId }
+      const { manager, axe } = managerWith(choice)
+      manager.changed = () => {}
+      await manager.describe('c1', 10_000)
+      manager.simctl.screenshot = async () => Buffer.from('capture simctl')
+      await manager.startStream(
+        'c1',
+        () => {},
+        () => {}
+      )
+      const ticker = setInterval(() => axe.emitFrame(Buffer.from('frame')), 10)
+      try {
+        await new Promise((r) => setTimeout(r, 60))
+        expect((await manager.screenshot('c1')).source).toBe('stream')
+      } finally {
+        clearInterval(ticker)
+      }
+      // Le flux se tait (écran pas encore redessiné) : la capture ne sert pas l'image d'avant.
+      await toolsOf(manager)(tool, args)
+      expect((await manager.screenshot('c1')).source).toBe('simctl')
+    })
+  }
+
+  it('ios_launch sur un appareil mémorisé mais arrêté ailleurs : « ios_boot »', async () => {
+    const choice = { current: 'axe' as SimulatorDriverId }
+    const { manager } = managerWith(choice)
+    manager.changed = () => {}
+    await manager.tap('c1', { x: 1, y: 1 })
+    manager.simctl.devices = async () => [
+      { udid: 'FAUX-1', name: 'iPhone', state: 'Shutdown', runtime: 'iOS 26.5', deviceType: '' }
+    ]
+    manager.simctl.launch = async () => {
+      throw new Error('simctl launch : Unable to lookup in current state: Shutdown')
+    }
+    await expect(toolsOf(manager)('ios_launch', { bundle_id: 'com.demo.app' })).rejects.toThrow(
+      'ios_boot first'
+    )
   })
 })

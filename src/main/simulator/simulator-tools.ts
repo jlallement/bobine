@@ -314,9 +314,7 @@ function createTools(
       'Install (app_path from ios_build) and launch an app on the simulator, or relaunch an installed one by bundle_id.',
       { app_path: { type: 'string' }, bundle_id: { type: 'string' } },
       async (args) => {
-        const device = await manager.bootedDevice(id)
         const appPath = typeof args['app_path'] === 'string' ? args['app_path'] : undefined
-        if (appPath) await manager.simctl.install(device.udid, appPath)
         const bundleId =
           typeof args['bundle_id'] === 'string'
             ? args['bundle_id']
@@ -324,8 +322,11 @@ function createTools(
               ? await bundleIdOf(appPath)
               : undefined
         if (!bundleId) return textResult('`app_path` or `bundle_id` is required.', true)
-        const pid = await manager.simctl.launch(device.udid, bundleId)
-        manager.changed(id)
+        // Installer et lancer changent l'écran : la capture ne sert plus l'image du flux d'avant.
+        const { device, pid } = await manager.screenAction(id, async (device) => {
+          if (appPath) await manager.simctl.install(device.udid, appPath)
+          return { device, pid: await manager.simctl.launch(device.udid, bundleId) }
+        })
         const screen = await manager.screen(id)
         return textResult(
           `${bundleId} launched on "${device.name}"${pid ? ` (pid ${pid})` : ''}.${screen ? ` Screen: ${screen.width}×${screen.height} points (tap coordinates).` : ''} Use ios_screenshot / ios_describe to check it.`
@@ -442,9 +443,8 @@ function createTools(
       async (args) => {
         if (typeof args['url'] !== 'string' || !args['url'])
           return textResult('`url` is required.', true)
-        const device = await manager.bootedDevice(id)
-        await manager.simctl.openUrl(device.udid, args['url'])
-        manager.changed(id)
+        const url = args['url']
+        await manager.screenAction(id, (device) => manager.simctl.openUrl(device.udid, url))
         return textResult(`Opened ${args['url']}.`)
       },
       ['url']

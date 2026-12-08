@@ -66,14 +66,18 @@ export function driverContractSuite(name: string, make: () => DriverHarness): vo
       expect(h.touches().filter((t) => !t.startsWith('down'))).toEqual([])
     })
 
-    it('oublier l’appareil relâche son doigt sans rien envoyer après', async () => {
+    it('oublier l’appareil relève d’abord son doigt (au dernier point), puis n’envoie plus rien', async () => {
       const h = make()
       if (!h.driver.liveTouch) return
       await h.driver.touchDown(h.udid, { x: 3, y: 3 })
+      h.driver.touchMove(h.udid, { x: 3, y: 9 })
       h.driver.forget(h.udid)
       h.driver.touchMove(h.udid, { x: 4, y: 4 })
       await h.driver.touchUp(h.udid, { x: 4, y: 4 })
-      expect(h.touches()).toEqual(['down 3,3'])
+      await new Promise((r) => setTimeout(r, 30))
+      expect(h.touches().at(-1)).toBe('up 3,9')
+      expect(h.touches().filter((t) => t.startsWith('up'))).toHaveLength(1)
+      expect(h.touches().some((t) => t === 'move 4,4' || t === 'up 4,4')).toBe(false)
     })
 
     it('reste utilisable après dispose', async () => {

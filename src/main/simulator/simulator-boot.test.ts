@@ -259,6 +259,16 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
     expect(boot.view('c1')).toBeUndefined()
   })
 
+  it('un démarrage depuis le panneau ou l’agent oublie l’appareil mémorisé (fiche 336)', async () => {
+    const { boot, manager } = setup({ devices: DEVICES })
+    const forgotten: string[] = []
+    const forget = manager.forget.bind(manager)
+    manager.forget = (udid) => (forgotten.push(udid), forget(udid))
+    await boot.start('c1', 'PRO', 'panel')
+    expect(await boot.queue.wait('PRO', 2000)).toBe('ready')
+    expect(forgotten).toContain('PRO')
+  })
+
   it('Xcode choisi puis supprimé : comme absent', async () => {
     const { boot } = setup({ developer: '/supprime/Contents/Developer' })
     expect((await boot.catalog('c1')).tools).toBe('no-xcode')

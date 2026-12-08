@@ -6,7 +6,8 @@ import { SimulatorManager } from './simulator-manager'
 
 /** Appareil démarré mémorisé (fiche 336) : plus de `simctl list` avant chaque geste. */
 
-function bench() {
+function bench(options: { listDelays?: number[] } = {}) {
+  const listDelays = [...(options.listDelays ?? [])]
   const devices = [
     { udid: 'A', name: 'iPhone A', state: 'Booted' },
     { udid: 'B', name: 'iPhone B', state: 'Shutdown' }
@@ -14,6 +15,8 @@ function bench() {
   const calls: string[] = []
   const run: Run = async (_file, args) => {
     calls.push(args.slice(0, 2).join(' '))
+    const delay = args[1] === 'list' ? listDelays.shift() : undefined
+    if (delay) await new Promise((r) => setTimeout(r, delay))
     const list = {
       devices: {
         'com.apple.CoreSimulator.SimRuntime.iOS-26-5': devices.map((d) => ({
@@ -29,11 +32,12 @@ function bench() {
     }
   }
   const driver = new FakeDriver('axe')
+  let availabilityCalls = 0
   const drivers = new DriverRegistry()
   drivers.register({
     id: 'axe',
     beta: false,
-    availability: () => ({ available: true }),
+    availability: () => (availabilityCalls++, { available: true }),
     create: () => driver
   })
   let now = 0
@@ -62,6 +66,7 @@ function bench() {
     driver,
     set,
     lists,
+    availability: () => availabilityCalls,
     advance: (ms: number) => (now += ms),
     settle: () => new Promise((r) => setTimeout(r, 0))
   }
@@ -150,5 +155,47 @@ describe('appareil démarré mémorisé (fiche 336)', () => {
     b.advance(2_000)
     await b.manager.bootedDevice('c1')
     expect(b.lists()).toBe(before + 1)
+  })
+
+  it('un geste de l’agent raté pendant un glisser ne laisse pas le doigt posé (revue 336, M1)', async () => {
+    const b = bench()
+    await b.manager.touch('c1', 'down', { x: 5, y: 5 })
+    b.driver.tapLabel = async () => {
+      throw new Error('AXe tap : no element labelled "OK"')
+    }
+    await expect(b.manager.tapLabel('c1', 'OK')).rejects.toThrow('no element')
+    await b.manager.touch('c1', 'move', { x: 5, y: 40 })
+    await b.manager.touch('c1', 'up', { x: 5, y: 40 })
+    expect(b.driver.touches).toEqual(['down 5,5', 'move 5,40', 'up 5,40'])
+  })
+
+  it('relâchement arrivé avant l’appui, appareil non mémorisé : l’ordre est gardé (revue 336, M2)', async () => {
+    // La liste lue pour l'appui tarde ; celle du relâchement non.
+    const b = bench({ listDelays: [20, 0, 0] })
+    await Promise.all([
+      b.manager.touch('c1', 'down', { x: 1, y: 1 }),
+      b.manager.touch('c1', 'move', { x: 1, y: 30 }),
+      b.manager.touch('c1', 'up', { x: 1, y: 30 })
+    ])
+    expect(b.driver.touches).toEqual(['down 1,1', 'move 1,30', 'up 1,30'])
+  })
+
+  it('capture sur un appareil mémorisé mais arrêté ailleurs : « ios_boot », pas l’erreur de simctl', async () => {
+    const b = bench()
+    await b.manager.tap('c1', { x: 1, y: 1 })
+    b.set('A', 'Shutdown')
+    b.manager.simctl.screenshot = async () => {
+      throw new Error('simctl io : Unable to lookup in current state: Shutdown')
+    }
+    await expect(b.manager.screenshot('c1')).rejects.toThrow('Call ios_devices then ios_boot first')
+  })
+
+  it('le moteur choisi n’est pas réévalué à chaque déplacement du doigt', async () => {
+    const b = bench()
+    await b.manager.touch('c1', 'down', { x: 1, y: 1 })
+    const before = b.availability()
+    for (let y = 2; y < 12; y++) await b.manager.touch('c1', 'move', { x: 1, y })
+    await b.manager.touch('c1', 'up', { x: 1, y: 12 })
+    expect(b.availability() - before).toBe(0)
   })
 })
