@@ -24,6 +24,7 @@ import type { Run } from './run'
 import { Simctl, toMacRoman } from './simctl'
 import type { FilmFrame } from '../filmstrip/sheet'
 import { messageOf } from '@shared/errors'
+import { FrameKeeper } from './stream-capture'
 import { delay } from '../delay'
 
 export type { EncodeBgra } from './driver'
@@ -91,7 +92,12 @@ interface StreamHandle {
   onEnd?: (reason: string) => void
   /** Planches contact en cours (fiche 075) : elles reçoivent aussi chaque image. */
   watchers: Set<(jpeg: Buffer) => void>
+  /** Dernière image, pour les captures servies depuis le flux (fiche 336). */
+  frames: FrameKeeper
 }
+
+/** D'où vient une capture (fiche 336) : le flux ouvert, le moteur, ou `simctl io screenshot`. */
+export type ScreenshotSource = 'stream' | 'driver' | 'simctl'
 
 export class SimulatorManager {
   readonly simctl: Simctl
@@ -254,20 +260,53 @@ export class SimulatorManager {
     this.boots = boots
   }
 
-  /** Capture en points × `scale` : les pixels de l'image sont les coordonnées des touchers. */
+  /**
+   * Capture en points × `scale` : les pixels de l'image sont les coordonnées des touchers. Servie
+   * depuis le flux ouvert quand il a une image prise après le dernier geste et assez grande pour la
+   * taille demandée (fiche 336) ; sinon la capture du moteur, ou `simctl io screenshot`.
+   */
   async screenshot(
     conversationId: string,
     scale = 1
-  ): Promise<{ data: string; mimeType: string; width: number; height: number }> {
-    const device = await this.bootedDevice(conversationId)
-    const jpeg = await this.simctl.screenshot(device.udid)
-    const screen = await this.screenOf(device.udid, jpeg)
+  ): Promise<{
+    data: string
+    mimeType: string
+    width: number
+    height: number
+    source: ScreenshotSource
+  }> {
+    const { udid } = await this.bootedDevice(conversationId)
+    const screen = this.screens.get(udid)
+    const wanted = screen
+      ? { width: Math.round(screen.width * scale), height: Math.round(screen.height * scale) }
+      : null
+    const streamed = wanted ? await this.streamFrame(udid) : null
+    if (streamed && wanted) {
+      const image = this.options.resize(streamed, wanted.width, wanted.height)
+      // Jamais agrandie : une image du flux plus petite que demandé laisse la place à la capture.
+      if (image.sourceWidth >= wanted.width) return { ...this.shot(image), source: 'stream' }
+    }
+    const usable = (await this.driverCheck()).ok
+    const fast = usable ? this.active?.screenshot?.bind(this.active) : undefined
+    const jpeg = fast ? await fast(udid) : await this.simctl.screenshot(udid)
+    const size = await this.screenOf(udid, jpeg)
     const image = this.options.resize(
       jpeg,
-      Math.round(screen.width * scale),
-      Math.round(screen.height * scale)
+      Math.round(size.width * scale),
+      Math.round(size.height * scale)
     )
+    return { ...this.shot(image), source: fast ? 'driver' : 'simctl' }
+  }
+
+  private shot(image: { data: string; width: number; height: number }) {
     return { data: image.data, mimeType: 'image/jpeg', width: image.width, height: image.height }
+  }
+
+  /** Image du flux ouvert sur cet appareil, prise après le dernier geste ; `null` sinon. */
+  private streamFrame(udid: string): Promise<Buffer | null> {
+    const stream = this.stream
+    if (!stream || stream.udid !== udid) return Promise.resolve(null)
+    return stream.frames.fresh(this.lastGesture.get(udid) ?? -Infinity, () => this.monotonic())
   }
 
   /** Taille de l'écran en points (AXe la donne ; sinon déduite de la capture, échelle 3 ou 2). */
@@ -536,7 +575,13 @@ export class SimulatorManager {
     }
     this.stopStream(true)
     const udid = device.udid
-    const stream: StreamHandle = { conversationId, udid, driver, watchers: new Set() }
+    const stream: StreamHandle = {
+      conversationId,
+      udid,
+      driver,
+      watchers: new Set(),
+      frames: new FrameKeeper()
+    }
     this.stream = stream
     const encode = this.options.encodeBgra
     const pixels = encode ? await this.pixelSize(udid) : null
@@ -547,10 +592,12 @@ export class SimulatorManager {
       {
         frame: (jpeg) => {
           if (this.stream !== stream) return
+          stream.frames.push(jpeg, this.monotonic())
           stream.onFrame?.(jpeg)
           for (const watch of stream.watchers) watch(jpeg)
         },
         end: (reason) => {
+          stream.frames.end()
           if (this.stream !== stream) return
           this.stream = undefined
           stream.onEnd?.(reason)
@@ -579,6 +626,7 @@ export class SimulatorManager {
     }
     this.stream = undefined
     stream.video?.stop()
+    stream.frames.end()
   }
 
   /** Taille de l'écran en pixels (une capture `simctl`, gardée par appareil) ; `null` si impossible. */

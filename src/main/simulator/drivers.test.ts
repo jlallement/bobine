@@ -205,4 +205,32 @@ describe('SimulatorManager et moteurs', () => {
     await expect(manager.touch('c1', 'down', { x: 1, y: 1 })).rejects.toThrow('touch down failed')
     expect(nativeDriver.calls).toContain('forget FAUX-1')
   })
+
+  it('capture : image du flux prise après le geste, sinon simctl', async () => {
+    const choice = { current: 'axe' as SimulatorDriverId }
+    const { manager, axe } = managerWith(choice)
+    await manager.describe('c1', 10_000) // taille de l'écran connue
+    manager.simctl.screenshot = async () => Buffer.from('capture simctl')
+    expect((await manager.screenshot('c1')).source).toBe('simctl')
+    await manager.startStream(
+      'c1',
+      () => {},
+      () => {}
+    )
+    const ticker = setInterval(() => axe.emitFrame(Buffer.from('frame')), 10)
+    try {
+      await new Promise((r) => setTimeout(r, 80))
+      expect((await manager.screenshot('c1')).source).toBe('stream')
+      await manager.tap('c1', { x: 1, y: 1 })
+      const shot = await manager.screenshot('c1')
+      expect(shot.source).toBe('stream')
+      expect([shot.width, shot.height]).toEqual([402, 874])
+      clearInterval(ticker)
+      // Plus d'image après le geste : capture ordinaire, jamais l'image d'avant.
+      await manager.tap('c1', { x: 2, y: 2 })
+      expect((await manager.screenshot('c1')).source).toBe('simctl')
+    } finally {
+      clearInterval(ticker)
+    }
+  })
 })
