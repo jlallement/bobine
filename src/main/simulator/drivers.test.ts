@@ -20,7 +20,8 @@ driverContractSuite('faux moteur', () => {
     driver,
     udid: 'FAUX-1',
     touches: () => driver.touches,
-    failNextDown: () => void (driver.failNextDown = true)
+    failNextDown: () => void (driver.failNextDown = true),
+    keys: () => driver.strokes
   }
 })
 
@@ -31,7 +32,8 @@ driverContractSuite('faux moteur lent (déplacements fondus)', () => {
     driver,
     udid: 'FAUX-1',
     touches: () => driver.touches,
-    failNextDown: () => void (driver.failNextDown = true)
+    failNextDown: () => void (driver.failNextDown = true),
+    keys: () => driver.strokes
   }
 })
 

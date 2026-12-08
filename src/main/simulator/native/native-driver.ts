@@ -16,8 +16,10 @@ import { messageOf } from '@shared/errors'
 import type { SimulatorDriverId } from '@shared/simulator'
 import {
   DriverStartError,
+  strokeToken,
   type DriverCheck,
   type HardwareButton,
+  type KeyStroke,
   type Point,
   type SimulatorDriver,
   type UiElement,
@@ -407,6 +409,22 @@ export class NativeDriver implements SimulatorDriver {
         throw error
       }
       typed = true
+    }
+  }
+
+  async typeStrokes(udid: string, strokes: readonly KeyStroke[]): Promise<void> {
+    // Mêmes morceaux bornés que `typeKeys` (≈ 25 ms par frappe dans l'aide), même règle : seul le
+    // premier peut être un échec de démarrage ; après, une partie est tapée, erreur ordinaire.
+    for (let i = 0; i < strokes.length; i += TYPING_CHUNK) {
+      const chunk = strokes.slice(i, i + TYPING_CHUNK)
+      const keys = chunk.map(strokeToken).join(' ')
+      try {
+        await this.call(udid, 'typeKeys', { keys }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+      } catch (error) {
+        if (i > 0 && error instanceof DriverStartError)
+          throw new Error(`Typing stopped part way: ${error.message}`, { cause: error })
+        throw error
+      }
     }
   }
 

@@ -14,6 +14,8 @@ export interface DriverHarness {
   touches: () => string[]
   /** L'appui suivant échoue (l'appareil refuse le contact). */
   failNextDown: () => void
+  /** Frappes reçues par l'appareil, `usage:modificateurs` (Maj = 1, Option = 2), dans l'ordre. */
+  keys: () => string[]
 }
 
 export function driverContractSuite(name: string, make: () => DriverHarness): void {
@@ -78,6 +80,24 @@ export function driverContractSuite(name: string, make: () => DriverHarness): vo
       expect(h.touches().at(-1)).toBe('up 3,9')
       expect(h.touches().filter((t) => t.startsWith('up'))).toHaveLength(1)
       expect(h.touches().some((t) => t === 'move 4,4' || t === 'up 4,4')).toBe(false)
+    })
+
+    it('frappes traduites (fiche 338) : envoyées dans l’ordre, modificateurs compris', async () => {
+      const h = make()
+      await h.driver.typeStrokes(h.udid, [])
+      expect(h.keys()).toEqual([])
+      // AZERTY « Zé1 ê » : Maj+W, é, Maj+&, espace, ^ mort puis e, Option+$.
+      await h.driver.typeStrokes(h.udid, [
+        { usage: 0x1a, shift: true, option: false },
+        { usage: 0x1f, shift: false, option: false },
+        { usage: 0x1e, shift: true, option: false },
+        { usage: 0x2c, shift: false, option: false },
+        { usage: 0x2f, shift: false, option: false },
+        { usage: 0x08, shift: false, option: false },
+        { usage: 0x30, shift: false, option: true },
+        { usage: 0x04, shift: true, option: true }
+      ])
+      expect(h.keys()).toEqual(['26:1', '31:0', '30:1', '44:0', '47:0', '8:0', '48:2', '4:3'])
     })
 
     it('reste utilisable après dispose', async () => {

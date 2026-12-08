@@ -28,6 +28,8 @@ export interface FakeHelperOptions {
 export class FakeHelper {
   /** Gestes du doigt reçus par l'appareil (`down x,y`, `move x,y`, `up x,y`), toutes aides confondues. */
   readonly touches: string[] = []
+  /** Frappes reçues par `typeKeys` avec `keys` (fiche 338), une par entrée. */
+  readonly keys: string[] = []
   /** Requêtes reçues, dans l'ordre. */
   readonly requests: Request[] = []
   /** Aides lancées (relances comprises) ; la dernière est la courante. */
@@ -196,9 +198,11 @@ export class FakeHelper {
       case 'touchUp':
         this.touches.push(`up ${at}`)
         return this.reply(child, request.id)
+      case 'typeKeys':
+        if (typeof request['keys'] === 'string') this.keys.push(...request['keys'].split(' '))
+        return this.settle(child, request)
       case 'tap':
       case 'swipe':
-      case 'typeKeys':
       case 'paste':
       case 'button':
         return this.settle(child, request)

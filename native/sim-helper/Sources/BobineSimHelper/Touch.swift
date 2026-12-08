@@ -136,16 +136,28 @@ final class Touch: @unchecked Sendable {
     contactDown = false
   }
 
+  /// Texte au clavier américain (sans table de disposition).
   func type(_ text: String) throws -> Settled {
-    let usages = try text.map { try USKeyboard.usage(for: $0) }
+    let strokes = try text.map { c -> KeyStroke in
+      let (usage, shift) = try USKeyboard.usage(for: c)
+      return KeyStroke(usage: UInt8(usage), shift: shift)
+    }
+    return try type(strokes)
+  }
+
+  /// Frappes déjà traduites pour la disposition de l'appareil (fiche 338) : Maj et Option gauches
+  /// tenus autour de la touche.
+  func type(_ strokes: [KeyStroke]) throws -> Settled {
     var before = screen.fingerprint()
-    for (index, (usage, shift)) in usages.enumerated() {
-      if index == usages.count - 1 { before = screen.fingerprint() }
-      if shift { try key(USKeyboard.leftShift, .down) }
-      try key(usage, .down)
+    for (index, stroke) in strokes.enumerated() {
+      if index == strokes.count - 1 { before = screen.fingerprint() }
+      if stroke.shift { try key(USKeyboard.leftShift, .down) }
+      if stroke.option { try key(USKeyboard.leftOption, .down) }
+      try key(UInt64(stroke.usage), .down)
       Thread.sleep(forTimeInterval: keyHold)
-      try key(usage, .up)
-      if shift { try key(USKeyboard.leftShift, .up) }
+      try key(UInt64(stroke.usage), .up)
+      if stroke.option { try key(USKeyboard.leftOption, .up) }
+      if stroke.shift { try key(USKeyboard.leftShift, .up) }
     }
     return try settle(from: before)
   }

@@ -415,12 +415,12 @@ function createTools(
     ),
     tool(
       'ios_type',
-      'Enter text into the focused field of the simulator (tap the field first). By default the exact text is pasted (accents allowed, no autocorrection). keystrokes: true types key by key instead (US keyboard characters only, iOS autocorrection applies).',
+      'Enter text into the focused field of the simulator (tap the field first). By default the exact text is pasted (accents allowed, no autocorrection). keystrokes: true types key by key instead, for the keyboard layout set on the simulator (AZERTY, QWERTZ…; iOS autocorrection applies): characters that layout cannot type are refused by name, never replaced, and the result says which layout was used.',
       { text: { type: 'string' }, keystrokes: { type: 'boolean' } },
       async (args) => {
         if (typeof args['text'] !== 'string') return textResult('`text` is required.', true)
-        await manager.type(id, args['text'], args['keystrokes'] === true)
-        return textResult('Text entered.')
+        const note = await manager.type(id, args['text'], args['keystrokes'] === true)
+        return textResult(note ? `Text entered. ${note}` : 'Text entered.')
       },
       ['text']
     ),

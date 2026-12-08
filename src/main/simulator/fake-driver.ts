@@ -6,8 +6,10 @@
 import type { SimulatorDriverId } from '@shared/simulator'
 import {
   DriverStartError,
+  strokeToken,
   type DriverCheck,
   type HardwareButton,
+  type KeyStroke,
   type Point,
   type SimulatorDriver,
   type UiElement,
@@ -168,6 +170,24 @@ export class FakeDriver implements SimulatorDriver {
     if (this.failTypingAfterFirstChunk && text.length > first.length)
       return Promise.reject(new Error(`Typing stopped part way: ${this.failTypingAfterFirstChunk}`))
     if (text.length > first.length) this.calls.push(`type ${text.slice(first.length)}`)
+    return Promise.resolve()
+  }
+
+  /** Frappes reçues, sous la forme du protocole de l'aide (`usage:modificateurs`). */
+  readonly strokes: string[] = []
+
+  typeStrokes(udid: string, strokes: readonly KeyStroke[]): Promise<void> {
+    if (this.failStart) return Promise.reject(new DriverStartError(this.failStart))
+    // Mêmes morceaux et même règle que `typeKeys`.
+    const first = strokes.slice(0, this.typingChunk)
+    this.calls.push(`strokes ${first.length}`)
+    this.strokes.push(...first.map(strokeToken))
+    if (this.failTypingAfterFirstChunk && strokes.length > first.length)
+      return Promise.reject(new Error(`Typing stopped part way: ${this.failTypingAfterFirstChunk}`))
+    if (strokes.length > first.length) {
+      this.calls.push(`strokes ${strokes.length - first.length}`)
+      this.strokes.push(...strokes.slice(first.length).map(strokeToken))
+    }
     return Promise.resolve()
   }
 

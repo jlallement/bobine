@@ -19,6 +19,7 @@ import { FixedFrames, looksLikeOpaqueBgra, streamGeometry } from './bgra-frames'
 import type {
   DriverCheck,
   HardwareButton,
+  KeyStroke,
   Point,
   SimulatorDriver,
   UiElement,
@@ -151,6 +152,11 @@ export class AxeDriver implements SimulatorDriver {
 
   async typeKeys(udid: string, text: string): Promise<void> {
     return this.hid(udid, this.axe.type(udid, text))
+  }
+
+  async typeStrokes(udid: string, strokes: readonly KeyStroke[]): Promise<void> {
+    if (strokes.length === 0) return
+    return this.hid(udid, this.axe.keyStrokes(udid, strokes))
   }
 
   async paste(udid: string): Promise<void> {

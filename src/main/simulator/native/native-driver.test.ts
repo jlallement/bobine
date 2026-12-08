@@ -34,7 +34,8 @@ driverContractSuite('moteur natif (fausse aide)', () => {
     driver,
     udid: UDID,
     touches: () => fake.touches,
-    failNextDown: () => fake.failNextDown()
+    failNextDown: () => fake.failNextDown(),
+    keys: () => fake.keys
   }
 })
 
@@ -362,6 +363,31 @@ describe('moteur natif : longue saisie', () => {
   })
 })
 
+describe('moteur natif : frappes selon la disposition (fiche 338)', () => {
+  const plain = (usage: number) => ({ usage, shift: false, option: false })
+
+  it('morceaux de 200 frappes au plus, ordre et modificateurs gardés à la frontière', async () => {
+    const { driver, fake } = make()
+    // Touche morte avec modificateurs (⌥⇧& de « É ») en 200e, sa lettre (⇧E) en 201e.
+    const strokes = [
+      ...Array.from({ length: 199 }, () => plain(0x04)),
+      { usage: 0x1e, shift: true, option: true },
+      { usage: 0x08, shift: true, option: false },
+      ...Array.from({ length: 250 }, () => plain(0x05))
+    ]
+    await driver.typeStrokes(UDID, strokes)
+    const sent = fake.requests
+      .filter((r) => r.op === 'typeKeys')
+      .map((r) => String(r['keys']).split(' '))
+    expect(sent.map((keys) => keys.length)).toEqual([200, 200, 51])
+    expect(sent[0]?.at(-1)).toBe('30:3')
+    expect(sent[1]?.[0]).toBe('8:1')
+    expect(fake.keys).toEqual(
+      strokes.map((s) => `${s.usage}:${(s.shift ? 1 : 0) + (s.option ? 2 : 0)}`)
+    )
+  })
+})
+
 describe('moteur natif : écran', () => {
   it('second flux du même appareil : le premier finit avec sa raison (revue 337)', async () => {
     const { driver, fake } = make()
@@ -488,6 +514,13 @@ describe('moteur natif : échec de démarrage, distingué d’un geste raté (fi
       const error = await driver.tap(UDID, { x: 1, y: 1 }).catch((e: unknown) => e)
       expect(error).toBeInstanceOf(DriverStartError)
       expect(fake.requests.filter((r) => r.op === 'tap')).toHaveLength(0)
+    })
+    it(`${name} : frappes (fiche 338) en DriverStartError, rien d’envoyé`, async () => {
+      const { driver, fake } = setup()
+      const strokes = [{ usage: 4, shift: false, option: false }]
+      const error = await driver.typeStrokes(UDID, strokes).catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(DriverStartError)
+      expect(fake.requests.filter((r) => r.op === 'typeKeys')).toHaveLength(0)
     })
   }
 

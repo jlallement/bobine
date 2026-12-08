@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>DictationLanguagesEnabled</key>
+	<dict>
+		<key>en_US</key>
+		<true/>
+		<key>fr_FR</key>
+		<true/>
+	</dict>
+	<key>DidShowContinuousPathIntroduction</key>
+	<true/>
+	<key>IsMixmojiSuggestionsEnabled</key>
+	<false/>
+	<key>KeyboardInputModeUpdateDate</key>
+	<date>2026-12-08T16:08:53Z</date>
+	<key>KeyboardLastUsed</key>
+	<string>en_US@sw=QWERTY;hw=Automatic</string>
+	<key>KeyboardLastUsedForLanguage</key>
+	<dict>
+		<key>ASCIICapable</key>
+		<string>en_US@sw=QWERTY;hw=Automatic</string>
+		<key>en_US</key>
+		<string>en_US@sw=QWERTY;hw=Automatic</string>
+	</dict>
+	<key>KeyboardsCurrentAndNext</key>
+	<array>
+		<string>en_US@sw=QWERTY;hw=Automatic</string>
+		<string>en_US@sw=QWERTY;hw=Automatic</string>
+		<string>fr_FR@sw=AZERTY;hw=Automatic</string>
+	</array>
+</dict>
+</plist>

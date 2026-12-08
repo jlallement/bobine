@@ -55,14 +55,39 @@ const noBrokers: BrokerDeps = {
 
 const run: Run = async () => ({ code: 0, stdout: Buffer.from('v2.0.4'), stderr: '' })
 
+/** Faux `axe` des commandes ponctuelles : frappes reçues par `key-sequence` et `key-combo`. */
+function keyRecorder() {
+  const keys: string[] = []
+  const commands: string[][] = []
+  const recording: Run = async (_file, args) => {
+    commands.push(args)
+    const value = (flag: string) => args[args.indexOf(flag) + 1] ?? ''
+    if (args[0] === 'key-sequence') {
+      for (const code of value('--keycodes').split(',')) keys.push(`${code}:0`)
+    } else if (args[0] === 'key-combo') {
+      const mods = value('--modifiers').split(',')
+      keys.push(
+        `${value('--key')}:${(mods.includes('225') ? 1 : 0) | (mods.includes('226') ? 2 : 0)}`
+      )
+    }
+    return { code: 0, stdout: Buffer.from('v2.0.4'), stderr: '' }
+  }
+  return { keys, commands, run: recording }
+}
+
 for (const delay of [0, 5]) {
   driverContractSuite(`AXe 2.0.4 (commandes de ${delay} ms)`, () => {
     const axe = fakeAxe(delay)
+    const recorder = keyRecorder()
     return {
-      driver: new AxeDriver(run, '/vendor/axe/axe', { command: axe.command, brokers: noBrokers }),
+      driver: new AxeDriver(recorder.run, '/vendor/axe/axe', {
+        command: axe.command,
+        brokers: noBrokers
+      }),
       udid: 'U1',
       touches: () => axe.touches,
-      failNextDown: axe.failDown
+      failNextDown: axe.failDown,
+      keys: () => recorder.keys
     }
   })
 }

@@ -44,6 +44,18 @@ while let argument = arguments.next() {
   switch argument {
   case "--udid": udid = arguments.next()
   case "--developer-dir": developerDir = arguments.next() ?? developerDir
+  case "--keymap":
+    // Table d'une disposition (fiche 338), sans simulateur : JSON sur stdout, puis sortie.
+    let id = arguments.next() ?? ""
+    do {
+      let data = try KeyLayout.json(id: id, table: KeyLayout.table(layoutData: KeyLayout.layoutData(id: id)))
+      FileHandle.standardOutput.write(data)
+      FileHandle.standardOutput.write(Data([0x0A]))
+      exit(0)
+    } catch {
+      log("\(error)")
+      exit(65)
+    }
   case "--version":
     print("{\"helper\":\"\(helperVersion)\",\"protocol\":\(protocolVersion)}")
     exit(0)
@@ -146,6 +158,9 @@ func gesture(_ op: String, _ request: [String: Any]) throws -> [String: Any] {
   case "touchUp":
     try touch.up(required(request))
   case "typeKeys":
+    // `keys` : frappes traduites par Bobine pour la disposition de l'appareil (fiche 338) ;
+    // `text` : clavier américain.
+    if let keys = request["keys"] as? String { return try touch.type(KeyStroke.parse(keys)).result }
     guard let text = request["text"] as? String else { throw BadRequest(description: "missing text") }
     return try touch.type(text).result
   case "paste":
@@ -195,6 +210,8 @@ func handle(_ request: [String: Any]) {
       } catch let error as BadRequest {
         fail(id, code: "bad-request", error.description)
       } catch let error as KeyboardError {
+        fail(id, code: "bad-request", error.description)
+      } catch let error as KeyLayoutError {
         fail(id, code: "bad-request", error.description)
       } catch {
         fail(id, code: "hid-unavailable", "\(error)")

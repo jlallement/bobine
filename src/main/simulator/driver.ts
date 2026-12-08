@@ -43,6 +43,21 @@ export interface UiElement {
   children?: UiElement[]
 }
 
+/**
+ * Une frappe au clavier matériel (fiche 338) : usage USB HID de la page clavier (0x07) et
+ * modificateurs **gauches** tenus pendant l'appui. Traduite par Bobine pour la disposition de
+ * l'appareil (`keyboard-layout.ts`) : le moteur l'envoie telle quelle.
+ */
+export interface KeyStroke {
+  usage: number
+  shift: boolean
+  option: boolean
+}
+
+/** Forme du protocole de l'aide native (`usage:modificateurs`, Maj = 1, Option = 2). */
+export const strokeToken = (stroke: KeyStroke): string =>
+  `${stroke.usage}:${(stroke.shift ? 1 : 0) | (stroke.option ? 2 : 0)}`
+
 export type HardwareButton = 'home' | 'lock' | 'siri' | 'side-button' | 'apple-pay'
 
 /**
@@ -153,6 +168,12 @@ export interface SimulatorDriver {
 
   /** Saisie touche par touche, clavier américain (le gestionnaire filtre les autres caractères). */
   typeKeys: (udid: string, text: string) => Promise<void>
+  /**
+   * Frappes déjà traduites pour la disposition du clavier de l'appareil (fiche 338), dans l'ordre :
+   * une touche morte et la lettre qui la suit sont deux frappes. Rend la main quand la dernière est
+   * relâchée. Rien à envoyer : se résout sans rien faire.
+   */
+  typeStrokes: (udid: string, strokes: readonly KeyStroke[]) => Promise<void>
   /** ⌘V au clavier matériel : colle le presse-papiers de l'appareil (rempli par `simctl pbcopy`). */
   paste: (udid: string) => Promise<void>
   button: (udid: string, button: HardwareButton) => Promise<void>

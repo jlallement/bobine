@@ -18,7 +18,8 @@ import { bootTimeoutFromEnv } from '../device-boot-queue'
 import type { SimulatorDriverChoice } from '@shared/simulator'
 import { AxeDriver } from './axe-driver'
 import { DriverRegistry, type DriverEntry } from './drivers'
-import { nativeDriverEntry } from './native/native-entry'
+import { helperLocator, nativeDriverEntry } from './native/native-entry'
+import { helperKeymap, KeyboardLayouts } from './keyboard-layout'
 
 export interface SimulatorSetupOptions {
   /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
@@ -64,6 +65,7 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     ...(options.driverChoice ? { driverChoice: options.driverChoice } : {}),
     ...(options.axeInstallHint ? { axeInstallHint: options.axeInstallHint } : {}),
     xcrun: options.xcrun,
+    keyboard: keyboardLayouts(options),
     resize: options.resize,
     encodeBgra: options.encodeBgra,
     emitState: (state) => options.send('simulator:state', state),
@@ -96,6 +98,29 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
       ...(process.platform === 'darwin' ? { boot: simulatorBootController(boot) } : {})
     }
   }
+}
+
+/**
+ * Disposition du clavier du simulateur (fiche 338) : tables par l'aide native quand elle est là,
+ * pour les deux moteurs ; sans elle, seule la disposition américaine se tape touche par touche.
+ */
+export function keyboardLayouts(
+  options: Pick<SimulatorSetupOptions, 'xcrun' | 'native'>
+): KeyboardLayouts {
+  const native = options.native
+  return new KeyboardLayouts({
+    run: runCommand,
+    xcrun: options.xcrun,
+    ...(native && process.platform === 'darwin'
+      ? {
+          keymap: helperKeymap(
+            runCommand,
+            helperLocator(native.helperDirs, process.env, native.packaged),
+            native.tempDir
+          )
+        }
+      : {})
+  })
 }
 
 /**

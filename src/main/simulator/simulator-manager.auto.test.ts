@@ -20,9 +20,21 @@ const booted = JSON.stringify({
   }
 })
 
+/** Réglages de clavier de l'appareil (fiche 338) : anglais, liste jamais réglée → US. */
+const globalPrefs =
+  '<plist><dict><key>AppleLanguages</key><array><string>en-US</string></array></dict></plist>'
+
 const fakeRun: Run = vi.fn(async (_file: string, args: string[]) => ({
   code: 0,
-  stdout: Buffer.from(args.includes('list') ? booted : ''),
+  stdout: Buffer.from(
+    args.includes('list')
+      ? booted
+      : args.includes('export')
+        ? args.includes('-g')
+          ? globalPrefs
+          : '<plist><dict/></plist>'
+        : ''
+  ),
   stderr: ''
 }))
 
@@ -275,8 +287,10 @@ describe('moteur « Automatique » : natif qui ne démarre pas (fiche 339)', () 
     nativeDriver.typingChunk = 3
     nativeDriver.failTypingAfterFirstChunk = 'helper did not start'
     await expect(manager.type('c1', 'abcdef', true)).rejects.toThrow('part way')
-    expect(nativeDriver.calls).toContain('type abc')
-    expect(axe.calls.some((c) => c.startsWith('type'))).toBe(false)
+    // Touche par touche (fiche 338) : frappes, par morceaux comme le texte.
+    expect(nativeDriver.calls).toContain('strokes 3')
+    expect(nativeDriver.strokes).toEqual(['4:0', '5:0', '6:0'])
+    expect(axe.calls.some((c) => c.startsWith('strokes'))).toBe(false)
     expect(fallbackLines()).toHaveLength(0)
   })
 
@@ -284,7 +298,9 @@ describe('moteur « Automatique » : natif qui ne démarre pas (fiche 339)', () 
     const { manager, axe, nativeDriver } = setup({ current: 'auto' }, XCODE_27)
     nativeDriver.failStart = 'The simulator helper exited (code 1)'
     await manager.type('c1', 'abcdef', true)
-    expect(axe.calls.filter((c) => c.startsWith('type'))).toEqual(['type abcdef'])
+    expect(axe.calls.filter((c) => c.startsWith('strokes'))).toEqual(['strokes 6'])
+    expect(axe.strokes).toEqual(['4:0', '5:0', '6:0', '7:0', '8:0', '9:0'])
+    expect(nativeDriver.strokes).toEqual([])
   })
 
   it('une erreur après envoi n’est pas un échec de démarrage : ni repli, ni geste refait', async () => {
