@@ -195,3 +195,12 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   (touchers peu fiables, touches et boutons perdus) et il faut le transport **DTUHID** (connexion
   XPC au service `dtuhidd` de l'appareil), qu'idb sait faire. idb ne publie pas FBSimulatorControl en
   paquet Swift : reprise d'un sous-ensemble de fichiers, révision épinglée. Rien codé.
+- **2026-12-08** — Contrat de la 336 reçu (`ef35c556`, branche locale `feat/336-simulateur-rapide` :
+  `driver.ts`, registre `drivers.ts` où s'inscrire en `native` avec `beta: true`, essais communs
+  `driverContractSuite()`, modèle `fake-driver.ts`). Il colle au plan : `tap`/`swipe`/doigt en
+  direct (`liveTouch: true`), `typeKeys`, `paste` (⌘V), `button`, `video` (JPEG par `sink.frame`),
+  `screenshot` facultatif, `forget`, arrêt de tout à la sortie, 30 s au plus par méthode. Écart :
+  `describe` et `tapLabel` (accessibilité) sont obligatoires. Choix proposé : le moteur natif les
+  **délègue à une instance du moteur AXe** (composition, sans toucher `axe.ts`) tant que l'aide ne
+  lit pas l'accessibilité ; c'est dit dans l'onglet (« accessibilité : AXe »). Le moteur passera
+  `driverContractSuite()` avec la fausse aide.
