@@ -22,3 +22,7 @@ e2e/.durations.json
 
 # Fichiers temporaires laissés par `sed -i` de macOS (BSD) quand il échoue.
 .!*
+
+# Aide native du simulateur iOS (fiche 337) : construction SwiftPM.
+native/sim-helper/.build/
+vendor/sim-helper/

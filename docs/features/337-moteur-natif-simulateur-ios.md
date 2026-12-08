@@ -69,14 +69,14 @@ défaut et n'est pas touché.
 
 | Fichier | Rôle |
 |---|---|
-| `native/sim-helper/Package.swift` | paquet Swift, exécutable `bobine-sim-helper`, macOS 15+, Swift 6 |
+| `native/sim-helper/Package.swift` | paquet Swift, exécutable `bobine-sim-helper`, macOS 15+, Swift 6.2 |
 | `native/sim-helper/Sources/PrivateHeaders/` | en-têtes privés de CoreSimulator, SimulatorKit, CoreSimDeviceIO repris d'idb (`PrivateHeaders/`, MIT), module C |
 | `native/sim-helper/Sources/IdbSubset/` | sous-ensemble repris de `FBSimulatorControl` (HID : DTUHID et Indigo, contact du doigt ; Framebuffer : surface suivie, image) et le strict nécessaire de `FBControlCore`, en-tête MIT de Meta gardé, mention « modifié pour Bobine » |
 | `native/sim-helper/Sources/BobineSimHelper/` | notre code (Apache-2.0) : boucle JSON, opérations, flux d'écran, encodage JPEG/PNG |
 | `native/sim-helper/Tests/` | essais Swift du protocole (sans simulateur) |
 | `native/sim-helper/IDB_REVISION` | révision d'idb reprise (aujourd'hui `5e8e86ba90d5f210fd3834429c823797d3edda07`, 2026-12-07) et liste des fichiers repris |
 | `native/sim-helper/sandbox.sb` | profil `sandbox-exec` |
-| `scripts/build-sim-helper` | `swift build -c release --arch arm64` → `vendor/sim-helper/` (ignoré par git) ; sans macOS ou sans `swift` ≥ 6.0 : message, sortie 0 ; `--require` (pour `pnpm package`) : échec |
+| `scripts/build-sim-helper` | `swift build -c release --arch arm64` → `vendor/sim-helper/` (ignoré par git) ; sans macOS ou sans `swift` ≥ 6.2 : message, sortie 0 ; `--require` (pour `pnpm package`) : échec |
 | `package.json` | `prebuild` (ou appel dans `predev`/`prepreview`) → `build-sim-helper` ; `pnpm package` l'appelle avec `--require` |
 | `electron-builder.yml` | `extraResources` macOS : `vendor/sim-helper` → `sim-helper` |
 | `scripts/package` | `./scripts/build-sim-helper --require` à côté de `fetch-axe` |
@@ -89,7 +89,7 @@ défaut et n'est pas touché.
 | `src/main/simulator/native/*.test.ts`, `fake-helper.mts` | essais avec la fausse aide |
 | `docs/architecture.md`, `docs/adr/0087-…`, `CHANGELOG*.md` | au branchement (le changelog seulement quand le réglage existe) |
 
-Aucune dépendance npm. Dépendance de construction : chaîne Swift ≥ 6.0 (Xcode 16 ou plus, ou les
+Aucune dépendance npm. Dépendance de construction : chaîne Swift ≥ 6.2 (Xcode 26 ou plus, ou les
 Command Line Tools du même niveau). Code tiers repris : idb (MIT), non une dépendance SwiftPM (idb
 ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne construit que `idb-repl`).
 
@@ -97,17 +97,18 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
 
 - Swift Package autonome dans `native/sim-helper/`, sans dépendance réseau (aucun paquet distant) :
   la construction marche hors ligne.
-- `scripts/build-sim-helper` : seulement sous macOS ; vérifie `swift --version` (≥ 6.0) ; construit
+- `scripts/build-sim-helper` : seulement sous macOS ; vérifie `swift --version` (≥ 6.2) ; construit
   en release pour arm64 (seule architecture publiée sous macOS) ; copie le binaire dans
   `vendor/sim-helper/bobine-sim-helper` avec `sandbox.sb` et un `version.json` (version de l'aide,
   version de protocole, révision d'idb). Incrémental : quelques secondes quand rien n'a changé.
-- **Xcode minimal** : pour **construire**, Swift 6.0 (Xcode 16). Pour **faire tourner**, l'aide
+- **Xcode minimal** : pour **construire**, Swift 6.2 (Xcode 26 : le code repris d'idb emploie
+  le mot-clé `unsafe` de Swift 6.2). Pour **faire tourner**, l'aide
   charge à l'exécution (`dlopen`) CoreSimulator et SimulatorKit de l'Xcode choisi
   (`xcode-select -p`) : DTUHID dès CoreSimulator 1155.4 (Xcode 27), Indigo avant (Xcode 26 et 16),
   comme idb. Seul Xcode 27 sera essayé ici ; Xcode 26 est « non vérifié » tant qu'aucune machine ne
   l'a.
 - **Sans Xcode** (ou sans `swift` à la construction) : l'aide n'est pas construite ou ne démarre
-  pas ; le moteur natif est « indisponible » avec la raison (« aide non construite : Swift 6 requis »,
+  pas ; le moteur natif est « indisponible » avec la raison (« aide non construite : Swift 6.2 requis »,
   « Xcode absent » — lu par `xcode-presence.ts`, jamais `xcrun` sans Xcode choisi) ; AXe et le
   reste de l'app ne changent pas.
 
@@ -174,7 +175,8 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   `swift test --package-path native/sim-helper` (protocole, sans simulateur). Le runner a Xcode :
   rien à installer.
 - `release.yml` (`macos-15`) : `pnpm package` construit l'aide (`--require`) ; Swift 6 présent sur
-  l'image (Xcode 16).
+  l'image ? À vérifier : il faut Xcode 26 (Swift 6.2) sur `macos-15`, sinon passer ce travail sur
+  `macos-26`.
 - `e2e.yml` macOS : `pnpm build` construit l'aide ; les e2e utilisent la fausse aide (pas de
   simulateur en CI).
 - Linux, Windows : `build-sim-helper` sort sans rien faire ; capacité `simulator` absente
@@ -204,3 +206,49 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   **délègue à une instance du moteur AXe** (composition, sans toucher `axe.ts`) tant que l'aide ne
   lit pas l'accessibilité ; c'est dit dans l'onglet (« accessibilité : AXe »). Le moteur passera
   `driverContractSuite()` avec la fausse aide.
+- **2026-12-08 — Preuve (étape 2).** Aide minimale `native/sim-helper/` (Swift Package, 362 Ko,
+  construite en 4 s) : pont Objective-C vers CoreSimulator chargé à l'exécution (`CSimBridge`,
+  notre code), sous-ensemble d'idb (`IdbSubset` : `XPCEncoder`, modèles DTUHID, connexion XPC au
+  service de l'appareil ; en-têtes MIT gardés, `IDB_REVISION` épinglé), boucle JSON
+  (`hello`, `ping`, `tap`, `swipe`, `touchDown`/`touchMove`/`touchUp`, `screenshot` JPEG ou PNG).
+  Toucher par **DTUHID** (`com.apple.coredevice.feature.remote.hid.digitizer`), capture lue dans la
+  **surface de l'écran principal** (IOSurface tenue à jour par le simulateur), sans processus par
+  geste ni par capture.
+
+  **Banc** : celui de la partie 4 de l'expérience axe-serve (même page Safari qui change de couleur
+  à chaque `touchstart`, mêmes gestes, 20 répétitions plus une de chauffe, 3 s entre deux gestes),
+  simulateur dédié `bobine-337` (iPhone 17, iOS 27.2, Xcode 27.2, CoreSimulator 1174.21), à chaud.
+  Première image changée par `simctl io recordVideo` + `ffmpeg signalstats`, **recalée** sur la
+  vidéo 1 de l'expérience par 10 touchers AXe 2.0.4 identiques (médiane ici 139 ms, là-bas 130 :
+  −9 ms). Médiane / p90 en ms, n = 20, aucun échec, aucune répétition sans changement à l'écran.
+
+  | Geste | Retour de l'appel (aide) | 1re image changée | Claude Code (c) | AXe 2.0.4 (a) |
+  |---|---|---|---|---|
+  | Toucher | 1 / 1 | **38 / 52** | 63 / 78 | 286 / 299 |
+  | Appui long 1 s | 1006 / 1006 | **52 / 89** | 65 / 78 | 283 / 293 |
+  | Balayage 0,2 s | 206 / 206 | **29 / 70** | 71 / 83 | 278 / 289 |
+  | Glisser 1 s | 1004 / 1005 | **40 / 113** | 66 / 83 | 283 / 295 |
+  | Doigt en direct : appui | 0 / 1 | **36 / 51** | — | — |
+  | Doigt en direct : déplacement, relâchement | 0 / 0 | — | — | — |
+  | Capture JPEG (qualité 0,8, 1206 × 2622) | **8 / 11** | — | 63 / 65 | 473 / 480 |
+  | Capture PNG | 73 / 81 | — | — | — |
+
+  Démarrage de l'aide jusqu'au bonjour : 181 ms (connexion à `dtuhidd` ensuite, en fond ; un essai
+  de vie raté une fois sur un simulateur fraîchement démarré, réussi au suivant).
+
+  **Lecture** : l'objectif (≈ 65 ms par geste, ≈ 60 ms par capture) est **atteint et dépassé** :
+  le doigt se pose ≈ 40 ms après l'envoi (Claude Code ≈ 65, AXe ≈ 285), la capture coûte 8 ms en
+  JPEG. Les p90 plus hauts (89, 113 ms) sur l'appui long et le glisser sont isolés, non creusés.
+
+  **Écart à traiter à l'étape 3** : l'appel rend la main dès que `dtuhidd` a lu le geste (barrière
+  XPC), **avant** que l'écran ait changé. Mesuré (page de banc, 8 essais par délai, capture juste
+  après le toucher) : toucher visible dans la capture 0/8 à 0 ms, 1/8 à 16 ms, 8/8 dès 33 ms. Le
+  contrat de la 336 veut qu'une méthode rende la main quand le geste est fini ; un agent qui touche
+  puis regarde verrait sinon l'écran d'avant. Proposition : après le relâchement, attendre l'image
+  présentée suivante (rappel `frameCallback` de l'écran), bornée à ≈ 100 ms (rien ne change à
+  l'écran : on rend la main quand même). Coût attendu : toucher rendu en ≈ 40–60 ms.
+
+  **Pas fait dans la preuve** : bac à sable (`sandbox-exec` non essayé : l'aide a tourné sans),
+  saisie et boutons, flux d'écran continu (rappels d'images branchés dans le pont, non mesurés),
+  Indigo (Xcode < 27), signature, côté TypeScript. Le code repris d'idb emploie le mot-clé `unsafe`
+  de Swift 6.2 : construire demande Xcode 26 au moins (corrigé ci-dessus, et dans l'ADR).

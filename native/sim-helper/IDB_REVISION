@@ -1,0 +1,16 @@
+https://github.com/facebook/idb
+5e8e86ba90d5f210fd3834429c823797d3edda07 (2026-12-07)
+
+Fichiers repris (MIT, Copyright (c) Meta Platforms, Inc. and affiliates), dans Sources/IdbSubset/ :
+- FBSimulatorControl/XPC/XPCEncoder.swift -> XPCEncoder.swift (inchangé hormis `package`)
+- FBSimulatorControl/HID/DTUHIDModels.swift -> DTUHIDModels.swift (sous-ensemble : enveloppe,
+  toucher, boutons, clavier)
+- FBSimulatorControl/XPC/SimulatorXPCConnection.swift -> SimulatorXPCConnection.swift (fonction
+  `connect` seule, recherche du port passée en argument)
+
+Repris comme connaissance, réécrit (sélecteurs et noms de services relevés dans idb) :
+- service DTUHID `com.apple.coredevice.feature.remote.hid.digitizer`, barrière de vie, coordonnées
+  normalisées (SimulatorDigitizerHIDTransport.swift, SimulatorDTUHIDConnection.swift) ;
+- écran principal : port IO de classe 0, `framebufferSurface` (FramebufferSurface.swift).
+
+Mise à jour : comparer ces fichiers à la nouvelle révision d'idb, reporter, changer la révision.

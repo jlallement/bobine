@@ -39,7 +39,7 @@ bêta.
 5. **Durée de vie** : processus dans son propre groupe, inscrit au registre (fiche 138), arrêté par
    groupe à l'arrêt du simulateur, après inactivité et à la sortie ; se termine si stdin se ferme ;
    relancé à la demande, au plus 3 fois par minute.
-6. **Construction** au `pnpm build` / `pnpm package` sous macOS avec Swift ≥ 6.0 (Xcode 16) ; sans
+6. **Construction** au `pnpm build` / `pnpm package` sous macOS avec Swift ≥ 6.2 (Xcode 26) ; sans
    chaîne Swift ou sans Xcode, le moteur natif est indisponible avec la raison, AXe intact.
    Signée avec l'app (comme AXe), lancée sous `sandbox-exec` sans réseau.
 
@@ -71,7 +71,7 @@ bêta.
   d'Xcode : `pnpm simulator-smoke` passe « moteur natif » ; en cas de casse, reporter les
   changements d'idb depuis `IDB_REVISION`. Le coût est de notre côté (pas d'AXe pour l'absorber) ;
   en contrepartie le réglage permet de revenir à AXe sans nouvelle version.
-- **Construction** : Swift 6 requis sur la machine de publication et en CI macOS ; un binaire de
+- **Construction** : Swift 6.2 (Xcode 26) requis sur la machine de publication et en CI macOS ; un binaire de
   plus à signer dans le `.dmg` (taille attendue : quelques Mo).
 - **Licence** : Bobine (Apache-2.0) inclut du code MIT d'idb, compatible ; l'avis MIT de Meta est
   livré (fiche 217). Aucun code GPL.
