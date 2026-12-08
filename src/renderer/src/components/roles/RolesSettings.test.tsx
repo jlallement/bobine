@@ -1,8 +1,9 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import type { Role, RolesListing, RoleView } from '@shared/roles'
 import { RolesSettings } from './RolesSettings'
 import { resetRolesUi, useRolesUi } from '../../roles/roles-store'
+import { settleMocks } from '../../settle-mocks-test-utils'
 
 const base: Omit<Role, 'name' | 'label' | 'scope'> = {
   icon: 'bot',
@@ -33,7 +34,7 @@ const listing: RolesListing = {
 }
 
 const api = window.api
-let calls: Record<string, ReturnType<typeof vi.fn>>
+let calls: Record<string, Mock>
 
 beforeEach(() => {
   resetRolesUi()
@@ -63,6 +64,9 @@ function Wizard() {
   return <span data-testid="wizard-open">{ui.wizard ? 'oui' : 'non'}</span>
 }
 
+/** Réponses des `window.api.roles` moquées arrivées et affichées (voir `settleMocks`). */
+const settle = () => settleMocks(Object.values(calls))
+
 const show = async () => {
   render(
     <>
@@ -70,7 +74,17 @@ const show = async () => {
       <Wizard />
     </>
   )
-  await waitFor(() => expect(screen.getByTestId('roles-settings')).toBeTruthy())
+  await settle()
+  expect(screen.getByTestId('roles-settings')).toBeTruthy()
+}
+
+/** Ouvre l'écran d'édition du rôle de la ligne `index`, une fois le rôle lu. */
+const open = async (index: number) => {
+  fireEvent.click(
+    within(screen.getAllByTestId('role-row')[index] as HTMLElement).getByTestId('role-row-open')
+  )
+  await settle()
+  expect(screen.getByTestId('role-edit')).toBeTruthy()
 }
 
 describe('Réglages › Rôles (fiche 223, phase 3A)', () => {
@@ -100,7 +114,8 @@ describe('Réglages › Rôles (fiche 223, phase 3A)', () => {
       fireEvent.click(off)
     })
     expect(calls['setEnabled']).toHaveBeenCalledWith('tech-lead', true)
-    await waitFor(() => expect(calls['list']).toHaveBeenCalledTimes(2))
+    await settle()
+    expect(calls['list']).toHaveBeenCalledTimes(2)
   })
 
   it('aucun rôle à soi : l’état vide propose de créer, et « Nouveau rôle » ouvre l’assistant', async () => {
@@ -113,10 +128,7 @@ describe('Réglages › Rôles (fiche 223, phase 3A)', () => {
 
   it('modifier un rôle personnel : renommé avec `previousName`, la page suit', async () => {
     await show()
-    fireEvent.click(
-      within(screen.getAllByTestId('role-row')[1] as HTMLElement).getByTestId('role-row-open')
-    )
-    await waitFor(() => expect(screen.getByTestId('role-edit')).toBeTruthy())
+    await open(1)
     expect((screen.getByTestId('role-edit-save') as HTMLButtonElement).disabled).toBe(true)
     fireEvent.change(screen.getByTestId('role-name'), { target: { value: 'testeuse' } })
     await act(async () => {
@@ -150,15 +162,14 @@ describe('Réglages › Rôles (fiche 223, phase 3A)', () => {
       return found && (name === 'testeur' || name === 'testeuse') ? { ...found, name } : null
     })
     await show()
-    fireEvent.click(
-      within(screen.getAllByTestId('role-row')[1] as HTMLElement).getByTestId('role-row-open')
-    )
-    await waitFor(() => expect(calls['exportStatus']).toHaveBeenCalled())
+    await open(1)
+    expect(calls['exportStatus']).toHaveBeenCalled()
     fireEvent.change(screen.getByTestId('role-name'), { target: { value: 'testeuse' } })
     await act(async () => {
       fireEvent.click(screen.getByTestId('role-edit-save'))
     })
-    const saved = await screen.findByTestId('role-edit-saved')
+    await settle()
+    const saved = screen.getByTestId('role-edit-saved')
     expect(saved.textContent).toContain('ancien identifiant')
     expect(saved.textContent).toContain('testeur')
   })
@@ -183,10 +194,8 @@ describe('Réglages › Rôles (fiche 223, phase 3A)', () => {
 
   it('un rôle fourni s’enregistre en rôle personnel du même nom, sans « Supprimer »', async () => {
     await show()
-    fireEvent.click(
-      within(screen.getAllByTestId('role-row')[2] as HTMLElement).getByTestId('role-row-open')
-    )
-    await waitFor(() => expect(screen.getByTestId('role-edit-builtin')).toBeTruthy())
+    await open(2)
+    expect(screen.getByTestId('role-edit-builtin')).toBeTruthy()
     expect(screen.queryByTestId('role-edit-delete')).toBeNull()
     fireEvent.change(screen.getByTestId('role-description'), { target: { value: 'Tranche.' } })
     await act(async () => {
@@ -202,10 +211,8 @@ describe('Réglages › Rôles (fiche 223, phase 3A)', () => {
 
   it('rôle fourni enregistré sous un autre identifiant : une création, sans `replaceBuiltin`', async () => {
     await show()
-    fireEvent.click(
-      within(screen.getAllByTestId('role-row')[2] as HTMLElement).getByTestId('role-row-open')
-    )
-    await waitFor(() => expect(screen.getByTestId('role-edit-builtin')).toBeTruthy())
+    await open(2)
+    expect(screen.getByTestId('role-edit-builtin')).toBeTruthy()
     fireEvent.change(screen.getByTestId('role-name'), { target: { value: 'mon-lead' } })
     await act(async () => {
       fireEvent.click(screen.getByTestId('role-edit-save'))
@@ -219,27 +226,22 @@ describe('Réglages › Rôles (fiche 223, phase 3A)', () => {
 
   it('« Essayer » : désactivé pour un rôle désactivé, avec la raison', async () => {
     await show()
-    fireEvent.click(
-      within(screen.getAllByTestId('role-row')[2] as HTMLElement).getByTestId('role-row-open')
-    )
-    await waitFor(() =>
-      expect((screen.getByTestId('role-edit-try') as HTMLButtonElement).disabled).toBe(true)
-    )
+    await open(2)
+    expect((screen.getByTestId('role-edit-try') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByTestId('role-edit-try').title).toContain('Activez d’abord ce rôle')
   })
 
   it('supprimer un rôle du projet demande confirmation, puis revient à la liste', async () => {
     await show()
-    fireEvent.click(
-      within(screen.getAllByTestId('role-row')[0] as HTMLElement).getByTestId('role-row-open')
-    )
-    await waitFor(() => expect(screen.getByTestId('role-edit-git')).toBeTruthy())
+    await open(0)
+    expect(screen.getByTestId('role-edit-git')).toBeTruthy()
     fireEvent.click(screen.getByTestId('role-edit-delete'))
     expect(calls['remove']).not.toHaveBeenCalled()
     await act(async () => {
       fireEvent.click(screen.getByTestId('confirm-row-confirm'))
     })
     expect(calls['remove']).toHaveBeenCalledWith('project', 'code-reviewer', 'c1')
-    await waitFor(() => expect(screen.getByTestId('roles-settings')).toBeTruthy())
+    await settle()
+    expect(screen.getByTestId('roles-settings')).toBeTruthy()
   })
 })

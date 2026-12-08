@@ -1,9 +1,10 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RolesListing, RoleView } from '@shared/roles'
 import { TeamSection } from './TeamSection'
 import { onRoleInvoked, resetRolesUi, rolesChanged } from '../../roles/roles-store'
+import { settleMocks } from '../../settle-mocks-test-utils'
 
 /**
  * Section « Équipe » de la barre latérale (fiche 223) : remplace les vérifications de composant
@@ -57,7 +58,8 @@ const show = async (onShowConversation = vi.fn()) => {
       />
     </Tooltip.Provider>
   )
-  await waitFor(() => expect(screen.getByTestId('team-section')).toBeTruthy())
+  await settleMocks([list])
+  expect(screen.getByTestId('team-section')).toBeTruthy()
   return onShowConversation
 }
 
@@ -120,7 +122,8 @@ describe('section Équipe (fiche 223)', () => {
       roles: listing.roles.map((r) => (r.name === 'tech-lead' ? { ...r, enabled: false } : r))
     })
     await act(async () => rolesChanged())
-    await waitFor(() => expect(tiles()).toEqual(['code-reviewer', 'ux-ui-expert']))
+    await settleMocks([list])
+    expect(tiles()).toEqual(['code-reviewer', 'ux-ui-expert'])
   })
 
   it('aucun rôle actif : la section le dit', async () => {
