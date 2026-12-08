@@ -75,15 +75,12 @@ final class ScreenReader {
       startup.answered()
       if tree.skipped > 0 { log("describe: \(tree.skipped) elements left out (depth or count bound)") }
       return (elements, tree.skipped)
-    } catch AccessibilityReadError.noApplication {
-      throw startup.noApplication(at: clock())
-    } catch let error as AccessibilityReadError where error == .tooSlow(seconds: limits.readTimeout) {
-      throw startup.unanswered(at: clock()) ?? error
-    } catch let error as NSError
-      where error.domain == BSAccessibilityErrorDomain
-      && (error.code == BSAccessibilityTimeout || error.code == BSAccessibilityNoAnswer)
-    {
-      throw startup.unanswered(at: clock()) ?? error
+    } catch {
+      let nsError = error as NSError
+      let silent =
+        nsError.domain == BSAccessibilityErrorDomain
+        && (nsError.code == BSAccessibilityTimeout || nsError.code == BSAccessibilityNoAnswer)
+      throw startup.failure(error, foundApplication: tree.foundApplication, silent: silent, at: clock())
     }
   }
 }

@@ -33,8 +33,11 @@ AXe ≥ 2.1 est sous GPL : rien n'en est lu (ADR-0087). Jérôme a accordé une 
    centre est dans l'écran (cadre de la racine). Aucun : refus (« hors écran, faire défiler » s'il
    y en a hors de l'écran) ; plusieurs visibles : refus avec leur nombre, `ios_tap` proposé. On ne
    devine jamais, rien n'est touché. `accessibilityBy` disparaît (contrat, état, onglet).
-   Lectures et touchers par libellé passent un à la fois par appareil (le délai d'une lecture ne
-   court qu'à son envoi) ; une lecture qui expire ne compte pas pour tenir l'aide pour bloquée.
+   Lectures et touchers par libellé passent un à la fois par appareil (le délai d'une lecture,
+   17 s, ne court qu'à son envoi : 10 s de lecture, plus la question de mise en route qui peut la
+   précéder sur la file de l'aide, 5 s, plus une marge) ; une lecture n'est envoyée qu'après la
+   réponse, même tardive, de la précédente (attendue 5 s au plus) ; une lecture qui expire ne
+   compte pas pour tenir l'aide pour bloquée.
 4. **Jamais l'arbre d'un écran qui bouge** : la racine doit être une application (`AXApplication`)
    dont le cadre couvre l'écran annoncé par `hello` (dans l'une ou l'autre orientation), et la
    même application (même processus) doit être au premier plan à la fin de la lecture. Sinon :
@@ -46,12 +49,17 @@ AXe ≥ 2.1 est sous GPL : rien n'en est lu (ADR-0087). Jérôme a accordé une 
    question dès son lancement (le panneau la lance quand il montre l'appareil). Une lecture pendant
    la mise en route est **refusée en le disant** (code `accessibility-starting`, « relire dans
    quelques secondes ; captures et touchers par coordonnées marchent ») : ni attente cachée ni
-   relance silencieuse. Borné : sans application **60 s** après la première question, l'aide
-   répond `accessibility-unavailable`.
+   relance silencieuse. Borné : sans application **120 s** après la première question, l'aide
+   répond `accessibility-unavailable` (mises en route mesurées de 35 à 51 s). Seule l'absence
+   d'application compte comme mise en route, et un service muet tant qu'il n'en a jamais rendu :
+   dès qu'une application est rendue, même par une lecture qui échoue ensuite (trop lente), la
+   mise en route est finie et l'erreur reste ce qu'elle est (délai dépassé).
 6. **Repli par capacité sur AXe** : à `accessibility-unavailable` (accessibilité jamais
    démarrée, cadriciel absent…), le moteur natif lit l'écran de **cet appareil** par AXe s'il est
-   installé (une ligne au journal, une note « lu par AXe » dans la réponse à l'agent), jusqu'à
-   l'oubli de l'appareil ; le toucher par libellé lit alors par AXe et touche par l'aide, mêmes
+   installé (une ligne au journal, une note « lu par AXe » dans la réponse à l'agent), tant que
+   l'aide qui l'a dit tourne : une aide relancée (arrêt après inactivité, chute, oubli de
+   l'appareil) repose la question et relit nativement si l'accessibilité a fini par démarrer ; le
+   toucher par libellé lit alors par AXe et touche par l'aide, mêmes
    règles. Sans AXe : erreur claire (captures et touchers par coordonnées). « Démarre encore » et
    « écran changé » ne basculent jamais sur AXe.
 7. **Numéros relevés dans idb** (MIT, révision de `IDB_REVISION`) : types de requête, attributs,

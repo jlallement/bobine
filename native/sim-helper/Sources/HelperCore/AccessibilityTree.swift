@@ -100,7 +100,9 @@ public struct AccessibilityStartup {
   public private(set) var askedAt: TimeInterval?
   public private(set) var ready = false
 
-  public init(limit: TimeInterval = 60) { self.limit = limit }
+  /// 120 s : mises en route mesurées de 35 à 51 s (fiche 340) ; une marge large, car le repli qui
+  /// suit (AXe) vaut jusqu'à la relance de l'aide.
+  public init(limit: TimeInterval = 120) { self.limit = limit }
 
   /// La première question est posée (lancement de l'aide).
   public mutating func asked(at time: TimeInterval) { if askedAt == nil { askedAt = time } }
@@ -114,6 +116,25 @@ public struct AccessibilityStartup {
   /// du service reste telle quelle).
   public func unanswered(at time: TimeInterval) -> AccessibilityReadError? {
     ready ? nil : noApplication(at: time)
+  }
+
+  /// L'erreur à rendre pour une lecture qui a échoué à `time`. `foundApplication` : le service a
+  /// rendu une application au premier plan pendant cette lecture — il est donc prêt, quoi qu'il
+  /// arrive ensuite (revue MA1). `silent` : l'erreur est un service muet (délai, pas de réponse) ;
+  /// `tooSlow` l'est toujours. Seule l'absence d'application, ou un service muet avant d'avoir
+  /// jamais rendu d'application, compte comme mise en route.
+  public mutating func failure(
+    _ error: Error, foundApplication: Bool, silent: Bool, at time: TimeInterval
+  ) -> Error {
+    if foundApplication { ready = true }
+    if let read = error as? AccessibilityReadError {
+      switch read {
+      case .noApplication: return noApplication(at: time)
+      case .tooSlow: return unanswered(at: time) ?? read
+      default: return read
+      }
+    }
+    return silent ? unanswered(at: time) ?? error : error
   }
 
   /// L'erreur à rendre pour une lecture sans application à `time`.
@@ -151,6 +172,9 @@ public struct AccessibilityTree<Source: AccessibilitySource> {
   public let now: () -> TimeInterval
   /// Éléments laissés de côté (bornes de profondeur ou de nombre), pour le journal.
   public private(set) var skipped = 0
+  /// Le service a rendu une application au premier plan pendant cette lecture (mise en route
+  /// finie), même si la lecture échoue ensuite.
+  public private(set) var foundApplication = false
 
   public init(source: Source, limits: AccessibilityLimits = AccessibilityLimits(), now: @escaping () -> TimeInterval) {
     self.source = source
@@ -166,6 +190,7 @@ public struct AccessibilityTree<Source: AccessibilitySource> {
     guard let root = try source.frontmost(timeout: try remaining(until: deadline)) else {
       throw AccessibilityReadError.noApplication
     }
+    foundApplication = true
     let rootValues = try source.attributes(AXAttribute.read, of: root, timeout: try remaining(until: deadline))
     let rootObject = Self.convert(rootValues)
     guard rootObject["role"] as? String == "AXApplication" else { throw AccessibilityReadError.screenChanged }

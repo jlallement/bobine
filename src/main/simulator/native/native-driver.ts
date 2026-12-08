@@ -41,8 +41,13 @@ export const MAX_RESTARTS = 3
 export const CRASH_WINDOW_MS = 60_000
 /** Délai d'une requête simple (capture, toucher bref) ; un geste long y ajoute sa durée. */
 const REQUEST_TIMEOUT_MS = 5000
-/** Lecture de l'écran : l'aide la borne à 10 s (5 s par requête au service) ; marge de retour. */
-const DESCRIBE_TIMEOUT_MS = 12_000
+/**
+ * Lecture de l'écran, comptée à l'envoi : l'aide la borne à 10 s (5 s par requête au service), mais
+ * la première après son lancement peut attendre sur sa file la question de mise en route (5 s au
+ * plus) ; plus une marge de retour. Une lecture n'est envoyée qu'après la réponse (même tardive)
+ * de la précédente.
+ */
+const DESCRIBE_TIMEOUT_MS = 17_000
 /** Note à l'agent quand l'écran est lu par AXe en repli (fiche 340). */
 const READ_BY_AXE_NOTE =
   'Read by AXe: the native screen reading is not available on this simulator (its accessibility never started).'
@@ -92,8 +97,12 @@ interface Slot {
   streams: Map<number, { sink: VideoSink; done: boolean }>
   /** Lectures de l'écran (et touchers par libellé) de cet appareil, l'une après l'autre. */
   reads: Promise<void>
-  /** L'accessibilité de l'appareil n'a jamais démarré : l'écran est lu par AXe (fiche 340). */
-  readByAxe: boolean
+  /**
+   * L'aide qui a dit l'accessibilité indisponible (`accessibility-unavailable`) : tant que c'est
+   * elle, l'écran est lu par AXe (fiche 340). Une aide relancée (arrêt après inactivité, chute)
+   * repose la question (revue MA2).
+   */
+  readByAxe: HelperProcess | undefined
 }
 
 interface Contact {
@@ -228,7 +237,7 @@ export class NativeDriver implements SimulatorDriver {
         idle: undefined,
         streams: new Map(),
         reads: Promise.resolve(),
-        readByAxe: false
+        readByAxe: undefined
       }
       this.slots.set(udid, slot)
     }
@@ -318,6 +327,8 @@ export class NativeDriver implements SimulatorDriver {
     if (this.slots.get(udid) !== slot)
       throw new Error('The simulator device was forgotten while its helper was starting')
     const spawn = this.options.spawn ?? this.defaultSpawn(developerDir)
+    // Aide neuve : elle repose la question de l'accessibilité, le repli sur AXe ne vaut plus.
+    slot.readByAxe = undefined
     const helperProcess = new HelperProcess({
       udid,
       spawn,
@@ -376,6 +387,8 @@ export class NativeDriver implements SimulatorDriver {
   /**
    * Lit l'écran, puis touche le centre de l'élément visible (centre dans l'écran) dont le libellé
    * est exactement `label`. Aucun, hors écran ou plusieurs : refus qui le dit, rien n'est touché.
+   * La file des lectures est gardée jusqu'au toucher compris : une autre lecture ne passe pas
+   * entre la lecture et le toucher (elle verrait l'écran d'avant).
    */
   async tapLabel(udid: string, label: string): Promise<void> {
     return this.oneReadAtATime(udid, async () => {
@@ -401,7 +414,10 @@ export class NativeDriver implements SimulatorDriver {
 
   private async readScreen(udid: string): Promise<UiElement[]> {
     const slot = this.slot(udid)
-    if (slot.readByAxe) return this.readByAxe(udid)
+    const current = slot.process
+    if (slot.readByAxe && slot.readByAxe === current && !current.gone) return this.readByAxe(udid)
+    // Réponse tardive d'une lecture précédente expirée : attendue avant d'envoyer celle-ci.
+    if (current && !current.gone) await current.lateReplies()
     let reply: HelperReplyOk
     try {
       // Un délai dépassé ne tient pas l'aide pour bloquée : seule l'accessibilité est lente.
@@ -415,7 +431,7 @@ export class NativeDriver implements SimulatorDriver {
       log.warn(
         `Simulateur ${udid} : lecture native de l'écran indisponible (${error.message}) ; lue par AXe pour cet appareil`
       )
-      slot.readByAxe = true
+      slot.readByAxe = slot.process
       return this.readByAxe(udid)
     }
     const elements = uiElements(reply.elements)
@@ -429,6 +445,10 @@ export class NativeDriver implements SimulatorDriver {
       : elements
   }
 
+  /**
+   * AXe en repli de lecture (fiche 340), créé au premier besoin puis gardé (arrêté par `dispose`) ;
+   * undefined s'il n'est pas installé.
+   */
   private fallback(): FallbackReader | undefined {
     this.fallbackReader ??= this.options.accessibilityFallback?.()
     return this.fallbackReader

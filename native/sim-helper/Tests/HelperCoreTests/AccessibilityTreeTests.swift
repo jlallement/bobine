@@ -201,6 +201,7 @@ final class AccessibilityTreeTests: XCTestCase {
   /// Mise en route : « démarre encore » jusqu'à 60 s après la première question, puis « pas
   /// disponible » ; une fois prête, une lecture sans application est un écran qui change.
   func testStartupIsBounded() {
+    XCTAssertEqual(AccessibilityStartup().limit, 120)
     var startup = AccessibilityStartup(limit: 60)
     startup.asked(at: 100)
     startup.asked(at: 150)  // seule la première question compte
@@ -217,6 +218,37 @@ final class AccessibilityTreeTests: XCTestCase {
     XCTAssertEqual(AccessibilityReadError.screenChanged.code, "screen-changed")
     XCTAssertEqual(AccessibilityReadError.noApplication.code, "accessibility-starting")
     XCTAssertEqual(AccessibilityReadError.tooSlow(seconds: 10).code, "accessibility-timeout")
+  }
+
+  /// Revue MA1 : une application rendue puis une lecture trop lente, c'est un délai dépassé — pas
+  /// une mise en route (qui finirait en repli sur AXe).
+  func testAnApplicationFoundThenTooSlowIsATimeoutNotAStartup() throws {
+    let fake = FakeAccessibility()
+    fake.step = 4
+    fake.nodes = ["app": [45: 1, 8: ["a", "b", "c"]]]
+    var tree = AccessibilityTree(source: fake, now: { fake.time })
+    var startup = AccessibilityStartup(limit: 60)
+    startup.asked(at: 0)
+    var thrown: Error?
+    XCTAssertThrowsError(try tree.read()) { thrown = $0 }
+    XCTAssertTrue(tree.foundApplication)
+    // Même à 200 s de la première question : la mise en route est finie, l'erreur reste un délai.
+    let error = startup.failure(try XCTUnwrap(thrown), foundApplication: tree.foundApplication, silent: false, at: 200)
+    XCTAssertEqual(error as? AccessibilityReadError, .tooSlow(seconds: 10))
+    XCTAssertEqual((error as? AccessibilityReadError)?.code, "accessibility-timeout")
+    XCTAssertTrue(startup.ready)
+
+    // Sans application rendue : délai pendant la mise en route → « démarre encore », puis borné.
+    var fresh = AccessibilityStartup(limit: 60)
+    fresh.asked(at: 0)
+    let silent = NSError(domain: "fake", code: 2)
+    XCTAssertEqual(fresh.failure(silent, foundApplication: false, silent: true, at: 30) as? AccessibilityReadError, .noApplication)
+    XCTAssertEqual(
+      fresh.failure(AccessibilityReadError.tooSlow(seconds: 10), foundApplication: false, silent: false, at: 61)
+        as? AccessibilityReadError, .notStarted(seconds: 61))
+    // Autre erreur (cadriciel, requête refusée) : telle quelle.
+    XCTAssertEqual((fresh.failure(silent, foundApplication: false, silent: false, at: 30) as NSError).code, 2)
+    XCTAssertFalse(fresh.ready)
   }
 
   func testASourceErrorStopsTheRead() {

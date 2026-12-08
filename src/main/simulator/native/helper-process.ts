@@ -24,6 +24,11 @@ export const HELLO_TIMEOUT_MS = 10_000
 export const MAX_IN_FLIGHT = 32
 /** Délais d'affilée au bout desquels l'aide est tenue pour bloquée et arrêtée. */
 const TIMEOUTS_BEFORE_KILL = 2
+/**
+ * Requête `stalls: false` expirée : sa réponse tardive est encore attendue ce temps-là (la requête
+ * suivante du même genre l'attend, `lateReplies`), puis abandonnée.
+ */
+export const LATE_REPLY_MS = 5000
 
 /**
  * Pourquoi l'aide ne sert pas : `fatal` (elle l'a dit : `needs-xcode-27`, `not-booted`…),
@@ -70,6 +75,8 @@ export class HelperProcess {
   private started: Promise<HelperHello> | undefined
   private hello: HelperHello | undefined
   private readonly pending = new Map<number, Pending>()
+  /** Réponses tardives encore attendues (requêtes `stalls: false` expirées). */
+  private readonly late = new Set<Promise<void>>()
   private nextId = 1
   private timeoutsInARow = 0
   private lastStderr = ''
@@ -249,9 +256,10 @@ export class HelperProcess {
     const id = this.nextId++
     return new Promise<HelperReplyOk>((resolve, reject) => {
       const timer = setTimeout(() => {
-        if (!this.pending.delete(id)) return
+        if (!this.pending.has(id)) return
         reject(new HelperError('timeout', `The simulator helper did not answer ${op} in time`))
-        if (!stalls) return
+        if (!stalls) return this.awaitLate(id)
+        this.pending.delete(id)
         this.timeoutsInARow++
         if (this.timeoutsInARow >= TIMEOUTS_BEFORE_KILL) {
           this.failAll(new HelperError('timeout', 'The simulator helper stopped answering'))
@@ -261,6 +269,30 @@ export class HelperProcess {
       this.pending.set(id, { resolve, reject, timer })
       child.stdin?.write(`${JSON.stringify({ id, op, ...args })}\n`)
     })
+  }
+
+  /**
+   * Résolue quand les réponses tardives attendues sont arrivées, ou abandonnées (aide sortie, ou
+   * `LATE_REPLY_MS` passé) : une lecture n'est envoyée qu'après la réponse tardive de la
+   * précédente, pour que son délai ne coure pas pendant que l'aide finit l'autre (revue 340).
+   */
+  async lateReplies(): Promise<void> {
+    await Promise.all([...this.late])
+  }
+
+  /** La requête `id` a expiré : sa réponse est encore attendue un temps, sans la rendre à personne. */
+  private awaitLate(id: number): void {
+    let done = () => {}
+    const settled = new Promise<void>((resolve) => (done = resolve))
+    const finish = () => {
+      clearTimeout(timer)
+      this.pending.delete(id)
+      this.late.delete(settled)
+      done()
+    }
+    const timer = setTimeout(finish, LATE_REPLY_MS)
+    this.pending.set(id, { resolve: finish, reject: finish, timer })
+    this.late.add(settled)
   }
 
   /** Envoi sans attendre de réponse (déplacement du doigt) ; jamais d'erreur. */

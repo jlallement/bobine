@@ -153,6 +153,25 @@ describe('moteur natif : repli de lecture sur AXe (fiche 340, revue M2)', () => 
     expect(axe.dispose).toHaveBeenCalled()
   })
 
+  it('repli sur AXe, puis aide relancée : elle repose la question, lecture native de nouveau (revue MA2)', async () => {
+    const fake = new FakeHelper()
+    fake.uiScreen = APP
+    fake.describeError = HELPER_REFUSALS.unavailable
+    const axe = { describe: vi.fn(() => Promise.resolve(APP)) }
+    const { driver } = make(fake, { accessibilityFallback: () => axe, idleStopMs: 20 })
+    expect(notes(await driver.describe(UDID))).toEqual([expect.stringMatching(/^Read by AXe/)])
+    expect(notes(await driver.describe(UDID))).toEqual([expect.stringMatching(/^Read by AXe/)])
+    expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(1)
+    // L'aide s'arrête (inactivité) ; l'accessibilité de l'appareil a fini par démarrer.
+    await vi.waitFor(() => expect(fake.children[0]?.exitCode).not.toBeNull())
+    fake.describeError = undefined
+    const roots = await driver.describe(UDID)
+    expect(notes(roots)).toEqual([])
+    expect(fake.children).toHaveLength(2)
+    expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(2)
+    expect(axe.describe).toHaveBeenCalledTimes(2)
+  })
+
   it('sans AXe : erreur claire, sans arbre', async () => {
     const fake = new FakeHelper()
     fake.describeError = HELPER_REFUSALS.unavailable
@@ -197,15 +216,15 @@ describe('moteur natif : lectures en file (fiche 340, revue M5)', () => {
     fake.requests.length = 0
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
     try {
-      fake.describeMs = 8000 // deux lectures à la suite : 16 s, plus que le délai d'une (12 s)
+      fake.describeMs = 10_000 // deux lectures à la suite : 20 s, plus que le délai d'une (17 s)
       const first = driver.describe(UDID)
       const second = driver.tapLabel(UDID, 'OK')
       await vi.advanceTimersByTimeAsync(100)
       expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(1)
-      await vi.advanceTimersByTimeAsync(8000)
+      await vi.advanceTimersByTimeAsync(10_000)
       await expect(first).resolves.toHaveLength(1)
       expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(2)
-      await vi.advanceTimersByTimeAsync(8200)
+      await vi.advanceTimersByTimeAsync(10_200)
       await expect(second).resolves.toBeUndefined()
       expect(fake.taps).toEqual(['tap 60,40'])
       expect(fake.children).toHaveLength(1)
@@ -224,7 +243,9 @@ describe('moteur natif : lectures en file (fiche 340, revue M5)', () => {
       for (let i = 0; i < 3; i++) {
         const read = driver.describe(UDID)
         const settled = expect(read).rejects.toThrow(/did not answer describe in time/)
-        await vi.advanceTimersByTimeAsync(12_000)
+        // La première : son délai (17 s) ; les suivantes attendent d'abord, au plus 5 s, la réponse
+        // tardive de la précédente.
+        await vi.advanceTimersByTimeAsync(i === 0 ? 17_000 : 22_000)
         await settled
       }
       expect(fake.children).toHaveLength(1)
@@ -232,6 +253,36 @@ describe('moteur natif : lectures en file (fiche 340, revue M5)', () => {
       const tap = driver.tap(UDID, { x: 5, y: 5 })
       await vi.advanceTimersByTimeAsync(100)
       await expect(tap).resolves.toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('délais en cascade : la lecture suivante attend la réponse tardive de la précédente avant de partir', async () => {
+    const { driver, fake } = make()
+    fake.uiScreen = APP
+    await driver.describe(UDID) // lancement de l'aide, minuteurs réels
+    fake.requests.length = 0
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      // La première dure 20 s côté aide (plus que son délai de 17 s) ; la seconde 15 s. Envoyée à
+      // 17 s, la seconde finirait à 35 s, après son propre délai (34 s) ; envoyée à la réponse
+      // tardive (20 s), elle finit à 35 s, avant son délai (37 s).
+      fake.describeMs = 20_000
+      const first = driver.describe(UDID)
+      const firstFails = expect(first).rejects.toThrow(/did not answer describe in time/)
+      await vi.advanceTimersByTimeAsync(100)
+      fake.describeMs = 15_000
+      await vi.advanceTimersByTimeAsync(16_900)
+      await firstFails
+      const second = driver.describe(UDID)
+      await vi.advanceTimersByTimeAsync(2_900)
+      expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(1)
+      await vi.advanceTimersByTimeAsync(200)
+      expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(2)
+      await vi.advanceTimersByTimeAsync(15_000)
+      await expect(second).resolves.toHaveLength(1)
+      expect(fake.children[0]?.exitCode).toBeNull()
     } finally {
       vi.useRealTimers()
     }

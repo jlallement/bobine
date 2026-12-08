@@ -44,7 +44,7 @@ export const HELPER_REFUSALS = {
   unavailable: {
     code: 'accessibility-unavailable',
     message:
-      "The simulator's accessibility still returns no foreground application 61 s after the helper asked it to start: reading the screen natively is not available on this simulator."
+      "The simulator's accessibility still returns no foreground application 121 s after the helper asked it to start: reading the screen natively is not available on this simulator."
   }
 } as const
 

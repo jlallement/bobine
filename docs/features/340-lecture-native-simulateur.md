@@ -27,8 +27,9 @@ secondes par lecture. Jérôme a accordé une lecture native le 2026-12-08.
       lecture refusée ne retient aucune taille d'écran.
 - [x] Service muet en cours de lecture : erreur, jamais un arbre à moitié rempli ; arbre tronqué
       par les bornes : dit à l'agent.
-- [x] « Démarre encore » borné à 60 s, puis `accessibility-unavailable` : repli sur AXe pour
-      l'appareil (journal, note à l'agent), ou erreur claire sans AXe.
+- [x] « Démarre encore » borné à 120 s, puis `accessibility-unavailable` : repli sur AXe pour
+      l'appareil (journal, note à l'agent) tant que l'aide qui l'a dit tourne, ou erreur claire sans
+      AXe ; une aide relancée repose la question.
 - [x] Lectures en file par appareil, délai compté à l'envoi ; une lecture qui expire ne tue pas
       l'aide et ne compte pas parmi ses chutes.
 - [x] Le moteur natif ne dépend plus d'AXe : `accessibilityBy` disparaît (contrat, état de
@@ -144,7 +145,7 @@ Aucune nouvelle dépendance.
     expirer juste avant que l'accessibilité réponde : rendue alors comme « délai dépassé », sans
     dire de relire. Corrigé : avant la première réponse, un service muet est « démarre encore »
     (`AccessibilityStartup.unanswered`), borné de même. **À surveiller** : mises en route
-    mesurées à 35, 46 et 51 s pour une borne à 60 s ; au-delà, le repli sur AXe prend le relais.
+    mesurées à 35, 46 et 51 s pour une borne alors à 60 s, portée à 120 s par la contre-relecture.
   - Bac à sable : mêmes services refusés qu'avec l'aide de la 1.5 (`logd`, `dirhelper`,
     `coreservicesd`, `diskarbitrationd`, `notification_center`, `opendirectoryd.membership`) ;
     rien d'ajouté. `pnpm e2e simulator filles` verts (relance de `filles` sombre, rouge sous
@@ -158,7 +159,7 @@ Aucune nouvelle dépendance.
   d'application ou processus inconnu → `screen-changed` (« The simulator screen changed while it
   was being read… Call ios_describe again »), sans relance. `SimulatorManager` ne retient la taille
   d'écran que d'une lecture réussie (essai `simulator-manager.booted.test.ts`).
-- **M2** — `AccessibilityStartup` (HelperCore) : sans application 60 s après la première question
+- **M2** — `AccessibilityStartup` (HelperCore) : sans application 60 s (120 s depuis la contre-relecture) après la première question
   → `accessibility-unavailable` ; une fois prête, une lecture sans application est un
   `screen-changed`. Côté TypeScript, `accessibility-unavailable` fait lire l'écran de cet appareil
   par AXe (option `accessibilityFallback`, injectée par `simulator-setup.ts`), jusqu'à l'oubli de
@@ -178,7 +179,7 @@ Aucune nouvelle dépendance.
 - **M5** — `NativeDriver.oneReadAtATime` : `describe` et `tapLabel` d'un appareil l'un après
   l'autre ; `HelperProcess.request(…, { stalls: false })` pour `describe` : un délai dépassé ne
   compte pas pour arrêter l'aide (ni donc pour ses trois chutes par minute). Essais à minuteurs
-  simulés : deux lectures concurrentes de 8 s chacune (délai 12 s) passent ; trois lectures muettes
+  simulés : deux lectures concurrentes de 10 s chacune (délai 17 s depuis la contre-relecture) passent ; trois lectures muettes
   laissent l'aide en vie.
 - Mineurs : contrat avec capacités déclarées (`it.skipIf`) et cas libellé ambigu, hors écran,
   `accessibility-starting`, `screen-changed` (messages à l'agent) ; assertion e2e morte retirée
@@ -188,6 +189,31 @@ Aucune nouvelle dépendance.
   lu, élément distant = `AXGroup` (règle d'idb) ; ADR-0090 et index : « remplace en partie
   l'ADR-0087 (point 2) » ; changelogs ramenés à ce qui est vrai ; aide trop ancienne : « à
   reconstruire » (onglet `simulator.native.tooOld`, agent).
+
+## Contre-relecture du 2026-12-08 (décisions de la relecture)
+
+- **MA1** — Une lecture lente juste après la mise en route passait pour « démarre encore » (et
+  finissait en repli définitif sur AXe) : `startup.answered()` n'était appelé qu'après une lecture
+  complète. Désormais `AccessibilityTree.foundApplication` est posé dès que la question
+  « application au premier plan » rend une racine, et `AccessibilityStartup.failure` en tient
+  compte : seule l'absence de racine (ou un service muet avant toute racine) compte comme mise en
+  route. Essai Swift : racine rendue puis `tooSlow` → `accessibility-timeout`, même 200 s après.
+- **MA2** — Borne portée à **120 s** (mises en route mesurées 35, 46 et 51 s). Le repli sur AXe
+  est lié à l'aide qui a dit `accessibility-unavailable` (`Slot.readByAxe` = cette aide) : une aide
+  relancée (inactivité, chute) repose la question. Essai : repli, aide arrêtée par inactivité,
+  lecture native de nouveau (et l'essai échoue si le repli reste collé à l'appareil).
+- **Délais en cascade** — Côté TypeScript, délai de lecture porté à 17 s (10 s de lecture + 5 s de
+  la question de mise en route qui peut la précéder sur la file de l'aide + marge), et une lecture
+  n'est envoyée qu'après la réponse tardive de la précédente expirée
+  (`HelperProcess.lateReplies`, attendue `LATE_REPLY_MS` = 5 s au plus). Essai : une lecture de
+  20 s (expirée à 17 s) puis une de 15 s, envoyée à 20 s et lue, alors qu'envoyée à 17 s elle
+  expirerait (vérifié en retirant l'attente).
+- Commentaires : `fallback()`, file des lectures gardée jusqu'au toucher dans `tapLabel` ; JSDoc
+  d'`UiElement` recollé à l'interface.
+- **Non vérifié** : le toucher par libellé en repli AXe sur un appareil **en paysage** (cadres
+  d'AXe et coordonnées du toucher de l'aide dans la même orientation ?) ; à vérifier par la fiche
+  rotation (343).
+- Pas de nouvel essai réel (décision de la relecture : prouvé par les essais).
 
 ## Écarts au plan
 

@@ -28,15 +28,15 @@ export interface Frame {
 }
 
 /**
- * Élément de l'écran lu par l'accessibilité d'iOS, de la forme de `axe describe-ui` (champs utiles).
- * Le premier élément racine a pour cadre l'écran entier (sa taille en points).
- */
-/**
  * Type d'un élément qui n'est pas à l'écran mais une note pour l'agent (arbre tronqué, écran lu par
  * AXe en repli…) : montré par `formatScreen` comme une note, jamais comme un élément à toucher.
  */
 export const SCREEN_NOTE = 'BobineNote'
 
+/**
+ * Élément de l'écran lu par l'accessibilité d'iOS, de la forme de `axe describe-ui` (champs utiles).
+ * Le premier élément racine a pour cadre l'écran entier (sa taille en points).
+ */
 export interface UiElement {
   type?: string | null
   role?: string | null
