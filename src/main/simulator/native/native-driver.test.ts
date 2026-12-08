@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { driverContractSuite } from '../driver-contract.testing'
 import { DriverStartError } from '../driver'
 import type { Run } from '../run'
-import { FakeHelper } from './fake-helper.testing'
+import { FakeHelper, HELPER_REFUSALS } from './fake-helper.testing'
 import { helperCommand, NativeDriver, type NativeDriverOptions } from './native-driver'
 
 const UDID = 'FAUX-337'
@@ -12,7 +12,7 @@ const helper = {
 }
 
 const versionRun: Run = () =>
-  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.1.0","protocol":1}\n'), stderr: '' })
+  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.2.0","protocol":2}\n'), stderr: '' })
 
 function make(fake = new FakeHelper(), options: Partial<NativeDriverOptions> = {}) {
   const driver = new NativeDriver({
@@ -28,16 +28,25 @@ function make(fake = new FakeHelper(), options: Partial<NativeDriverOptions> = {
   return { driver, fake }
 }
 
-driverContractSuite('moteur natif (fausse aide)', () => {
-  const { driver, fake } = make()
-  return {
-    driver,
-    udid: UDID,
-    touches: () => fake.touches,
-    failNextDown: () => fake.failNextDown(),
-    keys: () => fake.keys
-  }
-})
+driverContractSuite(
+  'moteur natif (fausse aide)',
+  () => {
+    const { driver, fake } = make()
+    return {
+      driver,
+      udid: UDID,
+      touches: () => fake.touches,
+      failNextDown: () => fake.failNextDown(),
+      keys: () => fake.keys,
+      screen: {
+        show: (roots) => void (fake.uiScreen = roots),
+        taps: () => fake.taps,
+        refuse: (reason) => void (fake.describeError = reason && HELPER_REFUSALS[reason])
+      }
+    }
+  },
+  { screen: true }
+)
 
 describe('moteur natif : disponibilité', () => {
   it('Xcode < 27 : pas disponible, avec la raison, et AXe intact (rien n’est lancé)', async () => {
@@ -81,6 +90,15 @@ describe('moteur natif : disponibilité', () => {
       problem: 'too-old',
       version: '9.0.0'
     })
+  })
+
+  it('aide trop ancienne : l’agent et l’onglet disent de la reconstruire', () => {
+    const { driver } = make()
+    const check = { ok: false, problem: 'too-old', version: '0.1.0' } as const
+    expect(driver.problemForAgent(check)).toMatch(
+      /helper is too old.*0\.1\.0.*rebuilt \(\.\/scripts\/build-sim-helper/
+    )
+    expect(driver.problemText(check)).toMatch(/simulator\.native\.tooOld|rebuilt|reconstruire/)
   })
 })
 
@@ -289,9 +307,9 @@ describe('moteur natif : vie de l’aide', () => {
 
   it('version de protocole inconnue au démarrage : refus', async () => {
     const fake = new FakeHelper()
-    fake.options.greeting = { protocol: 2 }
+    fake.options.greeting = { protocol: 9 }
     const { driver } = make(fake)
-    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/protocol 2/)
+    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/protocol 9/)
   })
 
   it('aide muette au démarrage : délai de 10 s, puis arrêt', async () => {
@@ -442,32 +460,6 @@ describe('moteur natif : écran', () => {
   })
 })
 
-describe('moteur natif : lecture de l’écran par AXe', () => {
-  it('describe et tapLabel passent par AXe', async () => {
-    const accessibility = {
-      describe: vi.fn(() => Promise.resolve([{ type: 'Application' }])),
-      tapLabel: vi.fn(() => Promise.resolve()),
-      dispose: vi.fn()
-    }
-    const { driver, fake } = make(undefined, { accessibility })
-    expect(driver.accessibilityBy).toBe('axe')
-    await expect(driver.describe(UDID)).resolves.toEqual([{ type: 'Application' }])
-    await driver.tapLabel(UDID, 'OK')
-    expect(accessibility.tapLabel).toHaveBeenCalledWith(UDID, 'OK')
-    expect(fake.children).toHaveLength(0)
-    // Moteur arrêté (bascule, sortie) : AXe arrête aussi ce qu'il a lancé (son hid-broker).
-    driver.dispose()
-    expect(accessibility.dispose).toHaveBeenCalledTimes(1)
-  })
-
-  it('sans AXe : ces deux-là rejettent en disant pourquoi, le reste marche', async () => {
-    const { driver } = make()
-    await expect(driver.describe(UDID)).rejects.toThrow(/still need AXe/)
-    await expect(driver.tapLabel(UDID, 'OK')).rejects.toThrow(/still need AXe/)
-    await expect(driver.tap(UDID, { x: 1, y: 1 })).resolves.toBeUndefined()
-  })
-})
-
 describe('moteur natif : oubli de l’appareil', () => {
   it('doigt posé : relevé au dernier point par l’aide en place, puis l’aide s’arrête sans relance', async () => {
     const { driver, fake } = make()
@@ -503,7 +495,7 @@ describe('moteur natif : échec de démarrage, distingué d’un geste raté (fi
       'protocole inconnu au démarrage',
       () => {
         const fake = new FakeHelper()
-        fake.options.greeting = { protocol: 2 }
+        fake.options.greeting = { protocol: 9 }
         return make(fake)
       }
     ]

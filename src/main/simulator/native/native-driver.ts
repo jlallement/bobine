@@ -2,8 +2,9 @@
  * Moteur natif du simulateur iOS (fiche 337, ADR-0087, bêta) : une aide persistante par appareil
  * (`bobine-sim-helper`, Swift) qui touche l'écran par le service `dtuhidd` d'Xcode 27 et lit
  * l'image de l'écran dans la mémoire du simulateur. Gestes, saisie, collage, boutons, doigt en
- * direct, flux du panneau et captures passent par elle ; la **lecture de l'écran** (`describe`) et
- * le **toucher par libellé** restent à AXe (bêta : dit dans l'onglet), qui doit alors être là.
+ * direct, flux du panneau et captures passent par elle, comme la **lecture de l'écran** (`describe`,
+ * fiche 340 : l'accessibilité par le traducteur d'Apple) et le **toucher par libellé** (lecture,
+ * puis toucher au centre de l'élément). Rien n'y dépend d'AXe.
  *
  * Vie de l'aide : lancée au premier geste, arrêtée après 5 min sans requête ni flux, à l'arrêt de
  * l'appareil (`forget`) et à `dispose`. Une aide qui tombe est relancée à la requête suivante, 3
@@ -13,7 +14,7 @@ import { spawn as spawnProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
-import type { SimulatorDriverId } from '@shared/simulator'
+import { log } from '../../log'
 import {
   DriverStartError,
   strokeToken,
@@ -31,6 +32,7 @@ import type { Run } from '../run'
 import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
 import { nativeUnavailable, type HelperLocation, type NativeUnavailable } from './helper-path'
 import { HELPER_PROTOCOL, type HelperArgs, type HelperOp, type HelperReplyOk } from './protocol'
+import { labelRefusal, labelTarget, uiElements, withNote } from './screen-reading'
 
 /** Sans requête ni flux pendant ce temps, l'aide s'arrête (relancée au besoin, ≈ 0,2 s). */
 export const IDLE_STOP_MS = 5 * 60_000
@@ -39,13 +41,23 @@ export const MAX_RESTARTS = 3
 export const CRASH_WINDOW_MS = 60_000
 /** Délai d'une requête simple (capture, toucher bref) ; un geste long y ajoute sa durée. */
 const REQUEST_TIMEOUT_MS = 5000
+/**
+ * Lecture de l'écran, comptée à l'envoi : l'aide la borne à 10 s (5 s par requête au service), mais
+ * la première après son lancement peut attendre sur sa file la question de mise en route (5 s au
+ * plus) ; plus une marge de retour. Une lecture n'est envoyée qu'après la réponse (même tardive)
+ * de la précédente.
+ */
+const DESCRIBE_TIMEOUT_MS = 17_000
+/** Note à l'agent quand l'écran est lu par AXe en repli (fiche 340). */
+const READ_BY_AXE_NOTE =
+  'Read by AXe: the native screen reading is not available on this simulator (its accessibility never started).'
 /** Un doigt sans nouvelles depuis ce temps est relevé (fenêtre fermée en plein geste). */
 const STALE_CONTACT_MS = 10_000
 /** Flux du panneau : images par seconde, échelle et qualité demandées à l'aide (fiche 337). */
 const STREAM = { fps: 30, scale: 0.5, quality: 0.7 }
 
-/** Ce dont le moteur natif emprunte la lecture de l'écran (AXe). */
-export type AccessibilityDriver = Pick<SimulatorDriver, 'describe' | 'tapLabel'> &
+/** Ce dont le moteur natif emprunte la lecture de l'écran en repli (AXe). */
+export type FallbackReader = Pick<SimulatorDriver, 'describe'> &
   Partial<Pick<SimulatorDriver, 'dispose'>>
 
 export interface NativeDriverOptions {
@@ -60,8 +72,11 @@ export interface NativeDriverOptions {
   tempDir: string
   /** Dossier d'Xcode choisi (`xcode-select -p`), passé à l'aide. */
   developerDir?: () => Promise<string | undefined>
-  /** AXe, pour `describe` et `tapLabel` ; absent : ces deux-là rejettent en disant pourquoi. */
-  accessibility?: AccessibilityDriver | undefined
+  /**
+   * Repli par capacité (fiche 340, ADR-0090) : AXe, pour lire l'écran d'un appareil dont l'aide dit
+   * l'accessibilité indisponible (`accessibility-unavailable`) ; absent : la lecture le refuse.
+   */
+  accessibilityFallback?: () => FallbackReader | undefined
   /** Remplacements pour les essais. */
   spawn?: SpawnHelper
   terminate?: (pid: number) => void
@@ -80,6 +95,14 @@ interface Slot {
   idle: NodeJS.Timeout | undefined
   /** Flux ouverts sur cette aide. */
   streams: Map<number, { sink: VideoSink; done: boolean }>
+  /** Lectures de l'écran (et touchers par libellé) de cet appareil, l'une après l'autre. */
+  reads: Promise<void>
+  /**
+   * L'aide qui a dit l'accessibilité indisponible (`accessibility-unavailable`) : tant que c'est
+   * elle, l'écran est lu par AXe (fiche 340). Une aide relancée (arrêt après inactivité, chute)
+   * repose la question (revue MA2).
+   */
+  readByAxe: HelperProcess | undefined
 }
 
 interface Contact {
@@ -135,10 +158,10 @@ export class NativeDriver implements SimulatorDriver {
   readonly id = 'native' as const
   readonly path?: string
   readonly liveTouch = true
-  /** La lecture de l'écran et le toucher par libellé passent par AXe (dit dans l'onglet). */
-  readonly accessibilityBy: SimulatorDriverId = 'axe'
   private readonly options: NativeDriverOptions
   private readonly slots = new Map<string, Slot>()
+  /** AXe, créé au premier repli de lecture de l'écran (fiche 340). */
+  private fallbackReader: FallbackReader | undefined
   private nextStream = 1
   private chain: Promise<void> = Promise.resolve()
   private contact: Contact | undefined
@@ -185,6 +208,8 @@ export class NativeDriver implements SimulatorDriver {
     if (check.problem === 'missing') return t('simulator.native.missing')
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
       return t('simulator.native.needsXcode27')
+    if (check.problem === 'too-old')
+      return t('simulator.native.tooOld', { version: check.version ?? '?' })
     return t('simulator.native.unusable', { detail: check.detail ?? check.version ?? '' })
   }
 
@@ -194,6 +219,8 @@ export class NativeDriver implements SimulatorDriver {
       return 'The native simulator engine is not installed with this build of Bobine. Ask the user to choose AXe in Settings, or use ios_open_url / ios_launch meanwhile.'
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
       return 'The native simulator engine needs Xcode 27. Ask the user to choose AXe in Settings, or to select Xcode 27 (xcode-select).'
+    if (check.problem === 'too-old')
+      return `The native simulator engine's helper is too old for this version of Bobine (helper ${check.version ?? '?'}): it must be rebuilt (./scripts/build-sim-helper in development) or Bobine reinstalled. Tell the user; meanwhile they can choose AXe in Settings.`
     return `The native simulator engine does not answer${check.detail ? ` (${check.detail})` : ''}. Ask the user to choose AXe in Settings.`
   }
 
@@ -208,7 +235,9 @@ export class NativeDriver implements SimulatorDriver {
         crashes: [],
         disabled: undefined,
         idle: undefined,
-        streams: new Map()
+        streams: new Map(),
+        reads: Promise.resolve(),
+        readByAxe: undefined
       }
       this.slots.set(udid, slot)
     }
@@ -298,6 +327,8 @@ export class NativeDriver implements SimulatorDriver {
     if (this.slots.get(udid) !== slot)
       throw new Error('The simulator device was forgotten while its helper was starting')
     const spawn = this.options.spawn ?? this.defaultSpawn(developerDir)
+    // Aide neuve : elle repose la question de l'accessibilité, le repli sur AXe ne vaut plus.
+    slot.readByAxe = undefined
     const helperProcess = new HelperProcess({
       udid,
       spawn,
@@ -336,33 +367,98 @@ export class NativeDriver implements SimulatorDriver {
     udid: string,
     op: HelperOp,
     args: HelperArgs,
-    timeoutMs = REQUEST_TIMEOUT_MS
+    timeoutMs = REQUEST_TIMEOUT_MS,
+    options: { stalls?: boolean } = {}
   ): Promise<HelperReplyOk> {
     const helper = await this.helper(udid)
     try {
-      return await helper.request(op, args, timeoutMs)
+      return await helper.request(op, args, timeoutMs, options)
     } finally {
       this.touchIdle(udid)
     }
   }
 
-  // MARK: - Lecture de l'écran (AXe)
-
-  private accessibility(): AccessibilityDriver {
-    const axe = this.options.accessibility
-    if (!axe)
-      throw new Error(
-        'With the native simulator engine, reading the screen and tapping by label still need AXe, which is not available. Use coordinates (ios_tap with x/y) and screenshots, or ask the user to choose AXe in Settings.'
-      )
-    return axe
-  }
+  // MARK: - Lecture de l'écran (fiche 340)
 
   async describe(udid: string): Promise<UiElement[]> {
-    return this.accessibility().describe(udid)
+    return this.oneReadAtATime(udid, () => this.readScreen(udid))
   }
 
+  /**
+   * Lit l'écran, puis touche le centre de l'élément visible (centre dans l'écran) dont le libellé
+   * est exactement `label`. Aucun, hors écran ou plusieurs : refus qui le dit, rien n'est touché.
+   * La file des lectures est gardée jusqu'au toucher compris : une autre lecture ne passe pas
+   * entre la lecture et le toucher (elle verrait l'écran d'avant).
+   */
   async tapLabel(udid: string, label: string): Promise<void> {
-    return this.accessibility().tapLabel(udid, label)
+    return this.oneReadAtATime(udid, async () => {
+      const target = labelTarget(await this.readScreen(udid), label)
+      if (target.kind !== 'visible') throw new Error(labelRefusal(label, target))
+      await this.tap(udid, target.point)
+    })
+  }
+
+  /**
+   * Une lecture à la fois par appareil (revue M5) : la suivante n'est envoyée à l'aide, et son
+   * délai ne court, qu'une fois la précédente finie.
+   */
+  private oneReadAtATime<T>(udid: string, read: () => Promise<T>): Promise<T> {
+    const slot = this.slot(udid)
+    const run = slot.reads.then(read)
+    slot.reads = run.then(
+      () => undefined,
+      () => undefined
+    )
+    return run
+  }
+
+  private async readScreen(udid: string): Promise<UiElement[]> {
+    const slot = this.slot(udid)
+    const current = slot.process
+    if (slot.readByAxe && slot.readByAxe === current && !current.gone) return this.readByAxe(udid)
+    // Réponse tardive d'une lecture précédente expirée : attendue avant d'envoyer celle-ci.
+    if (current && !current.gone) await current.lateReplies()
+    let reply: HelperReplyOk
+    try {
+      // Un délai dépassé ne tient pas l'aide pour bloquée : seule l'accessibilité est lente.
+      reply = await this.call(udid, 'describe', {}, DESCRIBE_TIMEOUT_MS, { stalls: false })
+    } catch (error) {
+      if (!(error instanceof HelperError && error.code === 'accessibility-unavailable')) throw error
+      if (!this.fallback())
+        throw new Error(
+          `${error.message} AXe, which could read it instead, is not available: use ios_screenshot and taps by x/y.`
+        )
+      log.warn(
+        `Simulateur ${udid} : lecture native de l'écran indisponible (${error.message}) ; lue par AXe pour cet appareil`
+      )
+      slot.readByAxe = slot.process
+      return this.readByAxe(udid)
+    }
+    const elements = uiElements(reply.elements)
+    if (!elements) throw new Error('The simulator helper returned an unreadable screen description')
+    const truncated = typeof reply.truncated === 'number' ? reply.truncated : 0
+    return truncated > 0
+      ? withNote(
+          elements,
+          `Screen tree truncated: ${truncated} elements not read (deeper than 50 levels or beyond 3000 elements).`
+        )
+      : elements
+  }
+
+  /**
+   * AXe en repli de lecture (fiche 340), créé au premier besoin puis gardé (arrêté par `dispose`) ;
+   * undefined s'il n'est pas installé.
+   */
+  private fallback(): FallbackReader | undefined {
+    this.fallbackReader ??= this.options.accessibilityFallback?.()
+    return this.fallbackReader
+  }
+
+  private async readByAxe(udid: string): Promise<UiElement[]> {
+    const fallback = this.fallback()
+    if (!fallback)
+      throw new Error('The native screen reading is not available on this simulator, nor AXe.')
+    return withNote(await fallback.describe(udid), READ_BY_AXE_NOTE)
   }
 
   // MARK: - Gestes
@@ -593,7 +689,8 @@ export class NativeDriver implements SimulatorDriver {
       this.contact = undefined
     }
     for (const udid of [...this.slots.keys()]) this.forget(udid)
-    // AXe (lecture de l'écran, toucher par libellé) arrête aussi ce qu'il a lancé.
-    this.options.accessibility?.dispose?.()
+    // AXe, s'il a servi de repli pour lire l'écran, arrête aussi ce qu'il a lancé.
+    this.fallbackReader?.dispose?.()
+    this.fallbackReader = undefined
   }
 }

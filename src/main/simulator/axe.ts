@@ -10,7 +10,14 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Run } from './run'
-import type { DriverCheck, Frame, HardwareButton, KeyStroke, UiElement } from './driver'
+import {
+  SCREEN_NOTE,
+  type DriverCheck,
+  type Frame,
+  type HardwareButton,
+  type KeyStroke,
+  type UiElement
+} from './driver.ts'
 import { t } from 'i18next'
 
 /** Élément de `axe describe-ui` : la forme commune à tous les moteurs (fiche 336). */
@@ -288,6 +295,16 @@ export function formatScreen(
   const rootFrame = roots[0]?.frame
   const walk = (el: AxeElement, depth: number, covered: string) => {
     if (truncated) return
+    if (el.type === SCREEN_NOTE) {
+      const note = `${'  '.repeat(depth)}[${clean(el.AXLabel, 400)}]`
+      size += note.length + 1
+      if (size > maxChars) {
+        truncated = true
+        return
+      }
+      lines.push(note)
+      return
+    }
     const type = clean(el.type) || clean(el.role).replace(/^AX/, '') || 'Element'
     const label = clean(el.AXLabel ?? el.title)
     const value = clean(el.AXValue, 60)

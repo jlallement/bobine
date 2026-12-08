@@ -24,14 +24,14 @@ export class FakeDriver implements SimulatorDriver {
   readonly id: SimulatorDriverId
   readonly path?: string
   liveTouch = true
-  /** Lecture de l'écran déléguée à un autre moteur (contrat : facultatif). */
-  accessibilityBy?: SimulatorDriverId
   /** Appels reçus, dans l'ordre (`tap 1,2`, `down 3,4`, `video FAUX-1`…). */
   readonly calls: string[] = []
   /** Gestes du doigt en direct tels que l'appareil les reçoit (après fusion des déplacements). */
   readonly touches: string[] = []
   checkResult: DriverCheck = { ok: true, version: '1.0.0' }
   screen: UiElement[] = [{ type: 'Application', frame: { x: 0, y: 0, width: 402, height: 874 } }]
+  /** Lecture de l'écran refusée (écran qui change, accessibilité qui démarre…). */
+  describeError: Error | undefined = undefined
   /** Durée simulée d'une commande du doigt (ms) ; 0 : immédiate (mais toujours asynchrone). */
   touchDelayMs = 0
   /** L'appui suivant échoue. */
@@ -80,6 +80,7 @@ export class FakeDriver implements SimulatorDriver {
 
   describe(udid: string): Promise<UiElement[]> {
     this.calls.push(`describe ${udid}`)
+    if (this.describeError) return Promise.reject(this.describeError)
     return Promise.resolve(this.screen)
   }
 

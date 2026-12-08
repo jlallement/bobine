@@ -327,7 +327,7 @@ async function main(): Promise<void> {
 
     if (!values['sans-natif']) {
       const { nativePass } = await import('./simulator-smoke-native.mts')
-      await nativePass(udid, binary, check, (budgetMs) => waitTextField(axe, udid, budgetMs))
+      await nativePass(udid, check, (budgetMs) => waitTextField(axe, udid, budgetMs))
     }
   } finally {
     if (values.keep) {

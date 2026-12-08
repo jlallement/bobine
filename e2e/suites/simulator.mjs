@@ -297,8 +297,8 @@ exit 0
     )
 
     // Moteur natif (fiche 337) par « Automatique », le réglage par défaut (fiche 339) : une fausse
-    // aide (même protocole que `bobine-sim-helper`) touche et filme ; la lecture de l'écran reste à
-    // AXe (le faux). Aucun réglage enregistré : c'est le cas d'une installation neuve.
+    // aide (même protocole que `bobine-sim-helper`) touche, filme et lit l'écran (fiche 340) : AXe
+    // n'est plus appelé du tout. Aucun réglage enregistré : c'est le cas d'une installation neuve.
     const nativeData = mkdtempSync(join(tmpdir(), 'bob-e2e-natif-'))
     const helperLog = join(bin, 'aide.log')
     writeFileSync(
@@ -354,8 +354,9 @@ exit 0
             'moteur natif : aide lancée pour l’appareil, flux du panneau par elle'
           )
           check(!axeCalls().includes('axe stream-video'), 'moteur natif : AXe ne filme pas')
-          await ui.waitFor(
-            `${ui.$('simulator-accessibility-by')}?.textContent.trim() === ${JSON.stringify(L('simulator.accessibilityBy', { name: L('simulator.engines.axe') }))}`
+          check(
+            /^describe$/m.test(helperCalls()),
+            'moteur natif : la taille de l’écran est lue par l’aide (lecture native)'
           )
           const video = await ui.ev(
             `(() => { const r = ${ui.$('simulator-video')}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 4, w: r.width } })()`
@@ -384,13 +385,11 @@ exit 0
             `moteur natif : glisser en direct, dans l’ordre (${phases})`
           )
           check(
-            !/axe (tap|swipe|touch|--output)/.test(axeCalls()) &&
-              axeCalls().includes('axe describe-ui'),
-            'moteur natif : aucun geste par AXe, la lecture de l’écran seulement'
+            !/axe (tap|swipe|touch|--output|describe-ui)/.test(axeCalls()),
+            'moteur natif : ni geste ni lecture de l’écran par AXe (fiche 340)'
           )
           await ui.shot('28g-simulateur-natif')
-          // Panneau étroit : le moteur reste lisible en entier ; « lecture de l'écran » cède sa place
-          // au nom de l'appareil.
+          // Panneau étroit : le moteur reste lisible en entier, à côté du nom de l'appareil.
           const engineName = L('settings.general.simulatorDriver.options.native')
           check(
             await ui.ev(
@@ -405,30 +404,11 @@ exit 0
             'moteur natif, panneau étroit : le nom de l’appareil reste (au moins son début)'
           )
           check(
-            await ui.ev(`${ui.$('simulator-accessibility-by')}.offsetParent === null`),
-            'moteur natif, panneau étroit : « lecture de l’écran » masquée au profit du nom'
-          )
-          check(
             !(await ui.ev(`document.querySelector('.simulator-bar').textContent`)).includes(
               L('simulator.axe', { version: '0.1.0' })
             ),
             'moteur natif : la barre ne dit jamais « AXe <version de l’aide> »'
           )
-          // Panneau agrandi : la barre de l'appareil dit en entier qui lit l'écran (AXe).
-          await ui.click(ui.$('panel-maximize'))
-          await ui.waitFor(
-            `(() => { const el = ${ui.$('simulator-accessibility-by')}; return !!el && el.offsetParent !== null && el.scrollWidth <= el.clientWidth + 1 })()`
-          )
-          check(
-            (
-              await ui.ev(
-                `getComputedStyle(${ui.$('simulator-accessibility-by')}, '::before').content`
-              )
-            ).includes('·'),
-            'moteur natif, panneau large : « Natif · lecture de l’écran : AXe »'
-          )
-          await ui.shot('28h-simulateur-natif-lecture-axe')
-          await ui.click(ui.$('panel-maximize'))
         },
         nativeData,
         'simulateur',
@@ -438,7 +418,8 @@ exit 0
           BOBINE_AXE: join(bin, 'axe'),
           BOBINE_SIM_HELPER: join(bin, 'sim-helper'),
           FAUX_SIM_HELPER_LOG: helperLog,
-          FAUX_SIM_HELPER_JPEG: jpeg
+          FAUX_SIM_HELPER_JPEG: jpeg,
+          FAUX_SIM_HELPER_SCREEN: screen
         }
       )
     } finally {

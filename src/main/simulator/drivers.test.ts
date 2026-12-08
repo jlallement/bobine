@@ -171,15 +171,6 @@ describe('SimulatorManager et moteurs', () => {
     expect(state.driver).toBe('native')
     expect(state.touch).toBe(true)
     expect(state.liveTouch).toBe(true)
-    // Le moteur lit l'écran lui-même : pas de moteur de lecture dans l'état.
-    expect('accessibilityBy' in state).toBe(false)
-  })
-
-  it('lecture de l’écran déléguée : l’état dit par quel moteur', async () => {
-    const choice = { current: 'native' as SimulatorDriverId }
-    const { manager, nativeDriver } = managerWith(choice)
-    nativeDriver.accessibilityBy = 'axe'
-    expect((await manager.state('c1')).accessibilityBy).toBe('axe')
   })
 
   it('un moteur qui ne répond pas : l’agent reçoit son explication', async () => {
@@ -211,7 +202,6 @@ describe('SimulatorManager et moteurs', () => {
   it('moteur changé dans les Réglages : bascule tout de suite, flux repris, onglet prévenu (fiche 337)', async () => {
     const choice = { current: 'native' as SimulatorDriverId }
     const { manager, axe, nativeDriver } = managerWith(choice)
-    nativeDriver.accessibilityBy = 'axe'
     const frames: string[] = []
     const ends: string[] = []
     await manager.startStream(
@@ -232,10 +222,7 @@ describe('SimulatorManager et moteurs', () => {
     axe.emitFrame(Buffer.from('axe'))
     expect(frames).toEqual(['natif', 'axe'])
     expect(ends).toEqual([])
-    // L'état relu ne dit plus « Lecture de l'écran : AXe ».
-    const last = states.at(-1)
-    expect(last?.driver).toBe('axe')
-    expect(last && 'accessibilityBy' in last).toBe(false)
+    expect(states.at(-1)?.driver).toBe('axe')
   })
 
   it('moteur changé sans onglet qui filme : bascule seule', async () => {

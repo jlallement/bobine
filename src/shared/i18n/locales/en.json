@@ -2790,19 +2790,14 @@
     "axeVersion": "AXe version (touch input, reading, video)",
     "axeVersionAt": "AXe version (touch input, reading, video): {{path}}",
     "axe": "AXe {{version}}",
-    "accessibilityBy": "screen reading: {{name}}",
-    "accessibilityByTitle": "Engine that reads the screen through accessibility, for the agent",
     "engineTitle": "Simulator engine: {{name}}",
     "engineTitleVersion": "Simulator engine: {{name}}, version {{version}}",
-    "engines": {
-      "axe": "AXe",
-      "native": "Native"
-    },
     "axeInstallHint": "Run “pnpm fetch-axe” in the repository (offline: versioned archive), then restart the app.",
     "streamStopped": "stream stopped (code {{code}})",
     "native": {
       "missing": "The native engine is not included in this build of Bobine. Choose AXe in Settings › General.",
       "needsXcode27": "The native engine requires Xcode 27. AXe still works.",
+      "tooOld": "The native engine’s helper is too old for this version of Bobine ({{version}}): it must be rebuilt (in development: ./scripts/build-sim-helper), or Bobine reinstalled. Meanwhile, choose AXe in Settings › General.",
       "unusable": "The native engine does not respond ({{detail}}). Choose AXe in Settings › General."
     }
   },

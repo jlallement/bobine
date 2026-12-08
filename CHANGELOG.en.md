@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Improved
+
+- **The native engine reads the iOS simulator screen**: when the agent reads the simulator screen (`ios_describe`) or taps an element by its name, the native engine does it itself, usually about four times faster than AXe, with the same elements. If the screen changes while it is being read, the agent is told and reads again. Tapping by name no longer guesses: a name carried by several visible elements, or only by an element off screen, is refused with the reason. On a newly created simulator, reading waits for its accessibility to start (about thirty seconds): the agent is told and reads again; if it never starts, AXe reads the screen instead, when it is installed. The Simulator tab no longer says “screen reading: AXe”.
+
 ## 1.5.0-beta.3 — December 8, 2026
 
 ### Improved

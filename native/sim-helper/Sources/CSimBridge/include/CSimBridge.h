@@ -42,6 +42,52 @@ NS_ASSUME_NONNULL_BEGIN
 /// Appelle `handler` quand l'appareil change d'état (arrêt…), sur `queue`.
 - (void)onStateChangeOnQueue:(dispatch_queue_t)queue handler:(void (^)(unsigned long long state))handler;
 
+/// Envoie une requête du traducteur d'accessibilité au service de l'appareil (fiche 340) ; la
+/// réponse (ou nil) arrive sur `queue`. NO, avec l'erreur, si l'envoi lui-même échoue.
+- (BOOL)sendAccessibilityRequest:(id)request
+                         onQueue:(dispatch_queue_t)queue
+                      completion:(void (^)(id _Nullable response))completion
+                           error:(NSError **)error;
+
+@end
+
+/// Domaine des erreurs `BSAccessibility`.
+extern NSString *const BSAccessibilityErrorDomain;
+/// Code d'erreur `BSAccessibility` : le service d'accessibilité n'a pas répondu à temps.
+extern const NSInteger BSAccessibilityTimeout;
+/// Code d'erreur `BSAccessibility` : le service a répondu sans réponse exploitable (réponse vide,
+/// ou attributs qui ne sont pas un dictionnaire).
+extern const NSInteger BSAccessibilityNoAnswer;
+
+/// Lecture de l'accessibilité de l'appareil (fiche 340, ADR-0090) : requêtes du traducteur
+/// d'Apple (`AccessibilityPlatformTranslation`, chargé à l'exécution) envoyées par CoreSimulator,
+/// comme le fait Simulator.app. Numéros des requêtes et des attributs relevés dans idb (MIT).
+/// À n'appeler que d'une seule file à la fois.
+@interface BSAccessibility : NSObject
+
+/// Charge le cadriciel (une fois par processus) ; nil, avec l'erreur, s'il manque.
+- (nullable instancetype)initWithDevice:(BSDevice *)device error:(NSError **)error;
+
+/// L'élément racine de l'application au premier plan de l'écran principal ; nil sans erreur si le
+/// service n'en donne pas (réponse sans application, ou pas de réponse du tout : sur un simulateur
+/// neuf, pendant la mise en route de son accessibilité).
+- (nullable id)frontmostWithTimeout:(NSTimeInterval)timeout
+                             error:(NSError **)error __attribute__((swift_error(nonnull_error)));
+
+/// Les attributs demandés (numéros du traducteur) d'un élément, en une requête : numéro → valeur.
+/// Un dictionnaire vide : aucune valeur. Pas de réponse, ou une réponse qui n'est pas un
+/// dictionnaire : erreur `BSAccessibilityNoAnswer` (jamais un élément vide à la place).
+- (nullable NSDictionary<NSNumber *, id> *)attributes:(NSArray<NSNumber *> *)attributes
+                                            ofElement:(id)element
+                                              timeout:(NSTimeInterval)timeout
+                                                error:(NSError **)error;
+
+/// Identité d'un élément (processus et objet), pour ne jamais parcourir deux fois le même.
++ (NSString *)identityOfElement:(id)element;
+
+/// Processus de l'application qui porte l'élément ; -1 s'il ne le dit pas.
++ (pid_t)processOfElement:(id)element;
+
 @end
 
 NS_ASSUME_NONNULL_END

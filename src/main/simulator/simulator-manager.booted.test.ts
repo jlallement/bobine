@@ -298,3 +298,14 @@ describe('saisie touche par touche : appareil arrêté ou réglages illisibles (
     expect(b.lists()).toBe(lists + 1) // oublié : relu au geste suivant
   })
 })
+
+describe('lecture refusée (fiche 340, revue M1)', () => {
+  it('ne retient rien de l’écran : la taille vient de la lecture réussie suivante', async () => {
+    const b = bench()
+    b.driver.describeError = new Error('The simulator screen changed while it was being read')
+    await expect(b.manager.describe('c1', 10_000)).rejects.toThrow(/screen changed/)
+    b.driver.describeError = undefined
+    b.driver.screen = [{ type: 'Application', frame: { x: 0, y: 0, width: 300, height: 600 } }]
+    await expect(b.manager.screen('c1')).resolves.toEqual({ width: 300, height: 600 })
+  })
+})
