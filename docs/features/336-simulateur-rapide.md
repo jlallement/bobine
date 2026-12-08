@@ -239,3 +239,6 @@ vérifie l'ordre `down move… up`.
   l'onglet (« Lecture de l'écran : AXe ») seulement s'il est présent ; texte `notMac` ajouté aux
   textes propres au Mac (`verify` rouge depuis `0823bd18`).
   Relecture indépendante : quatre majeurs et six mineurs corrigés (voir plus haut).
+  Après la relecture (`5056ce3e`) : `verify` vert ; e2e `--changed --base origin/1.5 --themes both`
+  257/258 (`perf` sombre rouge sur « aucune tâche > 400 ms » sous 5 suites en parallèle), `perf`
+  rejouée seule : 2/2 vertes.
