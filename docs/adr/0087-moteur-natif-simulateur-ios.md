@@ -1,6 +1,6 @@
 # ADR-0087 — Moteur natif du simulateur iOS, en bêta à côté d'AXe
 
-- **Statut** : proposé
+- **Statut** : accepté (2026-12-08)
 - **Date** : 2026-12-08
 
 ## Contexte

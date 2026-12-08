@@ -1,7 +1,7 @@
 # 337 — Moteur natif du simulateur iOS (bêta)
 
 - **Statut** : fait (relecture du tech lead) — moteur branché, choisissable dans les Réglages avec
-  Xcode 27 ; ADR-0087 toujours « proposé »
+  Xcode 27 ; ADR-0087 accepté (2026-12-08)
 - **Dépend de** : 336 (contrat `SimulatorDriver` et réglage « Moteur du simulateur iOS »), 138
   (registre des processus), 217 (avis de licence), 324 (présence d'Xcode)
 - **Agents** : tous (rien de propre à un agent : outils `ios_*` et panneau Simulateur)
@@ -426,3 +426,4 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   `FrameSignal` essayé sur ce qu'il rend (réveil par un autre fil, borne, image d'avant l'attente),
   sans durée mesurée. `swift test` : 20 fois de suite vert sous charge (≈ 41). Aucun autre essai de la
   337 ne borne une durée réelle.
+- **2026-12-08** — ADR-0087 accepté par le propriétaire, après la 1.5.0-beta.2.
