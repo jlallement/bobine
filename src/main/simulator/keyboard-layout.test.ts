@@ -114,9 +114,31 @@ describe('disposition de l’appareil', () => {
     expect(
       resolveLayout({
         ...set,
-        keyboards: ['de_DE@sw=QWERTZ;hw=Automatic', 'en_US@sw=QWERTY;hw=Automatic']
+        keyboards: ['emoji@sw=Emoji', 'de_DE@sw=QWERTZ;hw=Automatic']
       })
     ).toMatchObject({ name: 'German', from: 'keyboard' })
+  })
+
+  it('plusieurs dispositions matérielles dans la liste : refus (bascule à chaud non lisible)', () => {
+    const set = { expanded: true, languages: ['fr-FR'] }
+    expect(
+      resolveLayout({
+        ...set,
+        keyboards: ['de_DE@sw=QWERTZ;hw=Automatic', 'en_US@sw=QWERTY;hw=Automatic'],
+        lastUsed: 'de_DE@sw=QWERTZ;hw=Automatic'
+      })
+    ).toEqual({
+      unknown:
+        'its keyboard list has several hardware layouts (German, US) and the one in use cannot be read reliably'
+    })
+    // Deux claviers de la même disposition (`hw=U.S.` et le défaut américain) : une seule.
+    expect(
+      resolveLayout({
+        ...set,
+        keyboards: ['en_US@sw=QWERTY;hw=Automatic', 'en_AU@sw=QWERTY;hw=U.S.'],
+        lastUsed: 'en_AU@sw=QWERTY;hw=U.S.'
+      })
+    ).toMatchObject({ name: 'U.S.', from: 'keyboard' })
   })
 
   it('émojis ou dictée en cours : le seul clavier matériel de la liste, sinon la langue', () => {
@@ -142,7 +164,7 @@ describe('disposition de l’appareil', () => {
           'en_US@sw=QWERTY;hw=Automatic'
         ]
       })
-    ).toMatchObject({ unknown: expect.stringContaining('emoji@sw=Emoji keyboard is in use') })
+    ).toMatchObject({ unknown: expect.stringContaining('several hardware layouts') })
   })
 
   it('région inconnue ou absente : disposition de la langue ; de_AT a la sienne', () => {
@@ -182,21 +204,20 @@ describe('disposition de l’appareil', () => {
   })
 
   it('mode en cours incohérent : refus (hors liste, ou désaccord avec ce qu’iOS note à côté)', () => {
-    const FR = 'fr_FR@sw=AZERTY;hw=Automatic'
-    const EN = 'en_US@sw=QWERTY;hw=Automatic'
-    const set = { expanded: true, keyboards: [FR, EN], languages: ['fr-FR'] }
-    expect(resolveLayout({ ...set, keyboards: [FR], lastUsed: EN })).toEqual({
-      unknown: `the keyboard in use (${EN}) is not in its keyboard list`
+    const US = 'en_US@sw=QWERTY;hw=Automatic'
+    const AU = 'en_AU@sw=QWERTY;hw=U.S.'
+    const set = { expanded: true, keyboards: [US, AU], languages: ['fr-FR'] }
+    expect(resolveLayout({ ...set, keyboards: [US], lastUsed: AU })).toEqual({
+      unknown: `the keyboard in use (${AU}) is not in its keyboard list`
     })
-    expect(resolveLayout({ ...set, lastUsed: EN, currentAndNext: FR })).toEqual({
-      unknown: `its keyboard settings disagree on the keyboard in use (KeyboardsCurrentAndNext: ${FR})`
+    expect(resolveLayout({ ...set, lastUsed: AU, currentAndNext: US })).toEqual({
+      unknown: `its keyboard settings disagree on the keyboard in use (KeyboardsCurrentAndNext: ${US})`
     })
-    expect(resolveLayout({ ...set, lastUsed: EN, lastChosen: FR })).toEqual({
-      unknown: `its keyboard settings disagree on the keyboard in use (KeyboardLastChosen: ${FR})`
+    expect(resolveLayout({ ...set, lastUsed: AU, lastChosen: US })).toEqual({
+      unknown: `its keyboard settings disagree on the keyboard in use (KeyboardLastChosen: ${US})`
     })
-    // D'accord partout (ce qu'iOS écrit après ⌃Espace) : le mode en cours.
-    expect(resolveLayout({ ...set, lastUsed: EN, currentAndNext: EN })).toMatchObject({
-      name: 'US',
+    expect(resolveLayout({ ...set, lastUsed: AU, currentAndNext: AU })).toMatchObject({
+      name: 'U.S.',
       from: 'keyboard'
     })
   })
@@ -232,14 +253,17 @@ describe('disposition de l’appareil', () => {
     expect(fresh['AddingEmojiKeybordHandled']).toBe(true)
     expect(fresh['PKLogNotificationServiceResponsesKey']).toBe(false)
     expect(fresh['com.apple.gms.availability.key']).toEqual([0])
-    const set = parsePlistXml(fixture('prefs-set-list-global.xml'))
+    const set = parsePlistXml(fixture('prefs-switched-global.xml'))
     expect(set['AppleKeyboardsExpanded']).toBe(1)
-    expect(set['AppleKeyboards']).toEqual(['en_US@sw=QWERTY;hw=Automatic'])
+    expect(set['AppleKeyboards']).toEqual([
+      'fr_FR@sw=AZERTY;hw=Automatic',
+      'en_US@sw=QWERTY;hw=Automatic'
+    ])
     expect(parsePlistXml(fixture('prefs-new-device-keyboard.xml'))).toEqual({})
-    const keyboard = parsePlistXml(fixture('prefs-set-list-keyboard.xml'))
-    expect(keyboard['KeyboardLastUsed']).toBeUndefined()
+    const keyboard = parsePlistXml(fixture('prefs-switched-keyboard.xml'))
+    expect(keyboard['KeyboardLastUsed']).toBe('en_US@sw=QWERTY;hw=Automatic')
     expect(keyboard['DictationLanguagesEnabled']).toEqual({ en_US: true, fr_FR: true })
-    expect(keyboard['KeyboardInputModeUpdateDate']).toBe('2026-12-08T15:45:05Z')
+    expect(keyboard['KeyboardInputModeUpdateDate']).toBe('2026-12-08T16:08:53Z')
     // Domaine absent : `defaults export` rend un dictionnaire vide, code 0.
     expect(parsePlistXml(plist(''))).toEqual({})
     expect(parsePlistXml(plist('<key>a&amp;b</key><string>x &lt; y &#233;</string>'))).toEqual({
@@ -363,6 +387,20 @@ describe('readDevicePrefs', () => {
       keyboards: [],
       lastUsed: undefined,
       languages: ['fr-FR']
+    })
+    expect(resolveLayout(prefs)).toMatchObject({ name: 'French', from: 'language' })
+  })
+
+  it('appareil neuf après le premier clavier (exports réels) : la langue, pas de refus (M1)', async () => {
+    const { run } = fakeRun({
+      global: fixture('prefs-new-device-after-keyboard-global.xml'),
+      keyboard: fixture('prefs-new-device-after-keyboard-keyboard.xml')
+    })
+    const prefs = await readDevicePrefs(run, 'xcrun', 'U1')
+    expect(prefs).toMatchObject({
+      expanded: false,
+      lastUsed: undefined,
+      currentAndNext: 'fr_FR@sw=AZERTY-French;hw=Automatic'
     })
     expect(resolveLayout(prefs)).toMatchObject({ name: 'French', from: 'language' })
   })
@@ -508,21 +546,21 @@ describe('KeyboardLayouts', () => {
     )
   })
 
-  it('relue à chaque saisie : un changement de clavier sans redémarrage est suivi', async () => {
-    const prefs: FakePrefs = {
-      expanded: true,
-      keyboards: ['fr_FR@sw=AZERTY;hw=Automatic', 'en_US@sw=QWERTY;hw=Automatic'],
-      lastUsed: 'fr_FR@sw=AZERTY;hw=Automatic',
-      languages: ['fr-FR']
-    }
-    const run: Run = (file, args) => fakeRun({ ...prefs }).run(file, args)
-    const keymap = (id: string) => Promise.resolve(id.endsWith('.French') ? FRENCH : US_TABLE)
-    const layouts = new KeyboardLayouts({ run, xcrun: 'x', keymap })
-    expect((await layouts.plan('U1', 'a')).strokes).toEqual([k(0x14)])
-    prefs.lastUsed = 'en_US@sw=QWERTY;hw=Automatic'
-    expect(await layouts.plan('U1', 'a')).toEqual({
-      strokes: [k(0x04)],
-      note: "Typed for the simulator's US keyboard layout."
+  it('bascule à chaud réelle (exports du même appareil après ⌃Espace) : refus, collage proposé', async () => {
+    // iOS notait `en_US` partout mais tapait en AZERTY (essai réel du 2026-12-08, fiche 338).
+    const { run } = fakeRun({
+      global: fixture('prefs-switched-global.xml'),
+      keyboard: fixture('prefs-switched-keyboard.xml')
     })
+    const prefs = await readDevicePrefs(run, 'xcrun', 'U1')
+    expect(prefs).toMatchObject({
+      expanded: true,
+      lastUsed: 'en_US@sw=QWERTY;hw=Automatic',
+      currentAndNext: 'en_US@sw=QWERTY;hw=Automatic'
+    })
+    const layouts = new KeyboardLayouts({ run, xcrun: 'x', keymap: () => Promise.resolve(FRENCH) })
+    await expect(layouts.plan('U1', 'a')).rejects.toThrow(
+      `Bobine cannot tell the simulator's keyboard layout: its keyboard list has several hardware layouts (French, US) and the one in use cannot be read reliably. ${PASTE}`
+    )
   })
 })

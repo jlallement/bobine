@@ -10,6 +10,7 @@
 	<true/>
 	<key>AppleKeyboards</key>
 	<array>
+		<string>fr_FR@sw=AZERTY;hw=Automatic</string>
 		<string>en_US@sw=QWERTY;hw=Automatic</string>
 	</array>
 	<key>AppleKeyboardsExpanded</key>
@@ -48,7 +49,7 @@
 	e30=
 	</data>
 	<key>com.apple.gms.enhancedSiri.lastUpdated</key>
-	<date>2026-12-08T14:32:38Z</date>
+	<date>2026-12-08T16:08:22Z</date>
 	<key>com.apple.gms.enhancedSiri.reasons</key>
 	<array>
 		<integer>1</integer>

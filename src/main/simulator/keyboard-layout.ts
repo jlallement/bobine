@@ -2,9 +2,9 @@
  * Saisie touche par touche selon la disposition du clavier matériel du simulateur (fiche 338,
  * ADR-0088).
  *
- * - **Disposition** : relue à chaque saisie dans les réglages de l'appareil, par un instantané de
- *   chaque domaine (`simctl spawn … defaults export`). Relevé sur iOS 27.2 (fiche 338) : tant que la
- *   liste des claviers n'a pas été réglée (`AppleKeyboardsExpanded` ≠ 1), iOS ignore
+ * - **Disposition** : relue à chaque saisie dans les réglages de l'appareil, par un instantané
+ *   de chaque domaine (`simctl spawn … defaults export`). Relevé sur iOS 27.2 (fiche 338) : tant
+ *   que la liste des claviers n'a pas été réglée (`AppleKeyboardsExpanded` ≠ 1), iOS ignore
  *   `AppleKeyboards` et prend la disposition de la première langue ; sinon celle du mode de saisie
  *   en cours (`KeyboardLastUsed` de `com.apple.keyboard.preferences`), à défaut du premier de
  *   la liste. Un mode dit sa disposition (`hw=`), ou `Automatic` : celle du mode.
@@ -230,8 +230,10 @@ function currentMode(prefs: DevicePrefs, hardware: string[]): string | UnknownLa
 
 /**
  * La disposition matérielle en cours (règle relevée sur iOS 27.2, fiche 338) :
- * - liste réglée (`AppleKeyboardsExpanded` = 1) : mode en cours (`KeyboardLastUsed` de
- *   `com.apple.keyboard.preferences`), sinon le premier de la liste (hors émojis et dictée) ;
+ * - liste réglée (`AppleKeyboardsExpanded` = 1) : une seule disposition matérielle dans la liste,
+ *   sinon indéterminable (bascule à chaud non lisible de façon sûre) ; mode en cours
+ *   (`KeyboardLastUsed` de `com.apple.keyboard.preferences`), sinon le premier de la liste (hors
+ *   émojis et dictée) ;
  *   `hw=` explicite, sinon la disposition par défaut du mode. Indéterminable si le mode en cours
  *   n'est pas dans la liste, si iOS note ailleurs un autre mode en cours, ou si ce sont les émojis
  *   ou la dictée avec plusieurs claviers matériels dans la liste ;
@@ -256,6 +258,17 @@ export function resolveLayout(prefs: DevicePrefs): DeviceLayout | UnknownLayout 
         }
       : layout
   }
+  // Plusieurs dispositions matérielles dans la liste : après une bascule à chaud (⌃Espace), iOS
+  // note le nouveau mode partout, mais l'essai réel l'a vu taper tantôt avec l'une, tantôt avec
+  // l'autre (fiche 338). La disposition en cours n'est pas prouvée : on ne devine pas.
+  const names = new Map(
+    hardware.map((m) => [layoutSourceId(modeLayout(m) ?? m), modeLayout(m) ?? m])
+  )
+  const layouts = [...names.values()]
+  if (layouts.length > 1)
+    return {
+      unknown: `its keyboard list has several hardware layouts (${layouts.join(', ')}) and the one in use cannot be read reliably`
+    }
   const mode = currentMode(prefs, hardware)
   if (mode === undefined) return languageLayout(prefs)
   if (typeof mode !== 'string') return mode

@@ -2,25 +2,19 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>AutomaticMinimizationEnabled</key>
-	<true/>
 	<key>DictationLanguagesEnabled</key>
 	<dict>
-		<key>en_US</key>
-		<true/>
 		<key>fr_FR</key>
 		<true/>
 	</dict>
-	<key>HardwareKeyboardLastSeen</key>
+	<key>DidShowContinuousPathIntroduction</key>
 	<true/>
 	<key>IsMixmojiSuggestionsEnabled</key>
 	<false/>
-	<key>KeyboardInputModeUpdateDate</key>
-	<date>2026-12-08T15:45:05Z</date>
 	<key>KeyboardsCurrentAndNext</key>
 	<array>
-		<string>fr_FR@sw=AZERTY;hw=Automatic</string>
-		<string>fr_FR@sw=AZERTY;hw=Automatic</string>
+		<string>fr_FR@sw=AZERTY-French;hw=Automatic</string>
+		<string>fr_FR@sw=AZERTY-French;hw=Automatic</string>
 	</array>
 </dict>
 </plist>

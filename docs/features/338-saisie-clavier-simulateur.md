@@ -32,12 +32,14 @@ mais est sous GPL-3.0 : on n'en prend ni code ni binaire.
 
 ## Salle blanche (licence)
 
-Lu pour cette fiche : la documentation publique d'Apple (Text Input Sources `TISCreateInputSourceList`,
+Lu pour cette fiche : la documentation publique d'Apple (Text Input Sources
+`TISCreateInputSourceList`,
 `kTISPropertyUnicodeKeyLayoutData`, `UCKeyTranslate`, `KBGetLayoutType`, constantes `kVK_*` de
 `Events.h`), les tables d'usages USB HID (page clavier 0x07), l'aide en ligne d'AXe 2.0.4 (`axe
 key-sequence --help`, `axe key-combo --help`, MIT), le code de Bobine (`HelperCore/Keyboard.swift`,
 dont la table américaine). Observé, pas lu dans un code : les réglages de l'appareil (`simctl spawn
-… defaults read` puis `defaults export`) et les fichiers de données des modes de saisie du runtime iOS
+… defaults read` puis `defaults export`) et les fichiers de données des modes de saisie du runtime
+iOS
 (`TextInput_*.bundle/InputMode_*.plist`, disposition matérielle par défaut de chaque mode). **Rien
 d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
 
@@ -85,7 +87,8 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
    - Essais `swift test` : AZERTY, QWERTZ, britannique, US (sur les dispositions de la machine).
 2. **Main** (`src/main/simulator/keyboard-layout.ts`) :
    - lecture de la disposition (revue : `simctl bootstatus`, puis `simctl spawn <udid> defaults
-     export` de `-g` et de `com.apple.keyboard.preferences`, en parallèle) ; règle des constats ; `hw=`
+     export` de `-g` et de `com.apple.keyboard.preferences`, en parallèle) ; règle des constats ;
+     `hw=`
      explicite, sinon défaut du mode (table relevée du runtime) ; indéterminable → refus ;
    - tables par l'aide (`--keymap`, sous `sandbox-exec`, gardées en mémoire par disposition) ;
      aide absente → table US intégrée pour la seule disposition US, refus sinon ;
@@ -113,11 +116,13 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
     AXe : `key-sequence --delay 0.05` par suites sans modificateur (≤ 100), `key-combo` 225/226
     sinon ; natif : morceaux de 200 frappes ; `SimulatorManager.type` rend la note, `ios_type` la
     renvoie (« Text entered. Typed for the simulator's French keyboard layout. ») ; branché dans
-    `simulator-setup.ts` (`keyboardLayouts`, aide trouvée par `helperLocator`, comme le moteur natif).
+    `simulator-setup.ts` (`keyboardLayouts`, aide trouvée par `helperLocator`, comme le moteur
+    natif).
   - Essais : `keyboard-layout.test.ts` (table AZERTY figée tirée de l'aide, `fixtures/
     keymap-french.json` ; résolution ; lecture simulée ; repli ; refus), contrat commun des moteurs
     (frappes dans l'ordre, modificateurs : faux moteur, AXe, natif), `simulator-tools.test.ts`.
-  - **Essai réel** `node scripts/simulator-keyboard-smoke.mts` (nouveau, jamais en CI : simulateur créé puis
+  - **Essai réel** `node scripts/simulator-keyboard-smoke.mts` (nouveau, jamais en CI : simulateur
+    créé puis
     supprimé, mode de saisie réglé, page servie localement dont le champ renvoie sa valeur) :
     « Zoé a 12 € @home #1 » identique en `en_US`, `fr_FR`, `de_DE`, `en_GB`, moteur natif **et**
     AXe (8/8) ; « Ça être sûr ü ñ ^ » (touches mortes) identique en `fr_FR` et `de_DE`, deux moteurs
@@ -155,7 +160,8 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
     échec passait pour « clé absente » ; (3) une liste ou un mode notés **sans**
     `AppleKeyboardsExpanded` ne sont plus lus comme « liste jamais réglée » : disposition
     indéterminable, refus. Sorties réelles gardées en fixtures (`prefs-new-device-global.xml`,
-    `prefs-new-device-preferences.xml`, `prefs-set-list-global.xml`) et rejouées par les tests.
+    `prefs-new-device-preferences.xml` — remplacée depuis par `prefs-new-device-keyboard.xml`,
+    voir plus bas —, `prefs-set-list-global.xml`) et rejouées par les tests.
   - **Mineur 1.** Plus de repli US à l'aveugle : réglages illisibles (cause dans le journal,
     `log.warn`), disposition indéterminable, disposition sans table (aide absente ou en échec) →
     refus qui propose le collage ; table intégrée pour la seule disposition US.
@@ -221,4 +227,38 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
   - **Défaut de l'essai, pas du produit** : `simctl openurl` juste après un démarrage échoue
     (« Operation timed out ») tant que Safari n'est pas lancé ; le script lance Safari
     (`simctl launch`, qui rend la main une fois l'app lancée) avant d'ouvrir la page, sans relance.
+- **2026-12-08 — Relecture de b1f55b02 et essai réel final (sous le verrou, un simulateur
+  dédié, supprimé ; tête 3cd636af).** Captures et exports réels dans le dossier de notes des
+  sessions, `338-captures/final/`.
+  - **Appareil neuf** (jamais réglé, `fr-FR`) : « French » lu, texte juste avec le moteur natif
+    **et** AXe. Exports juste après le démarrage et après le premier clavier : iOS ne note **pas**
+    `KeyboardLastUsed` de lui-même ; il note seulement `KeyboardsCurrentAndNext =
+    fr_FR@sw=AZERTY-French` (fixtures `prefs-new-device-after-keyboard-*.xml`, rejouées de bout en
+    bout : `readDevicePrefs` puis `resolveLayout` → « French »). Pas de régression M1 ; la règle
+    accepte de toute façon un mode noté de la même disposition que la langue.
+  - **Modes** (un seul clavier dans la liste, appareil redémarré) : `de_DE`, `en_GB`, `en_US`
+    justes avec les deux moteurs ; `fr_FR` juste avec AXe, moteur natif rouge (champ jamais au
+    point, charge 54 à 68 : non concluant). L'essai précédent avait `de_DE` rouge : « délais à
+    charge 98, non concluant » ; ici juste.
+  - **Bascule à chaud** `fr_FR` → `en_US` par ⌃Espace, réglages d'un utilisateur (liste seule,
+    aucun mode écrit par l'essai) : avant, « French » lu, texte juste (deux moteurs) ; après, iOS
+    note `KeyboardLastUsed = en_US` puis `KeyboardsCurrentAndNext = [en_US, en_US, fr_FR]`, Bobine
+    lit « US »… et **iOS tape en AZERTY** (« Woêe q &é „ 2ho,e 3& », deux moteurs). Avec les
+    réglages qu'écrivait l'essai d'avant (`KeyboardLastChosen` = fr), Bobine **refuse** (désaccord
+    `KeyboardLastChosen`) : juste. Au premier essai du jour (sans `com.apple.keyboard.preferences`
+    écrit), iOS avait au contraire tapé en US après la même bascule. **Ambigu** : la disposition en
+    cours après une bascule à chaud ne se lit pas de façon sûre dans les réglages.
+  - **Repli appliqué** (consigne du tech lead) : liste réglée avec **plusieurs dispositions
+    matérielles** (comparées par identifiant : `hw=U.S.` et le défaut américain sont une seule) →
+    refus qui propose le collage. Fixtures réelles du même appareil après la bascule
+    (`prefs-switched-*.xml`, remplacent les `prefs-set-list-*.xml` qui venaient de deux appareils
+    et se contredisaient), rejouées de bout en bout : refus. Aussi refusés : mode en cours hors
+    de `AppleKeyboards` ; `KeyboardsCurrentAndNext[0]` ou `KeyboardLastChosen` qui nomment un
+    autre mode.
+  - **Pas d'essai réel après ce dernier repli** (règle du lot : un seul essai réel) : le refus
+    « plusieurs dispositions » est couvert par les tests sur les exports réels de cet essai.
+  - **Mineur 6, non fait** : l'expérience `--delay 0.05` / coût de `key-combo` n'a pas tourné
+    (règle d'un seul essai réel par lot).
+  - **Constat de l'essai, hors produit** : le script n'écrit plus que la liste (état d'un
+    utilisateur) ; ⌃Espace pour la bascule ; Safari lancé avant `openurl`.
 

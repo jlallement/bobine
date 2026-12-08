@@ -15,7 +15,8 @@ Relevé sur iOS 27.2 (fiche 338) : tant que la liste des claviers n'a jamais ét
 langue (`AppleLanguages`) ; sinon celle du mode de saisie en cours (`KeyboardLastUsed` du domaine
 `com.apple.keyboard.preferences`, écrit par iOS à chaque changement de clavier, même sans
 redémarrage ; celui de `com.apple.Preferences` est ignoré), à défaut du premier
-d'`AppleKeyboards`, avec son `hw=` explicite ou la disposition par défaut du mode. Les noms de disposition d'iOS sont ceux de macOS.
+d'`AppleKeyboards`, avec son `hw=` explicite ou la disposition par défaut du mode. Les noms de
+disposition d'iOS sont ceux de macOS.
 
 ## Décision
 
@@ -35,8 +36,11 @@ d'`AppleKeyboards`, avec son `hw=` explicite ou la disposition par défaut du mo
    (Maj / Option), commandes MIT déjà livrées.
 4. **Rien de silencieux, rien de deviné** : la saisie est **refusée**, avec un message qui propose
    le collage, quand les réglages sont illisibles (cause journalisée), quand la disposition est
-   indéterminable (liste ou mode notés sans liste réglée, mode à plusieurs dispositions possibles,
-   langue inconnue), quand la disposition n'a pas de table (aide absente ou en échec ; seule la
+   indéterminable (liste de claviers à **plusieurs dispositions matérielles** : après une bascule
+   à chaud, iOS note le nouveau mode partout mais l'essai réel l'a vu taper avec l'ancienne ;
+   liste ou mode notés sans liste réglée et d'une autre disposition que la langue ; mode en cours hors de la liste, ou contredit par `KeyboardsCurrentAndNext` ou
+   `KeyboardLastChosen` ; émojis ou dictée en cours avec plusieurs claviers matériels ; mode à
+   plusieurs dispositions possibles ; langue inconnue), quand la disposition n'a pas de table (aide absente ou en échec ; seule la
    disposition américaine a une table intégrée) et pour un caractère que la disposition ne sait pas
    taper (nommé). Le plan est calculé avant tout geste : un refus ne touche pas l'appareil.
 
@@ -57,6 +61,6 @@ d'`AppleKeyboards`, avec son `hw=` explicite ou la disposition par défaut du mo
   parallèle) ; le collage, mode par défaut, n'est pas touché.
 - Sans aide native (Mac sans chaîne Swift), seule la disposition américaine se tape touche par
   touche ; les autres sont refusées, l'agent colle.
-- Le choix de disposition par défaut d'un mode (`hw=Automatic`) est une table relevée dans iOS 27.2 :
-  à revoir si une version d'iOS en change. Région inconnue (`fr_LU`) : disposition de la langue ;
+- Le choix de disposition par défaut d'un mode (`hw=Automatic`) est une table relevée dans
+  iOS 27.2 : à revoir si une version d'iOS en change. Région inconnue (`fr_LU`) : disposition de la langue ;
   mode absent de la table et sans langue connue : refus.
