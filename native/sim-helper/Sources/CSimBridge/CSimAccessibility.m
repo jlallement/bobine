@@ -7,9 +7,10 @@
 #import <dlfcn.h>
 #import <objc/message.h>
 
+NSString *const BSAccessibilityErrorDomain = @"BobineSimHelper.Accessibility";
 const NSInteger BSAccessibilityTimeout = 2;
+const NSInteger BSAccessibilityNoAnswer = 3;
 
-static NSString *const BSAccessibilityDomain = @"BobineSimHelper.Accessibility";
 static NSString *const BSTranslationPath =
     @"/System/Library/PrivateFrameworks/AccessibilityPlatformTranslation.framework/"
     @"AccessibilityPlatformTranslation";
@@ -22,7 +23,7 @@ static const unsigned long long BSRequestMultipleAttributes = 5;
 static const unsigned long long BSClientXCTest = 4;
 
 static NSError *BSAXError(NSInteger code, NSString *message) {
-  return [NSError errorWithDomain:BSAccessibilityDomain
+  return [NSError errorWithDomain:BSAccessibilityErrorDomain
                              code:code
                          userInfo:@{NSLocalizedDescriptionKey : message}];
 }
@@ -63,7 +64,8 @@ static NSError *BSAXError(NSInteger code, NSString *message) {
   return self;
 }
 
-/// Envoie une requête et attend sa réponse au plus `timeout` secondes.
+/// Envoie une requête et attend sa réponse au plus `timeout` secondes : son `resultData` (qui peut
+/// être nil). Pas de réponse du tout : erreur `BSAccessibilityNoAnswer`.
 - (nullable id)send:(unsigned long long)type
         translation:(id)translation
          parameters:(NSDictionary *)parameters
@@ -101,8 +103,13 @@ static NSError *BSAXError(NSInteger code, NSString *message) {
                                                     timeout]);
     return nil;
   }
+  id response = answer.response;
+  if (response == nil) {
+    if (error) *error = BSAXError(BSAccessibilityNoAnswer, @"The simulator's accessibility service gave no answer");
+    return nil;
+  }
   @try {
-    return [answer.response valueForKey:@"resultData"];
+    return [response valueForKey:@"resultData"];
   } @catch (NSException *exception) {
     if (error) *error = BSAXError(1, [NSString stringWithFormat:@"%@: %@", exception.name, exception.reason ?: @""]);
     return nil;
@@ -117,7 +124,8 @@ static NSError *BSAXError(NSInteger code, NSString *message) {
               parameters:@{@"displayId" : @0}
                  timeout:timeout
                    error:&inner];
-  if (inner != nil) {
+  // Pas de réponse : comme pas d'application (mise en route) ; la lecture le borne (fiche 340).
+  if (inner != nil && !([inner.domain isEqualToString:BSAccessibilityErrorDomain] && inner.code == BSAccessibilityNoAnswer)) {
     if (error) *error = inner;
     return nil;
   }
@@ -138,12 +146,27 @@ static NSError *BSAXError(NSInteger code, NSString *message) {
     if (error) *error = inner;
     return nil;
   }
-  if (![result isKindOfClass:NSDictionary.class]) return @{};
+  if (![result isKindOfClass:NSDictionary.class]) {
+    if (error)
+      *error = BSAXError(BSAccessibilityNoAnswer,
+                         [NSString stringWithFormat:@"The simulator's accessibility service answered without attributes (%@)",
+                                                    result == nil ? @"nothing" : NSStringFromClass([result class])]);
+    return nil;
+  }
   NSMutableDictionary<NSNumber *, id> *values = [NSMutableDictionary dictionary];
   [(NSDictionary *)result enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL *stop) {
     if ([key isKindOfClass:NSNumber.class]) values[key] = value;
   }];
   return values;
+}
+
++ (pid_t)processOfElement:(id)element {
+  @try {
+    id pid = [element valueForKey:@"pid"];
+    return [pid isKindOfClass:NSNumber.class] ? [(NSNumber *)pid intValue] : -1;
+  } @catch (NSException *exception) {
+    return -1;
+  }
 }
 
 + (NSString *)identityOfElement:(id)element {

@@ -13,6 +13,8 @@ public protocol AccessibilitySource {
   func attributes(_ attributes: [Int], of element: Element, timeout: TimeInterval) throws -> [Int: Any]
   /// Identité stable d'un élément (cycles).
   func identity(of element: Element) -> String
+  /// Processus de l'application qui porte l'élément ; nil s'il ne le dit pas.
+  func process(of element: Element) -> Int32?
 }
 
 /// Numéros d'attribut du traducteur.
@@ -24,24 +26,93 @@ public enum AXAttribute {
   public static let label = 33
   public static let role = 45
   public static let value = 53
+  /// Élément dont le contenu est dessiné par un autre processus (vue web…) : un groupe, comme le
+  /// lit AppKit (règle relevée dans idb, `AXRawTranslationReader`).
+  public static let isRemoteElement = 66
   /// Ce que lit chaque élément, en une requête.
-  public static let read = [frame, role, label, value, identifier, isEnabled, children]
+  public static let read = [frame, role, label, value, identifier, isEnabled, isRemoteElement, children]
+}
+
+/// Taille de l'écran en points, annoncée par `hello`.
+public struct ScreenSize: Equatable {
+  public var width: Double
+  public var height: Double
+  public init(width: Double, height: Double) {
+    self.width = width
+    self.height = height
+  }
+
+  /// Le cadre couvre-t-il l'écran, dans l'une ou l'autre orientation (à un point près) ?
+  public func isCovered(by frame: [String: Double]) -> Bool {
+    guard let x = frame["x"], let y = frame["y"], let w = frame["width"], let h = frame["height"] else {
+      return false
+    }
+    let covers = { (width: Double, height: Double) in
+      x <= 1 && y <= 1 && x + w >= width - 1 && y + h >= height - 1
+    }
+    return covers(width, height) || covers(height, width)
+  }
 }
 
 public enum AccessibilityReadError: Error, CustomStringConvertible, Equatable {
   /// Le service n'a rendu aucune application au premier plan : sur un simulateur neuf, son
   /// accessibilité démarre encore (≈ 30 s après la première requête, relevé à l'essai, fiche 340).
   case noApplication
+  /// Aucune application au premier plan depuis trop longtemps après la mise en route : la lecture
+  /// par l'aide n'est pas disponible sur cet appareil.
+  case notStarted(seconds: TimeInterval)
+  /// L'écran a changé pendant la lecture (autre application au premier plan à la fin, racine qui
+  /// n'est pas une application plein écran, ou plus d'application après avoir été prête).
+  case screenChanged
   /// La lecture entière a dépassé sa borne.
   case tooSlow(seconds: TimeInterval)
+
+  /// Code d'erreur du protocole de l'aide.
+  public var code: String {
+    switch self {
+    case .noApplication: return "accessibility-starting"
+    case .notStarted: return "accessibility-unavailable"
+    case .screenChanged: return "screen-changed"
+    case .tooSlow: return "accessibility-timeout"
+    }
+  }
 
   public var description: String {
     switch self {
     case .noApplication:
       return "The simulator's accessibility returned no foreground application: it is probably still starting, which takes about 30 s after the first read on a newly booted simulator. Call ios_describe again in a few seconds; ios_screenshot and taps by x/y work meanwhile."
+    case let .notStarted(seconds):
+      return "The simulator's accessibility still returns no foreground application \(Int(seconds)) s after the helper asked it to start: reading the screen natively is not available on this simulator."
+    case .screenChanged:
+      return "The simulator screen changed while it was being read (another app came to the foreground or the screen was switching). Call ios_describe again."
     case let .tooSlow(seconds):
       return "The simulator's accessibility service did not answer: reading the screen took more than \(Int(seconds)) s"
     }
+  }
+}
+
+/// Mise en route de l'accessibilité d'un appareil (fiche 340) : tant qu'elle n'a jamais rendu
+/// d'application, une lecture sans application est « démarre encore », puis, passé `limit`
+/// secondes depuis la première question, « pas disponible ». Une fois prête, une lecture sans
+/// application est un écran en train de changer.
+public struct AccessibilityStartup {
+  public let limit: TimeInterval
+  public private(set) var askedAt: TimeInterval?
+  public private(set) var ready = false
+
+  public init(limit: TimeInterval = 60) { self.limit = limit }
+
+  /// La première question est posée (lancement de l'aide).
+  public mutating func asked(at time: TimeInterval) { if askedAt == nil { askedAt = time } }
+
+  /// Une application a été rendue.
+  public mutating func answered() { ready = true }
+
+  /// L'erreur à rendre pour une lecture sans application à `time`.
+  public func noApplication(at time: TimeInterval) -> AccessibilityReadError {
+    if ready { return .screenChanged }
+    let elapsed = time - (askedAt ?? time)
+    return elapsed > limit ? .notStarted(seconds: elapsed) : .noApplication
   }
 }
 
@@ -52,6 +123,8 @@ public struct AccessibilityLimits: Equatable {
   public var readTimeout: TimeInterval = 10
   public var maxDepth = 50
   public var maxElements = 3000
+  /// Écran annoncé par `hello` : la racine doit le couvrir ; nil : pas de contrôle.
+  public var screen: ScreenSize?
 
   public init() {}
 }
@@ -77,15 +150,31 @@ public struct AccessibilityTree<Source: AccessibilitySource> {
     self.now = now
   }
 
-  /// L'écran : un tableau d'une racine (l'application), objets JSON d'`axe describe-ui`.
+  /// L'écran : un tableau d'une racine (l'application), objets JSON d'`axe describe-ui`. Refusé
+  /// (`screenChanged`) si la racine n'est pas une application qui couvre l'écran, ou si une autre
+  /// application est au premier plan à la fin de la lecture : jamais l'arbre d'un écran qui bouge.
   public mutating func read() throws -> [[String: Any]] {
     let deadline = now() + limits.readTimeout
     guard let root = try source.frontmost(timeout: try remaining(until: deadline)) else {
       throw AccessibilityReadError.noApplication
     }
+    let rootValues = try source.attributes(AXAttribute.read, of: root, timeout: try remaining(until: deadline))
+    let rootObject = Self.convert(rootValues)
+    guard rootObject["role"] as? String == "AXApplication" else { throw AccessibilityReadError.screenChanged }
+    if let screen = limits.screen {
+      guard let frame = rootObject["frame"] as? [String: Double], screen.isCovered(by: frame) else {
+        throw AccessibilityReadError.screenChanged
+      }
+    }
     var count = 0
     var ancestors = Set<String>()
-    return [try element(root, depth: 0, deadline: deadline, count: &count, ancestors: &ancestors)]
+    let tree = try element(
+      root, values: rootValues, depth: 0, deadline: deadline, count: &count, ancestors: &ancestors)
+    let after = try source.frontmost(timeout: try remaining(until: deadline))
+    guard let before = source.process(of: root), let after, source.process(of: after) == before else {
+      throw AccessibilityReadError.screenChanged
+    }
+    return [tree]
   }
 
   private func remaining(until deadline: TimeInterval) throws -> TimeInterval {
@@ -95,13 +184,14 @@ public struct AccessibilityTree<Source: AccessibilitySource> {
   }
 
   private mutating func element(
-    _ node: Source.Element, depth: Int, deadline: TimeInterval, count: inout Int, ancestors: inout Set<String>
+    _ node: Source.Element, values known: [Int: Any]? = nil, depth: Int, deadline: TimeInterval,
+    count: inout Int, ancestors: inout Set<String>
   ) throws -> [String: Any] {
     count += 1
     let identity = source.identity(of: node)
     ancestors.insert(identity)
     defer { ancestors.remove(identity) }
-    let values = try source.attributes(AXAttribute.read, of: node, timeout: try remaining(until: deadline))
+    let values = try known ?? source.attributes(AXAttribute.read, of: node, timeout: try remaining(until: deadline))
     var object = Self.convert(values)
     var children: [[String: Any]] = []
     for child in (values[AXAttribute.children] as? [Source.Element]) ?? [] {
@@ -120,7 +210,9 @@ public struct AccessibilityTree<Source: AccessibilitySource> {
   public static func convert(_ values: [Int: Any]) -> [String: Any] {
     var object: [String: Any] = [:]
     let roleNumber = (values[AXAttribute.role] as? NSNumber)?.intValue ?? 0
-    let roleName = translatorRoles.indices.contains(roleNumber - 1) ? translatorRoles[roleNumber - 1] : nil
+    let known = translatorRoles.indices.contains(roleNumber - 1) ? translatorRoles[roleNumber - 1] : nil
+    let remote = (values[AXAttribute.isRemoteElement] as? NSNumber)?.boolValue ?? false
+    let roleName = remote && known != nil ? "Group" : known
     object["type"] = roleName ?? NSNull()
     object["role"] = roleName.map { "AX\($0)" } ?? NSNull()
     object["AXLabel"] = text(values[AXAttribute.label]) ?? NSNull()

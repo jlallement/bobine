@@ -17,10 +17,21 @@ export interface DriverHarness {
   /** Frappes reçues par l'appareil, `usage:modificateurs` (Maj = 1, Option = 2), dans l'ordre. */
   keys: () => string[]
   /**
-   * Facultatif (banc qui sait simuler l'accessibilité, fiche 340) : ce que l'appareil montre à la
-   * lecture de l'écran, et les touchers brefs qu'il reçoit (`tap x,y`).
+   * Banc qui sait simuler l'accessibilité (fiche 340 ; capacité `screen` de la suite) : ce que
+   * l'appareil montre à la lecture de l'écran, les touchers brefs qu'il reçoit (`tap x,y`), et une
+   * lecture que l'appareil refuse (accessibilité qui démarre encore, écran qui change).
    */
-  screen?: { show: (roots: UiElement[]) => void; taps: () => string[] }
+  screen?: {
+    show: (roots: UiElement[]) => void
+    taps: () => string[]
+    refuse: (reason: 'starting' | 'screen-changed' | undefined) => void
+  }
+}
+
+/** Ce que le banc sait simuler, dit avant les essais (`it.skipIf`). */
+export interface DriverCapabilities {
+  /** Lecture de l'écran et toucher par libellé (`DriverHarness.screen`). */
+  screen?: boolean
 }
 
 const SCREEN: UiElement[] = [
@@ -42,7 +53,24 @@ const SCREEN: UiElement[] = [
   }
 ]
 
-export function driverContractSuite(name: string, make: () => DriverHarness): void {
+function screenOf(h: DriverHarness): NonNullable<DriverHarness['screen']> {
+  if (!h.screen) throw new Error('banc sans `screen` alors que la capacité est déclarée')
+  return h.screen
+}
+
+const element = (label: string, x: number, y: number): UiElement => ({
+  type: 'Button',
+  role: 'AXButton',
+  AXLabel: label,
+  frame: { x, y, width: 100, height: 40 }
+})
+
+export function driverContractSuite(
+  name: string,
+  make: () => DriverHarness,
+  capabilities: DriverCapabilities = {}
+): void {
+  const noScreen = !capabilities.screen
   describe(`contrat SimulatorDriver : ${name}`, () => {
     it('se vérifie, et dit pourquoi quand il ne sert pas', async () => {
       const { driver } = make()
@@ -124,28 +152,85 @@ export function driverContractSuite(name: string, make: () => DriverHarness): vo
       expect(h.keys()).toEqual(['26:1', '31:0', '30:1', '44:0', '47:0', '8:0', '48:2', '4:3'])
     })
 
-    it('lecture de l’écran : l’arbre de l’appareil, la racine au cadre de l’écran entier', async () => {
-      const h = make()
-      if (!h.screen) return
-      h.screen.show(SCREEN)
-      const roots = await h.driver.describe(h.udid)
-      expect(roots[0]?.frame).toEqual({ x: 0, y: 0, width: 402, height: 874 })
-      expect(roots[0]?.children?.[0]).toMatchObject({
-        AXLabel: 'Valider',
-        AXUniqueId: 'valider',
-        frame: { x: 100, y: 700, width: 200, height: 50 }
-      })
-    })
+    it.skipIf(noScreen)(
+      'lecture de l’écran : l’arbre de l’appareil, la racine au cadre de l’écran entier',
+      async () => {
+        const h = make()
+        screenOf(h).show(SCREEN)
+        const roots = await h.driver.describe(h.udid)
+        expect(roots[0]?.frame).toEqual({ x: 0, y: 0, width: 402, height: 874 })
+        expect(roots[0]?.children?.[0]).toMatchObject({
+          AXLabel: 'Valider',
+          AXUniqueId: 'valider',
+          frame: { x: 100, y: 700, width: 200, height: 50 }
+        })
+      }
+    )
 
-    it('toucher par libellé : au centre de l’élément ; libellé absent : refus, rien de touché', async () => {
-      const h = make()
-      if (!h.screen) return
-      h.screen.show(SCREEN)
-      await h.driver.tapLabel(h.udid, 'Valider')
-      expect(h.screen.taps()).toEqual(['tap 200,725'])
-      await expect(h.driver.tapLabel(h.udid, 'Annuler')).rejects.toThrow()
-      expect(h.screen.taps()).toEqual(['tap 200,725'])
-    })
+    it.skipIf(noScreen)(
+      'toucher par libellé : au centre de l’élément ; libellé absent : refus, rien de touché',
+      async () => {
+        const h = make()
+        const screen = screenOf(h)
+        screen.show(SCREEN)
+        await h.driver.tapLabel(h.udid, 'Valider')
+        expect(screen.taps()).toEqual(['tap 200,725'])
+        await expect(h.driver.tapLabel(h.udid, 'Annuler')).rejects.toThrow(
+          /No element labelled "Annuler".*ios_describe/
+        )
+        expect(screen.taps()).toEqual(['tap 200,725'])
+      }
+    )
+
+    it.skipIf(noScreen)(
+      'toucher par libellé : plusieurs éléments visibles → refus avec leur nombre, rien de touché',
+      async () => {
+        const h = make()
+        const screen = screenOf(h)
+        const [root] = SCREEN
+        screen.show([{ ...root, children: [element('OK', 10, 100), element('OK', 10, 300)] }])
+        await expect(h.driver.tapLabel(h.udid, 'OK')).rejects.toThrow(
+          /2 visible elements are labelled "OK".*ios_tap/
+        )
+        expect(screen.taps()).toEqual([])
+      }
+    )
+
+    it.skipIf(noScreen)(
+      'toucher par libellé : élément hors écran → refus qui dit de faire défiler, rien de touché',
+      async () => {
+        const h = make()
+        const screen = screenOf(h)
+        const [root] = SCREEN
+        // Le premier est sous l'écran (liste) : seul compte celui dont le centre est dans l'écran.
+        screen.show([{ ...root, children: [element('Plus bas', 10, 1200)] }])
+        await expect(h.driver.tapLabel(h.udid, 'Plus bas')).rejects.toThrow(/off screen.*ios_swipe/)
+        screen.show([{ ...root, children: [element('Ici', 10, 1200), element('Ici', 10, 500)] }])
+        await h.driver.tapLabel(h.udid, 'Ici')
+        expect(screen.taps()).toEqual(['tap 60,520'])
+      }
+    )
+
+    it.skipIf(noScreen)(
+      'lecture refusée par l’appareil : l’agent est prévenu et relit, rien n’est touché',
+      async () => {
+        const h = make()
+        const screen = screenOf(h)
+        screen.show(SCREEN)
+        screen.refuse('starting')
+        await expect(h.driver.describe(h.udid)).rejects.toThrow(
+          /still starting.*ios_describe again/
+        )
+        screen.refuse('screen-changed')
+        await expect(h.driver.describe(h.udid)).rejects.toThrow(
+          /screen changed.*ios_describe again/
+        )
+        await expect(h.driver.tapLabel(h.udid, 'Valider')).rejects.toThrow(/screen changed/)
+        expect(screen.taps()).toEqual([])
+        screen.refuse(undefined)
+        await expect(h.driver.describe(h.udid)).resolves.toHaveLength(1)
+      }
+    )
 
     it('reste utilisable après dispose', async () => {
       const h = make()

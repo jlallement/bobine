@@ -99,9 +99,12 @@ let screen = Screen(device: device)
 if ProcessInfo.processInfo.environment["BOBINE_SIM_NO_FRAMES"] == nil { screen.start() }
 let stream = FrameStream(screen: screen)
 let touch = Touch(device: device, screen: screen)
-let screenReader = ScreenReader(device: device)
 let pixels = device.screenPixels
 let scale = Double(device.screenScale)
+// Lecture de l'écran (fiche 340) : la racine lue doit couvrir l'écran annoncé par `hello`.
+let screenReader = ScreenReader(
+  device: device,
+  screen: scale > 0 ? ScreenSize(width: Double(pixels.width) / scale, height: Double(pixels.height) / scale) : nil)
 
 let stateQueue = DispatchQueue(label: "bobine.state")
 device.onStateChange(on: stateQueue) { state in
@@ -205,10 +208,16 @@ func handle(_ request: [String: Any]) {
     // Lecture de l'écran (fiche 340) : file à part, une lecture à la fois.
     screenReader.queue.async {
       do {
-        reply(id, ["elements": try screenReader.describe()])
+        let read = try screenReader.describe()
+        reply(id, ["elements": read.elements, "truncated": read.truncated])
       } catch let error as AccessibilityReadError {
-        fail(id, code: error == .noApplication ? "accessibility-starting" : "accessibility-timeout", error.description)
-      } catch let error as NSError where error.code == BSAccessibilityTimeout {
+        fail(id, code: error.code, error.description)
+      } catch let error as NSError
+        where error.domain == BSAccessibilityErrorDomain
+        && (error.code == BSAccessibilityTimeout || error.code == BSAccessibilityNoAnswer)
+      {
+        // Service muet ou réponse inexploitable en cours de lecture : la lecture s'arrête (jamais
+        // un arbre à moitié rempli) ; passager, comme un délai dépassé.
         fail(id, code: "accessibility-timeout", error.localizedDescription)
       } catch {
         fail(id, code: "accessibility-unavailable", error.localizedDescription)

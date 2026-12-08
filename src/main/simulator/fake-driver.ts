@@ -30,6 +30,8 @@ export class FakeDriver implements SimulatorDriver {
   readonly touches: string[] = []
   checkResult: DriverCheck = { ok: true, version: '1.0.0' }
   screen: UiElement[] = [{ type: 'Application', frame: { x: 0, y: 0, width: 402, height: 874 } }]
+  /** Lecture de l'écran refusée (écran qui change, accessibilité qui démarre…). */
+  describeError: Error | undefined = undefined
   /** Durée simulée d'une commande du doigt (ms) ; 0 : immédiate (mais toujours asynchrone). */
   touchDelayMs = 0
   /** L'appui suivant échoue. */
@@ -78,6 +80,7 @@ export class FakeDriver implements SimulatorDriver {
 
   describe(udid: string): Promise<UiElement[]> {
     this.calls.push(`describe ${udid}`)
+    if (this.describeError) return Promise.reject(this.describeError)
     return Promise.resolve(this.screen)
   }
 

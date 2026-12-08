@@ -65,6 +65,7 @@ const { coreSimulatorVersion, findHelper } =
   await import('../src/main/simulator/native/helper-path.ts')
 const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
 const { NativeDriver } = await import('../src/main/simulator/native/native-driver.ts')
+const { labelTarget } = await import('../src/main/simulator/native/screen-reading.ts')
 type UiElement = import('../src/main/simulator/driver.ts').UiElement
 
 let failures = 0
@@ -119,23 +120,86 @@ async function timed<T>(run: () => Promise<T>): Promise<{ value: T; ms: number }
   return { value, ms: performance.now() - start }
 }
 
-async function compareScreen(name: string, native: InstanceType<typeof NativeDriver>) {
+type Native = InstanceType<typeof NativeDriver>
+
+/** Une lecture native : l'arbre, ou le refus de l'aide (`screen-changed`…), jamais caché. */
+async function nativeRead(native: Native) {
+  const start = performance.now()
+  try {
+    const roots = await native.describe(udid)
+    return { roots, ms: performance.now() - start }
+  } catch (error) {
+    return { refused: String(error).split('\n')[0] ?? '', ms: performance.now() - start }
+  }
+}
+
+const refusalKind = (message: string) =>
+  /screen changed/.test(message)
+    ? 'écran changé'
+    : /still starting/.test(message)
+      ? 'démarre encore'
+      : message.slice(0, 120)
+
+const tally = (kinds: string[]) =>
+  Object.entries(
+    kinds.reduce<Record<string, number>>((acc, k) => ((acc[k] = (acc[k] ?? 0) + 1), acc), {})
+  )
+    .map(([k, n]) => `${k} ×${n}`)
+    .join(', ')
+
+/**
+ * Lectures natives seules, à la suite, sans AXe entre elles (revue M1 : un état laissé par
+ * l'alternance avec AXe ?) : refus comptés, arbres acceptés comparés au premier.
+ */
+async function soloReads(name: string, native: Native, count = 50) {
+  const ms: number[] = []
+  const refused: string[] = []
+  const trees = new Set<string>()
+  for (let i = 0; i < count; i++) {
+    const read = await nativeRead(native)
+    ms.push(read.ms)
+    if (read.roots) trees.add(JSON.stringify(flat(read.roots)))
+    else refused.push(refusalKind(read.refused))
+  }
+  console.log(
+    `  ${name}, ${count} lectures natives seules : ${count - refused.length} acceptées${refused.length ? ` (refus : ${tally(refused)})` : ''} ; ${trees.size} arbre(s) différent(s) parmi les acceptées ; médiane ${median(ms).toFixed(0)} ms (max ${Math.max(...ms).toFixed(0)})`
+  )
+  check(
+    trees.size === 1,
+    `${name} : ${count} lectures natives seules, toutes acceptées identiques`,
+    `${trees.size} arbre(s)`
+  )
+  return { refused: refused.length, trees: trees.size }
+}
+
+async function compareScreen(name: string, native: Native) {
   const nativeMs: number[] = []
   const axeMs: number[] = []
   let same = 0
+  let compared = 0
+  const refusals: string[] = []
   let last: { native: string[]; axe: string[] } = { native: [], axe: [] }
   let firstDiff = ''
   // Lecture native avant et après celle d'AXe : un écran qui bouge entre deux lectures (et non
-  // une lecture fausse) se voit à ce que les deux lectures natives diffèrent entre elles.
+  // une lecture fausse) se voit à ce que les deux lectures natives diffèrent entre elles. Une
+  // lecture refusée par l'aide (écran changé) est comptée à part, jamais comparée.
   let unstable = 0
   for (let i = 0; i < repetitions; i++) {
-    const n = await timed(() => native.describe(udid))
+    const n = await nativeRead(native)
     const a = await timed(() => axe.describe(udid))
-    const after = flat(await native.describe(udid))
+    const second = await nativeRead(native)
     nativeMs.push(n.ms)
     axeMs.push(a.ms)
-    last = { native: flat(n.value), axe: flat(a.value) }
-    const moved = JSON.stringify(after) !== JSON.stringify(last.native)
+    if (!n.roots) {
+      refusals.push(refusalKind(n.refused))
+      continue
+    }
+    compared++
+    const after = second.roots ? flat(second.roots) : []
+    if (!second.roots) refusals.push(`${refusalKind(second.refused)} (2e)`)
+    axeMs.push(a.ms)
+    last = { native: flat(n.roots), axe: flat(a.value) }
+    const moved = !!second.roots && JSON.stringify(after) !== JSON.stringify(last.native)
     if (moved) unstable++
     if (JSON.stringify(last.native) === JSON.stringify(last.axe)) same++
     else if (!firstDiff) {
@@ -146,12 +210,12 @@ async function compareScreen(name: string, native: InstanceType<typeof NativeDri
   }
   const labelled = last.native.filter((line) => !line.includes('""')).length
   console.log(
-    `  ${name} : natif médiane ${median(nativeMs).toFixed(0)} ms (min ${Math.min(...nativeMs).toFixed(0)}, max ${Math.max(...nativeMs).toFixed(0)}) ; AXe médiane ${median(axeMs).toFixed(0)} ms (min ${Math.min(...axeMs).toFixed(0)}, max ${Math.max(...axeMs).toFixed(0)}) ; ${last.native.length} éléments dont ${labelled} nommés ; écran changé pendant ${unstable}/${repetitions} comparaisons`
+    `  ${name} : natif médiane ${median(nativeMs).toFixed(0)} ms (min ${Math.min(...nativeMs).toFixed(0)}, max ${Math.max(...nativeMs).toFixed(0)}) ; AXe médiane ${median(axeMs).toFixed(0)} ms (min ${Math.min(...axeMs).toFixed(0)}, max ${Math.max(...axeMs).toFixed(0)}) ; ${last.native.length} éléments dont ${labelled} nommés ; écran changé entre deux lectures natives acceptées : ${unstable} ; refus de l'aide : ${refusals.length ? tally(refusals) : 'aucun'}`
   )
   check(
-    same === repetitions,
-    `${name} : même arbre qu'AXe (rôles, libellés, identifiants, cadres) à chaque lecture`,
-    `${same}/${repetitions}${firstDiff}`
+    compared > 0 && same === compared,
+    `${name} : même arbre qu'AXe (rôles, libellés, identifiants, cadres) à chaque lecture acceptée`,
+    `${same}/${compared} acceptées sur ${repetitions}${firstDiff}`
   )
   return { native: median(nativeMs), axe: median(axeMs) }
 }
@@ -164,9 +228,11 @@ async function warmDevice() {
     await native.button(udid, 'home')
     await sleep(1500)
     await compareScreen('accueil', native)
+    await soloReads('accueil', native)
     await simctl.launch(udid, 'com.apple.Preferences')
     await sleep(3000)
     await compareScreen('Réglages', native)
+    await soloReads('Réglages', native)
 
     // Toucher par libellé : le premier bouton nommé de la liste (hors barre d'état).
     // Libellé pris dans l'arbre lui-même : la mise en forme pour l'agent abrège les longs libellés.
@@ -177,7 +243,8 @@ async function warmDevice() {
       for (const child of el.children ?? []) collect(child)
     }
     before.forEach(collect)
-    const button = buttons[0]
+    // Un libellé qui ne désigne qu'un élément visible (les autres sont refusés, sans deviner).
+    const button = buttons.find((label) => labelTarget(before, label).kind === 'visible')
     check(!!button, 'Réglages : un bouton nommé à toucher', button ?? '')
     if (button) {
       const t = await timed(() => native.tapLabel(udid, button))
@@ -247,7 +314,7 @@ async function firstBoot() {
         attempts.push(`+${at} s lu`)
       } catch (error) {
         const message = String(error)
-        attempts.push(`+${at} s ${/still starting/.test(message) ? 'démarre encore' : message}`)
+        attempts.push(`+${at} s ${refusalKind(message)}`)
         if (!/still starting/.test(message)) break
         await sleep(5000)
       }

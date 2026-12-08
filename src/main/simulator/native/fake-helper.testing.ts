@@ -26,6 +26,28 @@ export interface FakeHelperOptions {
   greeting?: { fatal: string } | 'silent' | 'garbage' | { protocol: number }
 }
 
+/**
+ * Refus de lecture de la vraie aide (codes et messages d'`AccessibilityReadError`,
+ * `native/sim-helper/Sources/HelperCore/AccessibilityTree.swift`), pour les essais.
+ */
+export const HELPER_REFUSALS = {
+  starting: {
+    code: 'accessibility-starting',
+    message:
+      "The simulator's accessibility returned no foreground application: it is probably still starting, which takes about 30 s after the first read on a newly booted simulator. Call ios_describe again in a few seconds; ios_screenshot and taps by x/y work meanwhile."
+  },
+  'screen-changed': {
+    code: 'screen-changed',
+    message:
+      'The simulator screen changed while it was being read (another app came to the foreground or the screen was switching). Call ios_describe again.'
+  },
+  unavailable: {
+    code: 'accessibility-unavailable',
+    message:
+      "The simulator's accessibility still returns no foreground application 61 s after the helper asked it to start: reading the screen natively is not available on this simulator."
+  }
+} as const
+
 export class FakeHelper {
   /** Gestes du doigt reçus par l'appareil (`down x,y`, `move x,y`, `up x,y`), toutes aides confondues. */
   readonly touches: string[] = []
@@ -52,7 +74,15 @@ export class FakeHelper {
     { type: 'Application', role: 'AXApplication', frame: { x: 0, y: 0, width: 402, height: 874 } }
   ]
   /** `describe` refusé par l'aide, avec ce code et ce message. */
-  describeError?: { code: string; message: string }
+  describeError: { code: string; message: string } | undefined = undefined
+  /** `describe` : éléments laissés de côté annoncés par l'aide (arbre tronqué). */
+  describeTruncated = 0
+  /**
+   * Durée d'une lecture. Comme la vraie aide (une file à part, une lecture à la fois), deux
+   * lectures reçues ensemble répondent l'une après l'autre.
+   */
+  describeMs = 0
+  private describeBusyUntil = 0
   /** Touchers brefs reçus (`tap x,y`), dans l'ordre. */
   readonly taps: string[] = []
   /** Opérations auxquelles l'aide ne répond jamais. */
@@ -210,12 +240,20 @@ export class FakeHelper {
       case 'typeKeys':
         if (typeof request['keys'] === 'string') this.keys.push(...request['keys'].split(' '))
         return this.settle(child, request)
-      case 'describe':
+      case 'describe': {
         if (this.describeError) {
           this.write(child, { id: request.id, ok: false, error: this.describeError })
           return
         }
-        return this.reply(child, request.id, { elements: this.uiScreen })
+        const start = Math.max(Date.now(), this.describeBusyUntil)
+        this.describeBusyUntil = start + this.describeMs
+        return this.reply(
+          child,
+          request.id,
+          { elements: this.uiScreen, truncated: this.describeTruncated },
+          this.describeBusyUntil - Date.now()
+        )
+      }
       case 'tap':
         this.taps.push(`tap ${at}`)
         return this.settle(child, request)

@@ -404,10 +404,6 @@ exit 0
             'moteur natif, panneau étroit : le nom de l’appareil reste (au moins son début)'
           )
           check(
-            !(await ui.ev(`!!${ui.$('simulator-accessibility-by')}`)),
-            'moteur natif : plus de « lecture de l’écran : AXe » (fiche 340)'
-          )
-          check(
             !(await ui.ev(`document.querySelector('.simulator-bar').textContent`)).includes(
               L('simulator.axe', { version: '0.1.0' })
             ),

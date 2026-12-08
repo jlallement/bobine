@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { driverContractSuite } from '../driver-contract.testing'
 import { DriverStartError } from '../driver'
 import type { Run } from '../run'
-import { FakeHelper } from './fake-helper.testing'
+import { FakeHelper, HELPER_REFUSALS } from './fake-helper.testing'
 import { helperCommand, NativeDriver, type NativeDriverOptions } from './native-driver'
 
 const UDID = 'FAUX-337'
@@ -28,17 +28,25 @@ function make(fake = new FakeHelper(), options: Partial<NativeDriverOptions> = {
   return { driver, fake }
 }
 
-driverContractSuite('moteur natif (fausse aide)', () => {
-  const { driver, fake } = make()
-  return {
-    driver,
-    udid: UDID,
-    touches: () => fake.touches,
-    failNextDown: () => fake.failNextDown(),
-    keys: () => fake.keys,
-    screen: { show: (roots) => void (fake.uiScreen = roots), taps: () => fake.taps }
-  }
-})
+driverContractSuite(
+  'moteur natif (fausse aide)',
+  () => {
+    const { driver, fake } = make()
+    return {
+      driver,
+      udid: UDID,
+      touches: () => fake.touches,
+      failNextDown: () => fake.failNextDown(),
+      keys: () => fake.keys,
+      screen: {
+        show: (roots) => void (fake.uiScreen = roots),
+        taps: () => fake.taps,
+        refuse: (reason) => void (fake.describeError = reason && HELPER_REFUSALS[reason])
+      }
+    }
+  },
+  { screen: true }
+)
 
 describe('moteur natif : disponibilité', () => {
   it('Xcode < 27 : pas disponible, avec la raison, et AXe intact (rien n’est lancé)', async () => {
@@ -82,6 +90,15 @@ describe('moteur natif : disponibilité', () => {
       problem: 'too-old',
       version: '9.0.0'
     })
+  })
+
+  it('aide trop ancienne : l’agent et l’onglet disent de la reconstruire', () => {
+    const { driver } = make()
+    const check = { ok: false, problem: 'too-old', version: '0.1.0' } as const
+    expect(driver.problemForAgent(check)).toMatch(
+      /helper is too old.*0\.1\.0.*rebuilt \(\.\/scripts\/build-sim-helper/
+    )
+    expect(driver.problemText(check)).toMatch(/simulator\.native\.tooOld|rebuilt|reconstruire/)
   })
 })
 
@@ -440,96 +457,6 @@ describe('moteur natif : écran', () => {
   it('capture en JPEG par l’aide', async () => {
     const { driver } = make()
     await expect(driver.screenshot(UDID)).resolves.toEqual(Buffer.from('JPEG'))
-  })
-})
-
-describe('moteur natif : lecture de l’écran par l’aide (fiche 340)', () => {
-  it('describe : l’arbre rendu par l’aide, sans AXe', async () => {
-    const { driver, fake } = make()
-    fake.uiScreen = [
-      {
-        type: 'Application',
-        role: 'AXApplication',
-        AXLabel: ' ',
-        frame: { x: 0, y: 0, width: 402, height: 874 },
-        children: [
-          {
-            type: 'Button',
-            role: 'AXButton',
-            AXLabel: 'OK',
-            AXUniqueId: 'ok',
-            enabled: true,
-            frame: { x: 10, y: 20, width: 100, height: 40 },
-            children: []
-          }
-        ]
-      }
-    ]
-    const roots = await driver.describe(UDID)
-    expect(roots[0]?.frame).toEqual({ x: 0, y: 0, width: 402, height: 874 })
-    expect(roots[0]?.children?.[0]).toMatchObject({
-      AXLabel: 'OK',
-      AXUniqueId: 'ok',
-      enabled: true
-    })
-    expect(fake.requests.map((r) => r.op)).toEqual(['describe'])
-  })
-
-  it('describe : une réponse qui n’a pas la forme attendue est refusée, jamais crue à moitié', async () => {
-    const { driver, fake } = make()
-    for (const bad of [
-      { not: 'an array' },
-      [{ AXLabel: 3 }],
-      [{ frame: { x: 0, y: 0, width: 'large', height: 1 } }],
-      [{ children: [{ enabled: 'yes' }] }]
-    ]) {
-      fake.uiScreen = bad
-      await expect(driver.describe(UDID)).rejects.toThrow(/unreadable screen description/)
-    }
-  })
-
-  it('describe : le refus de l’aide (service muet) va à l’agent tel quel', async () => {
-    const { driver, fake } = make()
-    fake.describeError = {
-      code: 'accessibility-timeout',
-      message: "The simulator's accessibility service did not answer within 5 s"
-    }
-    await expect(driver.describe(UDID)).rejects.toThrow(/did not answer within 5 s/)
-  })
-
-  it('tapLabel : le premier élément de ce libellé qui a une taille, touché en son centre', async () => {
-    const { driver, fake } = make()
-    fake.uiScreen = [
-      {
-        type: 'Application',
-        frame: { x: 0, y: 0, width: 402, height: 874 },
-        children: [
-          { AXLabel: 'Envoyer', frame: { x: 0, y: 0, width: 0, height: 0 } },
-          { AXLabel: 'envoyer', frame: { x: 0, y: 0, width: 50, height: 50 } },
-          { AXLabel: 'Envoyer', frame: { x: 100, y: 200, width: 80, height: 40 } },
-          { AXLabel: 'Envoyer', frame: { x: 300, y: 300, width: 10, height: 10 } }
-        ]
-      }
-    ]
-    await driver.tapLabel(UDID, 'Envoyer')
-    const tap = fake.requests.find((r) => r.op === 'tap')
-    expect([tap?.['x'], tap?.['y']]).toEqual([140, 220])
-  })
-
-  it('tapLabel : libellé absent → refus qui le dit, rien n’est touché', async () => {
-    const { driver, fake } = make()
-    await expect(driver.tapLabel(UDID, 'Absent')).rejects.toThrow(
-      /No element labelled "Absent".*ios_describe/
-    )
-    expect(fake.requests.map((r) => r.op)).toEqual(['describe'])
-  })
-
-  it('aide qui ne démarre pas : la lecture rejette par une DriverStartError (repli possible, fiche 339)', async () => {
-    const fake = new FakeHelper()
-    fake.options.greeting = { fatal: 'not-booted' }
-    const { driver } = make(fake)
-    await expect(driver.tapLabel(UDID, 'OK')).rejects.toBeInstanceOf(DriverStartError)
-    expect(fake.touches).toEqual([])
   })
 })
 

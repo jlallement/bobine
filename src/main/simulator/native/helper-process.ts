@@ -229,8 +229,17 @@ export class HelperProcess {
     }
   }
 
-  /** Requête à l'aide, rejetée au bout de `timeoutMs` sans réponse. */
-  async request(op: HelperOp, args: HelperArgs, timeoutMs: number): Promise<HelperReplyOk> {
+  /**
+   * Requête à l'aide, rejetée au bout de `timeoutMs` sans réponse (délai compté dès l'envoi).
+   * `stalls: false` (lecture de l'écran, fiche 340) : son délai dépassé ne compte pas pour tenir
+   * l'aide pour bloquée — l'accessibilité de l'appareil peut être lente sans que l'aide le soit.
+   */
+  async request(
+    op: HelperOp,
+    args: HelperArgs,
+    timeoutMs: number,
+    { stalls = true }: { stalls?: boolean } = {}
+  ): Promise<HelperReplyOk> {
     await this.start()
     const child = this.child
     if (this.gone || !child?.stdin)
@@ -242,6 +251,7 @@ export class HelperProcess {
       const timer = setTimeout(() => {
         if (!this.pending.delete(id)) return
         reject(new HelperError('timeout', `The simulator helper did not answer ${op} in time`))
+        if (!stalls) return
         this.timeoutsInARow++
         if (this.timeoutsInARow >= TIMEOUTS_BEFORE_KILL) {
           this.failAll(new HelperError('timeout', 'The simulator helper stopped answering'))

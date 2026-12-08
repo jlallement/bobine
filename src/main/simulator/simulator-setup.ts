@@ -156,7 +156,11 @@ export function simulatorDrivers(
         helperDirs,
         tempDir,
         ...(packaged === undefined ? {} : { packaged }),
-        run: runCommand
+        run: runCommand,
+        // Repli par capacité (fiche 340) : AXe lit l'écran d'un appareil dont l'accessibilité ne
+        // démarre pas, s'il est là.
+        accessibilityFallback: () =>
+          options.axeBinary ? new AxeDriver(runCommand, options.axeBinary) : undefined
       })
     )
   }

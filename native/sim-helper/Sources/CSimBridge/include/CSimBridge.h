@@ -51,8 +51,13 @@ NS_ASSUME_NONNULL_BEGIN
 
 @end
 
+/// Domaine des erreurs `BSAccessibility`.
+extern NSString *const BSAccessibilityErrorDomain;
 /// Code d'erreur `BSAccessibility` : le service d'accessibilité n'a pas répondu à temps.
 extern const NSInteger BSAccessibilityTimeout;
+/// Code d'erreur `BSAccessibility` : le service a répondu sans réponse exploitable (réponse vide,
+/// ou attributs qui ne sont pas un dictionnaire).
+extern const NSInteger BSAccessibilityNoAnswer;
 
 /// Lecture de l'accessibilité de l'appareil (fiche 340, ADR-0090) : requêtes du traducteur
 /// d'Apple (`AccessibilityPlatformTranslation`, chargé à l'exécution) envoyées par CoreSimulator,
@@ -64,11 +69,14 @@ extern const NSInteger BSAccessibilityTimeout;
 - (nullable instancetype)initWithDevice:(BSDevice *)device error:(NSError **)error;
 
 /// L'élément racine de l'application au premier plan de l'écran principal ; nil sans erreur si le
-/// service n'en donne pas.
+/// service n'en donne pas (réponse sans application, ou pas de réponse du tout : sur un simulateur
+/// neuf, pendant la mise en route de son accessibilité).
 - (nullable id)frontmostWithTimeout:(NSTimeInterval)timeout
                              error:(NSError **)error __attribute__((swift_error(nonnull_error)));
 
 /// Les attributs demandés (numéros du traducteur) d'un élément, en une requête : numéro → valeur.
+/// Un dictionnaire vide : aucune valeur. Pas de réponse, ou une réponse qui n'est pas un
+/// dictionnaire : erreur `BSAccessibilityNoAnswer` (jamais un élément vide à la place).
 - (nullable NSDictionary<NSNumber *, id> *)attributes:(NSArray<NSNumber *> *)attributes
                                             ofElement:(id)element
                                               timeout:(NSTimeInterval)timeout
@@ -76,6 +84,9 @@ extern const NSInteger BSAccessibilityTimeout;
 
 /// Identité d'un élément (processus et objet), pour ne jamais parcourir deux fois le même.
 + (NSString *)identityOfElement:(id)element;
+
+/// Processus de l'application qui porte l'élément ; -1 s'il ne le dit pas.
++ (pid_t)processOfElement:(id)element;
 
 @end
 

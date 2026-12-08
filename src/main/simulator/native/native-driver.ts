@@ -14,13 +14,13 @@ import { spawn as spawnProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
+import { log } from '../../log'
 import {
   DriverStartError,
   strokeToken,
   type DriverCheck,
   type HardwareButton,
   type KeyStroke,
-  type Frame,
   type Point,
   type SimulatorDriver,
   type UiElement,
@@ -32,6 +32,7 @@ import type { Run } from '../run'
 import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
 import { nativeUnavailable, type HelperLocation, type NativeUnavailable } from './helper-path'
 import { HELPER_PROTOCOL, type HelperArgs, type HelperOp, type HelperReplyOk } from './protocol'
+import { labelRefusal, labelTarget, uiElements, withNote } from './screen-reading'
 
 /** Sans requête ni flux pendant ce temps, l'aide s'arrête (relancée au besoin, ≈ 0,2 s). */
 export const IDLE_STOP_MS = 5 * 60_000
@@ -42,10 +43,17 @@ export const CRASH_WINDOW_MS = 60_000
 const REQUEST_TIMEOUT_MS = 5000
 /** Lecture de l'écran : l'aide la borne à 10 s (5 s par requête au service) ; marge de retour. */
 const DESCRIBE_TIMEOUT_MS = 12_000
+/** Note à l'agent quand l'écran est lu par AXe en repli (fiche 340). */
+const READ_BY_AXE_NOTE =
+  'Read by AXe: the native screen reading is not available on this simulator (its accessibility never started).'
 /** Un doigt sans nouvelles depuis ce temps est relevé (fenêtre fermée en plein geste). */
 const STALE_CONTACT_MS = 10_000
 /** Flux du panneau : images par seconde, échelle et qualité demandées à l'aide (fiche 337). */
 const STREAM = { fps: 30, scale: 0.5, quality: 0.7 }
+
+/** Ce dont le moteur natif emprunte la lecture de l'écran en repli (AXe). */
+export type FallbackReader = Pick<SimulatorDriver, 'describe'> &
+  Partial<Pick<SimulatorDriver, 'dispose'>>
 
 export interface NativeDriverOptions {
   /** L'aide construite ou livrée ; absente : le moteur n'est pas disponible (`missing`). */
@@ -59,6 +67,11 @@ export interface NativeDriverOptions {
   tempDir: string
   /** Dossier d'Xcode choisi (`xcode-select -p`), passé à l'aide. */
   developerDir?: () => Promise<string | undefined>
+  /**
+   * Repli par capacité (fiche 340, ADR-0090) : AXe, pour lire l'écran d'un appareil dont l'aide dit
+   * l'accessibilité indisponible (`accessibility-unavailable`) ; absent : la lecture le refuse.
+   */
+  accessibilityFallback?: () => FallbackReader | undefined
   /** Remplacements pour les essais. */
   spawn?: SpawnHelper
   terminate?: (pid: number) => void
@@ -77,6 +90,10 @@ interface Slot {
   idle: NodeJS.Timeout | undefined
   /** Flux ouverts sur cette aide. */
   streams: Map<number, { sink: VideoSink; done: boolean }>
+  /** Lectures de l'écran (et touchers par libellé) de cet appareil, l'une après l'autre. */
+  reads: Promise<void>
+  /** L'accessibilité de l'appareil n'a jamais démarré : l'écran est lu par AXe (fiche 340). */
+  readByAxe: boolean
 }
 
 interface Contact {
@@ -134,6 +151,8 @@ export class NativeDriver implements SimulatorDriver {
   readonly liveTouch = true
   private readonly options: NativeDriverOptions
   private readonly slots = new Map<string, Slot>()
+  /** AXe, créé au premier repli de lecture de l'écran (fiche 340). */
+  private fallbackReader: FallbackReader | undefined
   private nextStream = 1
   private chain: Promise<void> = Promise.resolve()
   private contact: Contact | undefined
@@ -180,6 +199,8 @@ export class NativeDriver implements SimulatorDriver {
     if (check.problem === 'missing') return t('simulator.native.missing')
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
       return t('simulator.native.needsXcode27')
+    if (check.problem === 'too-old')
+      return t('simulator.native.tooOld', { version: check.version ?? '?' })
     return t('simulator.native.unusable', { detail: check.detail ?? check.version ?? '' })
   }
 
@@ -189,6 +210,8 @@ export class NativeDriver implements SimulatorDriver {
       return 'The native simulator engine is not installed with this build of Bobine. Ask the user to choose AXe in Settings, or use ios_open_url / ios_launch meanwhile.'
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
       return 'The native simulator engine needs Xcode 27. Ask the user to choose AXe in Settings, or to select Xcode 27 (xcode-select).'
+    if (check.problem === 'too-old')
+      return `The native simulator engine's helper is too old for this version of Bobine (helper ${check.version ?? '?'}): it must be rebuilt (./scripts/build-sim-helper in development) or Bobine reinstalled. Tell the user; meanwhile they can choose AXe in Settings.`
     return `The native simulator engine does not answer${check.detail ? ` (${check.detail})` : ''}. Ask the user to choose AXe in Settings.`
   }
 
@@ -203,7 +226,9 @@ export class NativeDriver implements SimulatorDriver {
         crashes: [],
         disabled: undefined,
         idle: undefined,
-        streams: new Map()
+        streams: new Map(),
+        reads: Promise.resolve(),
+        readByAxe: false
       }
       this.slots.set(udid, slot)
     }
@@ -331,11 +356,12 @@ export class NativeDriver implements SimulatorDriver {
     udid: string,
     op: HelperOp,
     args: HelperArgs,
-    timeoutMs = REQUEST_TIMEOUT_MS
+    timeoutMs = REQUEST_TIMEOUT_MS,
+    options: { stalls?: boolean } = {}
   ): Promise<HelperReplyOk> {
     const helper = await this.helper(udid)
     try {
-      return await helper.request(op, args, timeoutMs)
+      return await helper.request(op, args, timeoutMs, options)
     } finally {
       this.touchIdle(udid)
     }
@@ -344,23 +370,75 @@ export class NativeDriver implements SimulatorDriver {
   // MARK: - Lecture de l'écran (fiche 340)
 
   async describe(udid: string): Promise<UiElement[]> {
-    const reply = await this.call(udid, 'describe', {}, DESCRIBE_TIMEOUT_MS)
-    const elements = uiElements(reply.elements)
-    if (!elements) throw new Error('The simulator helper returned an unreadable screen description')
-    return elements
+    return this.oneReadAtATime(udid, () => this.readScreen(udid))
   }
 
   /**
-   * Lit l'écran, puis touche le centre du premier élément (ordre de l'arbre) dont le libellé est
-   * exactement `label` et qui a une taille. Aucun : refus, rien n'est touché.
+   * Lit l'écran, puis touche le centre de l'élément visible (centre dans l'écran) dont le libellé
+   * est exactement `label`. Aucun, hors écran ou plusieurs : refus qui le dit, rien n'est touché.
    */
   async tapLabel(udid: string, label: string): Promise<void> {
-    const frame = labelledFrame(await this.describe(udid), label)
-    if (!frame)
-      throw new Error(
-        `No element labelled "${label}" on the simulator screen. Call ios_describe to see the labels, or tap by x/y.`
+    return this.oneReadAtATime(udid, async () => {
+      const target = labelTarget(await this.readScreen(udid), label)
+      if (target.kind !== 'visible') throw new Error(labelRefusal(label, target))
+      await this.tap(udid, target.point)
+    })
+  }
+
+  /**
+   * Une lecture à la fois par appareil (revue M5) : la suivante n'est envoyée à l'aide, et son
+   * délai ne court, qu'une fois la précédente finie.
+   */
+  private oneReadAtATime<T>(udid: string, read: () => Promise<T>): Promise<T> {
+    const slot = this.slot(udid)
+    const run = slot.reads.then(read)
+    slot.reads = run.then(
+      () => undefined,
+      () => undefined
+    )
+    return run
+  }
+
+  private async readScreen(udid: string): Promise<UiElement[]> {
+    const slot = this.slot(udid)
+    if (slot.readByAxe) return this.readByAxe(udid)
+    let reply: HelperReplyOk
+    try {
+      // Un délai dépassé ne tient pas l'aide pour bloquée : seule l'accessibilité est lente.
+      reply = await this.call(udid, 'describe', {}, DESCRIBE_TIMEOUT_MS, { stalls: false })
+    } catch (error) {
+      if (!(error instanceof HelperError && error.code === 'accessibility-unavailable')) throw error
+      if (!this.fallback())
+        throw new Error(
+          `${error.message} AXe, which could read it instead, is not available: use ios_screenshot and taps by x/y.`
+        )
+      log.warn(
+        `Simulateur ${udid} : lecture native de l'écran indisponible (${error.message}) ; lue par AXe pour cet appareil`
       )
-    await this.tap(udid, { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 })
+      slot.readByAxe = true
+      return this.readByAxe(udid)
+    }
+    const elements = uiElements(reply.elements)
+    if (!elements) throw new Error('The simulator helper returned an unreadable screen description')
+    const truncated = typeof reply.truncated === 'number' ? reply.truncated : 0
+    return truncated > 0
+      ? withNote(
+          elements,
+          `Screen tree truncated: ${truncated} elements not read (deeper than 50 levels or beyond 3000 elements).`
+        )
+      : elements
+  }
+
+  private fallback(): FallbackReader | undefined {
+    this.fallbackReader ??= this.options.accessibilityFallback?.()
+    return this.fallbackReader
+  }
+
+  private async readByAxe(udid: string): Promise<UiElement[]> {
+    const fallback = this.fallback()
+    if (!fallback)
+      throw new Error('The native screen reading is not available on this simulator, nor AXe.')
+    return withNote(await fallback.describe(udid), READ_BY_AXE_NOTE)
   }
 
   // MARK: - Gestes
@@ -591,59 +669,8 @@ export class NativeDriver implements SimulatorDriver {
       this.contact = undefined
     }
     for (const udid of [...this.slots.keys()]) this.forget(udid)
+    // AXe, s'il a servi de repli pour lire l'écran, arrête aussi ce qu'il a lancé.
+    this.fallbackReader?.dispose?.()
+    this.fallbackReader = undefined
   }
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-const optionalText = (value: unknown) =>
-  value === undefined || value === null || typeof value === 'string'
-
-/** Un élément de l'aide, vérifié champ par champ ; `undefined` s'il n'a pas la forme attendue. */
-function uiElement(value: unknown, depth: number): UiElement | undefined {
-  if (!isRecord(value) || depth > 60) return undefined
-  const { type, role, AXLabel, AXValue, AXUniqueId, enabled, frame, children } = value
-  if (![type, role, AXLabel, AXValue, AXUniqueId].every(optionalText)) return undefined
-  if (enabled !== undefined && typeof enabled !== 'boolean') return undefined
-  const element: UiElement = {
-    type: (type as string | null | undefined) ?? null,
-    role: (role as string | null | undefined) ?? null,
-    AXLabel: (AXLabel as string | null | undefined) ?? null,
-    AXValue: (AXValue as string | null | undefined) ?? null,
-    AXUniqueId: (AXUniqueId as string | null | undefined) ?? null
-  }
-  if (enabled !== undefined) element.enabled = enabled
-  if (frame !== undefined) {
-    if (!isRecord(frame)) return undefined
-    const { x, y, width, height } = frame
-    if (![x, y, width, height].every((n) => typeof n === 'number' && Number.isFinite(n)))
-      return undefined
-    element.frame = { x, y, width, height } as Frame
-  }
-  if (children !== undefined) {
-    if (!Array.isArray(children)) return undefined
-    const parsed = children.map((child) => uiElement(child, depth + 1))
-    if (parsed.some((child) => !child)) return undefined
-    element.children = parsed as UiElement[]
-  }
-  return element
-}
-
-/** L'écran rendu par l'aide (`describe`) ; `undefined` s'il n'a pas la forme attendue. */
-export function uiElements(value: unknown): UiElement[] | undefined {
-  if (!Array.isArray(value)) return undefined
-  const elements = value.map((element) => uiElement(element, 0))
-  return elements.some((element) => !element) ? undefined : (elements as UiElement[])
-}
-
-/** Cadre du premier élément (ordre de l'arbre) au libellé exact `label` et de taille non nulle. */
-export function labelledFrame(roots: readonly UiElement[], label: string): Frame | undefined {
-  for (const element of roots) {
-    const frame = element.frame
-    if (element.AXLabel === label && frame && frame.width > 0 && frame.height > 0) return frame
-    const inner = labelledFrame(element.children ?? [], label)
-    if (inner) return inner
-  }
-  return undefined
 }
