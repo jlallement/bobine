@@ -324,3 +324,7 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   `Contents/Resources/sim-helper/` (binaire, `sandbox.sb`, `LICENSE-idb.txt`), signée avec l'app
   (ad hoc, Hardened Runtime ; `codesign --verify --strict` de l'app bon), et touche, capture sous
   bac à sable depuis l'app construite.
+- **2026-12-08** — Contrat de la 336 fusionné (`9385680b` : raison `needsXcode27`, champ
+  `accessibilityBy`). Le moteur en reprend les types (plus de copie locale) ; `./scripts/verify`
+  vert. Reste à faire au branchement : capture claire et sombre de l'onglet avec « Lecture de
+  l'écran : AXe », moteur natif choisi (`FakeDriver.accessibilityBy` réglable pour les essais).

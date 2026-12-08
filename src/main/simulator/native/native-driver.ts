@@ -13,6 +13,7 @@ import { spawn as spawnProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
+import type { SimulatorDriverId } from '@shared/simulator'
 import type {
   DriverCheck,
   HardwareButton,
@@ -91,7 +92,7 @@ export class NativeDriver implements SimulatorDriver {
   readonly path?: string
   readonly liveTouch = true
   /** La lecture de l'écran et le toucher par libellé passent par AXe (dit dans l'onglet). */
-  readonly accessibilityBy = 'axe' as const
+  readonly accessibilityBy: SimulatorDriverId = 'axe'
   private readonly options: NativeDriverOptions
   private readonly slots = new Map<string, Slot>()
   private nextStream = 1

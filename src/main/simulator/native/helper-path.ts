@@ -8,6 +8,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { SimulatorDriverReason } from '@shared/simulator'
 
 export const HELPER_BINARY = 'bobine-sim-helper'
 export const HELPER_SANDBOX = 'sandbox.sb'
@@ -70,7 +71,10 @@ export function coreSimulatorVersion(
  * (aide pas construite ni livrée), `needsXcode27` (CoreSimulator trop ancien). Un CoreSimulator
  * illisible n'est pas un refus : l'aide le vérifie elle-même au lancement (`needs-xcode-27`).
  */
-export type NativeUnavailable = 'notMac' | 'missing' | 'needsXcode27'
+export type NativeUnavailable = Extract<
+  SimulatorDriverReason,
+  'notMac' | 'missing' | 'needsXcode27'
+>
 
 export function nativeUnavailable(
   platform: NodeJS.Platform,
