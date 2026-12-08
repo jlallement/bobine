@@ -190,6 +190,18 @@ exit 0
         )
         await sleep(500)
         const live = after()
+        // Étapes du doigt dans l'ordre reçu par AXe : appui, déplacements, relâchement (revue 336).
+        const phases = live
+          .split('\n')
+          .filter((line) => / touch /.test(line))
+          .map((line) =>
+            line.includes('--up') ? 'up' : line.includes('--contact-token') ? 'move' : 'down'
+          )
+          .join(' ')
+        check(
+          /^down( move)+ up$/.test(phases),
+          `glisser : appui, déplacements, relâchement dans l’ordre (${phases})`
+        )
         check(
           /touch -x \d+ -y \d+ --down --input-mode selected --screen-id 1 --screen-uuid ECRAN-1 --udid FAUX-1/.test(
             live

@@ -40,7 +40,7 @@ export class FakeDriver implements SimulatorDriver {
   screenshot?: (udid: string) => Promise<Buffer>
 
   private chain: Promise<void> = Promise.resolve()
-  private contact: { udid: string; failed: boolean } | undefined
+  private contact: { udid: string; failed: boolean; last: Point } | undefined
   private nextMove: Point | undefined
   private moveQueued = false
 
@@ -94,7 +94,7 @@ export class FakeDriver implements SimulatorDriver {
 
   touchDown(udid: string, point: Point): Promise<void> {
     this.calls.push(`down ${at(point)}`)
-    const contact = { udid, failed: false }
+    const contact = { udid, failed: false, last: point }
     this.contact = contact
     this.nextMove = undefined
     return this.enqueue(async () => {
@@ -112,6 +112,7 @@ export class FakeDriver implements SimulatorDriver {
     this.calls.push(`move ${at(point)}`)
     const contact = this.contact
     if (!contact || contact.udid !== udid) return
+    contact.last = point
     this.nextMove = point
     if (this.moveQueued) return
     this.moveQueued = true
@@ -167,7 +168,8 @@ export class FakeDriver implements SimulatorDriver {
 
   forget(udid: string): void {
     this.calls.push(`forget ${udid}`)
-    if (this.contact?.udid === udid) this.contact = undefined
+    const contact = this.contact
+    if (contact?.udid === udid) void this.touchUp(udid, contact.last)
   }
 
   dispose(): void {

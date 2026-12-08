@@ -1250,7 +1250,6 @@
         "unavailable": "{{name}}: {{reason}}.",
         "reason": {
           "notYet": "not available in this version yet",
-          "notMac": "requires macOS",
           "missing": "program not found",
           "needsXcode27": "requires Xcode 27"
         }

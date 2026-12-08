@@ -1308,7 +1308,6 @@ export type FrResources = {
         readonly unavailable: '{{name}} : {{reason}}.'
         readonly reason: {
           readonly notYet: 'pas encore disponible dans cette version'
-          readonly notMac: 'demande macOS'
           readonly missing: 'programme introuvable'
           readonly needsXcode27: 'nécessite Xcode 27'
         }

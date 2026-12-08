@@ -154,7 +154,11 @@ export interface SimulatorDriver {
    */
   screenshot?: (udid: string) => Promise<Buffer>
 
-  /** L'appareil s'arrête ou redémarre : tout ce qui le concerne (écran actif, contact) est oublié. */
+  /**
+   * L'appareil s'arrête ou redémarre : le doigt posé se relève d'abord (au dernier point reçu,
+   * après les étapes déjà en file), puis tout ce qui le concerne (écran actif, contact) s'oublie.
+   * N'est pas appelé pour un simple geste raté (le doigt du panneau resterait sinon coincé).
+   */
   forget: (udid: string) => void
   /**
    * Sortie de l'app, ou moteur remplacé par un autre dans les Réglages : tout ce qu'il a lancé

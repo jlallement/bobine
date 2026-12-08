@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type PointerEvent, type WheelEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type PointerEvent, type WheelEvent } from 'react'
 
 /**
  * Gestes à la souris sur l'écran d'un appareil (simulateur iOS, fiche 044 ; émulateur Android,
@@ -162,6 +162,8 @@ export function useScreenGestures(options: {
     latest.current = options
   })
   const gesture = useRef<Pending | null>(null)
+  // Démonté en plein geste : minuteur de l'appui long annulé, doigt posé relevé.
+  useEffect(() => () => gesture.current?.live?.cancel(), [])
   const wheel = useRef<{ at: Point; dx: number; dy: number; timer: number } | null>(null)
 
   /** Position du pointeur en unités de l'appareil (bornée à l'écran). */

@@ -212,21 +212,24 @@ export class AxeLiveTouch {
     })
   }
 
-  /** Appareil arrêté, redémarré ou en échec : son écran et son doigt s'oublient. */
+  /**
+   * Appareil qui s'arrête ou redémarre : le doigt posé se relève d'abord (au dernier point, après
+   * les étapes déjà en file), puis son écran s'oublie ; plus rien ne part pour ce contact.
+   */
   forget(udid: string): void {
-    this.screens.delete(udid)
-    if (this.contact?.udid === udid) {
-      // Les étapes déjà en file voient le contact comme raté : rien d'autre ne part.
-      this.contact.failed = true
-      this.contact = undefined
-      clearTimeout(this.idle)
-    }
+    const contact = this.contact
+    if (contact?.udid === udid) void this.up(udid, contact.last).catch(() => {})
+    void this.enqueue(async () => {
+      this.screens.delete(udid)
+    })
   }
 
-  /** Moteur arrêté : plus de doigt posé ni d'écran connu. */
+  /** Moteur arrêté : le doigt posé se relève, plus d'écran connu. */
   dispose(): void {
     if (this.contact) this.forget(this.contact.udid)
-    this.screens.clear()
+    void this.enqueue(async () => {
+      this.screens.clear()
+    })
   }
 }
 
@@ -255,7 +258,8 @@ export class HidBrokers {
   private readonly binary: string
   private readonly deps: BrokerDeps
   private readonly known = new Map<string, ChildEntry>()
-  private scanning: Promise<void> | undefined
+  /** Recherche en cours, par appareil. */
+  private readonly scanning = new Map<string, Promise<void>>()
 
   constructor(binary: string, deps: BrokerDeps = REAL_BROKER_DEPS) {
     this.binary = binary
@@ -266,12 +270,17 @@ export class HidBrokers {
     return [this.binary, 'hid-broker', '--selected', '--udid', udid]
   }
 
-  /** Après un appui réussi : le broker de l'appareil est-il noté ? Sinon, cherché par `ps`. */
+  /**
+   * Après un appui réussi : le broker de l'appareil est cherché par `ps` (un appui par glisser).
+   * AXe en relance un quand le précédent s'est arrêté d'inactivité : le noté est alors remplacé
+   * (revue 336, M3), reconnu par son pid **et** son heure de départ.
+   */
   seen(udid: string): Promise<void> {
-    const known = this.known.get(udid)
-    if (known && this.deps.tracked(known.pid)) return this.scanning ?? Promise.resolve()
-    this.scanning = this.scan(udid).finally(() => (this.scanning = undefined))
-    return this.scanning
+    const running = this.scanning.get(udid)
+    if (running) return running
+    const scan = this.scan(udid).finally(() => this.scanning.delete(udid))
+    this.scanning.set(udid, scan)
+    return scan
   }
 
   private async scan(udid: string): Promise<void> {
@@ -290,6 +299,11 @@ export class HidBrokers {
       command,
       startedAt: new Date(row.startedAt).toISOString()
     }
+    const known = this.known.get(udid)
+    const same = known?.pid === entry.pid && known.startedAt === entry.startedAt
+    if (same && this.deps.tracked(entry.pid)) return
+    // L'ancien est parti (sinon `ps` l'aurait montré) : son entrée au registre s'efface.
+    if (known && !same) this.deps.forget(known.pid)
     this.known.set(udid, entry)
     this.deps.note(entry)
   }

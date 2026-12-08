@@ -170,7 +170,7 @@ Redimensionnement de l'image exclu des deux côtés (≈ 5–8 ms).
 
 ## Vérifications (2026-12-08)
 
-- `./scripts/verify` vert.
+- `./scripts/verify` vert (après la relecture aussi).
 - E2e `pnpm e2e --changed --base origin/1.5 --themes both` (258 tâches, suite complète : fichiers
   partagés touchés) : 256 vertes, `git` clair et sombre rouges sur un seuil de temps (fiche 327,
   « Tout cocher »), `verify` tournant en même temps ; rejouées seules avec `settings` et `simulator`
@@ -184,6 +184,30 @@ Redimensionnement de l'image exclu des deux côtés (≈ 5–8 ms).
   de la fiche ont été éprouvés à part, sur le simulateur dédié déjà démarré, avec le vrai AXe :
   lecture, toucher, doigt en direct (broker noté au registre puis arrêté par groupe), flux et
   capture — c'est le banc ci-dessus.
+
+## Relecture indépendante (2026-12-08)
+
+Quatre majeurs corrigés, chacun avec un essai écrit d'abord et vu rouge :
+
+1. **Doigt coincé quand un geste de l'agent échoue** : un geste raté n'oublie plus que l'appareil
+   mémorisé (`unremember`) ; l'oubli complet (`forget`, démarrage et arrêt) relève d'abord le doigt
+   posé au dernier point, puis oublie l'écran. Le contrat le dit et `driverContractSuite` le vérifie
+   (à respecter par le moteur natif de la 337).
+2. **Ordre appui / déplacement / relâchement** : `SimulatorManager.touch` remet les étapes au moteur
+   dans l'ordre d'arrivée, par conversation, même quand l'appareil doit être relu (seule la remise
+   est en file : les déplacements n'attendent pas la fin de l'appui).
+3. **`hid-broker` relancé par AXe** : cherché par `ps` à chaque appui réussi ; un broker d'un autre
+   pid ou d'une autre heure de départ remplace l'ancien au registre (l'ancien en est retiré).
+4. **Capture du flux après `ios_launch`, `ios_open_url` ou une installation** : ces actions passent
+   par `screenAction`, qui les note comme un geste ; la capture ne sert plus l'image d'avant. (Le
+   collage `pbcopy` + ⌘V était déjà un geste.)
+
+Mineurs : démarrage réel (`SimulatorBoot`, panneau et `ios_boot`) qui oublie l'appareil avant et
+après `simctl boot` ; minuteur de l'appui long annulé au démontage de l'écran (doigt posé relevé) ;
+`ios_screenshot` et `ios_launch` sur un appareil mémorisé mais arrêté ailleurs disent « Call
+ios_boot first » ; raison `notMac` retirée (la ligne n'existe que sur Mac) ; disponibilité d'un
+moteur gardée 10 s pour les gestes (relue à chaque affichage des Réglages) ; e2e du glisser qui
+vérifie l'ordre `down move… up`.
 
 ## Écarts au plan
 
@@ -214,3 +238,4 @@ Redimensionnement de l'image exclu des deux côtés (≈ 5–8 ms).
   Xcode 27 ») et champ facultatif `accessibilityBy` du contrat, repris dans l'état et montré dans
   l'onglet (« Lecture de l'écran : AXe ») seulement s'il est présent ; texte `notMac` ajouté aux
   textes propres au Mac (`verify` rouge depuis `0823bd18`).
+  Relecture indépendante : quatre majeurs et six mineurs corrigés (voir plus haut).

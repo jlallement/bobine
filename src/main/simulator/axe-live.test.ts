@@ -167,6 +167,19 @@ describe('HidBrokers', () => {
     expect(t.noted).toEqual([42])
   })
 
+  it('broker relancé par AXe après la sortie du premier : le nouveau est noté et arrêté (revue 336, M3)', async () => {
+    const later = 'Dec  8 07:40:00 2026'
+    const t = deps([broker(42), broker(57, later), broker(57, later)])
+    const brokers = new HidBrokers(BIN, t.d)
+    await brokers.seen('U1')
+    // Le premier s'arrête seul (inactivité) ; AXe en relance un au prochain appui.
+    await brokers.seen('U1')
+    expect(t.noted).toEqual([42, 57])
+    expect(t.forgotten).toContain(42)
+    expect(await brokers.stop()).toBe(1)
+    expect(t.terminated).toEqual([57])
+  })
+
   it('un autre appareil, une autre commande : pas noté', async () => {
     const t = deps([
       psLine(43, 43, 'Dec  8 07:10:00 2026', `${BIN} hid-broker --selected --udid U2`)
