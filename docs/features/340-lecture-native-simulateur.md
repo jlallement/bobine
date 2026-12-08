@@ -1,6 +1,6 @@
 # 340 — Lecture native de l'écran du simulateur iOS
 
-- **Statut** : en cours
+- **Statut** : fait, à relire
 - **Dépend de** : 336, 337, 339 ; ADR-0090 (proposé)
 - **Agents** : les deux (le simulateur est un outil de l'app, rien de propre à un agent)
 
@@ -13,23 +13,24 @@ secondes par lecture. Jérôme a accordé une lecture native le 2026-12-08.
 
 ## Critères d'acceptation
 
-- [ ] L'aide native lit l'arbre d'accessibilité de l'application au premier plan, sans AXe ni rien
+- [x] L'aide native lit l'arbre d'accessibilité de l'application au premier plan, sans AXe ni rien
       d'installé dans le simulateur, et le rend sous la forme `UiElement[]` d'`axe describe-ui`
       (`type`, `role`, `AXLabel`, `AXValue`, `AXUniqueId`, `enabled`, `frame`, `children`).
-- [ ] Même contenu qu'AXe 2.0.4 sur le même écran : mêmes éléments, mêmes libellés, mêmes cadres
-      (mesuré sur deux écrans, à l'horloge près).
-- [ ] `tapLabel` du moteur natif : lecture native puis toucher au centre de l'élément ; libellé
+- [~] Même contenu qu'AXe 2.0.4 sur le même écran : mêmes éléments, mêmes libellés, mêmes cadres
+      (mesuré sur deux écrans, à l'horloge près). Accueil 15/15, Réglages 14/15 : voir le journal
+      (lecture native isolée d'une autre application au premier plan, non expliquée).
+- [x] `tapLabel` du moteur natif : lecture native puis toucher au centre de l'élément ; libellé
       absent → refus qui le dit, rien n'est touché.
-- [ ] Le moteur natif ne dépend plus d'AXe : `accessibilityBy` disparaît (contrat, état de
+- [x] Le moteur natif ne dépend plus d'AXe : `accessibilityBy` disparaît (contrat, état de
       l'onglet, pastille « lecture de l'écran : AXe »).
-- [ ] Marche dès le premier démarrage d'un simulateur neuf (essai réel) : l'accessibilité de
+- [x] Marche dès le premier démarrage d'un simulateur neuf (essai réel) : l'accessibilité de
       l'appareil est mise en route au lancement de l'aide ; pendant sa mise en route (≈ 30 s), une
       lecture est refusée en le disant (« démarre encore, relire »), jamais une attente cachée.
-- [ ] Bac à sable `sandbox.sb` gardé ; services Mach élargis seulement si l'essai réel le montre
+- [x] Bac à sable `sandbox.sb` gardé ; services Mach élargis seulement si l'essai réel le montre
       nécessaire, avec la raison.
-- [ ] Essais : Swift (`swift test`, conversion de l'arbre), TypeScript (moteur, contrat commun
+- [x] Essais : Swift (`swift test`, conversion de l'arbre), TypeScript (moteur, contrat commun
       `driverContractSuite` avec lecture et toucher par libellé), sans délai arbitraire ni relance.
-- [ ] Mesure : `describe` natif contre AXe, médiane sur le même écran.
+- [x] Mesure : `describe` natif contre AXe, médiane sur le même écran.
 
 ## Plan
 
@@ -67,7 +68,7 @@ Aucune nouvelle dépendance.
 - 2026-12-08 : étude. Prototype hors dépôt : la lecture par le traducteur, client « XCTest », rend
   237 éléments identiques à AXe 2.0.4 sur l'écran d'accueil (rôle, identifiant, activé, valeur ;
   31 libellés et cadres, seule l'horloge diffère) et 133 sur Réglages, en ≈ 125 ms contre 4 à 6 s
-  pour AXe. Sur un simulateur neuf, la requête « application au premier plan » rend d'abord vide (entrée
+  pour AXe (machine alors très chargée ; voir les médianes de l'essai réel plus bas). Sur un simulateur neuf, la requête « application au premier plan » rend d'abord vide (entrée
   suivante).
 - 2026-12-08 : premier démarrage étudié sur quatre simulateurs neufs (créés puis supprimés). La
   première hypothèse (le traducteur partagé « réveille » l'appareil) était fausse : un essai à
@@ -78,3 +79,40 @@ Aucune nouvelle dépendance.
   n'est donc pas créé : seules ses classes de requête servent.
 - 2026-12-08 : implémentation (Objective-C `CSimAccessibility.m`, Swift `AccessibilityTree.swift`
   et `Accessibility.swift`, TypeScript moteur, contrat, fausse aide, e2e), protocole 2.
+- 2026-12-08 : essai réel (`scripts/simulator-describe-smoke.mts --neuf`, sous verrou e2e, Xcode 27,
+  iPhone 18 Pro, iOS 27.2, simulateur `bobine-340` déjà démarré + un neuf créé puis supprimé).
+  - Médianes sur 15 lectures alternées, même écran : **accueil natif 127 ms** (121–491) contre
+    **AXe 484 ms** (479–580), 246 éléments dont 33 nommés ; **Réglages natif 67 ms** (59–87) contre
+    **AXe 280 ms** (261–5013), 133 éléments. Soit ≈ 4 fois plus rapide, pas ≈ 30 comme annoncé
+    d'après le prototype (mesuré alors sous forte charge) : docs et changelogs corrigés.
+  - Parité (rôle, libellé, identifiant, cadre au dixième, horloge exclue) : accueil 15/15,
+    Réglages 14/15. L'écart unique : une lecture native a vu une application au premier plan de
+    libellé « » (43 éléments, la barre d'état) au lieu de Réglages, et la lecture native suivante
+    différait d'elle (« écran changé entre deux lectures natives ») ; AXe, entre les deux, lisait
+    Réglages. Cause non trouvée (aucune capture à cet instant). Un premier passage, avant que le
+    script ne compare deux lectures natives, avait donné accueil 5/15 et Réglages 14/15, sans
+    détail. **Point ouvert** : une lecture peut, rarement, rendre l'arbre d'une autre application
+    (ou d'un état transitoire) ; rien d'inventé, mais l'agent relira.
+  - Toucher par libellé (« Compte Apple, … », premier bouton de Réglages) : l'écran change, 149 ms.
+    Libellé absent : refusé. (Le premier passage avait échoué par la faute du script : il prenait
+    le libellé dans la mise en forme pour l'agent, qui abrège les longs libellés ; corrigé.)
+  - **Premier démarrage** (simulateur neuf, même modèle et runtime) : `bootstatus` en 66 s ; AXe
+    aussitôt : « Timed out creating the simulator remote automation session » ; lecture native :
+    « démarre encore » à +10…+40 s, **lue à +46 s** (236 éléments) ; AXe ensuite : lu.
+  - Bac à sable inchangé : lecture complète sous `sandbox.sb`. Le journal du bac à sable montre
+    huit services refusés (`logd`, `dirhelper`, `coreservicesd`, `diskarbitrationd`,
+    `notification_center`, `opendirectoryd.membership`) : exactement les mêmes avec l'aide de la
+    1.5 (protocole 1, sans lecture), lancée à témoin sur le même appareil. Rien à ouvrir.
+- 2026-12-08 : `./scripts/verify` vert (923 fichiers de tests). `pnpm e2e --changed` (comparé à `main`,
+  donc toute la suite, 258 passages) : `simulator` clair et sombre verts ; trois échecs hors sujet
+  sous charge (`perf` clair et sombre : tâche > 400 ms en streaming ; `history` sombre : délai),
+  verts relancés seuls (`pnpm e2e perf history`).
+
+## Écarts au plan
+
+- Le traducteur partagé n'est pas créé (hypothèse démentie, voir l'étude) ; seules ses classes de
+  requête servent.
+- Premier démarrage : pas une lecture qui réussit d'emblée, mais une mise en route au lancement de
+  l'aide et un refus explicite pendant ≈ 30 s (choix : ni attente cachée ni relance).
+- Script d'essai réel dédié (`scripts/simulator-describe-smoke.mts`) en plus des essais existants.
+- Gain mesuré ≈ 4 fois, non ≈ 30.

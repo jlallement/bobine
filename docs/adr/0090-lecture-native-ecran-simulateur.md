@@ -7,7 +7,7 @@
 
 Le moteur natif du simulateur (ADR-0087, par défaut avec Xcode 27 depuis l'ADR-0089) délègue la
 lecture de l'écran (`ios_describe`) et le toucher par libellé à AXe 2.0.4 (`accessibilityBy`).
-AXe lance un processus par lecture (4 à 6 s mesurés sur l'écran d'accueil) et échoue au premier
+AXe lance un processus par lecture (médiane ≈ 0,5 s sur l'écran d'accueil, parfois 5 s) et échoue au premier
 démarrage d'un simulateur neuf (« Timed out creating the simulator remote automation session »).
 AXe ≥ 2.1 est sous GPL : rien n'en est lu (ADR-0087). Jérôme a accordé une lecture native le
 2026-12-08 (fiche 340).
@@ -37,8 +37,9 @@ AXe ≥ 2.1 est sous GPL : rien n'en est lu (ADR-0087). Jérôme a accordé une 
 5. **Numéros relevés dans idb** (MIT, révision de `IDB_REVISION`) : types de requête, attributs,
    rôles et le client « XCTest » ; code réécrit, comme pour l'ADR-0087. Protocole de l'aide : 2.
 6. **Bac à sable inchangé** : la requête passe par le service CoreSimulator déjà permis
-   (`com.apple.CoreSimulator.*`) ; aucun service Mach ajouté (essai réel sous `sandbox.sb`, aucun
-   refus au journal du bac à sable).
+   (`com.apple.CoreSimulator.*`) ; aucun service Mach ajouté. Essai réel sous `sandbox.sb` :
+   lecture complète ; les refus du journal du bac à sable (`logd`, `dirhelper`, `coreservicesd`…)
+   sont exactement ceux de l'aide de la 1.5, sans lecture, et ne gênent rien.
 
 ## Alternatives écartées
 
@@ -47,7 +48,7 @@ AXe ≥ 2.1 est sous GPL : rien n'en est lu (ADR-0087). Jérôme a accordé une 
 - **L'arbre resserré des aides techniques** (client par défaut du traducteur) : 14 éléments sur
   l'accueil contre 237 pour AXe ; l'agent perdrait ce qu'il voyait. Écarté pour la parité.
 - **Les objets `AXPMacPlatformElement` du traducteur** (un attribut par requête) : même arbre, mais
-  ≈ 10 fois plus de requêtes (1,4 à 1,8 s pour 237 éléments contre ≈ 125 ms).
+  ≈ 10 fois plus de requêtes (1,4 à 1,8 s pour 237 éléments contre ≈ 127 ms).
 - **Un lecteur installé dans le simulateur** (comme l'`axbridge` d'idb) : plus détaillé, mais un
   binaire iOS à construire, signer et lancer dans l'appareil ; disproportionné ici.
 - **Attendre la fin de la mise en route dans la lecture** (relire en boucle jusqu'à 30 s) : cacherait
@@ -56,7 +57,8 @@ AXe ≥ 2.1 est sous GPL : rien n'en est lu (ADR-0087). Jérôme a accordé une 
 
 ## Conséquences
 
-- Lecture ≈ 30 fois plus rapide qu'AXe ; le moteur natif n'a plus besoin d'AXe.
+- Lecture ≈ 4 fois plus rapide qu'AXe (médianes mesurées : 127 contre 484 ms sur l'accueil, 67 contre
+  280 ms sur Réglages) ; le moteur natif n'a plus besoin d'AXe.
 - Dépend d'API privées d'Apple de plus (`AccessibilityPlatformTranslation`, numéros des attributs) :
   à revérifier à chaque Xcode (essai `scripts/simulator-describe-smoke.mts`), comme le toucher DTUHID.
 - Sur un simulateur neuf, les 30 premières secondes après le lancement de l'aide, `ios_describe`

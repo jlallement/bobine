@@ -60,7 +60,7 @@ const repetitions = Number(args.repetitions)
 const { runCommand } = await import('../src/main/simulator/run.ts')
 const { Simctl } = await import('../src/main/simulator/simctl.ts')
 const { AxeDriver } = await import('../src/main/simulator/axe-driver.ts')
-const { findAxe, formatScreen } = await import('../src/main/simulator/axe.ts')
+const { findAxe } = await import('../src/main/simulator/axe.ts')
 const { coreSimulatorVersion, findHelper } =
   await import('../src/main/simulator/native/helper-path.ts')
 const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
@@ -124,24 +124,34 @@ async function compareScreen(name: string, native: InstanceType<typeof NativeDri
   const axeMs: number[] = []
   let same = 0
   let last: { native: string[]; axe: string[] } = { native: [], axe: [] }
+  let firstDiff = ''
+  // Lecture native avant et après celle d'AXe : un écran qui bouge entre deux lectures (et non
+  // une lecture fausse) se voit à ce que les deux lectures natives diffèrent entre elles.
+  let unstable = 0
   for (let i = 0; i < repetitions; i++) {
     const n = await timed(() => native.describe(udid))
     const a = await timed(() => axe.describe(udid))
+    const after = flat(await native.describe(udid))
     nativeMs.push(n.ms)
     axeMs.push(a.ms)
     last = { native: flat(n.value), axe: flat(a.value) }
+    const moved = JSON.stringify(after) !== JSON.stringify(last.native)
+    if (moved) unstable++
     if (JSON.stringify(last.native) === JSON.stringify(last.axe)) same++
+    else if (!firstDiff) {
+      const onlyNative = last.native.filter((line) => !last.axe.includes(line))
+      const onlyAxe = last.axe.filter((line) => !last.native.includes(line))
+      firstDiff = ` ; lecture ${i + 1}${moved ? ' (écran changé entre deux lectures natives)' : ''} : natif seul (${onlyNative.length}) ${onlyNative.slice(0, 3).join(' | ')} ; AXe seul (${onlyAxe.length}) ${onlyAxe.slice(0, 3).join(' | ')}`
+    }
   }
   const labelled = last.native.filter((line) => !line.includes('""')).length
   console.log(
-    `  ${name} : natif médiane ${median(nativeMs).toFixed(0)} ms (min ${Math.min(...nativeMs).toFixed(0)}, max ${Math.max(...nativeMs).toFixed(0)}) ; AXe médiane ${median(axeMs).toFixed(0)} ms (min ${Math.min(...axeMs).toFixed(0)}, max ${Math.max(...axeMs).toFixed(0)}) ; ${last.native.length} éléments dont ${labelled} nommés`
+    `  ${name} : natif médiane ${median(nativeMs).toFixed(0)} ms (min ${Math.min(...nativeMs).toFixed(0)}, max ${Math.max(...nativeMs).toFixed(0)}) ; AXe médiane ${median(axeMs).toFixed(0)} ms (min ${Math.min(...axeMs).toFixed(0)}, max ${Math.max(...axeMs).toFixed(0)}) ; ${last.native.length} éléments dont ${labelled} nommés ; écran changé pendant ${unstable}/${repetitions} comparaisons`
   )
-  const onlyNative = last.native.filter((line) => !last.axe.includes(line))
-  const onlyAxe = last.axe.filter((line) => !last.native.includes(line))
   check(
     same === repetitions,
     `${name} : même arbre qu'AXe (rôles, libellés, identifiants, cadres) à chaque lecture`,
-    `${same}/${repetitions}${onlyNative.length + onlyAxe.length ? ` ; natif seul : ${onlyNative.slice(0, 3).join(' | ')} ; AXe seul : ${onlyAxe.slice(0, 3).join(' | ')}` : ''}`
+    `${same}/${repetitions}${firstDiff}`
   )
   return { native: median(nativeMs), axe: median(axeMs) }
 }
@@ -159,12 +169,16 @@ async function warmDevice() {
     await compareScreen('Réglages', native)
 
     // Toucher par libellé : le premier bouton nommé de la liste (hors barre d'état).
+    // Libellé pris dans l'arbre lui-même : la mise en forme pour l'agent abrège les longs libellés.
     const before = await native.describe(udid)
-    const lines = formatScreen(before, 20_000, () => 'r').lines
-    const button = lines
-      .map((line) => /^\s*- Button "([^"]+)"/.exec(line)?.[1])
-      .find((label): label is string => !!label)
-    check(!!button, 'Réglages : un bouton nommé à toucher', button ?? lines.slice(0, 5).join(' | '))
+    const buttons: string[] = []
+    const collect = (el: UiElement) => {
+      if (el.type === 'Button' && el.AXLabel && (el.frame?.width ?? 0) > 0) buttons.push(el.AXLabel)
+      for (const child of el.children ?? []) collect(child)
+    }
+    before.forEach(collect)
+    const button = buttons[0]
+    check(!!button, 'Réglages : un bouton nommé à toucher', button ?? '')
     if (button) {
       const t = await timed(() => native.tapLabel(udid, button))
       let changed = false
