@@ -1,0 +1,183 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { SimulatorDriverId } from '@shared/simulator'
+import { driverContractSuite } from './driver-contract.testing'
+import { DriverRegistry, type DriverAvailability } from './drivers'
+import { FakeDriver } from './fake-driver'
+import type { Run } from './run'
+import { SimulatorManager } from './simulator-manager'
+
+/** Registre et choix du moteur (fiche 336), avec le faux moteur. */
+
+driverContractSuite('faux moteur', () => {
+  const driver = new FakeDriver()
+  return {
+    driver,
+    udid: 'FAUX-1',
+    touches: () => driver.touches,
+    failNextDown: () => void (driver.failNextDown = true)
+  }
+})
+
+driverContractSuite('faux moteur lent (déplacements fondus)', () => {
+  const driver = new FakeDriver()
+  driver.touchDelayMs = 5
+  return {
+    driver,
+    udid: 'FAUX-1',
+    touches: () => driver.touches,
+    failNextDown: () => void (driver.failNextDown = true)
+  }
+})
+
+const registry = (native: DriverAvailability = { available: false, reason: 'notYet' }) => {
+  const axe = new FakeDriver('axe', '/vendor/axe')
+  const nativeDriver = new FakeDriver('native')
+  const created: SimulatorDriverId[] = []
+  const r = new DriverRegistry()
+  r.register({
+    id: 'axe',
+    beta: false,
+    availability: () => ({ available: true }),
+    create: () => (created.push('axe'), axe)
+  })
+  let nativeAvailability = native
+  r.register({
+    id: 'native',
+    beta: true,
+    availability: () => nativeAvailability,
+    create: () => (created.push('native'), nativeDriver)
+  })
+  return {
+    r,
+    axe,
+    nativeDriver,
+    created,
+    setNative: (a: DriverAvailability) => (nativeAvailability = a)
+  }
+}
+
+describe('DriverRegistry', () => {
+  it('liste les moteurs dans l’ordre du réglage, avec leur raison', () => {
+    const { r } = registry()
+    expect(r.list()).toEqual([
+      { id: 'axe', beta: false, available: true },
+      { id: 'native', beta: true, available: false, reason: 'notYet' }
+    ])
+  })
+
+  it('un moteur non inscrit est « pas encore » disponible', () => {
+    const r = new DriverRegistry()
+    expect(r.list().find((d) => d.id === 'native')).toEqual({
+      id: 'native',
+      beta: true,
+      available: false,
+      reason: 'notYet'
+    })
+  })
+
+  it('le choix indisponible retombe sur AXe ; disponible, il sert ; créé une fois', () => {
+    const { r, axe, nativeDriver, created, setNative } = registry()
+    expect(r.resolve('native')).toBe(axe)
+    setNative({ available: true })
+    expect(r.resolve('native')).toBe(nativeDriver)
+    expect(r.resolve('native')).toBe(nativeDriver)
+    expect(r.resolve('axe')).toBe(axe)
+    expect(created).toEqual(['axe', 'native'])
+  })
+
+  it('sans AXe inscrit, le repli est une erreur claire', () => {
+    expect(() => new DriverRegistry().resolve('native')).toThrow(/No axe simulator driver/)
+  })
+
+  it('disposeAll arrête chaque moteur créé', () => {
+    const { r, axe, setNative, nativeDriver } = registry()
+    setNative({ available: true })
+    r.resolve('axe')
+    r.resolve('native')
+    r.disposeAll()
+    expect([axe.disposed, nativeDriver.disposed]).toEqual([1, 1])
+  })
+})
+
+const booted = JSON.stringify({
+  devices: {
+    'com.apple.CoreSimulator.SimRuntime.iOS-26-5': [
+      { udid: 'FAUX-1', name: 'iPhone', state: 'Booted', isAvailable: true }
+    ]
+  }
+})
+
+const fakeRun: Run = vi.fn(async (_file: string, args: string[]) => ({
+  code: 0,
+  stdout: Buffer.from(args.includes('list') ? booted : ''),
+  stderr: ''
+}))
+
+const managerWith = (choice: { current: SimulatorDriverId }) => {
+  const reg = registry({ available: true })
+  const manager = new SimulatorManager({
+    run: fakeRun,
+    axeBinary: undefined,
+    drivers: reg.r,
+    driverChoice: () => choice.current,
+    resize: (_jpeg, width, height) => ({
+      data: '',
+      width,
+      height,
+      sourceWidth: 1206,
+      sourceHeight: 2622
+    }),
+    encodeBgra: () => Buffer.from('jpeg'),
+    emitState: () => {}
+  })
+  return { manager, ...reg }
+}
+
+describe('SimulatorManager et moteurs', () => {
+  it('les gestes vont au moteur choisi, relu à chaque usage', async () => {
+    const choice = { current: 'axe' as SimulatorDriverId }
+    const { manager, axe, nativeDriver } = managerWith(choice)
+    await manager.tap('c1', { x: 1, y: 2 })
+    choice.current = 'native'
+    await manager.tap('c1', { x: 3, y: 4 })
+    expect(axe.calls).toContain('tap 1,2')
+    expect(nativeDriver.calls).toContain('tap 3,4')
+    // Changer de moteur arrête ce que l'ancien avait lancé.
+    expect(axe.disposed).toBe(1)
+  })
+
+  it('l’état dit le moteur en service et son doigt en direct', async () => {
+    const choice = { current: 'native' as SimulatorDriverId }
+    const { manager } = managerWith(choice)
+    const state = await manager.state('c1')
+    expect(state.driver).toBe('native')
+    expect(state.touch).toBe(true)
+    expect(state.liveTouch).toBe(true)
+  })
+
+  it('un moteur qui ne répond pas : l’agent reçoit son explication', async () => {
+    const choice = { current: 'native' as SimulatorDriverId }
+    const { manager, nativeDriver } = managerWith(choice)
+    nativeDriver.checkResult = { ok: false, problem: 'unavailable' }
+    await expect(manager.tap('c1', { x: 1, y: 1 })).rejects.toThrow('Fake driver: unavailable')
+  })
+
+  it('le flux d’un moteur s’arrête quand un autre est choisi', async () => {
+    const choice = { current: 'axe' as SimulatorDriverId }
+    const { manager, axe } = managerWith(choice)
+    const frames: Buffer[] = []
+    expect(
+      await manager.startStream(
+        'c1',
+        (jpeg) => frames.push(jpeg),
+        () => {}
+      )
+    ).toBe(true)
+    axe.emitFrame(Buffer.from('a'))
+    choice.current = 'native'
+    await manager.tap('c1', { x: 1, y: 1 })
+    axe.emitFrame(Buffer.from('b'))
+    expect(frames.map(String)).toEqual(['a'])
+    expect(axe.videos[0]?.stopped).toBe(true)
+  })
+})
