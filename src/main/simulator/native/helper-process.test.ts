@@ -44,3 +44,13 @@ describe.skipIf(process.platform === 'win32')('aide native : vrai processus', ()
     await vi.waitFor(() => expect(groupAlive(pid)).toBe(false), { timeout: 6000, interval: 100 })
   }, 10_000)
 })
+
+describe('aide native : arrêtée avant son lancement', () => {
+  it('stop() puis start() : rien n’est lancé, start rejette (revue 337, M1)', async () => {
+    const spawnHelper = vi.fn()
+    const helper = new HelperProcess({ udid: 'OUBLIE', spawn: spawnHelper })
+    helper.stop()
+    await expect(helper.start()).rejects.toThrow(/stopped before it started/)
+    expect(spawnHelper).not.toHaveBeenCalled()
+  })
+})

@@ -68,6 +68,8 @@ export interface NativeDriverOptions {
 
 interface Slot {
   process: HelperProcess | undefined
+  /** Lancement en cours (attente de `xcode-select`) : partagé par les requêtes qui arrivent pendant. */
+  launching: Promise<void> | undefined
   /** Heures des sorties imprévues récentes. */
   crashes: number[]
   /** Le moteur refuse cet appareil (aide tombée trop souvent, Xcode trop ancien…), et pourquoi. */
@@ -87,6 +89,44 @@ interface Contact {
 }
 
 const round = (n: number) => Math.round(n * 100) / 100
+
+/** Saisie au plus par ce nombre de caractères par requête (≈ 5 s de frappe dans l'aide). */
+export const TYPING_CHUNK = 200
+
+/** Morceaux d'une saisie, sans couper un caractère (paire de substitution) en deux. */
+export function typingChunks(text: string): string[] {
+  const chunks: string[] = []
+  let chunk = ''
+  for (const char of text) {
+    if (chunk.length + char.length > TYPING_CHUNK) {
+      chunks.push(chunk)
+      chunk = ''
+    }
+    chunk += char
+  }
+  if (chunk) chunks.push(chunk)
+  return chunks
+}
+
+/**
+ * Ligne de commande de l'aide : sous `sandbox-exec` avec son profil quand il est livré (dossier
+ * temporaire passé en paramètre `TMP`, le seul où elle peut écrire), l'Xcode choisi en argument.
+ */
+export function helperCommand(
+  helper: HelperLocation,
+  udid: string,
+  developerDir: string | undefined,
+  tempDir: string
+): string[] {
+  const command = [
+    helper.binary,
+    '--udid',
+    udid,
+    ...(developerDir ? ['--developer-dir', developerDir] : [])
+  ]
+  if (!helper.sandbox) return command
+  return ['/usr/bin/sandbox-exec', '-f', helper.sandbox, '-D', `TMP=${tempDir}`, ...command]
+}
 
 export class NativeDriver implements SimulatorDriver {
   readonly id = 'native' as const
@@ -161,6 +201,7 @@ export class NativeDriver implements SimulatorDriver {
     if (!slot) {
       slot = {
         process: undefined,
+        launching: undefined,
         crashes: [],
         disabled: undefined,
         idle: undefined,
@@ -175,19 +216,8 @@ export class NativeDriver implements SimulatorDriver {
     const helper = this.options.helper
     return (udid) => {
       if (!helper) throw new Error('no helper')
-      const args = ['--udid', udid, ...(developerDir ? ['--developer-dir', developerDir] : [])]
-      let command = [helper.binary, ...args]
-      if (helper.sandbox) {
-        mkdirSync(this.options.tempDir, { recursive: true })
-        command = [
-          '/usr/bin/sandbox-exec',
-          '-f',
-          helper.sandbox,
-          '-D',
-          `TMP=${this.options.tempDir}`,
-          ...command
-        ]
-      }
+      if (helper.sandbox) mkdirSync(this.options.tempDir, { recursive: true })
+      const command = helperCommand(helper, udid, developerDir, this.options.tempDir)
       const [file, ...rest] = command as [string, ...string[]]
       // Son propre groupe (arrêté entier), noté au registre par `HelperProcess` (fiche 138).
       const child = spawnProcess(file, rest, {
@@ -213,36 +243,13 @@ export class NativeDriver implements SimulatorDriver {
         })
       )
     if (!slot.process || slot.process.gone) {
-      const now = (this.options.now ?? Date.now)()
-      slot.crashes = slot.crashes.filter((at) => now - at < CRASH_WINDOW_MS)
-      if (slot.crashes.length >= MAX_RESTARTS) {
-        slot.disabled = `The native simulator engine stopped ${MAX_RESTARTS} times in a minute for this device; it is off until the device restarts. Ask the user to choose AXe in Settings.`
-        throw new Error(slot.disabled)
-      }
-      const spawn = this.options.spawn ?? this.defaultSpawn(await this.options.developerDir?.())
-      const helperProcess = new HelperProcess({
-        udid,
-        spawn,
-        ...(this.options.terminate ? { terminate: this.options.terminate } : {}),
-        onFrame: (frame) => {
-          const stream = slot.streams.get(frame.stream)
-          if (stream && !stream.done) stream.sink.frame(Buffer.from(frame.jpeg, 'base64'))
-        },
-        onExit: (reason, expected) => {
-          if (slot.process !== helperProcess) return
-          clearTimeout(slot.idle)
-          if (!expected) slot.crashes.push((this.options.now ?? Date.now)())
-          for (const stream of slot.streams.values()) {
-            if (stream.done) continue
-            stream.done = true
-            stream.sink.end(reason)
-          }
-          slot.streams.clear()
-        }
-      })
-      slot.process = helperProcess
+      // Une seule aide par appareil, même si flux et doigt arrivent pendant l'attente (revue M1).
+      slot.launching ??= this.prepare(udid, slot).finally(() => (slot.launching = undefined))
+      await slot.launching
     }
     const process = slot.process
+    if (!process)
+      throw new Error('The simulator device was forgotten while its helper was starting')
     try {
       await process.start()
     } catch (error) {
@@ -255,6 +262,43 @@ export class NativeDriver implements SimulatorDriver {
       throw error
     }
     return process
+  }
+
+  /** Prépare l'aide d'une place (sans la lancer : `start` le fait) ; rien si la place est oubliée. */
+  private async prepare(udid: string, slot: Slot): Promise<void> {
+    if (slot.process && !slot.process.gone) return
+    const now = (this.options.now ?? Date.now)()
+    slot.crashes = slot.crashes.filter((at) => now - at < CRASH_WINDOW_MS)
+    if (slot.crashes.length >= MAX_RESTARTS) {
+      slot.disabled = `The native simulator engine stopped ${MAX_RESTARTS} times in a minute for this device; it is off until the device restarts. Ask the user to choose AXe in Settings.`
+      throw new Error(slot.disabled)
+    }
+    const developerDir = await this.options.developerDir?.()
+    // Appareil oublié (arrêt, bascule de moteur) pendant l'attente : rien n'est lancé.
+    if (this.slots.get(udid) !== slot)
+      throw new Error('The simulator device was forgotten while its helper was starting')
+    const spawn = this.options.spawn ?? this.defaultSpawn(developerDir)
+    const helperProcess = new HelperProcess({
+      udid,
+      spawn,
+      ...(this.options.terminate ? { terminate: this.options.terminate } : {}),
+      onFrame: (frame) => {
+        const stream = slot.streams.get(frame.stream)
+        if (stream && !stream.done) stream.sink.frame(Buffer.from(frame.jpeg, 'base64'))
+      },
+      onExit: (reason, expected) => {
+        if (slot.process !== helperProcess) return
+        clearTimeout(slot.idle)
+        if (!expected) slot.crashes.push((this.options.now ?? Date.now)())
+        for (const stream of slot.streams.values()) {
+          if (stream.done) continue
+          stream.done = true
+          stream.sink.end(reason)
+        }
+        slot.streams.clear()
+      }
+    })
+    slot.process = helperProcess
   }
 
   private touchIdle(udid: string): void {
@@ -330,13 +374,11 @@ export class NativeDriver implements SimulatorDriver {
   }
 
   async typeKeys(udid: string, text: string): Promise<void> {
-    // ≈ 25 ms par touche dans l'aide (appui de 20 ms) : 1000 caractères tiennent dans 30 s.
-    await this.call(
-      udid,
-      'typeKeys',
-      { text },
-      Math.min(REQUEST_TIMEOUT_MS + text.length * 40, 30_000)
-    )
+    // ≈ 25 ms par touche dans l'aide (appui de 20 ms) : par morceaux bornés, chacun son délai, pour
+    // qu'une longue saisie ne passe jamais pour une aide muette (arrêtée au second délai dépassé).
+    for (const chunk of typingChunks(text)) {
+      await this.call(udid, 'typeKeys', { text: chunk }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+    }
   }
 
   async paste(udid: string): Promise<void> {
@@ -428,7 +470,15 @@ export class NativeDriver implements SimulatorDriver {
     }
     void this.helper(udid)
       .then(async (helper) => {
-        if (stopped) return
+        // Flux arrêté pendant le lancement : l'aide lancée pour lui s'arrêtera à l'inactivité.
+        if (stopped) return this.touchIdle(udid)
+        // Un seul flux par aide : le précédent finit, avec sa raison, plutôt que de se taire.
+        for (const [other, previous] of slot.streams) {
+          if (previous.done) continue
+          previous.done = true
+          slot.streams.delete(other)
+          previous.sink.end('Another stream of this device started')
+        }
         slot.streams.set(id, entry)
         clearTimeout(slot.idle)
         await helper.request('videoStart', { stream: id, ...STREAM }, REQUEST_TIMEOUT_MS)

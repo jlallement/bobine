@@ -205,6 +205,17 @@ describe('HidBrokers', () => {
     await vi.waitFor(() => expect(t.terminated).toEqual([42]))
   })
 
+  it('commande ponctuelle en échec : son broker est cherché et arrêté aussitôt (revue 337)', async () => {
+    const t = deps([broker(42), broker(42)])
+    const failing: Run = async (file, args, options) =>
+      args.includes('tap')
+        ? { code: 1, stdout: Buffer.from(''), stderr: 'Error: HID refused' }
+        : run(file, args, options)
+    const driver = new AxeDriver(failing, BIN, { command: fakeAxe().command, brokers: t.d })
+    await expect(driver.tap('U1', { x: 1, y: 1 })).rejects.toThrow()
+    await vi.waitFor(() => expect(t.terminated).toEqual([42]))
+  })
+
   it('arrêt pendant une recherche : la recherche finit, puis son broker est arrêté (fiche 337)', async () => {
     let release: (out: string) => void = () => {}
     const slow = deps([broker(42)])

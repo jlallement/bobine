@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { driverContractSuite } from '../driver-contract.testing'
 import type { Run } from '../run'
 import { FakeHelper } from './fake-helper.testing'
-import { NativeDriver, type NativeDriverOptions } from './native-driver'
+import { helperCommand, NativeDriver, type NativeDriverOptions } from './native-driver'
 
 const UDID = 'FAUX-337'
 const helper = {
@@ -131,7 +131,88 @@ describe('moteur natif : attente de l’image après un geste (aide qui rend la 
 })
 
 describe('moteur natif : vie de l’aide', () => {
-  it('une aide par appareil, gardée entre les gestes, lancée dans le bac à sable', async () => {
+  /** `xcode-select -p` lent : la promesse rendue se résout à la main. */
+  const slowXcode = () => {
+    let resolve: (dir: string) => void = () => {}
+    const calls: number[] = []
+    const developerDir = () => {
+      calls.push(1)
+      return new Promise<string | undefined>((r) => (resolve = r))
+    }
+    return {
+      developerDir,
+      calls,
+      release: () => resolve('/Applications/Xcode.app/Contents/Developer')
+    }
+  }
+
+  it('lancement lent (xcode-select) : flux et doigt posé en même temps → une seule aide (revue 337, M1)', async () => {
+    const xcode = slowXcode()
+    const { driver, fake } = make(undefined, { developerDir: xcode.developerDir })
+    const ends: string[] = []
+    const video = driver.video(
+      UDID,
+      { pixels: null },
+      { frame: () => {}, end: (r) => ends.push(r) }
+    )
+    const down = driver.touchDown(UDID, { x: 5, y: 5 })
+    await new Promise((r) => setImmediate(r))
+    xcode.release()
+    await down
+    await driver.touchUp(UDID, { x: 5, y: 5 })
+    await vi.waitFor(() => expect(fake.requests.map((r) => r.op)).toContain('videoStart'))
+    expect(fake.children).toHaveLength(1)
+    expect(xcode.calls).toHaveLength(1)
+    video?.stop()
+    driver.dispose()
+    await new Promise((r) => setImmediate(r))
+    expect(fake.children.every((c) => c.exitCode !== null)).toBe(true)
+    expect(ends).toEqual([])
+  })
+
+  it('appareil oublié pendant le lancement : aucune aide ne reste (revue 337, M1)', async () => {
+    const xcode = slowXcode()
+    const { driver, fake } = make(undefined, { developerDir: xcode.developerDir })
+    const tap = driver.tap(UDID, { x: 1, y: 1 })
+    await new Promise((r) => setImmediate(r))
+    driver.forget(UDID)
+    xcode.release()
+    await expect(tap).rejects.toThrow(/forgotten/)
+    await new Promise((r) => setImmediate(r))
+    expect(fake.children.filter((c) => c.exitCode === null)).toHaveLength(0)
+  })
+
+  it('flux arrêté pendant le lancement : l’aide lancée s’arrête quand même à l’inactivité (revue 337, M1)', async () => {
+    const xcode = slowXcode()
+    const { driver, fake } = make(undefined, { developerDir: xcode.developerDir, idleStopMs: 20 })
+    const video = driver.video(UDID, { pixels: null }, { frame: () => {}, end: () => {} })
+    await new Promise((r) => setImmediate(r))
+    video?.stop()
+    xcode.release()
+    await vi.waitFor(() => expect(fake.children[0]?.exitCode).not.toBeNull())
+  })
+
+  it('commande : sous sandbox-exec avec son profil et TMP, Xcode choisi passé (revue 337, M2b)', () => {
+    const xcode = '/Applications/Xcode.app/Contents/Developer'
+    expect(helperCommand(helper, UDID, xcode, '/tmp/aide')).toEqual([
+      '/usr/bin/sandbox-exec',
+      '-f',
+      '/vendor/sim-helper/sandbox.sb',
+      '-D',
+      'TMP=/tmp/aide',
+      '/vendor/sim-helper/bobine-sim-helper',
+      '--udid',
+      UDID,
+      '--developer-dir',
+      xcode
+    ])
+    // Sans profil (aide imposée par BOBINE_SIM_HELPER), ni Xcode connu : l'aide seule.
+    expect(
+      helperCommand({ binary: '/x/aide', sandbox: undefined }, UDID, undefined, '/tmp/aide')
+    ).toEqual(['/x/aide', '--udid', UDID])
+  })
+
+  it('une aide par appareil, gardée entre les gestes', async () => {
     const { driver, fake } = make()
     await driver.tap(UDID, { x: 1, y: 1 })
     await driver.swipe(UDID, { x: 1, y: 1 }, { x: 1, y: 50 }, 0.2)
@@ -255,7 +336,44 @@ describe('moteur natif : vie de l’aide', () => {
   })
 })
 
+describe('moteur natif : longue saisie', () => {
+  it('1 200 caractères : découpés en morceaux bornés, chacun son délai, l’aide vit (revue 337)', async () => {
+    const { driver, fake } = make()
+    const text = 'abcdefghij'.repeat(120)
+    await driver.typeKeys(UDID, text)
+    const typed = fake.requests.filter((r) => r.op === 'typeKeys').map((r) => String(r['text']))
+    expect(typed.join('')).toBe(text)
+    expect(typed.length).toBeGreaterThan(1)
+    expect(Math.max(...typed.map((t) => t.length))).toBeLessThanOrEqual(200)
+    expect(fake.children).toHaveLength(1)
+    expect(fake.current?.exitCode).toBeNull()
+  })
+
+  it('un caractère hors BMP n’est pas coupé en deux entre deux morceaux', async () => {
+    const { driver, fake } = make()
+    const text = 'a'.repeat(199) + '😀' + 'b'
+    await driver.typeKeys(UDID, text)
+    const typed = fake.requests.filter((r) => r.op === 'typeKeys').map((r) => String(r['text']))
+    expect(typed.join('')).toBe(text)
+    expect(typed.every((t) => !/[\uD800-\uDBFF]$/.test(t))).toBe(true)
+  })
+})
+
 describe('moteur natif : écran', () => {
+  it('second flux du même appareil : le premier finit avec sa raison (revue 337)', async () => {
+    const { driver, fake } = make()
+    const ends: string[] = []
+    driver.video(UDID, { pixels: null }, { frame: () => {}, end: (r) => ends.push(`1 ${r}`) })
+    await vi.waitFor(() =>
+      expect(fake.requests.filter((r) => r.op === 'videoStart')).toHaveLength(1)
+    )
+    driver.video(UDID, { pixels: null }, { frame: () => {}, end: (r) => ends.push(`2 ${r}`) })
+    await vi.waitFor(() =>
+      expect(fake.requests.filter((r) => r.op === 'videoStart')).toHaveLength(2)
+    )
+    expect(ends).toEqual(['1 Another stream of this device started'])
+  })
+
   it('flux : images de l’aide vers le panneau, fin dite une fois si l’aide tombe', async () => {
     const { driver, fake } = make()
     const frames: Buffer[] = []

@@ -122,7 +122,9 @@ export interface SimulatorDriver {
    *   en cours, seul le dernier point compte (le doigt rattrape le pointeur) ; sans doigt posé,
    *   ou après un appui raté, il est ignoré.
    * - `touchUp` sans doigt posé (ou après un appui raté) se résout sans rien faire.
-   * - Un doigt sans nouvelles depuis 10 s est relevé par le moteur (fenêtre fermée en plein geste).
+   * - Un doigt sans nouvelles depuis 10 s est relevé par le moteur (fenêtre fermée en plein geste),
+   *   au dernier point reçu ; y compris un doigt **posé et immobile** : un appui maintenu plus de
+   *   10 s sans bouger se relève (choix assumé, fiche 337 : jamais de doigt resté posé).
    */
   touchDown: (udid: string, point: Point) => Promise<void>
   touchMove: (udid: string, point: Point) => void

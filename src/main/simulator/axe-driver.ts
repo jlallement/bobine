@@ -94,11 +94,20 @@ export class AxeDriver implements SimulatorDriver {
   /**
    * Une commande AXe qui touche l'appareil (appui, balayage, frappe, bouton) lance elle aussi un
    * `hid-broker` détaché : il est cherché et noté comme après le doigt en direct, pour être arrêté
-   * avec le moteur (fiche 337 : resté en vie ~25 s après une bascule ou la sortie de l'app).
+   * avec le moteur (fiche 337 : resté en vie ~25 s après une bascule ou la sortie de l'app) ; en
+   * échec, il est arrêté aussitôt.
    */
   private async hid(udid: string, act: Promise<void>): Promise<void> {
     const generation = this.generation
-    await act
+    try {
+      await act
+    } catch (error) {
+      // Commande en échec : le broker qu'elle a pu lancer est cherché et arrêté (AXe en relance un
+      // à la commande suivante).
+      const brokers = this.brokers
+      if (brokers) void brokers.seen(udid).then(() => brokers.stop(udid))
+      throw error
+    }
     const brokers = this.brokers
     if (!brokers) return
     const seen = brokers.seen(udid)

@@ -101,6 +101,11 @@ export class HelperProcess {
 
   private launch(): Promise<HelperHello> {
     return new Promise<HelperHello>((resolve, reject) => {
+      // Arrêtée avant d'être lancée (appareil oublié) : rien ne part.
+      if (this.exited || this.stopping) {
+        reject(new HelperError('spawn', 'The simulator helper was stopped before it started'))
+        return
+      }
       let child: ChildProcess
       let command: string[]
       try {
