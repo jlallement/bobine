@@ -58,6 +58,21 @@ export class ProcessRegistry {
     child.once('exit', () => this.release(pid, true))
   }
 
+  /**
+   * Note un processus que l'app n'a pas lancé elle-même mais qu'un de ses outils a laissé, chef de
+   * son propre groupe (le `hid-broker` d'AXe, fiche 336), lu par `ps`. Sans évènement de sortie :
+   * vérifié par `ps` à la sortie de l'app et au lancement suivant, comme les autres.
+   */
+  note(entry: ChildEntry): void {
+    if (this.entries.has(entry.pid)) return
+    this.entries.set(entry.pid, entry)
+    this.save()
+  }
+
+  has(pid: number): boolean {
+    return this.entries.has(pid)
+  }
+
   /** Entrée retirée (groupe vide, ou identifiant repris par d'autres). */
   forget(pid: number): void {
     if (this.entries.delete(pid)) this.save()
@@ -126,6 +141,21 @@ export function closeProcessRegistry(): void {
 /** Note un processus lancé dans son propre groupe ; rien sans registre ouvert (essais, sondes). */
 export function trackChild(child: ChildProcess, command: string[]): void {
   current?.track(child, command)
+}
+
+/** Note un processus détaché laissé par un outil de l'app (fiche 336) ; rien sans registre. */
+export function noteDetached(entry: ChildEntry): void {
+  current?.note(entry)
+}
+
+/** Le registre de ce lancement connaît-il ce processus ? */
+export function isTracked(pid: number): boolean {
+  return current?.has(pid) ?? false
+}
+
+/** Retire une entrée (processus arrêté par l'app, ou parti). */
+export function forgetTracked(pid: number): void {
+  current?.forget(pid)
 }
 
 /** Une ligne de `ps`. */

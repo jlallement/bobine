@@ -123,6 +123,12 @@ export interface SimulatorDriver {
   touchUp: (udid: string, point: Point) => Promise<void>
   /** Le doigt en direct est-il possible avec ce moteur (sinon le panneau rejoue ses gestes) ? */
   readonly liveTouch: boolean
+  /**
+   * Facultatif : prépare le doigt sur cet appareil (lit d'avance ce qu'il faut au premier appui).
+   * Appelé souvent (à chaque état relu de l'onglet) : sans effet s'il n'y a rien à faire ; ne
+   * rejette jamais.
+   */
+  prepareTouch?: (udid: string) => void
 
   /** Saisie touche par touche, clavier américain (le gestionnaire filtre les autres caractères). */
   typeKeys: (udid: string, text: string) => Promise<void>

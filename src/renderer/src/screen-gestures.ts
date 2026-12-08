@@ -14,6 +14,11 @@ type Size = { width: number; height: number }
 export const TAP_SLOP_PX = 6
 /** Toucher tenu au moins ce temps : appui long. */
 export const LONG_PRESS_MS = 500
+/**
+ * Doigt en direct (fiche 336) : tenu ce temps sans bouger, le doigt se pose (appui long possible).
+ * Un clic dure moins de ≈ 150 ms : il reste un toucher ordinaire, moins cher qu'un appui en direct.
+ */
+export const LIVE_HOLD_MS = 300
 /** Molette ou trackpad : les crans reçus pendant ce délai font un seul balayage. */
 const WHEEL_SETTLE_MS = 120
 /** Marge gardée avec les bords de l'écran pour un balayage à la molette (pas de geste système). */
@@ -67,6 +72,68 @@ interface Pending {
   start: Point
   last: Point
   at: number
+  /** Doigt en direct (fiche 336), quand l'appareil le permet. */
+  live?: LiveGesture
+}
+
+export type LivePhase = 'down' | 'move' | 'up'
+
+/**
+ * Doigt en direct (fiche 336) : posé au début d'un glisser (au-delà de `TAP_SLOP_PX`) ou après
+ * `LIVE_HOLD_MS` tenu, puis il suit le pointeur et se relève au relâchement. Un clic bref reste un
+ * toucher ordinaire (`tap`), plus rapide qu'un appui en direct avec AXe.
+ */
+export class LiveGesture {
+  private started = false
+  private last: Point
+  private readonly start: Point
+  private readonly send: (phase: LivePhase, at: Point) => void
+  private readonly timer: ReturnType<typeof setTimeout>
+  private readonly clear: (timer: ReturnType<typeof setTimeout>) => void
+
+  constructor(
+    start: Point,
+    send: (phase: LivePhase, at: Point) => void,
+    schedule: (run: () => void, ms: number) => ReturnType<typeof setTimeout> = (run, ms) =>
+      setTimeout(run, ms),
+    clear: (timer: ReturnType<typeof setTimeout>) => void = (timer) => clearTimeout(timer)
+  ) {
+    this.start = start
+    this.last = start
+    this.send = send
+    this.clear = clear
+    this.timer = schedule(() => this.begin(), LIVE_HOLD_MS)
+  }
+
+  private begin(): void {
+    if (this.started) return
+    this.started = true
+    this.send('down', this.start)
+  }
+
+  /** `movedPx` : distance au point d'appui, en pixels de l'écran de l'utilisateur. */
+  move(point: Point, movedPx: number): void {
+    if (!this.started && movedPx < TAP_SLOP_PX) return
+    this.begin()
+    // Moins d'un point de l'appareil : rien à envoyer.
+    if (Math.hypot(point.x - this.last.x, point.y - this.last.y) < 1) return
+    this.last = point
+    this.send('move', point)
+  }
+
+  /** `true` : le doigt était posé (relevé ici) ; `false` : c'était un simple toucher. */
+  release(point: Point): boolean {
+    this.clear(this.timer)
+    if (!this.started) return false
+    this.send('up', point)
+    return true
+  }
+
+  /** Geste interrompu (fenêtre perdue) : le doigt posé se relève là où il était. */
+  cancel(): void {
+    this.clear(this.timer)
+    if (this.started) this.send('up', this.last)
+  }
 }
 
 /**
@@ -84,6 +151,11 @@ export function useScreenGestures(options: {
    */
   wheelScrolls?: boolean
   perform: (gesture: Gesture) => void
+  /**
+   * Doigt en direct (fiche 336) : le doigt suit le pointeur au lieu d'un geste rejoué au
+   * relâchement. La molette reste un balayage (`perform`).
+   */
+  live?: ((phase: LivePhase, at: Point) => void) | undefined
 }) {
   const latest = useRef(options)
   useLayoutEffect(() => {
@@ -111,24 +183,34 @@ export function useScreenGestures(options: {
     if (!enabled || !screen || event.button !== 0) return
     event.currentTarget.setPointerCapture(event.pointerId)
     const start = toPoint(event)
+    const live = latest.current.live
+    gesture.current?.live?.cancel()
     gesture.current = {
       pointerId: event.pointerId,
       startClient: { x: event.clientX, y: event.clientY },
       start,
       last: start,
-      at: performance.now()
+      at: performance.now(),
+      ...(live ? { live: new LiveGesture(start, (phase, at) => live(phase, at)) } : {})
     }
   }
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const g = gesture.current
-    if (g && g.pointerId === event.pointerId) g.last = toPoint(event)
+    if (!g || g.pointerId !== event.pointerId) return
+    const point = toPoint(event)
+    g.live?.move(
+      point,
+      Math.hypot(event.clientX - g.startClient.x, event.clientY - g.startClient.y)
+    )
+    g.last = point
   }
 
   const onPointerUp = (event: PointerEvent<HTMLElement>) => {
     const g = gesture.current
     if (!g || g.pointerId !== event.pointerId) return
     gesture.current = null
+    if (g.live?.release(toPoint(event))) return
     const moved = Math.hypot(event.clientX - g.startClient.x, event.clientY - g.startClient.y)
     latest.current.perform(
       releasedGesture(
@@ -142,6 +224,7 @@ export function useScreenGestures(options: {
   }
 
   const onPointerCancel = () => {
+    gesture.current?.live?.cancel()
     gesture.current = null
   }
 

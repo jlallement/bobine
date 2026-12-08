@@ -351,6 +351,38 @@ export class SimulatorManager {
     await this.gesture(conversationId, (driver, udid) => driver.button(udid, button))
   }
 
+  /**
+   * Doigt en direct du panneau (fiche 336) : appui, déplacement (n'attend rien), relâchement. Un
+   * appui raté fait oublier l'appareil (relu au geste suivant).
+   */
+  async touch(
+    conversationId: string,
+    phase: 'down' | 'move' | 'up',
+    point: { x: number; y: number }
+  ): Promise<void> {
+    const driver = await this.requireDriver()
+    if (!driver.liveTouch) throw new Error('Live touch is not available with this simulator driver')
+    const { udid } = await this.bootedDevice(conversationId)
+    this.lastGesture.set(udid, this.monotonic())
+    if (phase === 'move') {
+      driver.touchMove(udid, point)
+      return
+    }
+    if (phase === 'down') {
+      await driver.touchDown(udid, point).catch((error: unknown) => {
+        this.forget(udid)
+        throw error
+      })
+      return
+    }
+    try {
+      await driver.touchUp(udid, point)
+    } finally {
+      this.lastGesture.set(udid, this.monotonic())
+    }
+    this.changed(conversationId)
+  }
+
   /** Geste qui change l'écran : noté (une capture plus ancienne n'est plus servie), onglet prévenu. */
   private async gesture(
     conversationId: string,
@@ -401,6 +433,10 @@ export class SimulatorManager {
     const driver = this.driver()
     const check = await this.driverCheck()
     const version = check.version
+    // Premier appui du doigt en direct plus rapide : l'écran actif est lu d'avance.
+    if (check.ok && driver.liveTouch && device?.state === 'Booted' && !bootingHere) {
+      driver.prepareTouch?.(device.udid)
+    }
     const error = driver.problemText(check, this.options.axeInstallHint)
     const unreadable = device?.state === 'Booted' && !screen && this.screenFailed(device.udid)
     return {

@@ -121,7 +121,15 @@ export function simulatorBootController(boot: SimulatorBoot): DeviceBootControll
 export function simulatorController(
   manager: Pick<
     SimulatorManager,
-    'state' | 'device' | 'screenshot' | 'tap' | 'swipe' | 'button' | 'startStream' | 'stopStream'
+    | 'state'
+    | 'device'
+    | 'screenshot'
+    | 'tap'
+    | 'swipe'
+    | 'button'
+    | 'touch'
+    | 'startStream'
+    | 'stopStream'
   >,
   send: SendEvent
 ): SimulatorController {
@@ -135,6 +143,7 @@ export function simulatorController(
     tap: (id, point) => manager.tap(id, point),
     swipe: (id, from, to, duration) => manager.swipe(id, from, to, duration),
     button: (id, button) => manager.button(id, button),
+    touch: (id, phase, point) => manager.touch(id, phase, point),
     startStream: (id) =>
       manager.startStream(
         id,

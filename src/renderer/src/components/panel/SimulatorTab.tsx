@@ -225,7 +225,11 @@ export function SimulatorTab({
         g.kind === 'tap'
           ? window.api.simulator.tap(conversationId, g.at.x, g.at.y)
           : window.api.simulator.swipe(conversationId, g.from, g.to, g.ms / 1000)
-      )
+      ),
+    // Doigt en direct (fiche 336) : la liste suit la souris, un appui tenu est un appui long.
+    live: state?.liveTouch
+      ? (phase, at) => report(window.api.simulator.touch(conversationId, phase, at.x, at.y))
+      : undefined
   })
 
   const press = (button: 'home' | 'lock') =>

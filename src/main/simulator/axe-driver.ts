@@ -7,6 +7,14 @@ import { spawn } from 'node:child_process'
 import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
 import { Axe, axeProblemForAgent, axeProblemText, checkAxe } from './axe'
+import {
+  AxeLiveTouch,
+  axeJsonCommand,
+  HidBrokers,
+  type AxeCommand,
+  type BrokerDeps
+} from './axe-live'
+import { log } from '../log'
 import { FixedFrames, looksLikeOpaqueBgra, streamGeometry } from './bgra-frames'
 import type {
   DriverCheck,
@@ -34,15 +42,33 @@ type StreamFormat = 'bgra' | 'mjpeg'
 export class AxeDriver implements SimulatorDriver {
   readonly id = 'axe' as const
   readonly path?: string
-  readonly liveTouch: boolean = false
+  readonly liveTouch: boolean
   private readonly run: Run
   private readonly commands: Axe | undefined
+  private readonly live: AxeLiveTouch | undefined
+  private readonly brokers: HidBrokers | undefined
 
-  /** `binary` absent : AXe n'est pas installé, `check` le dit et rien d'autre ne sert. */
-  constructor(run: Run, binary: string | undefined) {
+  /**
+   * `binary` absent : AXe n'est pas installé, `check` le dit et rien d'autre ne sert. `live` :
+   * remplace la commande JSON et le registre des `hid-broker` (essais).
+   */
+  constructor(
+    run: Run,
+    binary: string | undefined,
+    live?: { command?: AxeCommand; brokers?: BrokerDeps }
+  ) {
     this.run = run
     if (binary) this.path = binary
     this.commands = binary ? new Axe(run, binary) : undefined
+    this.liveTouch = !!binary
+    if (binary) {
+      const brokers = new HidBrokers(binary, live?.brokers)
+      this.brokers = brokers
+      this.live = new AxeLiveTouch(live?.command ?? axeJsonCommand(run, binary), {
+        onContact: (udid) => void brokers.seen(udid),
+        onTiming: (phase, ms) => log.debug(`Simulateur, doigt en direct : ${phase} ${ms} ms`)
+      })
+    }
   }
 
   check(): Promise<DriverCheck> {
@@ -79,14 +105,22 @@ export class AxeDriver implements SimulatorDriver {
     return this.axe.swipe(udid, from, to, durationSeconds)
   }
 
-  touchDown(): Promise<void> {
-    return Promise.reject(new Error('Live touch is not available with this simulator driver'))
+  touchDown(udid: string, point: Point): Promise<void> {
+    if (!this.live)
+      return Promise.reject(new Error(axeProblemForAgent({ ok: false, problem: 'missing' })))
+    return this.live.down(udid, point)
   }
 
-  touchMove(): void {}
+  touchMove(udid: string, point: Point): void {
+    this.live?.move(udid, point)
+  }
 
-  touchUp(): Promise<void> {
-    return Promise.resolve()
+  touchUp(udid: string, point: Point): Promise<void> {
+    return this.live ? this.live.up(udid, point) : Promise.resolve()
+  }
+
+  prepareTouch(udid: string): void {
+    this.live?.prepare(udid)
   }
 
   async typeKeys(udid: string, text: string): Promise<void> {
@@ -202,7 +236,17 @@ export class AxeDriver implements SimulatorDriver {
     }
   }
 
-  forget(): void {}
+  /**
+   * Appareil arrêté, redémarré ou en échec : écran actif et doigt oubliés. Son `hid-broker` reste
+   * (il s'arrête seul à l'inactivité ; le relancer coûte ≈ 2 s au prochain appui).
+   */
+  forget(udid: string): void {
+    this.live?.forget(udid)
+  }
 
-  dispose(): void {}
+  /** Autre moteur choisi, ou sortie de l'app : doigt relevé, `hid-broker` arrêtés par groupe. */
+  dispose(): void {
+    this.live?.dispose()
+    void this.brokers?.stop()
+  }
 }
