@@ -23,6 +23,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
+    "prebuild": "node -e \"process.platform === 'darwin' && require('node:child_process').execFileSync('./scripts/build-sim-helper', { stdio: 'inherit' })\"",
     "predev": "./scripts/check-electron && (./scripts/fetch-axe || echo '⚠ AXe non extrait : pas de touchers ni de vidéo dans le simulateur (détail : pnpm fetch-axe)') && ./scripts/build-sim-helper",
     "preview": "electron-vite preview",
     "prepreview": "./scripts/check-electron && (./scripts/fetch-axe || echo '⚠ AXe non extrait : pas de touchers ni de vidéo dans le simulateur (détail : pnpm fetch-axe)') && ./scripts/build-sim-helper",

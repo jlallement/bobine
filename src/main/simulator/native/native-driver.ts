@@ -42,7 +42,8 @@ const STALE_CONTACT_MS = 10_000
 const STREAM = { fps: 30, scale: 0.5, quality: 0.7 }
 
 /** Ce dont le moteur natif emprunte la lecture de l'écran (AXe). */
-export type AccessibilityDriver = Pick<SimulatorDriver, 'describe' | 'tapLabel'>
+export type AccessibilityDriver = Pick<SimulatorDriver, 'describe' | 'tapLabel'> &
+  Partial<Pick<SimulatorDriver, 'dispose'>>
 
 export interface NativeDriverOptions {
   /** L'aide construite ou livrée ; absente : le moteur n'est pas disponible (`missing`). */
@@ -150,8 +151,6 @@ export class NativeDriver implements SimulatorDriver {
       return 'The native simulator engine (beta) is not installed with this build of Bobine. Ask the user to choose AXe in Settings, or use ios_open_url / ios_launch meanwhile.'
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
       return 'The native simulator engine (beta) needs Xcode 27. Ask the user to choose AXe in Settings, or to select Xcode 27 (xcode-select).'
-    if (check.problem === 'unavailable' && check.detail === 'notMac')
-      return 'The iOS simulator is only available on a Mac.'
     return `The native simulator engine (beta) does not answer${check.detail ? ` (${check.detail})` : ''}. Ask the user to choose AXe in Settings.`
   }
 
@@ -457,27 +456,47 @@ export class NativeDriver implements SimulatorDriver {
 
   // MARK: - Fin
 
+  /**
+   * L'appareil s'arrête ou redémarre : le doigt posé se relève d'abord, au dernier point reçu, après
+   * les étapes déjà en file (les déplacements pas encore envoyés sont abandonnés), puis l'aide de
+   * l'appareil s'arrête. Une requête suivante lance une aide neuve.
+   */
   forget(udid: string): void {
-    if (this.contact?.udid === udid) {
-      clearTimeout(this.contact.stale)
-      this.contact.forgotten = true
-      this.contact = undefined
-    }
     const slot = this.slots.get(udid)
+    let lifted: Promise<void> | undefined
+    const contact = this.contact
+    if (contact?.udid === udid) {
+      clearTimeout(contact.stale)
+      contact.forgotten = true
+      this.contact = undefined
+      this.nextMove = undefined
+      const helper = slot?.process
+      const { x, y } = contact.last
+      lifted = this.enqueue(async () => {
+        if (contact.failed || !helper || helper.gone) return
+        await helper
+          .request('touchUp', { x: round(x), y: round(y) }, REQUEST_TIMEOUT_MS)
+          .catch(() => {})
+      })
+    }
     if (!slot) return
     this.slots.delete(udid)
     clearTimeout(slot.idle)
     for (const stream of slot.streams.values()) stream.done = true
-    slot.process?.stop()
+    if (lifted) void lifted.finally(() => slot.process?.stop())
+    else slot.process?.stop()
   }
 
+  /** Autre moteur choisi, ou sortie de l'app : doigt relevé, flux et aides arrêtés. */
   dispose(): void {
-    if (this.contact) {
-      clearTimeout(this.contact.stale)
-      this.contact.forgotten = true
+    const contact = this.contact
+    if (contact && !this.slots.has(contact.udid)) {
+      clearTimeout(contact.stale)
+      contact.forgotten = true
+      this.contact = undefined
     }
-    this.contact = undefined
-    this.nextMove = undefined
     for (const udid of [...this.slots.keys()]) this.forget(udid)
+    // AXe (lecture de l'écran, toucher par libellé) arrête aussi ce qu'il a lancé.
+    this.options.accessibility?.dispose?.()
   }
 }

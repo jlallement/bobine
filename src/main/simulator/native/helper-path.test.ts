@@ -33,9 +33,9 @@ describe('aide native : emplacement et disponibilité', () => {
     expect(findHelper(['/a'], (p) => files.has(p))).toBeUndefined()
   })
 
-  it('raisons : hors Mac, aide absente, Xcode < 27 ; CoreSimulator inconnu ne refuse pas', () => {
+  it('raisons : hors Mac ou aide absente (`missing`), Xcode < 27 ; CoreSimulator inconnu ne refuse pas', () => {
     const helper = { binary: '/b/bobine-sim-helper', sandbox: undefined }
-    expect(nativeUnavailable('linux', helper, '1174.21')).toBe('notMac')
+    expect(nativeUnavailable('linux', helper, '1174.21')).toBe('missing')
     expect(nativeUnavailable('darwin', undefined, '1174.21')).toBe('missing')
     expect(nativeUnavailable('darwin', helper, '1051.17')).toBe('needsXcode27')
     expect(nativeUnavailable('darwin', helper, '1155.4')).toBeUndefined()

@@ -456,7 +456,16 @@ async function start(): Promise<void> {
     always: approvals.commands,
     imageCodec: nativeCodec,
     send,
-    driverChoice: () => settings.preferences().simulatorDriver
+    driverChoice: () => settings.preferences().simulatorDriver,
+    // Moteur natif (fiche 337) : aide livrée (Contents/Resources/sim-helper) ou construite par
+    // `pnpm dev` (vendor/sim-helper) ; elle n'écrit que dans son dossier temporaire.
+    native: {
+      helperDirs: [
+        join(process.resourcesPath, 'sim-helper'),
+        join(app.getAppPath(), 'vendor', 'sim-helper')
+      ],
+      tempDir: join(app.getPath('temp'), 'bobine-sim-helper')
+    }
   })
 
   // Émulateur Android : tout vient du SDK de la machine, rien à installer (fiche 032).

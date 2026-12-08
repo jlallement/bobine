@@ -48,13 +48,13 @@ describe('moteur natif : disponibilité', () => {
     expect(fake.children).toHaveLength(0)
   })
 
-  it('aide pas construite : `missing` ; hors Mac : `notMac`', async () => {
+  it('aide pas construite : `missing` ; hors Mac aussi', async () => {
     expect(make(undefined, { helper: undefined }).driver.unavailable()).toBe('missing')
     await expect(make(undefined, { helper: undefined }).driver.check()).resolves.toEqual({
       ok: false,
       problem: 'missing'
     })
-    expect(make(undefined, { platform: 'linux' }).driver.unavailable()).toBe('notMac')
+    expect(make(undefined, { platform: 'linux' }).driver.unavailable()).toBe('missing')
   })
 
   it('CoreSimulator illisible : disponible, et l’aide qui dit `needs-xcode-27` désactive l’appareil', async () => {
@@ -299,7 +299,8 @@ describe('moteur natif : lecture de l’écran par AXe', () => {
   it('describe et tapLabel passent par AXe', async () => {
     const accessibility = {
       describe: vi.fn(() => Promise.resolve([{ type: 'Application' }])),
-      tapLabel: vi.fn(() => Promise.resolve())
+      tapLabel: vi.fn(() => Promise.resolve()),
+      dispose: vi.fn()
     }
     const { driver, fake } = make(undefined, { accessibility })
     expect(driver.accessibilityBy).toBe('axe')
@@ -307,6 +308,9 @@ describe('moteur natif : lecture de l’écran par AXe', () => {
     await driver.tapLabel(UDID, 'OK')
     expect(accessibility.tapLabel).toHaveBeenCalledWith(UDID, 'OK')
     expect(fake.children).toHaveLength(0)
+    // Moteur arrêté (bascule, sortie) : AXe arrête aussi ce qu'il a lancé (son hid-broker).
+    driver.dispose()
+    expect(accessibility.dispose).toHaveBeenCalledTimes(1)
   })
 
   it('sans AXe : ces deux-là rejettent en disant pourquoi, le reste marche', async () => {
@@ -314,5 +318,17 @@ describe('moteur natif : lecture de l’écran par AXe', () => {
     await expect(driver.describe(UDID)).rejects.toThrow(/still need AXe/)
     await expect(driver.tapLabel(UDID, 'OK')).rejects.toThrow(/still need AXe/)
     await expect(driver.tap(UDID, { x: 1, y: 1 })).resolves.toBeUndefined()
+  })
+})
+
+describe('moteur natif : oubli de l’appareil', () => {
+  it('doigt posé : relevé au dernier point par l’aide en place, puis l’aide s’arrête sans relance', async () => {
+    const { driver, fake } = make()
+    await driver.touchDown(UDID, { x: 3, y: 3 })
+    driver.touchMove(UDID, { x: 3, y: 9 })
+    driver.forget(UDID)
+    await vi.waitFor(() => expect(fake.children[0]?.exitCode).not.toBeNull())
+    expect(fake.touches.at(-1)).toBe('up 3,9')
+    expect(fake.children).toHaveLength(1)
   })
 })

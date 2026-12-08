@@ -67,22 +67,19 @@ export function coreSimulatorVersion(
 }
 
 /**
- * Pourquoi le moteur natif ne peut pas servir ici, ou `undefined` s'il le peut : `notMac`, `missing`
- * (aide pas construite ni livrée), `needsXcode27` (CoreSimulator trop ancien). Un CoreSimulator
+ * Pourquoi le moteur natif ne peut pas servir ici, ou `undefined` s'il le peut : `missing`
+ * (hors Mac, ou aide pas construite ni livrée), `needsXcode27` (CoreSimulator trop ancien). Un CoreSimulator
  * illisible n'est pas un refus : l'aide le vérifie elle-même au lancement (`needs-xcode-27`).
  */
-export type NativeUnavailable = Extract<
-  SimulatorDriverReason,
-  'notMac' | 'missing' | 'needsXcode27'
->
+export type NativeUnavailable = Extract<SimulatorDriverReason, 'missing' | 'needsXcode27'>
 
 export function nativeUnavailable(
   platform: NodeJS.Platform,
   helper: HelperLocation | undefined,
   coreSimulator: string | undefined
 ): NativeUnavailable | undefined {
-  if (platform !== 'darwin') return 'notMac'
-  if (!helper) return 'missing'
+  // Hors Mac, aucune aide n'est construite (et les Réglages ne montrent pas les moteurs).
+  if (platform !== 'darwin' || !helper) return 'missing'
   if (coreSimulator && compareVersions(coreSimulator, FIRST_DTUHID_CORESIMULATOR) < 0)
     return 'needsXcode27'
   return undefined

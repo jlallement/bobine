@@ -295,6 +295,115 @@ exit 0
         BOBINE_AXE: join(bin, 'axe')
       }
     )
+
+    // Moteur natif (fiche 337, bêta) choisi dans les Réglages : une fausse aide (même protocole
+    // que `bobine-sim-helper`) touche et filme ; la lecture de l'écran reste à AXe (le faux).
+    const nativeData = mkdtempSync(join(tmpdir(), 'bob-e2e-natif-'))
+    writeFileSync(join(nativeData, 'settings.json'), JSON.stringify({ simulatorDriver: 'native' }))
+    const helperLog = join(bin, 'aide.log')
+    writeFileSync(
+      join(bin, 'sim-helper'),
+      `#!/bin/sh\nexec '${process.execPath}' '${join(root, 'e2e/fixtures/faux-sim-helper.mjs')}' "$@"\n`
+    )
+    chmodSync(join(bin, 'sim-helper'), 0o755)
+    const helperCalls = () => {
+      try {
+        return readFileSync(helperLog, 'utf8')
+      } catch {
+        return ''
+      }
+    }
+    try {
+      await withApp(
+        scheme,
+        async (ui) => {
+          await ui.ready()
+          // Appels d'AXe de ce lancement seulement (le journal sert aux blocs d'avant).
+          const axeStart = calls().length
+          const axeCalls = () => calls().slice(axeStart)
+          await ui.click(ui.$('open-settings'))
+          await ui.waitFor(`!!${ui.$('settings-simulator-driver')}`)
+          const row = ui.$('settings-simulator-driver')
+          check(
+            await ui.ev(
+              `(() => { const s = ${row}; const o = [...s.options].find((o) => o.value === 'native'); return s.value === 'native' && !!o && !o.disabled && o.innerText === ${JSON.stringify(L('settings.general.simulatorDriver.options.native'))} })()`
+            ),
+            'Réglages : « Natif (bêta) » choisissable, et choisi'
+          )
+          await ui.ev(`${row}.scrollIntoView({ block: 'center' })`)
+          await ui.shot('28f-reglages-moteur-natif')
+          await ui.key('Escape')
+          await ui.waitFor(`!${ui.$('settings')}`)
+
+          await ui.send('Teste l’app iOS')
+          await ui.ready()
+          check(
+            (await ui.lastAgentText()).includes('fr.bobine.demo launched'),
+            'moteur natif : appareil trouvé, app lancée'
+          )
+          await ui.waitFor(`!!${ui.$('simulator-live')} && ${ui.$('simulator-video')}.width > 10`)
+          check(
+            /^start FAUX-1/m.test(helperCalls()) && /^videoStart$/m.test(helperCalls()),
+            'moteur natif : aide lancée pour l’appareil, flux du panneau par elle'
+          )
+          check(!axeCalls().includes('axe stream-video'), 'moteur natif : AXe ne filme pas')
+          await ui.waitFor(
+            `${ui.$('simulator-accessibility-by')}?.innerText.trim() === ${JSON.stringify(L('simulator.accessibilityBy', { name: L('simulator.engines.axe') }))}`
+          )
+          const video = await ui.ev(
+            `(() => { const r = ${ui.$('simulator-video')}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 4, w: r.width } })()`
+          )
+          const since = () => {
+            const before = helperCalls().length
+            return () => helperCalls().slice(before)
+          }
+          let after = since()
+          await ui.drag(video, video)
+          await sleep(500)
+          check(/^tap \d+,\d+$/m.test(after()), 'moteur natif : clic bref → toucher par l’aide')
+          after = since()
+          await ui.drag(
+            { x: video.x + video.w / 4, y: video.y },
+            { x: video.x - video.w / 4, y: video.y }
+          )
+          await sleep(500)
+          const phases = after()
+            .split('\n')
+            .filter((line) => /^touch(Down|Move|Up) /.test(line))
+            .map((line) => line.split(' ')[0])
+            .join(' ')
+          check(
+            /^touchDown( touchMove)+ touchUp$/.test(phases),
+            `moteur natif : glisser en direct, dans l’ordre (${phases})`
+          )
+          check(
+            !/axe (tap|swipe|touch|--output)/.test(axeCalls()) &&
+              axeCalls().includes('axe describe-ui'),
+            'moteur natif : aucun geste par AXe, la lecture de l’écran seulement'
+          )
+          await ui.shot('28g-simulateur-natif')
+          // Panneau agrandi : la barre de l'appareil dit en entier qui lit l'écran (AXe).
+          await ui.click(ui.$('panel-maximize'))
+          await ui.waitFor(
+            `(() => { const el = ${ui.$('simulator-accessibility-by')}; return !!el && el.scrollWidth <= el.clientWidth + 1 })()`
+          )
+          await ui.shot('28h-simulateur-natif-lecture-axe')
+          await ui.click(ui.$('panel-maximize'))
+        },
+        nativeData,
+        'simulateur',
+        {
+          BOBINE_WORKSPACE: workspace,
+          BOBINE_XCRUN: join(bin, 'xcrun'),
+          BOBINE_AXE: join(bin, 'axe'),
+          BOBINE_SIM_HELPER: join(bin, 'sim-helper'),
+          FAUX_SIM_HELPER_LOG: helperLog,
+          FAUX_SIM_HELPER_JPEG: jpeg
+        }
+      )
+    } finally {
+      rmSync(nativeData, { recursive: true, force: true })
+    }
   } finally {
     rmSync(workspace, { recursive: true, force: true })
     rmSync(bin, { recursive: true, force: true })
