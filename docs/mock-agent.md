@@ -345,6 +345,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `planche-ios` | Filme le simulateur iOS pendant un balayage vers le haut (`ios_filmstrip`, planche contact, fiche 075) — avec de faux `xcrun` / `axe` en e2e |
 | `geste-ios-balayage` | Balaie l’écran du simulateur iOS vers le haut (`ios_swipe`) : le geste de l’agent montré dans l’onglet (fiche 341) — avec de faux `xcrun` / `axe` en e2e |
 | `geste-ios-appui` | Appui long de l’agent sur le simulateur iOS (`ios_tap` avec une durée) : montré dans l’onglet (fiche 341) — avec de faux `xcrun` / `axe` en e2e |
+| `geste-ios-toucher` | Toucher simple de l’agent sur le simulateur iOS (`ios_tap` en x/y) : montré dans l’onglet (fiche 341) — avec de faux `xcrun` / `axe` en e2e |
 | `simulateur` | Pilote le simulateur iOS (`ios_*`) : lance l'app, lit l'écran, touche « Ajouter un », saisit « Zoé », capture — avec de faux `xcrun` / `axe` en e2e |
 | `planche-android` | Filme l'émulateur Android pendant un balayage vers le haut (`android_filmstrip`, planche contact, fiche 076) — avec un faux SDK en e2e (faux `screenrecord` en images brutes) |
 | `android` | Pilote l'émulateur Android (`android_*`) : lance l'app, lit l'écran, touche « Ajouter un », saisit « Ada », capture — avec un faux SDK en e2e |

@@ -208,6 +208,19 @@ structurante. L'événement `simulator:gesture` suit le modèle de `simulator:st
     qui couvre `ios_filmstrip` ; jamais pour un toucher par libellé (point inconnu du moteur
     aujourd'hui : rien n'est dessiné). Le preload expose `simulator.onGesture`, l'onglet filtre
     par conversation.
+  - **Moment du dessin de l'agent : après le geste.** `simulator:gesture` part quand `manager.tap`
+    ou `manager.swipe` a réussi, donc le dessin arrive à la fin du geste réel : environ 0,1 à 0,3 s
+    pour un toucher, la durée tenue pour un appui long (jusqu'à 10 s), la durée du balayage
+    (0,3 s par défaut, jusqu'à 5 s). Émettre au début puis confirmer à la fin a été regardé et
+    écarté : l'échec d'AXe ou de l'aide native n'est connu qu'à la fin, donc le dessin d'un geste
+    qui échoue serait montré pendant toute sa durée, contre le critère « montré seulement si le
+    geste a réussi ». Le geste est bref et le dessin reste 1,5 s ensuite : on voit où l'agent a
+    touché, juste après.
+  - **Survol tenu juste** (relecture) : la vue agrandie qui défile sous une souris immobile
+    recalcule le point survolé (écouteur `scroll` en capture, depuis la dernière position du
+    pointeur), ou l'efface si l'écran n'est plus sous la souris ; le survol est aussi effacé
+    quand la fenêtre perd le focus et quand l'écran devient tactile ou non. Testé
+    (`screen-gestures.hook.test.tsx`).
   - **Écart : clé i18n** `simulator.agentGesture` (fr et en), plutôt que `simulator.gesture.agent`.
   - Android : gestes à la souris seulement ; ceux de l'agent iront dans une fiche à part.
   - Curseur masqué par `:is(.simulator-display, .android-display).touchable:has(> .gesture-overlay)`
@@ -215,13 +228,29 @@ structurante. L'événement `simulator:gesture` suit le modèle de `simulator:st
   - Mouvement réduit : animations CSS coupées ; le calque retire les traces au même moment.
   - Essais : unitaires (`gesture-overlay`, `GestureOverlay`, crochet, `SimulatorTab`, outils du
     simulateur) ; e2e `simulator` et `android` en clair et en sombre, avec deux scénarios de
-    l'agent factice (`geste-ios-balayage`, `geste-ios-appui`) et les captures `28j`–`28p`,
-    `29f`–`29h`.
+    l'agent factice (`geste-ios-balayage`, `geste-ios-appui`, `geste-ios-toucher`) et les captures
+    `28j`, `28j2`, `28k`, `28l`, `28m`, `28m2`, `28n`, `28n2`, `28n3`, `28s`, `28t`, `29f`–`29h`,
+    prises sur un flux en direct (faux flux tenu ouvert : pas d'avis « flux interrompu »).
   - Relecture des captures par un expert UI indépendant : ni bloquant ni majeur ; corrigés :
     icône de l'étiquette qui chevauchait le texte, bout d'arc visible à l'appui long accompli,
     second anneau de l'appui long de l'agent écarté (R + 8), captures du survol et de l'appui
     long ajoutées sur fond clair (Android). Accepté tel quel : sur fond blanc, le fondu de la
     traînée se voit peu (c'est le liseré qui porte le tracé, comme dans la maquette).
+  - Relecture du tech lead (6 mineurs, tous traités) : moment du dessin de l'agent écrit
+    ci-dessus ; survol recalculé au défilement et effacé au changement de tactile et à la perte
+    du focus ; e2e sans `check(true, …)` ni attente fixe après un geste (on attend l'état réel) ;
+    captures ajoutées (appui, appui long en cours, toucher de l'agent, fond clair iOS : `28j2`,
+    `28m2`, `28n2`, `28s`, `28t`) ; `28p-simulateur-agent-appui-long` devient `28n3-…` ; captures
+    du pointeur sur un flux en direct, sans avis « flux interrompu » (faux AXe et faux `adb`
+    tenus ouverts pendant ces captures).
+  - Seconde relecture des captures par l'expert UI : ni bloquant ni majeur ; corrigés : second
+    anneau de l'appui long accompli épaissi (2 px), recadrage des captures. Gardés, avec raison :
+    - sur fond clair, le fondu de la traînée se voit peu : le dégradé s'applique bien au liseré
+      aussi, mais son plancher de 60 % est un critère de la maquette validée ; le sens reste
+      donné par le point de départ creux et le disque au bout ;
+    - trace relâchée qui entre dans l'anneau du survol (`28l`) : c'est l'état réel (la souris
+      reste au bout du trajet) ; l'anneau du survol est dessiné au-dessus, la trace disparaît en
+      600 ms.
   - Essai réel (2026-12-08, sous le verrou) : survol (point de contact, curseur masqué), glissé
     (traînée), trace relâchée effacée en moins d'une seconde, puis balayage de l'agent par
     `ios_swipe` sur le vrai flux vidéo, avec l'étiquette « Agent ». À noter : dans un dossier sans

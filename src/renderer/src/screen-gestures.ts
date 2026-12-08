@@ -200,6 +200,18 @@ export class LiveGesture {
   }
 }
 
+type PointerAt = { clientX: number; clientY: number; currentTarget: Element }
+
+/** Position du pointeur en unités de l'appareil, bornée à l'écran (`screen` absent : 0, 0). */
+export function pointOnScreen(event: PointerAt, screen: Size | null): Point {
+  const box = event.currentTarget.getBoundingClientRect()
+  const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v))
+  return {
+    x: clamp(((event.clientX - box.left) / box.width) * (screen?.width ?? 0), screen?.width ?? 0),
+    y: clamp(((event.clientY - box.top) / box.height) * (screen?.height ?? 0), screen?.height ?? 0)
+  }
+}
+
 /**
  * Gestionnaires à poser sur l'élément de l'écran. `scale` : pixels de l'écran de l'utilisateur par
  * unité de l'appareil ; `perform` reçoit chaque geste reconnu.
@@ -231,20 +243,48 @@ export function useScreenGestures(options: {
   // Démonté en plein geste : minuteur de l'appui long annulé, doigt posé relevé.
   useEffect(() => () => gesture.current?.live?.cancel(), [])
   const wheel = useRef<{ at: Point; dx: number; dy: number; timer: number } | null>(null)
+  // Dernière position du pointeur au-dessus de l'écran (calque du pointeur, fiche 341) : la vue
+  // agrandie qui défile sous une souris immobile déplace le point touché ; il est recalculé.
+  const pointer = useRef<{ clientX: number; clientY: number; element: Element } | null>(null)
+  const drawFeed = options.feed
+  const touchable = options.enabled
+  // Écran devenu tactile ou non : aucun survol ancien ne doit réapparaître avec le calque.
+  useEffect(() => {
+    drawFeed?.set({ hover: null })
+    pointer.current = null
+  }, [drawFeed, touchable])
+  useEffect(() => {
+    if (!drawFeed) return
+    const onBlur = () => {
+      pointer.current = null
+      if (!gesture.current) drawFeed.set({ hover: null })
+    }
+    const onScroll = () => {
+      const last = pointer.current
+      if (!last || gesture.current) return
+      const box = last.element.getBoundingClientRect()
+      const inside =
+        last.clientX >= box.left &&
+        last.clientX <= box.right &&
+        last.clientY >= box.top &&
+        last.clientY <= box.bottom
+      drawFeed.set({
+        hover: inside
+          ? pointOnScreen({ ...last, currentTarget: last.element }, latest.current.screen)
+          : null
+      })
+    }
+    window.addEventListener('blur', onBlur)
+    // Capture : le défilement de la vue agrandie ne remonte pas jusqu'à `window` sinon.
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      window.removeEventListener('blur', onBlur)
+      window.removeEventListener('scroll', onScroll, true)
+    }
+  }, [drawFeed])
 
   /** Position du pointeur en unités de l'appareil (bornée à l'écran). */
-  const toPoint = (event: { clientX: number; clientY: number; currentTarget: Element }): Point => {
-    const screen = latest.current.screen
-    const box = event.currentTarget.getBoundingClientRect()
-    const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v))
-    return {
-      x: clamp(((event.clientX - box.left) / box.width) * (screen?.width ?? 0), screen?.width ?? 0),
-      y: clamp(
-        ((event.clientY - box.top) / box.height) * (screen?.height ?? 0),
-        screen?.height ?? 0
-      )
-    }
-  }
+  const toPoint = (event: PointerAt): Point => pointOnScreen(event, latest.current.screen)
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     const { enabled, screen } = latest.current
@@ -272,7 +312,14 @@ export function useScreenGestures(options: {
     const g = gesture.current
     const { feed, enabled, screen } = latest.current
     if (!g) {
-      if (feed && enabled && screen) feed.set({ hover: toPoint(event) })
+      if (feed && enabled && screen) {
+        pointer.current = {
+          clientX: event.clientX,
+          clientY: event.clientY,
+          element: event.currentTarget
+        }
+        feed.set({ hover: toPoint(event) })
+      }
       return
     }
     if (g.pointerId !== event.pointerId) return
@@ -287,10 +334,18 @@ export function useScreenGestures(options: {
 
   const onPointerEnter = (event: PointerEvent<HTMLElement>) => {
     const { feed, enabled, screen } = latest.current
-    if (feed && enabled && screen && !gesture.current) feed.set({ hover: toPoint(event) })
+    if (feed && enabled && screen && !gesture.current) {
+      pointer.current = {
+        clientX: event.clientX,
+        clientY: event.clientY,
+        element: event.currentTarget
+      }
+      feed.set({ hover: toPoint(event) })
+    }
   }
 
   const onPointerLeave = () => {
+    pointer.current = null
     if (!gesture.current) latest.current.feed?.set({ hover: null })
   }
 

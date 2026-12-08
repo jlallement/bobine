@@ -200,7 +200,7 @@ function Hold({ at, r, progress }: { at: Point; r: number; progress: number }) {
       ) : (
         <Halo w={3}>{(props) => <path d={d} {...props} />}</Halo>
       )}
-      {done && <Halo w={1.5}>{circle(at, r + 8)}</Halo>}
+      {done && <Halo w={2}>{circle(at, r + 8)}</Halo>}
     </g>
   )
 }

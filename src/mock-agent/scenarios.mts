@@ -2677,6 +2677,16 @@ export const scenarios: Record<string, Scenario> = {
       ])
     ]
   },
+  'geste-ios-toucher': {
+    description:
+      'Toucher simple de l’agent sur le simulateur iOS (`ios_tap` en x/y) : montré dans l’onglet (fiche 341)',
+    steps: [
+      { kind: 'text', text: 'Je touche la pastille. ' },
+      ...toolChain([{ tool: 'ios_tap', args: () => ({ x: 290, y: 330 }) }], (r) => [
+        { kind: 'text', text: r[0] ?? '(rien)' }
+      ])
+    ]
+  },
   'planche-android': {
     description:
       'Filme l’émulateur Android pendant un balayage vers le haut (`android_filmstrip`, planche contact, fiche 076)',
