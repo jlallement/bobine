@@ -47,6 +47,8 @@ export class AxeDriver implements SimulatorDriver {
   private readonly commands: Axe | undefined
   private readonly live: AxeLiveTouch | undefined
   private readonly brokers: HidBrokers | undefined
+  /** Arrêts du moteur (bascule, sortie) : une commande finie après un arrêt arrête son broker. */
+  private generation = 0
 
   /**
    * `binary` absent : AXe n'est pas installé, `check` le dit et rien d'autre ne sert. `live` :
@@ -89,20 +91,35 @@ export class AxeDriver implements SimulatorDriver {
     return axeProblemForAgent(check)
   }
 
+  /**
+   * Une commande AXe qui touche l'appareil (appui, balayage, frappe, bouton) lance elle aussi un
+   * `hid-broker` détaché : il est cherché et noté comme après le doigt en direct, pour être arrêté
+   * avec le moteur (fiche 337 : resté en vie ~25 s après une bascule ou la sortie de l'app).
+   */
+  private async hid(udid: string, act: Promise<void>): Promise<void> {
+    const generation = this.generation
+    await act
+    const brokers = this.brokers
+    if (!brokers) return
+    const seen = brokers.seen(udid)
+    // Moteur arrêté pendant la commande (bascule de moteur) : son broker s'arrête aussitôt noté.
+    if (generation !== this.generation) void seen.then(() => brokers.stop(udid))
+  }
+
   async describe(udid: string): Promise<UiElement[]> {
     return this.axe.describe(udid)
   }
 
   async tap(udid: string, point: Point, holdSeconds?: number): Promise<void> {
-    return this.axe.tap(udid, point, holdSeconds)
+    return this.hid(udid, this.axe.tap(udid, point, holdSeconds))
   }
 
   async tapLabel(udid: string, label: string): Promise<void> {
-    return this.axe.tapLabel(udid, label)
+    return this.hid(udid, this.axe.tapLabel(udid, label))
   }
 
   async swipe(udid: string, from: Point, to: Point, durationSeconds: number): Promise<void> {
-    return this.axe.swipe(udid, from, to, durationSeconds)
+    return this.hid(udid, this.axe.swipe(udid, from, to, durationSeconds))
   }
 
   touchDown(udid: string, point: Point): Promise<void> {
@@ -124,15 +141,15 @@ export class AxeDriver implements SimulatorDriver {
   }
 
   async typeKeys(udid: string, text: string): Promise<void> {
-    return this.axe.type(udid, text)
+    return this.hid(udid, this.axe.type(udid, text))
   }
 
   async paste(udid: string): Promise<void> {
-    return this.axe.paste(udid)
+    return this.hid(udid, this.axe.paste(udid))
   }
 
   async button(udid: string, button: HardwareButton): Promise<void> {
-    return this.axe.button(udid, button)
+    return this.hid(udid, this.axe.button(udid, button))
   }
 
   /**
@@ -246,6 +263,7 @@ export class AxeDriver implements SimulatorDriver {
 
   /** Autre moteur choisi, ou sortie de l'app : doigt relevé, `hid-broker` arrêtés par groupe. */
   dispose(): void {
+    this.generation++
     this.live?.dispose()
     void this.brokers?.stop()
   }

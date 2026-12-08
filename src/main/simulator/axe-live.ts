@@ -310,6 +310,8 @@ export class HidBrokers {
 
   /** Arrête le broker d'un appareil, ou tous ; rend le nombre de groupes arrêtés. */
   async stop(udid?: string): Promise<number> {
+    // Une recherche en cours noterait son broker après l'arrêt : elle finit d'abord.
+    await Promise.allSettled([...this.scanning.values()])
     const entries = udid
       ? [this.known.get(udid)].filter((e): e is ChildEntry => !!e)
       : [...this.known.values()]
