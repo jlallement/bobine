@@ -108,6 +108,14 @@ public struct AccessibilityStartup {
   /// Une application a été rendue.
   public mutating func answered() { ready = true }
 
+  /// Service muet (délai dépassé, pas de réponse) : avant d'avoir jamais rendu d'application,
+  /// c'est la mise en route qui se poursuit (relevé à l'essai réel : une requête peut expirer
+  /// juste avant que l'accessibilité réponde), bornée comme elle ; une fois prête, nil (l'erreur
+  /// du service reste telle quelle).
+  public func unanswered(at time: TimeInterval) -> AccessibilityReadError? {
+    ready ? nil : noApplication(at: time)
+  }
+
   /// L'erreur à rendre pour une lecture sans application à `time`.
   public func noApplication(at time: TimeInterval) -> AccessibilityReadError {
     if ready { return .screenChanged }

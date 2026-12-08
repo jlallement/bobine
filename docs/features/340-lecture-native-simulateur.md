@@ -19,8 +19,18 @@ secondes par lecture. Jérôme a accordé une lecture native le 2026-12-08.
 - [~] Même contenu qu'AXe 2.0.4 sur le même écran : mêmes éléments, mêmes libellés, mêmes cadres
       (mesuré sur deux écrans, à l'horloge près). Accueil 15/15, Réglages 14/15 : voir le journal
       (lecture native isolée d'une autre application au premier plan, non expliquée).
-- [x] `tapLabel` du moteur natif : lecture native puis toucher au centre de l'élément ; libellé
-      absent → refus qui le dit, rien n'est touché.
+- [x] `tapLabel` du moteur natif : lecture native puis toucher au centre de l'unique élément
+      visible (centre dans l'écran) au libellé exact ; absent, hors écran ou plusieurs visibles →
+      refus qui le dit (faire défiler ; leur nombre et `ios_tap`), rien n'est touché.
+- [x] Jamais l'arbre d'un écran qui bouge : racine `AXApplication` couvrant l'écran de `hello`
+      (deux orientations), même processus au premier plan à la fin, sinon `screen-changed` ; une
+      lecture refusée ne retient aucune taille d'écran.
+- [x] Service muet en cours de lecture : erreur, jamais un arbre à moitié rempli ; arbre tronqué
+      par les bornes : dit à l'agent.
+- [x] « Démarre encore » borné à 60 s, puis `accessibility-unavailable` : repli sur AXe pour
+      l'appareil (journal, note à l'agent), ou erreur claire sans AXe.
+- [x] Lectures en file par appareil, délai compté à l'envoi ; une lecture qui expire ne tue pas
+      l'aide et ne compte pas parmi ses chutes.
 - [x] Le moteur natif ne dépend plus d'AXe : `accessibilityBy` disparaît (contrat, état de
       l'onglet, pastille « lecture de l'écran : AXe »).
 - [x] Marche dès le premier démarrage d'un simulateur neuf (essai réel) : l'accessibilité de
@@ -107,6 +117,45 @@ Aucune nouvelle dépendance.
   donc toute la suite, 258 passages) : `simulator` clair et sombre verts ; trois échecs hors sujet
   sous charge (`perf` clair et sombre : tâche > 400 ms en streaming ; `history` sombre : délai),
   verts relancés seuls (`pnpm e2e perf history`).
+
+## Relecture du 2026-12-08 (verdict « à corriger », décisions de la relecture)
+
+- **M1** — `AccessibilityTree.read` : racine `AXApplication` dont le cadre couvre l'écran de `hello`
+  (`ScreenSize.isCovered`, deux orientations, à un point près), puis, en fin de lecture, nouvelle
+  question « application au premier plan » et comparaison du processus (`pid`) : écart, plus
+  d'application ou processus inconnu → `screen-changed` (« The simulator screen changed while it
+  was being read… Call ios_describe again »), sans relance. `SimulatorManager` ne retient la taille
+  d'écran que d'une lecture réussie (essai `simulator-manager.booted.test.ts`).
+- **M2** — `AccessibilityStartup` (HelperCore) : sans application 60 s après la première question
+  → `accessibility-unavailable` ; une fois prête, une lecture sans application est un
+  `screen-changed`. Côté TypeScript, `accessibility-unavailable` fait lire l'écran de cet appareil
+  par AXe (option `accessibilityFallback`, injectée par `simulator-setup.ts`), jusqu'à l'oubli de
+  l'appareil : ligne au journal, note « Read by AXe… » dans la réponse ; sans AXe, erreur claire.
+  Le toucher par libellé lit alors par AXe et touche par l'aide, avec les mêmes règles (écart :
+  pas `axe tap --label`, pour garder les règles de M4).
+- **M3** — `CSimAccessibility.m` : pas de réponse → `BSAccessibilityNoAnswer` ; attributs qui ne
+  sont pas un dictionnaire → la même erreur, qui arrête la lecture (code `accessibility-timeout`,
+  passager). Seul un dictionnaire vide veut dire « aucune valeur ». Pour « application au premier
+  plan », pas de réponse = pas d'application (mise en route), borné par M2.
+- **M4** — `screen-reading.ts` (`labelTarget`, `labelRefusal`) : seuls les éléments dont le centre
+  est dans le cadre de la racine comptent ; aucun visible → « hors écran, faire défiler
+  (ios_swipe) » s'il y en a ailleurs, sinon « aucun élément » ; plusieurs visibles → refus avec
+  leur nombre et `ios_tap`. **Écart du moteur AXe** : son toucher par libellé est
+  `axe tap --label`, dont les règles (ambiguïté, hors écran) sont celles d'AXe et ne sont pas
+  observées ici ; il n'est pas aligné dans ce lot.
+- **M5** — `NativeDriver.oneReadAtATime` : `describe` et `tapLabel` d'un appareil l'un après
+  l'autre ; `HelperProcess.request(…, { stalls: false })` pour `describe` : un délai dépassé ne
+  compte pas pour arrêter l'aide (ni donc pour ses trois chutes par minute). Essais à minuteurs
+  simulés : deux lectures concurrentes de 8 s chacune (délai 12 s) passent ; trois lectures muettes
+  laissent l'aide en vie.
+- Mineurs : contrat avec capacités déclarées (`it.skipIf`) et cas libellé ambigu, hors écran,
+  `accessibility-starting`, `screen-changed` (messages à l'agent) ; assertion e2e morte retirée
+  (les vraies restent : `describe` au journal de l'aide, aucun `axe describe-ui`) ; domaine de
+  l'erreur vérifié (`BSAccessibilityErrorDomain`) ; arbre tronqué dit à l'agent (élément
+  `SCREEN_NOTE`, montré par `formatScreen` comme une note sans référence) ; `isRemoteElement` (66)
+  lu, élément distant = `AXGroup` (règle d'idb) ; ADR-0090 et index : « remplace en partie
+  l'ADR-0087 (point 2) » ; changelogs ramenés à ce qui est vrai ; aide trop ancienne : « à
+  reconstruire » (onglet `simulator.native.tooOld`, agent).
 
 ## Écarts au plan
 

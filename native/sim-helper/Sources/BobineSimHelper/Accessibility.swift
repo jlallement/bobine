@@ -77,6 +77,13 @@ final class ScreenReader {
       return (elements, tree.skipped)
     } catch AccessibilityReadError.noApplication {
       throw startup.noApplication(at: clock())
+    } catch let error as AccessibilityReadError where error == .tooSlow(seconds: limits.readTimeout) {
+      throw startup.unanswered(at: clock()) ?? error
+    } catch let error as NSError
+      where error.domain == BSAccessibilityErrorDomain
+      && (error.code == BSAccessibilityTimeout || error.code == BSAccessibilityNoAnswer)
+    {
+      throw startup.unanswered(at: clock()) ?? error
     }
   }
 }

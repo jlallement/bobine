@@ -208,7 +208,11 @@ final class AccessibilityTreeTests: XCTestCase {
     XCTAssertEqual(startup.noApplication(at: 160), .noApplication)
     XCTAssertEqual(startup.noApplication(at: 161), .notStarted(seconds: 61))
     XCTAssertEqual(AccessibilityReadError.notStarted(seconds: 61).code, "accessibility-unavailable")
+    // Service muet pendant la mise en route : « démarre encore », borné de même.
+    XCTAssertEqual(startup.unanswered(at: 130), .noApplication)
+    XCTAssertEqual(startup.unanswered(at: 161), .notStarted(seconds: 61))
     startup.answered()
+    XCTAssertNil(startup.unanswered(at: 1000))
     XCTAssertEqual(startup.noApplication(at: 1000), .screenChanged)
     XCTAssertEqual(AccessibilityReadError.screenChanged.code, "screen-changed")
     XCTAssertEqual(AccessibilityReadError.noApplication.code, "accessibility-starting")

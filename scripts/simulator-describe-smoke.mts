@@ -122,6 +122,17 @@ async function timed<T>(run: () => Promise<T>): Promise<{ value: T; ms: number }
 
 type Native = InstanceType<typeof NativeDriver>
 
+/** Écart entre deux arbres à plat : lignes propres à chacun, sinon première position différente. */
+function difference(a: string[], b: string[], names = ['natif', 'AXe']): string {
+  const onlyA = a.filter((line) => !b.includes(line))
+  const onlyB = b.filter((line) => !a.includes(line))
+  if (onlyA.length + onlyB.length > 0)
+    return `${names[0]} seul (${onlyA.length}) ${onlyA.slice(0, 3).join(' | ')} ; ${names[1]} seul (${onlyB.length}) ${onlyB.slice(0, 3).join(' | ')}`
+  const at = a.findIndex((line, i) => line !== b[i])
+  const index = at === -1 ? Math.min(a.length, b.length) : at
+  return `mêmes lignes, ordre ou nombre différent (${a.length} contre ${b.length}) ; position ${index} : ${a[index] ?? '—'} / ${b[index] ?? '—'}`
+}
+
 /** Une lecture native : l'arbre, ou le refus de l'aide (`screen-changed`…), jamais caché. */
 async function nativeRead(native: Native) {
   const start = performance.now()
@@ -155,11 +166,18 @@ async function soloReads(name: string, native: Native, count = 50) {
   const ms: number[] = []
   const refused: string[] = []
   const trees = new Set<string>()
+  let first: string[] | undefined
+  let change = ''
   for (let i = 0; i < count; i++) {
     const read = await nativeRead(native)
     ms.push(read.ms)
-    if (read.roots) trees.add(JSON.stringify(flat(read.roots)))
-    else refused.push(refusalKind(read.refused))
+    if (read.roots) {
+      const lines = flat(read.roots)
+      trees.add(JSON.stringify(lines))
+      first ??= lines
+      if (!change && JSON.stringify(lines) !== JSON.stringify(first))
+        change = ` ; lecture ${i + 1} : ${difference(first, lines, ['1re', 'celle-ci'])}`
+    } else refused.push(refusalKind(read.refused))
   }
   console.log(
     `  ${name}, ${count} lectures natives seules : ${count - refused.length} acceptées${refused.length ? ` (refus : ${tally(refused)})` : ''} ; ${trees.size} arbre(s) différent(s) parmi les acceptées ; médiane ${median(ms).toFixed(0)} ms (max ${Math.max(...ms).toFixed(0)})`
@@ -167,7 +185,7 @@ async function soloReads(name: string, native: Native, count = 50) {
   check(
     trees.size === 1,
     `${name} : ${count} lectures natives seules, toutes acceptées identiques`,
-    `${trees.size} arbre(s)`
+    `${trees.size} arbre(s)${change}`
   )
   return { refused: refused.length, trees: trees.size }
 }
@@ -203,9 +221,7 @@ async function compareScreen(name: string, native: Native) {
     if (moved) unstable++
     if (JSON.stringify(last.native) === JSON.stringify(last.axe)) same++
     else if (!firstDiff) {
-      const onlyNative = last.native.filter((line) => !last.axe.includes(line))
-      const onlyAxe = last.axe.filter((line) => !last.native.includes(line))
-      firstDiff = ` ; lecture ${i + 1}${moved ? ' (écran changé entre deux lectures natives)' : ''} : natif seul (${onlyNative.length}) ${onlyNative.slice(0, 3).join(' | ')} ; AXe seul (${onlyAxe.length}) ${onlyAxe.slice(0, 3).join(' | ')}`
+      firstDiff = ` ; lecture ${i + 1}${moved ? ' (écran changé entre deux lectures natives)' : ''} : ${difference(last.native, last.axe)}`
     }
   }
   const labelled = last.native.filter((line) => !line.includes('""')).length
@@ -224,6 +240,17 @@ async function warmDevice() {
   console.log(`— Simulateur déjà démarré ${udid}`)
   const native = makeNative()
   try {
+    // Préalable, dit en sortie : l'accessibilité de l'appareil répond (simulateur juste démarré
+    // pour l'essai : sa mise en route prend ≈ 30 s après la première question).
+    const ready = performance.now()
+    let first = await nativeRead(native)
+    while (!first.roots && performance.now() - ready < 90_000) {
+      await sleep(2000)
+      first = await nativeRead(native)
+    }
+    console.log(
+      `  accessibilité prête en ${((performance.now() - ready) / 1000).toFixed(0)} s${first.roots ? '' : ` : non (${first.refused})`}`
+    )
     await simctl.terminate(udid, 'com.apple.Preferences').catch(() => {})
     await native.button(udid, 'home')
     await sleep(1500)

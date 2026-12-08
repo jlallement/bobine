@@ -2,7 +2,7 @@
  * Lecture de l'écran par l'aide native (fiche 340, ADR-0090) : vérification de sa réponse et choix
  * de l'élément à toucher par libellé. Sans processus ni appareil : essayé tel quel.
  */
-import { SCREEN_NOTE, type Frame, type Point, type UiElement } from '../driver'
+import { SCREEN_NOTE, type Frame, type Point, type UiElement } from '../driver.ts'
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

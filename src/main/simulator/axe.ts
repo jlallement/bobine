@@ -17,7 +17,7 @@ import {
   type HardwareButton,
   type KeyStroke,
   type UiElement
-} from './driver'
+} from './driver.ts'
 import { t } from 'i18next'
 
 /** Élément de `axe describe-ui` : la forme commune à tous les moteurs (fiche 336). */
