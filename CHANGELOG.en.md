@@ -2,7 +2,7 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
-## 1.5.0-beta.4 — December 8, 2026
+## 1.5.0-beta.5 — December 8, 2026
 
 ### Improved
 
