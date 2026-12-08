@@ -75,6 +75,44 @@ final class DTUHIDConnection: @unchecked Sendable {
     throw lastError
   }
 
+  /// Connexion à un service sans essai de vie (le service « universal HID » rejette tout message
+  /// qu'il ne sait pas lire : sa première requête sert d'essai).
+  static func open(device: BSDevice, service: String) throws -> DTUHIDConnection {
+    do {
+      let raw = try SimulatorXPCConnection.connect(service: service) { name in
+        var error: NSError?
+        let port = device.lookupService(name, error: &error)
+        return (port, error?.localizedDescription)
+      }
+      return DTUHIDConnection(connection: raw, serviceName: service)
+    } catch {
+      throw HIDError.unreachable("\(error)")
+    }
+  }
+
+  /// Envoi d'un message déjà encodé, sans réponse.
+  func sendRaw(_ message: xpc_object_t) throws {
+    guard !isInvalidated else { throw HIDError.invalidated }
+    xpc_connection_send_message(connection, message)
+  }
+
+  /// Requête avec réponse, bornée.
+  func request(_ message: xpc_object_t, timeout: TimeInterval) throws -> xpc_object_t {
+    guard !isInvalidated else { throw HIDError.invalidated }
+    let done = DispatchSemaphore(value: 0)
+    let reply = LockedBox<xpc_object_t?>(nil)
+    xpc_connection_send_message_with_reply(connection, message, queue) { object in
+      reply.value = object
+      done.signal()
+    }
+    guard done.wait(timeout: .now() + timeout) == .success, let object = reply.value else { throw HIDError.timedOut }
+    if xpc_get_type(object) == XPC_TYPE_ERROR {
+      let detail = xpc_dictionary_get_string(object, XPC_ERROR_KEY_DESCRIPTION).map { String(cString: $0) }
+      throw HIDError.unreachable(detail ?? "XPC error")
+    }
+    return object
+  }
+
   func cancel() {
     lock.withLock { invalidated = true }
     xpc_connection_cancel(connection)

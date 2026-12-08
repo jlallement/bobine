@@ -6,7 +6,7 @@ import Foundation
 import IdbSubset
 
 let protocolVersion = 1
-let helperVersion = "0.1.0-proof"
+let helperVersion = "0.1.0"
 
 func log(_ message: String) {
   FileHandle.standardError.write(Data("[sim-helper] \(message)\n".utf8))
@@ -54,6 +54,21 @@ guard let udid else {
   exit(64)
 }
 
+// MARK: - Xcode
+
+/// DTUHID n'existe que depuis CoreSimulator 1155.4 (Xcode 27) ; avant, il faudrait Indigo (non fait).
+let firstDTUHIDCoreSimulator = "1155.4"
+let coreSimulatorVersion = BSDevice.coreSimulatorVersion
+guard let coreSimulatorVersion,
+  coreSimulatorVersion.compare(firstDTUHIDCoreSimulator, options: .numeric) != .orderedAscending
+else {
+  emit([
+    "type": "fatal", "code": "needs-xcode-27",
+    "message": "The native simulator engine needs Xcode 27 (CoreSimulator \(firstDTUHIDCoreSimulator) or later); found \(coreSimulatorVersion ?? "none")",
+  ])
+  exit(69)
+}
+
 // MARK: - Appareil
 
 let device: BSDevice
@@ -68,7 +83,9 @@ guard device.state == 3 else {
   exit(69)
 }
 let screen = Screen(device: device)
-let touch = Touch(device: device)
+if ProcessInfo.processInfo.environment["BOBINE_SIM_NO_FRAMES"] == nil { screen.start() }
+let stream = FrameStream(screen: screen)
+let touch = Touch(device: device, screen: screen)
 let pixels = device.screenPixels
 let scale = Double(device.screenScale)
 
@@ -82,7 +99,7 @@ device.onStateChange(on: stateQueue) { state in
 
 emit([
   "type": "hello", "protocol": protocolVersion, "helper": helperVersion,
-  "coreSimulator": BSDevice.coreSimulatorVersion ?? NSNull(), "hid": "dtuhid",
+  "coreSimulator": coreSimulatorVersion, "hid": "dtuhid", "frames": screen.callbacksActive,
   "screen": ["width": pixels.width / CGFloat(scale), "height": pixels.height / CGFloat(scale), "scale": scale],
 ])
 
@@ -101,6 +118,50 @@ func point(_ request: [String: Any], _ prefix: String = "") -> CGPoint? {
   return CGPoint(x: x, y: y)
 }
 
+struct BadRequest: Error, CustomStringConvertible {
+  let description: String
+}
+
+func required(_ request: [String: Any], _ prefix: String = "") throws -> CGPoint {
+  guard let p = point(request, prefix) else { throw BadRequest(description: "missing \(prefix)x/\(prefix)y") }
+  return p
+}
+
+/// Un geste : rend `settled` (l'écran a changé après lui) et le temps attendu.
+func gesture(_ op: String, _ request: [String: Any]) throws -> [String: Any] {
+  // Attente d'un changement d'écran après le geste : 100 ms par défaut, 0 à 2000 ms sur demande.
+  touch.settleTimeout = min(max(number(request, "settleMs") ?? 100, 0), 2000) / 1000
+  switch op {
+  case "tap":
+    return try touch.tap(required(request), hold: number(request, "hold") ?? 0).result
+  case "swipe":
+    return try touch.swipe(
+      from: required(request, "from_"), to: required(request, "to_"), duration: number(request, "duration") ?? 0.3
+    ).result
+  case "touchDown":
+    try touch.down(required(request))
+  case "touchMove":
+    try touch.move(required(request))
+  case "touchUp":
+    try touch.up(required(request))
+  case "typeKeys":
+    guard let text = request["text"] as? String else { throw BadRequest(description: "missing text") }
+    return try touch.type(text).result
+  case "paste":
+    return try touch.paste().result
+  case "button":
+    guard let name = request["button"] as? String else { throw BadRequest(description: "missing button") }
+    return try touch.button(name).result
+  case "forget":
+    touch.forgetContact()
+  default:
+    break
+  }
+  return [:]
+}
+
+let gestureOps: Set<String> = ["tap", "swipe", "touchDown", "touchMove", "touchUp", "typeKeys", "paste", "button", "forget"]
+
 func handle(_ request: [String: Any]) {
   let id = request["id"]
   guard let op = request["op"] as? String else { return fail(id, code: "bad-request", "missing op") }
@@ -117,29 +178,23 @@ func handle(_ request: [String: Any]) {
         fail(id, code: "internal", "\(error)")
       }
     }
-  case "tap", "swipe", "touchDown", "touchMove", "touchUp":
+  case "videoStart":
+    let streamId = (request["stream"] as? NSNumber)?.intValue ?? 1
+    stream.start(
+      id: streamId, fps: number(request, "fps") ?? 30, scale: number(request, "scale") ?? 0.5,
+      quality: number(request, "quality") ?? 0.7)
+    reply(id)
+  case "videoStop":
+    stream.stop(id: (request["stream"] as? NSNumber)?.intValue)
+    reply(id)
+  case _ where gestureOps.contains(op):
     gestureQueue.async {
       do {
-        switch op {
-        case "tap":
-          guard let p = point(request) else { return fail(id, code: "bad-request", "missing x/y") }
-          try touch.tap(p, hold: number(request, "hold") ?? 0)
-        case "swipe":
-          guard let from = point(request, "from_"), let to = point(request, "to_") else {
-            return fail(id, code: "bad-request", "missing from_x/from_y/to_x/to_y")
-          }
-          try touch.swipe(from: from, to: to, duration: number(request, "duration") ?? 0.3)
-        case "touchDown":
-          guard let p = point(request) else { return fail(id, code: "bad-request", "missing x/y") }
-          try touch.down(p)
-        case "touchMove":
-          guard let p = point(request) else { return fail(id, code: "bad-request", "missing x/y") }
-          try touch.move(p)
-        default:
-          guard let p = point(request) else { return fail(id, code: "bad-request", "missing x/y") }
-          try touch.up(p)
-        }
-        reply(id)
+        reply(id, try gesture(op, request))
+      } catch let error as BadRequest {
+        fail(id, code: "bad-request", error.description)
+      } catch let error as KeyboardError {
+        fail(id, code: "bad-request", error.description)
       } catch {
         fail(id, code: "hid-unavailable", "\(error)")
       }
