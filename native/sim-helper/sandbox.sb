@@ -1,0 +1,13 @@
+;; Bac à sable de l'aide native du simulateur iOS (fiche 337, ADR-0087).
+;; Lancée par `sandbox-exec -f sandbox.sb -D TMP=<dossier temporaire> bobine-sim-helper …`.
+;; Pas de réseau IP ; écriture seulement dans son dossier temporaire et /dev ; le reste
+;; (lecture d'Xcode, services Mach de CoreSimulator, XPC vers l'appareil) reste permis.
+(version 1)
+(allow default)
+(deny network-outbound (remote ip))
+(deny network-inbound (local ip))
+(deny network-bind (local ip))
+(deny file-write*)
+(allow file-write*
+  (subpath (param "TMP"))
+  (subpath "/dev"))
