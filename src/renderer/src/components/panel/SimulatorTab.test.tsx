@@ -10,7 +10,7 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { SimulatorState } from '@shared/simulator'
+import type { SimulatorAgentGesture, SimulatorState } from '@shared/simulator'
 import { SimulatorTab } from './SimulatorTab'
 
 const original = window.api
@@ -71,6 +71,7 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
   const listeners: {
     frame?: (f: { conversationId: string; data: Uint8Array }) => void
     ended?: (e: { conversationId: string; reason: string }) => void
+    gesture?: (g: SimulatorAgentGesture) => void
   } = {}
   const simulator = {
     getState: vi.fn(async () => options.state ?? STATE),
@@ -81,6 +82,10 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
     },
     onStreamEnded: (listener: NonNullable<typeof listeners.ended>) => {
       listeners.ended = listener
+      return () => {}
+    },
+    onGesture: (listener: NonNullable<typeof listeners.gesture>) => {
+      listeners.gesture = listener
       return () => {}
     },
     startStream: vi.fn(async () => options.stream ?? false),
@@ -107,7 +112,8 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
   return {
     simulator,
     frame: () => listeners.frame?.({ conversationId: 'c1', data: new Uint8Array([1, 2, 3]) }),
-    end: (reason: string) => act(() => listeners.ended?.({ conversationId: 'c1', reason }))
+    end: (reason: string) => act(() => listeners.ended?.({ conversationId: 'c1', reason })),
+    agent: (g: SimulatorAgentGesture) => act(() => listeners.gesture?.(g))
   }
 }
 
@@ -341,5 +347,50 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
     ]
     expect(from.x).toBeCloseTo(200)
     expect(to.y).toBeLessThan(from.y)
+  })
+
+  it('calque du pointeur (fiche 341) : survol, appui, traînée du glissé, trace relâchée', async () => {
+    main()
+    show()
+    await screen.findByTestId('simulator-device')
+    const display = placeDisplay(0.5)
+    expect(screen.getByTestId('gesture-overlay').getAttribute('aria-hidden')).toBe('true')
+    fireEvent.pointerEnter(display, { clientX: 50, clientY: 100, pointerId: 1 })
+    expect(screen.getByTestId('gesture-hover')).toBeTruthy()
+    fireEvent.pointerDown(display, { clientX: 50, clientY: 100, pointerId: 1, button: 0 })
+    expect(screen.getByTestId('gesture-press')).toBeTruthy()
+    expect(screen.queryByTestId('gesture-hover')).toBeNull()
+    fireEvent.pointerMove(display, { clientX: 50, clientY: 70, pointerId: 1 })
+    fireEvent.pointerMove(display, { clientX: 50, clientY: 40, pointerId: 1 })
+    expect(screen.getByTestId('gesture-trail')).toBeTruthy()
+    fireEvent.pointerUp(display, { clientX: 50, clientY: 40, pointerId: 1 })
+    expect(screen.queryByTestId('gesture-trail')).toBeNull()
+    expect(screen.getByTestId('gesture-released')).toBeTruthy()
+    expect(screen.getByTestId('gesture-hover')).toBeTruthy()
+    fireEvent.pointerLeave(display, { pointerId: 1 })
+    expect(screen.queryByTestId('gesture-hover')).toBeNull()
+  })
+
+  it('écran non tactile : pas de calque (curseur ordinaire)', async () => {
+    main({ state: { ...STATE, touch: false } })
+    show()
+    await screen.findByTestId('simulator-device')
+    expect(screen.queryByTestId('gesture-overlay')).toBeNull()
+  })
+
+  it('geste de l’agent : montré avec « Agent », jamais celui d’une autre conversation', async () => {
+    const app = main()
+    show()
+    await screen.findByTestId('simulator-device')
+    app.agent({ conversationId: 'c2', kind: 'tap', at: { x: 100, y: 200 } })
+    expect(screen.queryByTestId('gesture-agent')).toBeNull()
+    app.agent({
+      conversationId: 'c1',
+      kind: 'swipe',
+      from: { x: 200, y: 700 },
+      to: { x: 200, y: 300 }
+    })
+    expect(screen.getByTestId('gesture-agent')).toBeTruthy()
+    expect(screen.getByTestId('gesture-agent-label').textContent).toBe('Agent')
   })
 })

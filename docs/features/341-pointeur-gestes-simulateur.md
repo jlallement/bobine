@@ -1,6 +1,6 @@
 # 341 — Pointeur et trace des gestes sur le téléphone du panneau Simulateur
 
-- **Statut** : à faire (maquette à valider, aucun code)
+- **Statut** : en cours (maquette validée le 2026-12-08)
 - **Dépend de** : 044 (gestes à la souris), 084 (zoom), 336 (doigt en direct), 337/339 (moteurs) ;
   328 (états sans couleur seule)
 - **Agents** : les deux. Le dessin est dans le panneau ; les gestes de l'agent viennent des outils
@@ -165,7 +165,14 @@ Aucune nouvelle dépendance. Pas d'ADR : c'est un calque d'affichage, pas une d�
 structurante. L'événement `simulator:gesture` suit le modèle de `simulator:state` et de
 `simulator:frame`.
 
-### Questions ouvertes pour Jérôme
+### Décisions de Jérôme (2026-12-08, maquette validée)
+
+- **Variante A, « Pastille ».**
+- **Android** : même dessin pour les gestes faits à la souris sur l'émulateur Android. Les gestes de
+  l'agent sur Android iront dans une fiche à part.
+- **Gestes de l'agent** : toujours montrés, sans réglage.
+
+### Questions posées (tranchées ci-dessus)
 
 1. **Variante.** Le tech lead recommande A, « Pastille », pour trois raisons :
    - c'est la métaphore du bout de doigt ;

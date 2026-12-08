@@ -2899,6 +2899,7 @@
     "none": "Aucun simulateur démarré. L’agent peut en démarrer un, ou ouvrez-en un dans Xcode.",
     "title": "Simulateur {{name}}",
     "lock": "Verrouiller",
+    "agentGesture": "Agent",
     "noAxe": "Touchers et vidéo indisponibles : installez AXe (github.com/cameroncooke/AXe).",
     "fps": "Images dessinées par seconde",
     "fpsWithAxe": "Images dessinées par seconde (AXe {{version}})",

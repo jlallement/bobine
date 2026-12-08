@@ -66,6 +66,68 @@ export function wheelSwipe(
   return { kind: 'swipe', from, to, ms: WHEEL_SWIPE_MS }
 }
 
+/** Au-delà, la traînée dessinée (fiche 341) perd un point sur deux : longueur bornée. */
+const MAX_TRAIL_POINTS = 400
+
+/**
+ * Ce que le calque du pointeur dessine (fiche 341), en points de l'appareil. Tenu à part de
+ * l'onglet : un mouvement de souris ne fait redessiner que le calque, jamais l'onglet ni le flux.
+ */
+export interface GestureView {
+  /** Point du toucher sous la souris (`null` hors de l'écran). */
+  hover: Point | null
+  /** Bouton enfoncé, et depuis quand (`performance.now()`). */
+  press: { at: Point; since: number } | null
+  /** Glissé en cours (au-delà de `TAP_SLOP_PX`) : départ, trajet, doigt. */
+  trail: Point[] | null
+  /** Dernier glissé relâché, que le calque montre un instant. */
+  released: { trail: Point[]; id: number } | null
+  /** Dernier balayage à la molette. */
+  wheel: { from: Point; to: Point; id: number } | null
+}
+
+const EMPTY_VIEW: GestureView = {
+  hover: null,
+  press: null,
+  trail: null,
+  released: null,
+  wheel: null
+}
+
+/** Source du calque : l'état courant et ses abonnés (`useSyncExternalStore`). */
+export class GestureFeed {
+  private view: GestureView = EMPTY_VIEW
+  private readonly listeners = new Set<() => void>()
+  private seq = 0
+
+  readonly get = (): GestureView => this.view
+
+  readonly subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  set(patch: Partial<GestureView>): void {
+    this.view = { ...this.view, ...patch }
+    for (const listener of this.listeners) listener()
+  }
+
+  /** Numéro pour distinguer deux traces relâchées de suite. */
+  next(): number {
+    return ++this.seq
+  }
+}
+
+/** Ajoute un point à la traînée s'il s'est éloigné d'au moins un point de l'appareil. */
+export function extendTrail(trail: Point[], point: Point): Point[] {
+  const last = trail[trail.length - 1]
+  if (last && Math.hypot(point.x - last.x, point.y - last.y) < 1) return trail
+  const next = [...trail, point]
+  return next.length > MAX_TRAIL_POINTS
+    ? next.filter((_, i) => i % 2 === 0 || i === next.length - 1)
+    : next
+}
+
 interface Pending {
   pointerId: number
   startClient: Point
@@ -74,6 +136,8 @@ interface Pending {
   at: number
   /** Doigt en direct (fiche 336), quand l'appareil le permet. */
   live?: LiveGesture
+  /** Trajet dessiné (fiche 341), une fois le glissé commencé. */
+  trail?: Point[]
 }
 
 export type LivePhase = 'down' | 'move' | 'up'
@@ -156,6 +220,8 @@ export function useScreenGestures(options: {
    * relâchement. La molette reste un balayage (`perform`).
    */
   live?: ((phase: LivePhase, at: Point) => void) | undefined
+  /** Calque du pointeur (fiche 341) : ce qu'il faut dessiner. Aucun effet sur les gestes. */
+  feed?: GestureFeed
 }) {
   const latest = useRef(options)
   useLayoutEffect(() => {
@@ -187,6 +253,11 @@ export function useScreenGestures(options: {
     const start = toPoint(event)
     const live = latest.current.live
     gesture.current?.live?.cancel()
+    latest.current.feed?.set({
+      hover: start,
+      press: { at: start, since: performance.now() },
+      trail: null
+    })
     gesture.current = {
       pointerId: event.pointerId,
       startClient: { x: event.clientX, y: event.clientY },
@@ -199,19 +270,46 @@ export function useScreenGestures(options: {
 
   const onPointerMove = (event: PointerEvent<HTMLElement>) => {
     const g = gesture.current
-    if (!g || g.pointerId !== event.pointerId) return
+    const { feed, enabled, screen } = latest.current
+    if (!g) {
+      if (feed && enabled && screen) feed.set({ hover: toPoint(event) })
+      return
+    }
+    if (g.pointerId !== event.pointerId) return
     const point = toPoint(event)
-    g.live?.move(
-      point,
-      Math.hypot(event.clientX - g.startClient.x, event.clientY - g.startClient.y)
-    )
+    const moved = Math.hypot(event.clientX - g.startClient.x, event.clientY - g.startClient.y)
+    g.live?.move(point, moved)
     g.last = point
+    if (!feed) return
+    if (g.trail || moved >= TAP_SLOP_PX) g.trail = extendTrail(g.trail ?? [g.start], point)
+    feed.set({ hover: point, ...(g.trail ? { trail: g.trail } : {}) })
+  }
+
+  const onPointerEnter = (event: PointerEvent<HTMLElement>) => {
+    const { feed, enabled, screen } = latest.current
+    if (feed && enabled && screen && !gesture.current) feed.set({ hover: toPoint(event) })
+  }
+
+  const onPointerLeave = () => {
+    if (!gesture.current) latest.current.feed?.set({ hover: null })
+  }
+
+  /** Fin d'un geste pour le calque : la traînée devient la trace relâchée. */
+  const endForFeed = (g: Pending) => {
+    const feed = latest.current.feed
+    if (!feed) return
+    feed.set({
+      press: null,
+      trail: null,
+      ...(g.trail && g.trail.length > 1 ? { released: { trail: g.trail, id: feed.next() } } : {})
+    })
   }
 
   const onPointerUp = (event: PointerEvent<HTMLElement>) => {
     const g = gesture.current
     if (!g || g.pointerId !== event.pointerId) return
     gesture.current = null
+    endForFeed(g)
     if (g.live?.release(toPoint(event))) return
     const moved = Math.hypot(event.clientX - g.startClient.x, event.clientY - g.startClient.y)
     latest.current.perform(
@@ -227,6 +325,7 @@ export function useScreenGestures(options: {
 
   const onPointerCancel = () => {
     gesture.current?.live?.cancel()
+    latest.current.feed?.set({ press: null, trail: null })
     gesture.current = null
   }
 
@@ -241,10 +340,22 @@ export function useScreenGestures(options: {
       wheel.current = null
       const { screen: now, scale: s } = latest.current
       const swipe = now && s > 0 ? wheelSwipe(pending.at, pending, s, now) : null
-      if (swipe) latest.current.perform(swipe)
+      if (!swipe) return
+      latest.current.perform(swipe)
+      const feed = latest.current.feed
+      if (feed && swipe.kind === 'swipe')
+        feed.set({ wheel: { from: swipe.from, to: swipe.to, id: feed.next() } })
     }, WHEEL_SETTLE_MS)
     wheel.current = pending
   }
 
-  return { onPointerDown, onPointerMove, onPointerUp, onPointerCancel, onWheel }
+  return {
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    onPointerCancel,
+    onPointerEnter,
+    onPointerLeave,
+    onWheel
+  }
 }

@@ -9,7 +9,8 @@ import type { AndroidState } from '@shared/android'
 import { androidChassis, type Rect, type SideKey } from '../../android-chassis'
 import { useDeviceRoom } from '../../device-room'
 import { useDeviceZoom } from '../../device-zoom'
-import { useScreenGestures } from '../../screen-gestures'
+import { GestureFeed, useScreenGestures } from '../../screen-gestures'
+import { GestureOverlay } from './GestureOverlay'
 import { ControlSeparator, DeviceControls, DeviceZoomControls } from './DeviceControls'
 import { Tip } from '../common/Menus'
 import { useTranslation } from 'react-i18next'
@@ -42,6 +43,8 @@ export function AndroidTab({
   onAttach?: (image: ImageAttachment) => void
 }) {
   const { t } = useTranslation()
+  // Calque du pointeur (fiche 341) : son propre fil, pour ne jamais redessiner l’onglet au survol.
+  const [feed] = useState(() => new GestureFeed())
   const [state, setState] = useState<AndroidState | null>(null)
   const [shot, setShot] = useState<{ data: string; width: number; height: number } | null>(null)
   const [streaming, setStreaming] = useState(false)
@@ -247,6 +250,7 @@ export function AndroidTab({
     enabled: true,
     longPress: true,
     wheelScrolls: zoom === 'fit',
+    feed,
     perform: (g) =>
       report(
         g.kind === 'tap'
@@ -415,6 +419,7 @@ export function AndroidTab({
                     data-testid="android-display"
                   >
                     {picture}
+                    <GestureOverlay feed={feed} scale={scale} screen={screen} longPress />
                   </div>
                   <div
                     className="android-camera"

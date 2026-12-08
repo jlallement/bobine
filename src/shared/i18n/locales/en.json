@@ -2783,6 +2783,7 @@
     "none": "No simulator running. The agent can start one, or open one in Xcode.",
     "title": "Simulator {{name}}",
     "lock": "Lock",
+    "agentGesture": "Agent",
     "noAxe": "Touch input and video unavailable: install AXe (github.com/cameroncooke/AXe).",
     "fps": "Frames drawn per second",
     "fpsWithAxe": "Frames drawn per second (AXe {{version}})",

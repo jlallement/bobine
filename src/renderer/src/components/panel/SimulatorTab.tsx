@@ -15,7 +15,8 @@ import type { SimulatorState } from '@shared/simulator'
 import { deviceChassis } from '../../device-chassis'
 import { useDeviceRoom } from '../../device-room'
 import { useDeviceZoom } from '../../device-zoom'
-import { useScreenGestures } from '../../screen-gestures'
+import { GestureFeed, useScreenGestures } from '../../screen-gestures'
+import { GestureOverlay, type AgentMark } from './GestureOverlay'
 import { ControlSeparator, DeviceControls, DeviceZoomControls } from './DeviceControls'
 import { Tip } from '../common/Menus'
 import { useTranslation } from 'react-i18next'
@@ -52,6 +53,10 @@ export function SimulatorTab({
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
   const busy = useRef(false)
+  // Calque du pointeur (fiche 341) : son propre fil, pour ne jamais redessiner l'onglet au survol.
+  const [feed] = useState(() => new GestureFeed())
+  const [agentMark, setAgentMark] = useState<AgentMark | null>(null)
+  const agentSeq = useRef(0)
   // Un démarrage en cours prime sur « Booted » de `simctl`, dit avant la fin de `bootstatus` (C6).
   const booting =
     !!state?.boot && state.boot.status !== 'failed' && state.boot.id === state.device?.udid
@@ -107,6 +112,26 @@ export function SimulatorTab({
       off()
     }
   }, [conversationId])
+
+  // Gestes réussis de l'agent, montrés un instant sur l'écran (fiche 341).
+  useEffect(
+    () =>
+      window.api.simulator.onGesture((gesture) => {
+        if (gesture.conversationId !== conversationId) return
+        const id = ++agentSeq.current
+        setAgentMark(
+          gesture.kind === 'tap'
+            ? {
+                id,
+                kind: 'tap',
+                at: gesture.at,
+                ...(gesture.holdMs !== undefined ? { holdMs: gesture.holdMs } : {})
+              }
+            : { id, kind: 'swipe', from: gesture.from, to: gesture.to }
+        )
+      }),
+    [conversationId]
+  )
 
   // Flux vidéo : seule l'image la plus récente est décodée (hors du fil principal) puis dessinée.
   useEffect(() => {
@@ -224,6 +249,7 @@ export function SimulatorTab({
     scale,
     enabled: !!state?.touch,
     wheelScrolls: zoom === 'fit',
+    feed,
     perform: (g) =>
       report(
         g.kind === 'tap'
@@ -371,6 +397,15 @@ export function SimulatorTab({
                   data-testid="simulator-display"
                 >
                   {picture}
+                  {state.touch && (
+                    <GestureOverlay
+                      feed={feed}
+                      scale={scale}
+                      screen={screen}
+                      longPress={!!state.liveTouch}
+                      agent={agentMark}
+                    />
+                  )}
                 </div>
                 {chassis.homeButton && (
                   <button

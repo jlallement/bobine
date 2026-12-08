@@ -822,7 +822,10 @@ export function createApi(
       onStreamEnded: (listener: (end: IpcEventContract['simulator:streamEnded']) => void) =>
         subscribe('simulator:streamEnded', listener),
       onDriversChanged: (listener: (view: IpcEventContract['simulator:driversChanged']) => void) =>
-        subscribe('simulator:driversChanged', listener)
+        subscribe('simulator:driversChanged', listener),
+      /** Geste réussi de l'agent (fiche 341). */
+      onGesture: (listener: (gesture: IpcEventContract['simulator:gesture']) => void) =>
+        subscribe('simulator:gesture', listener)
     },
     /** Terminaux de la conversation (fiche 034). */
     terminal: {

@@ -88,7 +88,8 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
       builds: new XcodeBuilds(options.cacheDir),
       run: runCommand,
       always: options.always,
-      imageCodec: options.imageCodec
+      imageCodec: options.imageCodec,
+      onAgentGesture: (gesture) => options.send('simulator:gesture', gesture)
     }),
     controller: {
       ...simulatorController(manager, options.send),
