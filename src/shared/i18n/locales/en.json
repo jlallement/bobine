@@ -1251,7 +1251,8 @@
         "reason": {
           "notYet": "not available in this version yet",
           "notMac": "requires macOS",
-          "missing": "program not found"
+          "missing": "program not found",
+          "needsXcode27": "requires Xcode 27"
         }
       }
     },
@@ -2783,6 +2784,12 @@
     "axeVersion": "AXe version (touch input, reading, video)",
     "axeVersionAt": "AXe version (touch input, reading, video): {{path}}",
     "axe": "AXe {{version}}",
+    "accessibilityBy": "Screen reading: {{name}}",
+    "accessibilityByTitle": "Engine that reads the screen through accessibility, for the agent",
+    "engines": {
+      "axe": "AXe",
+      "native": "Native"
+    },
     "axeInstallHint": "Run “pnpm fetch-axe” in the repository (offline: versioned archive), then restart the app.",
     "streamStopped": "stream stopped (code {{code}})"
   },

@@ -39,6 +39,17 @@ describe('Réglage du moteur du simulateur (fiche 336)', () => {
     ).toBeTruthy()
   })
 
+  it('Xcode trop ancien pour le natif : grisé, « nécessite Xcode 27 » (fiche 337)', async () => {
+    withDrivers([
+      { id: 'axe', beta: false, available: true },
+      { id: 'native', beta: true, available: false, reason: 'needsXcode27' }
+    ])
+    render(<SimulatorDriverRow value="axe" onChange={vi.fn()} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect([...select.options].find((o) => o.value === 'native')?.disabled).toBe(true)
+    expect(screen.getByText(/Natif \(bêta\)\s:\snécessite Xcode 27\./)).toBeTruthy()
+  })
+
   it('natif enregistré mais indisponible : la liste montre AXe, qui sert', async () => {
     withDrivers(NOT_YET)
     render(<SimulatorDriverRow value="native" onChange={vi.fn()} />)

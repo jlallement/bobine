@@ -338,6 +338,20 @@ export function SimulatorTab({
               </span>
             )
           )}
+          {/* Lecture de l'écran déléguée à un autre moteur (fiche 337) : dite seulement alors. */}
+          {state.accessibilityBy && state.touch && (
+            <span
+              className="simulator-name"
+              title={t('simulator.accessibilityByTitle')}
+              data-testid="simulator-accessibility-by"
+            >
+              <span>
+                {t('simulator.accessibilityBy', {
+                  name: t(`simulator.engines.${state.accessibilityBy}`)
+                })}
+              </span>
+            </span>
+          )}
           <span className="grow" />
           {screen && chassis && (
             <DeviceZoomControls

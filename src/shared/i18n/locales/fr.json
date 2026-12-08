@@ -1331,7 +1331,8 @@
         "reason": {
           "notYet": "pas encore disponible dans cette version",
           "notMac": "demande macOS",
-          "missing": "programme introuvable"
+          "missing": "programme introuvable",
+          "needsXcode27": "nécessite Xcode 27"
         }
       }
     },
@@ -2899,6 +2900,12 @@
     "axeVersion": "Version d’AXe (touchers, lecture, vidéo)",
     "axeVersionAt": "Version d’AXe (touchers, lecture, vidéo) : {{path}}",
     "axe": "AXe {{version}}",
+    "accessibilityBy": "Lecture de l’écran : {{name}}",
+    "accessibilityByTitle": "Moteur qui lit l’écran par l’accessibilité, pour l’agent",
+    "engines": {
+      "axe": "AXe",
+      "native": "Natif"
+    },
     "axeInstallHint": "Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.",
     "streamStopped": "flux arrêté (code {{code}})"
   },

@@ -487,6 +487,7 @@ export class SimulatorManager {
       touch: check.ok,
       ...(check.ok && driver.liveTouch ? { liveTouch: true as const } : {}),
       driver: driver.id,
+      ...(driver.accessibilityBy ? { accessibilityBy: driver.accessibilityBy } : {}),
       axe: {
         ...(version ? { version } : {}),
         ...(error ? { error } : {}),

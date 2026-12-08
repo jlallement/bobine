@@ -1310,6 +1310,7 @@ export type FrResources = {
           readonly notYet: 'pas encore disponible dans cette version'
           readonly notMac: 'demande macOS'
           readonly missing: 'programme introuvable'
+          readonly needsXcode27: 'nécessite Xcode 27'
         }
       }
     }
@@ -2851,6 +2852,9 @@ export type FrResources = {
     readonly axeVersion: 'Version d’AXe (touchers, lecture, vidéo)'
     readonly axeVersionAt: 'Version d’AXe (touchers, lecture, vidéo) : {{path}}'
     readonly axe: 'AXe {{version}}'
+    readonly accessibilityBy: 'Lecture de l’écran : {{name}}'
+    readonly accessibilityByTitle: 'Moteur qui lit l’écran par l’accessibilité, pour l’agent'
+    readonly engines: { readonly axe: 'AXe'; readonly native: 'Natif' }
     readonly axeInstallHint: 'Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.'
     readonly streamStopped: 'flux arrêté (code {{code}})'
   }
