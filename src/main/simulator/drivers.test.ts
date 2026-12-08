@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '../mcp/tools'
-import type { SimulatorDriverId } from '@shared/simulator'
+import type { SimulatorDriverId, SimulatorState } from '@shared/simulator'
 import { driverContractSuite } from './driver-contract.testing'
 import { AVAILABILITY_TTL_MS, DriverRegistry, type DriverAvailability } from './drivers'
 import { FakeDriver } from './fake-driver'
@@ -207,6 +207,45 @@ describe('SimulatorManager et moteurs', () => {
     axe.emitFrame(Buffer.from('b'))
     expect(frames.map(String)).toEqual(['a'])
     expect(axe.videos[0]?.stopped).toBe(true)
+  })
+
+  it('moteur changé dans les Réglages : bascule tout de suite, flux repris, onglet prévenu (fiche 337)', async () => {
+    const choice = { current: 'native' as SimulatorDriverId }
+    const { manager, axe, nativeDriver } = managerWith(choice)
+    nativeDriver.accessibilityBy = 'axe'
+    const frames: string[] = []
+    const ends: string[] = []
+    await manager.startStream(
+      'c1',
+      (jpeg) => frames.push(String(jpeg)),
+      (reason) => ends.push(reason)
+    )
+    nativeDriver.emitFrame(Buffer.from('natif'))
+    const states: SimulatorState[] = []
+    manager.changed = (id) => void manager.state(id).then((s) => states.push(s))
+    choice.current = 'axe'
+    await manager.driverChanged()
+    await vi.waitFor(() => expect(states.length).toBeGreaterThan(0))
+    // L'ancien moteur a tout arrêté, sans attendre le geste suivant.
+    expect(nativeDriver.disposed).toBe(1)
+    expect(nativeDriver.videos[0]?.stopped).toBe(true)
+    // Le flux de l'onglet continue avec AXe, sans fin annoncée.
+    axe.emitFrame(Buffer.from('axe'))
+    expect(frames).toEqual(['natif', 'axe'])
+    expect(ends).toEqual([])
+    // L'état relu ne dit plus « Lecture de l'écran : AXe ».
+    const last = states.at(-1)
+    expect(last?.driver).toBe('axe')
+    expect(last && 'accessibilityBy' in last).toBe(false)
+  })
+
+  it('moteur changé sans onglet qui filme : bascule seule', async () => {
+    const choice = { current: 'native' as SimulatorDriverId }
+    const { manager, nativeDriver } = managerWith(choice)
+    await manager.tap('c1', { x: 1, y: 1 })
+    choice.current = 'axe'
+    await manager.driverChanged()
+    expect(nativeDriver.disposed).toBe(1)
   })
 
   it('doigt en direct : appui, déplacement, relâchement au moteur ; l’onglet prévenu à la fin', async () => {

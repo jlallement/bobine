@@ -701,6 +701,23 @@ export class SimulatorManager {
     }
   }
 
+  /**
+   * Moteur changé dans les Réglages (fiche 337) : la bascule se fait tout de suite (l'ancien arrête
+   * ce qu'il a lancé), le flux de l'onglet affiché reprend avec le nouveau moteur, et l'onglet relit
+   * son état (moteur, « Lecture de l'écran »).
+   */
+  async driverChanged(): Promise<void> {
+    const shown = this.stream
+    const driver = this.driver()
+    if (!shown) return
+    const { conversationId, onFrame, onEnd } = shown
+    if (shown.driver !== driver && onFrame && onEnd) {
+      const started = await this.startStream(conversationId, onFrame, onEnd).catch(() => false)
+      if (!started) onEnd('simulator engine changed')
+    }
+    this.changed(conversationId)
+  }
+
   /** Quelque chose a changé à l'écran ou sur l'appareil : l'onglet se rafraîchit. */
   changed(conversationId: string): void {
     void this.state(conversationId).then((state) => this.options.emitState(state))

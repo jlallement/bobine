@@ -628,6 +628,9 @@ export function createHandlers(
     },
     'settings:setPreferences': (change) => {
       settings.setPreferences(change)
+      if (change && typeof change === 'object' && 'simulatorDriver' in change) {
+        deps.simulator.driverChanged?.()
+      }
       return c.settingsView()
     },
     'tips:state': () => tipsView(settings.tipsSince(localDay(new Date()))),

@@ -108,6 +108,7 @@ function fakeSettings() {
 
 /** Émetteur des appels d'essai : par défaut, toujours digne de confiance. */
 function setup(trusted: (event: IpcSenderEvent) => boolean = () => true) {
+  const driverChanged = vi.fn()
   settings.notifications = true
   const conversations = fakeConversations()
   const settingsStore = fakeSettings()
@@ -215,7 +216,8 @@ function setup(trusted: (event: IpcSenderEvent) => boolean = () => true) {
         swipe: vi.fn(async () => {}),
         button: vi.fn(async () => {}),
         startStream: vi.fn(async () => false),
-        stopStream: vi.fn()
+        stopStream: vi.fn(),
+        driverChanged
       },
       terminals: {
         list: vi.fn(() => []),
@@ -252,7 +254,8 @@ function setup(trusted: (event: IpcSenderEvent) => boolean = () => true) {
     openPath,
     reveal,
     openExternal,
-    approvals
+    approvals,
+    driverChanged
   }
 }
 
@@ -431,6 +434,14 @@ describe('IPC', () => {
     const lastCall = searchFiles.mock.calls.at(-1) as unknown[] | undefined
     const isExcluded = lastCall?.[3] as (p: string) => Promise<boolean>
     expect(await isExcluded(join(workspace, 'b.secret'))).toBe(true)
+  })
+
+  it('settings:setPreferences : un moteur du simulateur changé bascule tout de suite (fiche 337)', async () => {
+    const { call, driverChanged } = setup()
+    await call('settings:setPreferences', { theme: 'dark' })
+    expect(driverChanged).not.toHaveBeenCalled()
+    await call('settings:setPreferences', { simulatorDriver: 'native' })
+    expect(driverChanged).toHaveBeenCalledTimes(1)
   })
 
   it('settings:reloadShellEnv (fiche 043) : relit le shell puis rend les réglages', async () => {
