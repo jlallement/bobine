@@ -264,6 +264,25 @@ async function deviceFrame(ui, calls, { displaysFile, screenFile }) {
     await ui.ev(`getComputedStyle(${ui.$('android-display')}).cursor === 'none'`),
     'survol : point de contact dessiné, curseur du système masqué sur l’écran'
   )
+  await ui.shot('29g-android-survol')
+  // Appui long : l'anneau se complète en double anneau au seuil (500 ms).
+  const held = at(0.3, 0.3)
+  await ui.cdp('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...held,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1
+  })
+  await ui.waitFor(`!!document.querySelector('[data-testid=gesture-hold][data-done]')`)
+  await ui.shot('29h-android-appui-long')
+  await ui.cdp('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...held,
+    button: 'left',
+    clickCount: 1
+  })
+  await sleep(500)
   const from = at(0.6, 0.75)
   await ui.cdp('Input.dispatchMouseEvent', {
     type: 'mousePressed',

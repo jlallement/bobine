@@ -195,7 +195,11 @@ function Hold({ at, r, progress }: { at: Point; r: number; progress: number }) {
   return (
     <g data-testid="gesture-hold" data-done={done ? 'true' : undefined}>
       <Press at={at} r={r} />
-      <Halo w={3}>{(props) => <path d={d} {...props} />}</Halo>
+      {done ? (
+        <Halo w={3}>{circle(at, r + 3)}</Halo>
+      ) : (
+        <Halo w={3}>{(props) => <path d={d} {...props} />}</Halo>
+      )}
       {done && <Halo w={1.5}>{circle(at, r + 8)}</Halo>}
     </g>
   )
@@ -252,7 +256,7 @@ function AgentShape({ mark, r, px }: { mark: AgentMark; r: number; px: (p: Point
         <Dot at={at} />
         {mark.holdMs !== undefined && (
           <Halo w={2} dash="4 3">
-            {circle(at, r + 6)}
+            {circle(at, r + 8)}
           </Halo>
         )}
       </>
@@ -285,7 +289,7 @@ function AgentLabel({
 }) {
   const { t } = useTranslation()
   const anchor = mark.kind === 'tap' ? px(mark.at) : { x: px(mark.from).x, y: px(mark.from).y - 22 }
-  const gap = mark.kind === 'tap' && mark.holdMs !== undefined ? r + 10 : r
+  const gap = mark.kind === 'tap' && mark.holdMs !== undefined ? r + 12 : r
   const place = labelPlacement(anchor, gap, size)
   return (
     <span

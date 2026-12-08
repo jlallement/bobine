@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Improved
+
+- **Gestures you can see on the Simulator panel’s phone**: when you hover the screen, a ring shows exactly where the touch will land; the press, the path of a drag (and of the scroll wheel) and a long press (a ring that fills up) show too. The agent’s gestures appear for a moment where they happen, dashed, with an “Agent” label. The drawing is white outlined in very dark gray, readable on a light, dark or colorful app, and its states differ by shape, not by color. Your gestures get the same drawing on the Android emulator.
+
 ## 1.5.0-beta.3 — December 8, 2026
 
 ### Improved

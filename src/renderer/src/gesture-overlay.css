@@ -10,14 +10,17 @@
   overflow: hidden;
 }
 
-.gesture-overlay svg {
+.gesture-overlay > svg {
   position: absolute;
   inset: 0;
   overflow: visible;
 }
 
-/* Le dessin remplace le curseur du système sur l'écran (il revient sur le châssis). */
-.touchable:has(> .gesture-overlay) {
+/*
+ * Le dessin remplace le curseur du système sur l'écran (il revient sur le châssis). Plus précis que
+ * `.simulator-display.touchable` de `styles.css`, chargé après ce fichier.
+ */
+:is(.simulator-display, .android-display).touchable:has(> .gesture-overlay) {
   cursor: none;
 }
 
@@ -67,7 +70,7 @@
   gap: 4px;
   height: 18px;
   padding: 0 7px;
-  border-radius: 9px;
+  border-radius: var(--radius-pill);
   border: 1px solid rgb(255 255 255 / 0.8);
   background: rgb(18 18 18 / 0.92);
   color: #fff;

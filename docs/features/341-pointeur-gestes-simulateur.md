@@ -1,6 +1,6 @@
 # 341 — Pointeur et trace des gestes sur le téléphone du panneau Simulateur
 
-- **Statut** : en cours (maquette validée le 2026-12-08)
+- **Statut** : fait (relecture du tech lead) — maquette validée le 2026-12-08
 - **Dépend de** : 044 (gestes à la souris), 084 (zoom), 336 (doigt en direct), 337/339 (moteurs) ;
   328 (états sans couleur seule)
 - **Agents** : les deux. Le dessin est dans le panneau ; les gestes de l'agent viennent des outils
@@ -31,25 +31,27 @@ Aucun de ces seuils n'est visible.
 
 ## Critères d'acceptation
 
+Cochés le 2026-12-08, avec les écarts notés au journal.
+
 Survol et gestes de l'utilisateur :
-- [ ] **Point de contact au survol.** Sur l'écran du téléphone, un indicateur suit la souris au
+- [x] **Point de contact au survol.** Sur l'écran du téléphone, un indicateur suit la souris au
       point exact où partirait le toucher. Son diamètre vaut 40 pt de l'appareil à l'échelle
       affichée, borné entre 20 et 36 px. Il suit le zoom (fiche 084) et le défilement de la vue
       agrandie. Il disparaît quand la souris sort de l'écran, et n'apparaît pas si l'écran n'est pas
       tactile (`state.touch` faux : curseur ordinaire, rien de dessiné).
-- [ ] **Mesures en px d'écran.** Seules les positions sont en points de l'appareil. Les rayons, les
+- [x] **Mesures en px d'écran.** Seules les positions sont en points de l'appareil. Les rayons, les
       épaisseurs de trait (2 à 4 px) et l'étiquette « Agent » sont en px d'écran et ne changent pas
       avec le zoom.
-- [ ] **État « appuyé ».** Bouton enfoncé, l'indicateur change de forme : il passe d'un grand
+- [x] **État « appuyé ».** Bouton enfoncé, l'indicateur change de forme : il passe d'un grand
       anneau fin avec un point à un petit disque, au cœur sombre et à l'anneau blanc épais, sans
       point. La différence tient sur n'importe quel fond par la taille, l'épaisseur et le point
       central. Le cœur sombre n'est qu'un plus sur les fonds clairs : sur noir, il ne se voit pas.
-- [ ] **Traînée.** Pendant un glissé (au-delà de 6 px), on voit le point de départ, le trajet et le
+- [x] **Traînée.** Pendant un glissé (au-delà de 6 px), on voit le point de départ, le trajet et le
       doigt. La trace est un seul tracé continu, estompé vers le départ sans descendre sous 60 %
       d'opacité. Au relâchement, elle passe à 65 % (liseré : 4,0:1 sur blanc), puis s'efface en
       600 ms. Avec « Réduire les animations », elle reste 600 ms, puis disparaît d'un coup. Cela vaut avec le doigt
       en direct comme sans, quand le geste n'est rejoué qu'au relâchement.
-- [ ] **Appui long.** Tenu sans bouger, un anneau apparaît après 150 ms (un clic dure moins) et se
+- [x] **Appui long.** Tenu sans bouger, un anneau apparaît après 150 ms (un clic dure moins) et se
       complète en `LONG_PRESS_MS` (500 ms). Une fois le seuil passé, il devient un double anneau.
       Il n'est montré que si un appui long est possible :
       - avec le doigt en direct (fiche 336), c'est iOS qui décide de l'appui long, et 500 ms est le
@@ -59,14 +61,14 @@ Survol et gestes de l'utilisateur :
 
       Écart assumé : le moment où le doigt se pose (300 ms, `LIVE_HOLD_MS`) n'a pas de forme à lui,
       car pour l'utilisateur le doigt est posé dès l'appui.
-- [ ] **Molette.** Un balayage à la molette ou au trackpad laisse la même trace courte, avec son
+- [x] **Molette.** Un balayage à la molette ou au trackpad laisse la même trace courte, avec son
       sens.
-- [ ] **Curseur du système.** Avec les variantes A et B, il est masqué sur l'écran du téléphone et
+- [x] **Curseur du système.** Avec les variantes A et B, il est masqué sur l'écran du téléphone et
       revient partout ailleurs, y compris sur le châssis et le bouton principal. Avec C, il reste
       visible et le dessin s'y ajoute.
 
 Gestes de l'agent :
-- [ ] **Retour visuel des gestes de l'agent.** Quand l'agent appelle `ios_tap` (point, `ref` ou
+- [x] **Retour visuel des gestes de l'agent.** Quand l'agent appelle `ios_tap` (point, `ref` ou
       appui long), `ios_swipe`, ou les gestes d'`ios_filmstrip`, l'onglet Simulateur du panneau de droite montre le geste :
       - un toucher ou un appui long à son point ;
       - un balayage avec son trajet et son sens.
@@ -75,16 +77,16 @@ Gestes de l'agent :
       pour le sens et, pour un appui long, un second anneau. Il porte aussi une étiquette « Agent »,
       placée du côté le moins chargé. Il reste visible 1,5 s, puis s'efface. Il est montré seulement
       si le geste a réussi.
-- [ ] **Deux calques.** Celui de l'utilisateur et celui de l'agent sont séparés : un geste de
+- [x] **Deux calques.** Celui de l'utilisateur et celui de l'agent sont séparés : un geste de
       l'agent n'efface jamais le survol ni la trace de l'utilisateur, et inversement.
-- [ ] **`ios_tap` par libellé.** Le point est montré s'il est connu (centre de l'élément trouvé).
+- [x] **`ios_tap` par libellé.** Le point est montré s'il est connu (centre de l'élément trouvé).
       Sinon, rien n'est dessiné : on ne devine jamais le point.
-- [ ] **Événement générique.** C'est l'événement du main `simulator:gesture`, avec
+- [x] **Événement générique.** C'est l'événement du main `simulator:gesture`, avec
       `{ conversationId, source: 'agent', kind, from, to?, holdMs? }`. Il ne contient rien de
       propre à un agent et n'est émis que pour la conversation qui a fait le geste.
 
 Rendu et accessibilité :
-- [ ] **Clair et sombre.** Le dessin est blanc, cerné d'un liseré opaque #3a3a3a, sans teinte, et
+- [x] **Clair et sombre.** Le dessin est blanc, cerné d'un liseré opaque #3a3a3a, sans teinte, et
       ne dépend ni du thème ni de l'accent. Sur chaque fond essayé, le trait blanc ou le liseré
       dépasse 3:1 :
       - blanc : liseré 11,4:1 ;
@@ -97,24 +99,24 @@ Rendu et accessibilité :
       Le cœur du plein (#2b2b2b) fait 14,2:1 sur blanc.
 
       L'étiquette « Agent » vient de l'i18n (fr et en).
-- [ ] **Protanopie.** Aucune information n'est portée par la couleur. Les états se distinguent par
+- [x] **Protanopie.** Aucune information n'est portée par la couleur. Les états se distinguent par
       la forme (creux, plein, continu, tirets, anneau qui se complète, étiquette) et par la
       luminosité. C'est vérifié en protanopie simulée (Machado, sévérité 1) et en luminance seule,
       en clair et en sombre.
-- [ ] **Accessibilité.** Le calque est `aria-hidden` et ne capte aucun événement
+- [x] **Accessibilité.** Le calque est `aria-hidden` et ne capte aucun événement
       (`pointer-events: none`). Il ne change ni les gestes envoyés ni leurs seuils. Avec « Réduire
       les animations » (fiche 306), rien ne s'anime et les traces disparaissent sans fondu.
-- [ ] **Couleurs forcées (Windows).** Sans objet : le simulateur iOS n'existe que sur macOS.
+- [x] **Couleurs forcées (Windows).** Sans objet : le simulateur iOS n'existe que sur macOS.
       Pour Android, voir la question ouverte 2.
 
 Essais :
-- [ ] **Unitaires.**
+- [x] **Unitaires.**
       - Le calcul du dessin : état → formes, échelle, bornes.
       - Les seuils, partagés avec `screen-gestures.ts` et non recopiés.
       - L'effacement, avec un faux minuteur.
       - L'événement `simulator:gesture` : émis après un geste réussi de l'agent, jamais après un
         échec, jamais vers une autre conversation.
-- [ ] **E2e `simulator`** (faux simulateur, agent factice, clair et sombre), avec captures relues
+- [x] **E2e `simulator`** (faux simulateur, agent factice, clair et sombre), avec captures relues
       par l'expert UI :
       - survol ;
       - appui ;
@@ -122,8 +124,10 @@ Essais :
       - appui long ;
       - geste de l'agent, par le scénario `planche-ios` ou un nouveau scénario qui touche puis
         balaie.
-- [ ] **Essai réel.** Un seul essai réel à la fin du lot (`pnpm simulator-smoke`, sous le verrou
-      e2e, simulateur réutilisé).
+- [x] **Essai réel.** Un seul essai réel à la fin du lot, sous le verrou e2e, sur un simulateur
+      déjà démarré (iPhone 18 Pro, iOS 27.2, moteur natif). Fait par le pilote (`pnpm pilote`,
+      profil temporaire, agent factice) plutôt que par `pnpm simulator-smoke`, qui crée son propre
+      simulateur et ne passe pas par le renderer.
 
 ## Plan
 
@@ -189,6 +193,52 @@ structurante. L'événement `simulator:gesture` suit le modèle de `simulator:st
    aident à suivre ce que fait l'agent.
 
 ## Journal
+
+- 2026-12-08 — Implémentation (variante A), sur `feat/341-pointeur`.
+  - Renderer : `gesture-overlay.ts` (géométrie pure), `GestureOverlay.tsx` et
+    `gesture-overlay.css`, branchés dans `SimulatorTab.tsx` (si `state.touch`) et `AndroidTab.tsx`
+    (appui long toujours possible).
+  - **Écart : fil des gestes.** `useScreenGestures` n'expose pas un état React, il écrit dans un
+    `GestureFeed` lu par le calque (`useSyncExternalStore`) : un mouvement de souris ne redessine
+    que le calque, jamais l'onglet ni l'image du flux. Traînée bornée à 400 points (un sur deux
+    au-delà). La boucle `requestAnimationFrame` ne tourne que pendant un appui, jusqu'au seuil.
+  - **Écart : événement.** `simulator:gesture` vaut `{ conversationId, kind: 'tap', at, holdMs? }`
+    ou `{ conversationId, kind: 'swipe', from, to }` (pas de champ `source` : l'événement ne
+    porte que des gestes de l'agent). Émis par `ios_tap` et `ios_swipe` après un geste réussi, ce
+    qui couvre `ios_filmstrip` ; jamais pour un toucher par libellé (point inconnu du moteur
+    aujourd'hui : rien n'est dessiné). Le preload expose `simulator.onGesture`, l'onglet filtre
+    par conversation.
+  - **Écart : clé i18n** `simulator.agentGesture` (fr et en), plutôt que `simulator.gesture.agent`.
+  - Android : gestes à la souris seulement ; ceux de l'agent iront dans une fiche à part.
+  - Curseur masqué par `:is(.simulator-display, .android-display).touchable:has(> .gesture-overlay)`
+    (la règle de `styles.css`, chargée après, l'emportait à spécificité égale : trouvé par l'e2e).
+  - Mouvement réduit : animations CSS coupées ; le calque retire les traces au même moment.
+  - Essais : unitaires (`gesture-overlay`, `GestureOverlay`, crochet, `SimulatorTab`, outils du
+    simulateur) ; e2e `simulator` et `android` en clair et en sombre, avec deux scénarios de
+    l'agent factice (`geste-ios-balayage`, `geste-ios-appui`) et les captures `28j`–`28p`,
+    `29f`–`29h`.
+  - Relecture des captures par un expert UI indépendant : ni bloquant ni majeur ; corrigés :
+    icône de l'étiquette qui chevauchait le texte, bout d'arc visible à l'appui long accompli,
+    second anneau de l'appui long de l'agent écarté (R + 8), captures du survol et de l'appui
+    long ajoutées sur fond clair (Android). Accepté tel quel : sur fond blanc, le fondu de la
+    traînée se voit peu (c'est le liseré qui porte le tracé, comme dans la maquette).
+  - Essai réel (2026-12-08, sous le verrou) : survol (point de contact, curseur masqué), glissé
+    (traînée), trace relâchée effacée en moins d'une seconde, puis balayage de l'agent par
+    `ios_swipe` sur le vrai flux vidéo, avec l'étiquette « Agent ». À noter : dans un dossier sans
+    `Package.swift` ni projet Xcode, les outils iOS ne sont pas proposés (fiche 241) ; l'essai a
+    posé un `Package.swift` vide dans son dossier jetable.
+  - Mesure demandée par le tech lead (même verrou, même simulateur, moteur natif, sans aucun
+    geste pendant la mesure) : une vidéo animée doit s'animer dans le panneau. Mire `testsrc2`
+    de 20 s, 720×1280 à 30 i/s, générée par `ffmpeg`, ajoutée par `xcrun simctl addmedia`, lue
+    dans Photos. Images du canvas réellement différentes sur 5 s, relevées dans le renderer :
+    - écran immobile : 1 en 5 s (0,2/s), compteur « 0 fps » ;
+    - vidéo en lecture : 142 en 5 s (28,4/s), compteur « 30 fps » à chaque seconde.
+
+    Le flux natif suit donc bien une vidéo. Captures :
+    [`agent-balayage.png`](../recettes/2026-12-08-341-essai-reel/agent-balayage.png),
+    [`glisse.png`](../recettes/2026-12-08-341-essai-reel/glisse.png),
+    [`video-photos-30fps.png`](../recettes/2026-12-08-341-essai-reel/video-photos-30fps.png).
+    La vidéo reste dans la photothèque de ce simulateur (`simctl` ne sait pas la retirer).
 
 - 2026-12-08 — Relecture de la maquette par un expert UI indépendant : 3 bloquants, 8 majeurs,
   8 mineurs, tous corrigés.
