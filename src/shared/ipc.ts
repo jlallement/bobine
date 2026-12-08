@@ -745,6 +745,8 @@ export interface IpcEventContract {
   'simulator:frame': { conversationId: string; data: Uint8Array }
   /** Fin du flux (erreur, appareil arrêté) : l'onglet repasse aux captures. */
   'simulator:streamEnded': { conversationId: string; reason: string }
+  /** Moteurs changés sans geste des Réglages : « Automatique » a basculé sur AXe (fiche 339). */
+  'simulator:driversChanged': SimulatorDriversView
   'android:state': AndroidState
   /** Image H.264 (Annex B) du flux de l'émulateur. */
   'android:frame': { conversationId: string; data: Uint8Array; key: boolean; codec?: string }

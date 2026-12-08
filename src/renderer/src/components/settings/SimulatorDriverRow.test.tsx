@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type {
   SimulatorDriverId,
@@ -23,13 +23,22 @@ const withDrivers = (
   // « Automatique » emploie le natif s'il est disponible (comme le main, fiche 339).
   const auto: SimulatorDriverId = list.find((d) => d.id === 'native')?.available ? 'native' : 'axe'
   const view: SimulatorDriversView = { drivers: list, auto, ...extra }
+  const listeners: Array<(view: SimulatorDriversView) => void> = []
   Object.assign(window, {
     api: {
       ...api,
       app: { ...api.app, features: { ...ALL_FEATURES, simulator } },
-      simulator: { ...api.simulator, drivers: vi.fn(async () => view) }
+      simulator: {
+        ...api.simulator,
+        drivers: vi.fn(async () => view),
+        onDriversChanged: (listener: (view: SimulatorDriversView) => void) => {
+          listeners.push(listener)
+          return () => listeners.splice(listeners.indexOf(listener), 1)
+        }
+      }
     }
   })
+  return { emit: (next: SimulatorDriversView) => listeners.forEach((l) => l(next)) }
 }
 
 const XCODE_27: SimulatorDriverInfo[] = [
@@ -68,12 +77,28 @@ describe('Réglage du moteur du simulateur (fiche 336)', () => {
     expect(screen.getByText(/Natif\s:\snécessite Xcode 27\./)).toBeTruthy()
   })
 
-  it('« Automatique » replié sur AXe (natif qui n’a pas démarré) : dit sous la ligne', async () => {
+  it('« Automatique » replié sur AXe : sa propre ligne, avec une icône, qui dit comment réessayer (m3)', async () => {
     withDrivers(XCODE_27, true, { auto: 'axe', autoFellBack: true })
     render(<SimulatorDriverRow value="auto" onChange={vi.fn()} />)
     const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
     expect(select.options[0]?.textContent).toBe('Automatique (AXe)')
-    expect(screen.getByText(/Le moteur natif n’a pas démarré/)).toBeTruthy()
+    const note = screen.getByTestId('settings-simulator-driver-fellback')
+    expect(note.textContent).toMatch(/Le moteur natif n’a pas démarré/)
+    expect(note.textContent).toMatch(/changez ce réglage/)
+    expect(note.querySelector('svg')).toBeTruthy()
+    // Pas dans l'aide de la ligne : une ligne à part.
+    expect(note.classList.contains('settings-row-hint')).toBe(false)
+  })
+
+  it('repli survenu Réglages ouverts : montré aussitôt, par l’événement du main (m4)', async () => {
+    const { emit } = withDrivers(XCODE_27)
+    render(<SimulatorDriverRow value="auto" onChange={vi.fn()} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect(select.options[0]?.textContent).toBe('Automatique (natif)')
+    act(() => emit({ drivers: XCODE_27, auto: 'axe', autoFellBack: true }))
+    expect(select.options[0]?.textContent).toBe('Automatique (AXe)')
+    expect(screen.getByTestId('settings-simulator-driver-fellback')).toBeTruthy()
+    expect(window.api.simulator.drivers).toHaveBeenCalledTimes(1)
   })
 
   it('AXe choisi à la main : respecté, sans mention d’« Automatique » replié', async () => {

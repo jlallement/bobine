@@ -99,3 +99,37 @@ Suite `simulator` : 20 vérifications nouvelles ou mises à jour, toutes vertes 
 « Automatique » sans réglage, repli d'une aide qui ne démarre pas, un seul essai, une ligne au
 journal). Captures 28f, 28g, 28h, 28i, en clair et en sombre.
 
+
+### 2026-12-08 (relecture du tech lead : « à corriger »)
+
+- **M1, geste doublé** : la saisie part par morceaux de 200 caractères. Un échec de lancement de
+  l'aide au 2ᵉ morceau devenait une `DriverStartError`, et AXe retapait alors tout le texte. Seul
+  le premier envoi d'un geste peut maintenant être un échec de démarrage ; après, c'est une erreur
+  ordinaire, sans rejeu. La saisie est le seul geste en plusieurs requêtes ; le doigt en direct
+  envoie, lui, une requête par étape, et ne refait jamais rien. Essais : morceau 1 puis morceau 2
+  en échec (moteur), saisie arrêtée en route (gestionnaire).
+- **m1** : `startStream` rend `false` si le flux a fini avant de revenir. L'onglet ignore aussi un
+  « démarré » qui arrive après la fin. Un essai de chaque côté.
+- **m2** : la portée du repli (toute l'app) et le sort des gestes en cours dans d'autres
+  conversations sont écrits dans l'ADR-0089.
+- **m3** : l'avis de repli dit comment réessayer (« changez ce réglage ou relancez Bobine »). Il
+  est sur sa propre ligne, sous l'aide (`Row.note`, `settings-row-note`), avec une icône ; la
+  couleur d'alerte n'est que sur l'icône.
+- **m4** : événement `simulator:driversChanged`, émis à la bascule ; la ligne des Réglages
+  l'écoute, sans relecture régulière.
+- **m5** : dans l'app installée, `BOBINE_SIM_HELPER` est ignorée, sauf avec
+  `BOBINE_PACKAGED_TEST=1`. Aucun essai ne pose cette marque aujourd'hui.
+- **m6** : essais ajoutés pour deux conversations en échec en même temps, une bascule pendant un
+  appui du doigt et la saisie en plusieurs morceaux.
+- **m7, smoke** : plus de « (bêta) ». Le collage, le toucher, la saisie longue et le doigt en
+  direct attendent de voir leur effet, dans un budget de 5 à 10 s, au lieu d'une attente fixe et
+  d'une lecture unique. Le premier lancement de Réglages après le démarrage est réessayé pendant
+  30 s au plus.
+
+Essais après correction : `./scripts/verify` vert (922 fichiers, 10 452 essais) à une charge de
+26 à 29. Un premier passage, à une charge d'environ 70, avait 5 échecs hors de ce lot : 4 délais de
+15 s dans les essais git et tour de table, et le garde-fou de `kill` dans `revue-296`. Ces fichiers
+passent seuls, 65 sur 65. `pnpm e2e --changed --base origin/1.5 --themes both` : 256/258, suite
+`simulator` verte en clair et en sombre. Seul échec, `perf` (« streaming : aucune tâche > 400 ms »),
+déjà vu au premier tour : vert deux fois de suite en clair et en sombre, seul, à une charge de 3 à
+5. Captures 28i refaites : l'avis de repli est sur sa propre ligne, avec l'icône.

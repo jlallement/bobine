@@ -30,14 +30,23 @@ Mesures de la fiche 337 : toucher en 0,8 s contre ≈ 1,6 s, flux de 28 images/s
    réglage à la main ou le prochain lancement de Bobine : pas de relance en boucle. Rien n'a atteint
    l'appareil (erreur `DriverStartError` du contrat), donc le geste en cours est refait une fois par
    AXe et le flux du panneau reprend avec lui. Une erreur après envoi n'est pas un échec de
-   démarrage : ni repli, ni geste refait.
+   démarrage : ni repli, ni geste refait. Un geste fait de plusieurs requêtes (la saisie, par
+   morceaux de 200 caractères) ne peut être refait que si son **premier** envoi n'a pas démarré ;
+   après, une partie est passée : erreur ordinaire, jamais rejouée.
+   **Portée : toute l'app.** Le moteur est un seul, partagé par toutes les conversations (comme le
+   réglage) : le repli décidé pour une conversation vaut pour toutes. Les gestes natifs déjà en
+   cours dans d'autres conversations au moment de la bascule échouent avec leur erreur, sans être
+   rejoués (on ne sait pas s'ils ont atteint l'appareil) ; leur geste suivant va à AXe. Les
+   Réglages ouverts l'apprennent par un événement (`simulator:driversChanged`).
 4. **Un moteur choisi à la main n'est jamais remplacé en silence** : un natif choisi qui ne démarre
    pas dit son erreur à l'onglet et à l'agent, comme avant. Seul un natif indisponible retombe sur
    AXe, comme le fait déjà le registre (fiche 336).
 5. **Plus de mention « bêta »** pour le moteur natif : réglage, onglet Simulateur, messages.
 6. **Essais isolés** : `BOBINE_SIM_HELPER` vide veut dire « aucune aide » (comme `BOBINE_AXE`),
    pour que les essais de bout en bout restent sur AXe en « Automatique » même sur un Mac où
-   `pnpm build` a construit l'aide.
+   `pnpm build` a construit l'aide. Dans l'app installée, la variable est ignorée, sauf pour l'essai
+   de l'app packagée marqué `BOBINE_PACKAGED_TEST=1` : l'environnement ne désigne jamais le
+   programme lancé par l'app d'un utilisateur.
 
 ## Alternatives écartées
 

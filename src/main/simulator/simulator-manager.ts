@@ -73,6 +73,8 @@ export interface SimulatorManagerOptions {
   /** Sans encodeur, le flux vidéo reste en MJPEG (captures successives d'AXe). */
   encodeBgra?: EncodeBgra
   emitState: (state: SimulatorState) => void
+  /** « Automatique » a basculé sur AXe : les Réglages ouverts se mettent à jour (fiche 339). */
+  emitDrivers?: (view: SimulatorDriversView) => void
   /** Horloge monotone (essais) ; `performance.now` par défaut (revue 324-onglets-2, m-2). */
   monotonic?: () => number
   /**
@@ -92,6 +94,8 @@ interface StreamHandle {
   /** Onglet « Simulateur » qui affiche le flux (absent : flux démarré pour une planche). */
   onFrame?: (jpeg: Buffer) => void
   onEnd?: (reason: string) => void
+  /** Fin déjà dite à l'onglet : un `startStream` qui revient ensuite rend `false` (relecture 339). */
+  ended?: true
   /** Planches contact en cours (fiche 075) : elles reçoivent aussi chaque image. */
   watchers: Set<(jpeg: Buffer) => void>
   /** Dernière image, pour les captures servies depuis le flux (fiche 336). */
@@ -208,6 +212,7 @@ export class SimulatorManager {
    */
   private startFailed(driver: SimulatorDriver, reason: string): void {
     if (this.active !== driver || !this.choice.fallBack(driver, reason)) return
+    this.options.emitDrivers?.(this.driversView())
     void this.switchDriver()
   }
 
@@ -610,7 +615,8 @@ export class SimulatorManager {
     onEnd: (reason: string) => void
   ): Promise<boolean> {
     const stream = await this.openStream(conversationId, { onFrame, onEnd })
-    if (!stream) return false
+    // Fini avant de revenir (moteur qui tombe aussitôt) : l'onglet a déjà reçu la fin.
+    if (!stream || stream.ended) return false
     stream.onFrame = onFrame
     stream.onEnd = onEnd
     return true
@@ -709,6 +715,7 @@ export class SimulatorManager {
             if (this.stream !== stream) return
           }
           this.stream = undefined
+          stream.ended = true
           stream.onEnd?.(reason)
         }
       }

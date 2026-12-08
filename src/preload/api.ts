@@ -820,7 +820,9 @@ export function createApi(
       onFrame: (listener: (frame: IpcEventContract['simulator:frame']) => void) =>
         subscribe('simulator:frame', listener),
       onStreamEnded: (listener: (end: IpcEventContract['simulator:streamEnded']) => void) =>
-        subscribe('simulator:streamEnded', listener)
+        subscribe('simulator:streamEnded', listener),
+      onDriversChanged: (listener: (view: IpcEventContract['simulator:driversChanged']) => void) =>
+        subscribe('simulator:driversChanged', listener)
     },
     /** Terminaux de la conversation (fiche 034). */
     terminal: {

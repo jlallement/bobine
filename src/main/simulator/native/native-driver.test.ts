@@ -535,3 +535,38 @@ describe('moteur natif : échec de démarrage, distingué d’un geste raté (fi
     expect(ends[0]?.reason).toMatch(/unreadable/)
   })
 })
+
+describe('moteur natif : saisie en plusieurs morceaux (relecture 339, M1)', () => {
+  type Call = (udid: string, op: string, args: unknown, timeoutMs?: number) => Promise<unknown>
+  const typing = (outcomes: Array<'ok' | Error>) => {
+    const { driver } = make()
+    const sent: string[] = []
+    let n = 0
+    vi.spyOn(driver as unknown as { call: Call }, 'call').mockImplementation(
+      async (_udid, op, args) => {
+        const outcome = outcomes[n++] ?? 'ok'
+        if (outcome !== 'ok') throw outcome
+        sent.push(`${op} ${String((args as { text: string }).text.length)}`)
+        return { id: n, ok: true }
+      }
+    )
+    return { driver, sent }
+  }
+  const long = 'a'.repeat(450) // 3 morceaux : 200, 200, 50
+
+  it('le 1er morceau ne démarre pas : DriverStartError (rien n’a été tapé, le geste peut être refait)', async () => {
+    const { driver, sent } = typing([new DriverStartError('helper did not start')])
+    const error = await driver.typeKeys(UDID, long).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(DriverStartError)
+    expect(sent).toEqual([])
+  })
+
+  it('le 2ᵉ morceau ne démarre pas : erreur ordinaire, car le 1er a été tapé (pas de rejeu)', async () => {
+    const { driver, sent } = typing(['ok', new DriverStartError('helper did not start')])
+    const error = await driver.typeKeys(UDID, long).catch((e: unknown) => e)
+    expect(sent).toEqual(['typeKeys 200'])
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(DriverStartError)
+    expect(String(error)).toMatch(/helper did not start/)
+  })
+})

@@ -1310,7 +1310,7 @@ export type FrResources = {
           readonly native: 'Natif'
         }
         readonly engine: { readonly axe: 'AXe'; readonly native: 'natif' }
-        readonly autoFellBack: 'Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine.'
+        readonly autoFellBack: 'Le moteur natif n’a pas démarré : AXe le remplace. Pour réessayer le natif, changez ce réglage ou relancez Bobine.'
         readonly unavailable: '{{name}} : {{reason}}.'
         readonly reason: {
           readonly notYet: 'pas encore disponible dans cette version'

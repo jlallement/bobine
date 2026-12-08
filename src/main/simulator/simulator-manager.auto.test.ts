@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { SimulatorDriverChoice } from '@shared/simulator'
+import type { SimulatorDriverChoice, SimulatorDriversView } from '@shared/simulator'
 import { log } from '../log'
 import { DriverRegistry, type DriverAvailability } from './drivers'
 import { FakeDriver } from './fake-driver'
@@ -33,6 +33,7 @@ function setup(choice: { current: SimulatorDriverChoice | undefined }, native: D
   const axe = new FakeDriver('axe', '/vendor/axe')
   const nativeDriver = new FakeDriver('native', '/vendor/sim-helper/bobine-sim-helper')
   const created: string[] = []
+  const driverEvents: SimulatorDriversView[] = []
   const registry = new DriverRegistry()
   registry.register({
     id: 'axe',
@@ -60,13 +61,14 @@ function setup(choice: { current: SimulatorDriverChoice | undefined }, native: D
       sourceHeight: 2622
     }),
     encodeBgra: () => Buffer.from('jpeg'),
-    emitState: () => {}
+    emitState: () => {},
+    emitDrivers: (view) => driverEvents.push(view)
   })
   manager.changed = () => {}
   const warn = vi.spyOn(log, 'warn').mockImplementation(() => {})
   const fallbackLines = () =>
     warn.mock.calls.filter(([line]) => String(line).includes('AXe prend le relais'))
-  return { manager, axe, nativeDriver, created, fallbackLines }
+  return { manager, axe, nativeDriver, created, fallbackLines, driverEvents }
 }
 
 afterEach(() => vi.restoreAllMocks())
@@ -156,7 +158,10 @@ describe('moteur « Automatique » : quel moteur sert (fiche 339)', () => {
 
 describe('moteur « Automatique » : natif qui ne démarre pas (fiche 339)', () => {
   it('il ne répond pas : AXe prend le relais, une fois, avec une ligne au journal', async () => {
-    const { manager, axe, nativeDriver, fallbackLines } = setup({ current: 'auto' }, XCODE_27)
+    const { manager, axe, nativeDriver, fallbackLines, driverEvents } = setup(
+      { current: 'auto' },
+      XCODE_27
+    )
     nativeDriver.checkResult = { ok: false, problem: 'unusable', detail: 'sandbox-exec refused' }
     await manager.tap('c1', { x: 1, y: 2 })
     expect(axe.calls).toContain('tap 1,2')
@@ -170,6 +175,8 @@ describe('moteur « Automatique » : natif qui ne démarre pas (fiche 339)', () 
     expect(fallbackLines()).toHaveLength(1)
     expect(String(fallbackLines()[0]?.[0])).toContain('sandbox-exec refused')
     expect(manager.driversView()).toMatchObject({ auto: 'axe', autoFellBack: true })
+    // Les Réglages ouverts l'apprennent par un événement, une fois (relecture 339, m4).
+    expect(driverEvents).toEqual([manager.driversView()])
   })
 
   it('il échoue à démarrer pendant un geste : le geste est fait par AXe, une seule fois', async () => {
@@ -205,6 +212,61 @@ describe('moteur « Automatique » : natif qui ne démarre pas (fiche 339)', () 
     expect(frames).toEqual(['axe'])
     expect(ends).toEqual([])
     expect(fallbackLines()).toHaveLength(1)
+  })
+
+  it('flux fini avant le retour de startStream : `false`, et la fin dite une fois (m1)', async () => {
+    const { manager, axe } = setup({ current: 'axe' }, XCODE_27)
+    axe.endImmediately = 'Simulator device disconnected'
+    const ends: string[] = []
+    const started = await manager.startStream(
+      'c1',
+      () => {},
+      (reason) => ends.push(reason)
+    )
+    expect(started).toBe(false)
+    expect(ends).toEqual(['Simulator device disconnected'])
+  })
+
+  it('deux conversations reçoivent l’échec en même temps : chacune fait son geste une fois par AXe, une seule bascule (m6)', async () => {
+    const { manager, axe, nativeDriver, created, fallbackLines } = setup(
+      { current: 'auto' },
+      XCODE_27
+    )
+    nativeDriver.failStart = 'The simulator helper did not start within 10 s'
+    await Promise.all([manager.tap('c1', { x: 1, y: 1 }), manager.tap('c2', { x: 2, y: 2 })])
+    expect(axe.calls.filter((c) => c === 'tap 1,1')).toHaveLength(1)
+    expect(axe.calls.filter((c) => c === 'tap 2,2')).toHaveLength(1)
+    expect(created).toEqual(['native', 'axe'])
+    expect(fallbackLines()).toHaveLength(1)
+  })
+
+  it('bascule pendant un appui du doigt : l’appui n’est pas reposé, le suivant va à AXe (m6)', async () => {
+    const { manager, axe, nativeDriver, fallbackLines } = setup({ current: 'auto' }, XCODE_27)
+    nativeDriver.failStart = 'The simulator helper exited (code 1)'
+    await expect(manager.touch('c1', 'down', { x: 10, y: 10 })).rejects.toThrow('helper exited')
+    expect(axe.calls.some((c) => c.startsWith('down'))).toBe(false)
+    expect(fallbackLines()).toHaveLength(1)
+    await manager.touch('c1', 'up', { x: 10, y: 10 })
+    await manager.touch('c1', 'down', { x: 20, y: 20 })
+    await manager.touch('c1', 'up', { x: 20, y: 20 })
+    expect(axe.touches).toEqual(['down 20,20', 'up 20,20'])
+  })
+
+  it('saisie en plusieurs morceaux qui s’arrête après le premier : ni repli, ni rejeu (M1, m6)', async () => {
+    const { manager, axe, nativeDriver, fallbackLines } = setup({ current: 'auto' }, XCODE_27)
+    nativeDriver.typingChunk = 3
+    nativeDriver.failTypingAfterFirstChunk = 'helper did not start'
+    await expect(manager.type('c1', 'abcdef', true)).rejects.toThrow('part way')
+    expect(nativeDriver.calls).toContain('type abc')
+    expect(axe.calls.some((c) => c.startsWith('type'))).toBe(false)
+    expect(fallbackLines()).toHaveLength(0)
+  })
+
+  it('saisie dont le premier morceau ne démarre pas : faite une fois, entière, par AXe (m6)', async () => {
+    const { manager, axe, nativeDriver } = setup({ current: 'auto' }, XCODE_27)
+    nativeDriver.failStart = 'The simulator helper exited (code 1)'
+    await manager.type('c1', 'abcdef', true)
+    expect(axe.calls.filter((c) => c.startsWith('type'))).toEqual(['type abcdef'])
   })
 
   it('une erreur après envoi n’est pas un échec de démarrage : ni repli, ni geste refait', async () => {

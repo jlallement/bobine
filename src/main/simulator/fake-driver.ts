@@ -39,6 +39,12 @@ export class FakeDriver implements SimulatorDriver {
    * `DriverStartError` de ce texte, sans rien envoyer à l'appareil.
    */
   failStart?: string
+  /** Taille du premier morceau d'une saisie (voir `failTypingAfterFirstChunk`). */
+  typingChunk = 200
+  /** La saisie s'arrête après son premier morceau (l'aide tombe et ne repart pas). */
+  failTypingAfterFirstChunk?: string
+  /** Chaque flux finit aussitôt ouvert, avec ce texte (erreur ordinaire). */
+  endImmediately?: string
   /** Le toucher suivant échoue après envoi (erreur ordinaire, pas un échec de démarrage). */
   failNextTap?: string
   /** Flux ouverts, avec de quoi leur faire envoyer des images. */
@@ -105,6 +111,11 @@ export class FakeDriver implements SimulatorDriver {
 
   touchDown(udid: string, point: Point): Promise<void> {
     this.calls.push(`down ${at(point)}`)
+    const failStart = this.failStart
+    if (failStart) {
+      this.contact = { udid, failed: true, last: point }
+      return Promise.reject(new DriverStartError(failStart))
+    }
     const contact = { udid, failed: false, last: point }
     this.contact = contact
     this.nextMove = undefined
@@ -150,7 +161,13 @@ export class FakeDriver implements SimulatorDriver {
   }
 
   typeKeys(udid: string, text: string): Promise<void> {
-    this.calls.push(`type ${text}`)
+    if (this.failStart) return Promise.reject(new DriverStartError(this.failStart))
+    // Comme le moteur natif : par morceaux ; un échec après le premier est une erreur ordinaire.
+    const first = text.slice(0, this.typingChunk)
+    this.calls.push(`type ${first}`)
+    if (this.failTypingAfterFirstChunk && text.length > first.length)
+      return Promise.reject(new Error(`Typing stopped part way: ${this.failTypingAfterFirstChunk}`))
+    if (text.length > first.length) this.calls.push(`type ${text.slice(first.length)}`)
     return Promise.resolve()
   }
 
@@ -168,6 +185,8 @@ export class FakeDriver implements SimulatorDriver {
     this.calls.push(`video ${udid}`)
     const entry = { udid, sink, stopped: false }
     this.videos.push(entry)
+    const ending = this.endImmediately
+    if (ending) queueMicrotask(() => !entry.stopped && sink.end(ending))
     const failStart = this.failStart
     if (failStart)
       queueMicrotask(() => {

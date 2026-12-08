@@ -7244,6 +7244,24 @@ kbd {
   text-wrap: pretty;
 }
 
+/* Avis d'une ligne (fiche 339) : à part de l'aide, sur sa ligne, avec une icône et le texte en
+   couleur du libellé ; la couleur d'alerte n'est que sur l'icône (jamais le seul signe). */
+.settings-row-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.settings-row-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--warn);
+}
+
 .settings-row-control {
   flex-shrink: 0;
 }

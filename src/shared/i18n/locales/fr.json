@@ -1332,7 +1332,7 @@
           "axe": "AXe",
           "native": "natif"
         },
-        "autoFellBack": "Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine.",
+        "autoFellBack": "Le moteur natif n’a pas démarré : AXe le remplace. Pour réessayer le natif, changez ce réglage ou relancez Bobine.",
         "unavailable": "{{name}} : {{reason}}.",
         "reason": {
           "notYet": "pas encore disponible dans cette version",

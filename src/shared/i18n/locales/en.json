@@ -1252,7 +1252,7 @@
           "axe": "AXe",
           "native": "native"
         },
-        "autoFellBack": "The native engine did not start: AXe replaces it until Bobine is restarted.",
+        "autoFellBack": "The native engine did not start: AXe replaces it. To try native again, change this setting or restart Bobine.",
         "unavailable": "{{name}}: {{reason}}.",
         "reason": {
           "notYet": "not available in this version yet",

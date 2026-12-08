@@ -239,6 +239,18 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     }
   })
 
+  it('flux fini avant la réponse de son démarrage : pas « en direct » (relecture 339, m1)', async () => {
+    const app = main()
+    let resolve: (started: boolean) => void = () => {}
+    app.simulator.startStream.mockImplementation(() => new Promise<boolean>((r) => (resolve = r)))
+    show()
+    await waitFor(() => expect(app.simulator.startStream).toHaveBeenCalled())
+    app.end('helper exited')
+    // Réponse tardive (main d'avant la correction, ou course) : ne remet pas « en direct ».
+    await act(async () => resolve(true))
+    expect(screen.queryByTestId('simulator-live')).toBeNull()
+  })
+
   it('flux interrompu : la raison est dite, et les captures successives reprennent', async () => {
     const app = main({ stream: true })
     show()

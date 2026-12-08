@@ -1,3 +1,4 @@
+import { CircleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -33,8 +34,11 @@ export function SimulatorDriverRow({
     void drivers()
       .then((next) => live && setView(next))
       .catch(() => live && setView(null))
+    // Bascule d'« Automatique » pendant que les Réglages sont ouverts (événement du main).
+    const off = window.api.simulator.onDriversChanged?.((next) => live && setView(next))
     return () => {
       live = false
+      off?.()
     }
   }, [supported, value])
   if (!supported || !view || view.drivers.length === 0) return null
@@ -50,14 +54,23 @@ export function SimulatorDriverRow({
       reason: t(`settings.general.simulatorDriver.reason.${d.reason ?? 'notYet'}`)
     })
   )
-  const fellBack =
-    value === 'auto' && view.autoFellBack
-      ? [t('settings.general.simulatorDriver.autoFellBack')]
-      : []
+  const fellBack = value === 'auto' && view.autoFellBack
   return (
     <Row
       label={t('settings.general.simulatorDriver.label')}
-      hint={[t('settings.general.simulatorDriver.hint'), ...fellBack, ...why].join(' ')}
+      hint={[t('settings.general.simulatorDriver.hint'), ...why].join(' ')}
+      note={
+        fellBack ? (
+          <div
+            className="settings-row-note"
+            role="status"
+            data-testid="settings-simulator-driver-fellback"
+          >
+            <CircleAlert size={14} aria-hidden />
+            <span>{t('settings.general.simulatorDriver.autoFellBack')}</span>
+          </div>
+        ) : undefined
+      }
     >
       <select
         className="settings-input"

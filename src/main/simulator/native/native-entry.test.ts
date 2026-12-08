@@ -59,6 +59,29 @@ describe('moteur natif : inscription au registre', () => {
     })
   })
 
+  it('app installée : BOBINE_SIM_HELPER ignorée, sauf essai packagé marqué (relecture 339, m5)', () => {
+    const built = mkdtempSync(join(tmpdir(), 'sim-helper-'))
+    writeFileSync(join(built, HELPER_BINARY), '')
+    const entry = (env: NodeJS.ProcessEnv, packaged: boolean) =>
+      nativeDriverEntry({ ...base, helperDirs: [built], env, platform: 'darwin', packaged })
+    const shipped = join(built, HELPER_BINARY)
+    // Installée : ni une aide imposée, ni « aucune aide » ; celle livrée avec l'app sert.
+    expect(entry({ BOBINE_SIM_HELPER: '/tmp/autre-aide' }, true).create().path).toBe(shipped)
+    expect(entry({ BOBINE_SIM_HELPER: '' }, true).create().path).toBe(shipped)
+    // Essai de l'app packagée, marqué explicitement : la variable compte.
+    const marked = { BOBINE_PACKAGED_TEST: '1' }
+    expect(entry({ ...marked, BOBINE_SIM_HELPER: '/tmp/autre-aide' }, true).create().path).toBe(
+      '/tmp/autre-aide'
+    )
+    expect(entry({ BOBINE_PACKAGED_TEST: 'oui', BOBINE_SIM_HELPER: '' }, true).create().path).toBe(
+      shipped
+    )
+    // En développement, elle compte toujours.
+    expect(entry({ BOBINE_SIM_HELPER: '/tmp/autre-aide' }, false).create().path).toBe(
+      '/tmp/autre-aide'
+    )
+  })
+
   it('Xcode choisi : seulement une app Xcode, pas les outils en ligne de commande seuls', async () => {
     const answer =
       (out: string): Run =>

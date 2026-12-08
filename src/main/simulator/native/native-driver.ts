@@ -394,8 +394,19 @@ export class NativeDriver implements SimulatorDriver {
   async typeKeys(udid: string, text: string): Promise<void> {
     // ≈ 25 ms par touche dans l'aide (appui de 20 ms) : par morceaux bornés, chacun son délai, pour
     // qu'une longue saisie ne passe jamais pour une aide muette (arrêtée au second délai dépassé).
+    // Un seul geste, plusieurs requêtes : seule la première peut être un échec de démarrage (rien
+    // de tapé, le geste peut être refait ailleurs). Ensuite, une partie est tapée : erreur
+    // ordinaire, jamais rejouée, sinon le début apparaîtrait deux fois (relecture 339, M1).
+    let typed = false
     for (const chunk of typingChunks(text)) {
-      await this.call(udid, 'typeKeys', { text: chunk }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+      try {
+        await this.call(udid, 'typeKeys', { text: chunk }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+      } catch (error) {
+        if (typed && error instanceof DriverStartError)
+          throw new Error(`Typing stopped part way: ${error.message}`, { cause: error })
+        throw error
+      }
+      typed = true
     }
   }
 
