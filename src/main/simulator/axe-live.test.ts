@@ -180,6 +180,58 @@ describe('HidBrokers', () => {
     expect(t.terminated).toEqual([57])
   })
 
+  it('commande ponctuelle (appui, frappe…) : son broker est noté et arrêté avec le moteur (fiche 337)', async () => {
+    const t = deps([broker(42), broker(42)])
+    const driver = new AxeDriver(run, BIN, { command: fakeAxe().command, brokers: t.d })
+    await driver.tap('U1', { x: 1, y: 1 })
+    await vi.waitFor(() => expect(t.noted).toEqual([42]))
+    driver.dispose()
+    await vi.waitFor(() => expect(t.terminated).toEqual([42]))
+  })
+
+  it('moteur arrêté pendant un appui : le broker de cet appui est arrêté aussitôt noté (fiche 337)', async () => {
+    const t = deps([broker(42), broker(42)])
+    let finish: (() => void) | undefined
+    const slowRun: Run = (file, args, options) =>
+      args.includes('tap')
+        ? new Promise((r) => (finish = () => r({ code: 0, stdout: Buffer.from(''), stderr: '' })))
+        : run(file, args, options)
+    const driver = new AxeDriver(slowRun, BIN, { command: fakeAxe().command, brokers: t.d })
+    const tap = driver.tap('U1', { x: 1, y: 1 })
+    await vi.waitFor(() => expect(finish).toBeDefined())
+    driver.dispose()
+    finish?.()
+    await tap
+    await vi.waitFor(() => expect(t.terminated).toEqual([42]))
+  })
+
+  it('commande ponctuelle en échec : son broker est cherché et arrêté aussitôt (revue 337)', async () => {
+    const t = deps([broker(42), broker(42)])
+    const failing: Run = async (file, args, options) =>
+      args.includes('tap')
+        ? { code: 1, stdout: Buffer.from(''), stderr: 'Error: HID refused' }
+        : run(file, args, options)
+    const driver = new AxeDriver(failing, BIN, { command: fakeAxe().command, brokers: t.d })
+    await expect(driver.tap('U1', { x: 1, y: 1 })).rejects.toThrow()
+    await vi.waitFor(() => expect(t.terminated).toEqual([42]))
+  })
+
+  it('arrêt pendant une recherche : la recherche finit, puis son broker est arrêté (fiche 337)', async () => {
+    let release: (out: string) => void = () => {}
+    const slow = deps([broker(42)])
+    let first = true
+    slow.d.ps = () =>
+      first
+        ? ((first = false), new Promise<string>((r) => (release = r)))
+        : Promise.resolve(broker(42))
+    const brokers = new HidBrokers(BIN, slow.d)
+    void brokers.seen('U1')
+    const stopped = brokers.stop()
+    release(broker(42))
+    expect(await stopped).toBe(1)
+    expect(slow.terminated).toEqual([42])
+  })
+
   it('un autre appareil, une autre commande : pas noté', async () => {
     const t = deps([
       psLine(43, 43, 'Dec  8 07:10:00 2026', `${BIN} hid-broker --selected --udid U2`)

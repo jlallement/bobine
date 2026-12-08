@@ -303,6 +303,21 @@ describe('version minimale de macOS', () => {
     expect(read('docs/installation.md')).toContain('macOS 15 Sequoia ou plus récent')
     expect(read('.github/workflows/release.yml')).toContain('macOS 15+')
   })
+
+  // Revue 337 (M2c) : le .dmg se construit sur macos-26 (aide native, Swift 6.2), mais le minimum
+  // annoncé reste essayé : un job sur macos-15 ouvre l'artefact et refait l'essai natif.
+  it('le .dmg construit est ouvert et essayé sur macOS 15 avant toute publication', () => {
+    const release = read('.github/workflows/release.yml')
+    const job = /^ {2}dmg-macos-15:\n((?: {4}.*\n|\n)+)/m.exec(release)?.[1] ?? ''
+    expect(job).toMatch(/^ {4}needs: dmg$/m)
+    expect(job).toMatch(/^ {4}runs-on: macos-15$/m)
+    expect(job).toContain('name: bobine-dmg')
+    expect(job).toContain('hdiutil attach')
+    expect(job).toContain('node e2e/packaged-ci.mjs')
+    expect(job).toMatch(/sandbox-exec -f "\$helper\/sandbox\.sb".*bobine-sim-helper" --version/)
+    expect(release).toMatch(/^ {4}needs: \[dmg, dmg-macos-15, linux, windows\]$/m)
+    expect(release).toContain("needs.dmg-macos-15.result == 'success'")
+  })
 })
 
 // Fiche 272 (recette) : menus de macOS à moitié en anglais faute de langues déclarées à AppKit.

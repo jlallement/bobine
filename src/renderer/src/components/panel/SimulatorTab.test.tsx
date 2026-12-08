@@ -178,12 +178,38 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     expect(screen.queryByTestId('simulator-accessibility-by')).toBeNull()
   })
 
-  it('lecture de l’écran déléguée à un autre moteur : dite dans la barre (fiches 336, 337)', async () => {
-    main({ state: { ...STATE, driver: 'native', accessibilityBy: 'axe' } })
+  const NATIVE: SimulatorState = {
+    ...STATE,
+    driver: 'native',
+    accessibilityBy: 'axe',
+    axe: { version: '0.1.0', path: '/app/sim-helper/bobine-sim-helper' }
+  }
+
+  it('moteur natif : son nom, puis « lecture de l’écran : AXe » ; jamais « AXe <version de l’aide> » (revue 337)', async () => {
+    main({ state: NATIVE })
     show()
-    const by = await screen.findByTestId('simulator-accessibility-by')
-    expect(by.textContent).toMatch(/^Lecture de l’écran\s:\sAXe$/)
+    const engine = await screen.findByTestId('simulator-engine')
+    expect(engine.textContent).toMatch(/^Natif \(bêta\)\s*lecture de l’écran\s:\sAXe$/)
+    expect(engine.getAttribute('title')).toMatch(
+      /^Moteur du simulateur\s:\sNatif \(bêta\), version 0\.1\.0$/
+    )
+    const by = screen.getByTestId('simulator-accessibility-by')
     expect(by.getAttribute('title')).toContain('accessibilité')
+    expect(screen.queryByText(/AXe 0\.1\.0/)).toBeNull()
+  })
+
+  it('moteur natif en direct : l’infobulle du débit nomme le moteur natif, pas AXe (revue 337)', async () => {
+    const app = main({ stream: true, state: NATIVE })
+    show()
+    await waitFor(() => expect(screen.getByTestId('simulator-live')).toBeTruthy())
+    const pump = setInterval(() => app.frame(), 50)
+    try {
+      const fps = await screen.findByTestId('simulator-fps', {}, { timeout: 2500 })
+      expect(fps.getAttribute('title')).toBe('Images dessinées par seconde (Natif (bêta) 0.1.0)')
+      expect(screen.getByTestId('simulator-engine').textContent).toMatch(/^Natif \(bêta\)/)
+    } finally {
+      clearInterval(pump)
+    }
   })
 
   it('appareil de la conversation arrêté : c’est dit, sans écran, avec « Démarrer » (fiche 324)', async () => {

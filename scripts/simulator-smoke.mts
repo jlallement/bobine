@@ -2,11 +2,13 @@
  * Essai manuel du simulateur iOS avec le vrai AXe (fiche 043, ADR-0009) : à lancer avant une
  * version de l'app, et après une mise à jour d'Xcode ou d'AXe. Jamais en CI.
  *
- *   pnpm simulator-smoke [--keep] [--axe <chemin>]
+ *   pnpm simulator-smoke [--keep] [--axe <chemin>] [--sans-natif]
  *
  * Crée son propre simulateur (« Bobine Smoke », jamais celui de l'utilisateur), le démarre,
  * ouvre Réglages, lit l'écran, touche, colle du texte, capture, reçoit quelques images du flux
- * vidéo, puis supprime le simulateur (sauf --keep).
+ * vidéo, puis supprime le simulateur (sauf --keep). Ensuite, sur le même simulateur, la passe
+ * « moteur natif » (fiche 337, `simulator-smoke-native.mts`) avec la vraie aide sous son bac à
+ * sable (sauf --sans-natif ; à construire d'abord : `./scripts/build-sim-helper`).
  */
 import { spawn } from 'node:child_process'
 import { dirname, join } from 'node:path'
@@ -31,7 +33,13 @@ import { runCommand } from '../src/main/simulator/run.ts'
 import { Simctl, toMacRoman } from '../src/main/simulator/simctl.ts'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const { values } = parseArgs({ options: { keep: { type: 'boolean' }, axe: { type: 'string' } } })
+const { values } = parseArgs({
+  options: {
+    keep: { type: 'boolean' },
+    axe: { type: 'string' },
+    'sans-natif': { type: 'boolean' }
+  }
+})
 const DEVICE_NAME = 'Bobine Smoke'
 const STREAM_SECONDS = 3
 
@@ -80,8 +88,8 @@ async function describeSettled(axe: Axe, udid: string): Promise<AxeElement[]> {
     try {
       return await axe.describe(udid)
     } catch (error) {
-      if (attempt >= 2) throw error
-      await sleep(1500)
+      if (attempt >= 4) throw error
+      await sleep(3000)
     }
   }
 }
@@ -229,7 +237,9 @@ async function main(): Promise<void> {
       refs.push(center)
       return `ref_${refs.length}`
     }
-    const first = formatScreen(await axe.describe(udid), 20_000, refFor)
+    // Simulateur tout neuf : la première lecture peut dépasser le délai d'AXe (session
+    // d'automatisation lente à créer sur une machine chargée) ; réessayée comme les autres.
+    const first = formatScreen(await describeSettled(axe, udid), 20_000, refFor)
     check(
       first.lines.length > 3 && !!first.screen,
       'lecture de l’écran (describe-ui)',
@@ -292,6 +302,11 @@ async function main(): Promise<void> {
       'flux vidéo de l’app (stream-video BGRA, image de l’appareil)',
       `${bgra.frames} images en ${STREAM_SECONDS} s (${(bgra.frames / STREAM_SECONDS).toFixed(1)} i/s), ${bgra.geometry?.width}×${bgra.geometry?.height}, première image ${bgra.opaque ? 'conforme' : 'INATTENDUE'}`
     )
+
+    if (!values['sans-natif']) {
+      const { nativePass } = await import('./simulator-smoke-native.mts')
+      await nativePass(udid, binary, check, (budgetMs) => waitTextField(axe, udid, budgetMs))
+    }
   } finally {
     if (values.keep) {
       console.log(`  (simulateur gardé : ${udid})`)

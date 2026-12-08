@@ -99,6 +99,12 @@ mac:
   extraResources:
     - from: vendor/axe
       to: axe
+    # Aide native du simulateur iOS (fiche 337, ADR-0087, bêta) : construite par
+    # scripts/build-sim-helper dans vendor/sim-helper (binaire, profil sandbox.sb, licence d'idb) ;
+    # copiée dans Contents/Resources/sim-helper et signée avec l'app.
+    - from: vendor/sim-helper
+      to: sim-helper
+      filter: ['bobine-sim-helper', 'sandbox.sb', 'LICENSE-idb.txt']
     # Skills Office de la Discussion (fiche 296, ADR-0079) : les quatre skills publiés par
     # Anthropic sous licence Apache 2.0, au commit figé de `vendor/office-skills.json`, avec les
     # schémas XSD de `vendor/office-schemas.json` (Ecma intacts, points d'entrée de Bobine, R12) ;

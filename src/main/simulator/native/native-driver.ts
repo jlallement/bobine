@@ -1,0 +1,552 @@
+/**
+ * Moteur natif du simulateur iOS (fiche 337, ADR-0087, bêta) : une aide persistante par appareil
+ * (`bobine-sim-helper`, Swift) qui touche l'écran par le service `dtuhidd` d'Xcode 27 et lit
+ * l'image de l'écran dans la mémoire du simulateur. Gestes, saisie, collage, boutons, doigt en
+ * direct, flux du panneau et captures passent par elle ; la **lecture de l'écran** (`describe`) et
+ * le **toucher par libellé** restent à AXe (bêta : dit dans l'onglet), qui doit alors être là.
+ *
+ * Vie de l'aide : lancée au premier geste, arrêtée après 5 min sans requête ni flux, à l'arrêt de
+ * l'appareil (`forget`) et à `dispose`. Une aide qui tombe est relancée à la requête suivante, 3
+ * fois par minute au plus ; au-delà, le moteur refuse pour cet appareil jusqu'à son redémarrage.
+ */
+import { spawn as spawnProcess } from 'node:child_process'
+import { mkdirSync } from 'node:fs'
+import { t } from 'i18next'
+import { messageOf } from '@shared/errors'
+import type { SimulatorDriverId } from '@shared/simulator'
+import type {
+  DriverCheck,
+  HardwareButton,
+  Point,
+  SimulatorDriver,
+  UiElement,
+  VideoHandle,
+  VideoOptions,
+  VideoSink
+} from '../driver'
+import type { Run } from '../run'
+import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
+import { nativeUnavailable, type HelperLocation, type NativeUnavailable } from './helper-path'
+import { HELPER_PROTOCOL, type HelperArgs, type HelperOp, type HelperReplyOk } from './protocol'
+
+/** Sans requête ni flux pendant ce temps, l'aide s'arrête (relancée au besoin, ≈ 0,2 s). */
+export const IDLE_STOP_MS = 5 * 60_000
+/** Relances d'une aide tombée tolérées dans `CRASH_WINDOW_MS`. */
+export const MAX_RESTARTS = 3
+export const CRASH_WINDOW_MS = 60_000
+/** Délai d'une requête simple (capture, toucher bref) ; un geste long y ajoute sa durée. */
+const REQUEST_TIMEOUT_MS = 5000
+/** Un doigt sans nouvelles depuis ce temps est relevé (fenêtre fermée en plein geste). */
+const STALE_CONTACT_MS = 10_000
+/** Flux du panneau : images par seconde, échelle et qualité demandées à l'aide (fiche 337). */
+const STREAM = { fps: 30, scale: 0.5, quality: 0.7 }
+
+/** Ce dont le moteur natif emprunte la lecture de l'écran (AXe). */
+export type AccessibilityDriver = Pick<SimulatorDriver, 'describe' | 'tapLabel'> &
+  Partial<Pick<SimulatorDriver, 'dispose'>>
+
+export interface NativeDriverOptions {
+  /** L'aide construite ou livrée ; absente : le moteur n'est pas disponible (`missing`). */
+  helper: HelperLocation | undefined
+  /** Version de CoreSimulator (lue au démarrage) ; absente : l'aide la vérifiera elle-même. */
+  coreSimulator?: string | undefined
+  platform?: NodeJS.Platform
+  /** Lancement de `--version` (`check`). */
+  run: Run
+  /** Dossier temporaire de l'aide (le seul où le bac à sable la laisse écrire). */
+  tempDir: string
+  /** Dossier d'Xcode choisi (`xcode-select -p`), passé à l'aide. */
+  developerDir?: () => Promise<string | undefined>
+  /** AXe, pour `describe` et `tapLabel` ; absent : ces deux-là rejettent en disant pourquoi. */
+  accessibility?: AccessibilityDriver | undefined
+  /** Remplacements pour les essais. */
+  spawn?: SpawnHelper
+  terminate?: (pid: number) => void
+  now?: () => number
+  idleStopMs?: number
+}
+
+interface Slot {
+  process: HelperProcess | undefined
+  /** Lancement en cours (attente de `xcode-select`) : partagé par les requêtes qui arrivent pendant. */
+  launching: Promise<void> | undefined
+  /** Heures des sorties imprévues récentes. */
+  crashes: number[]
+  /** Le moteur refuse cet appareil (aide tombée trop souvent, Xcode trop ancien…), et pourquoi. */
+  disabled: string | undefined
+  idle: NodeJS.Timeout | undefined
+  /** Flux ouverts sur cette aide. */
+  streams: Map<number, { sink: VideoSink; done: boolean }>
+}
+
+interface Contact {
+  udid: string
+  failed: boolean
+  /** Appareil oublié : plus rien n'est envoyé pour ce doigt. */
+  forgotten: boolean
+  last: Point
+  stale: NodeJS.Timeout | undefined
+}
+
+const round = (n: number) => Math.round(n * 100) / 100
+
+/** Saisie au plus par ce nombre de caractères par requête (≈ 5 s de frappe dans l'aide). */
+export const TYPING_CHUNK = 200
+
+/** Morceaux d'une saisie, sans couper un caractère (paire de substitution) en deux. */
+export function typingChunks(text: string): string[] {
+  const chunks: string[] = []
+  let chunk = ''
+  for (const char of text) {
+    if (chunk.length + char.length > TYPING_CHUNK) {
+      chunks.push(chunk)
+      chunk = ''
+    }
+    chunk += char
+  }
+  if (chunk) chunks.push(chunk)
+  return chunks
+}
+
+/**
+ * Ligne de commande de l'aide : sous `sandbox-exec` avec son profil quand il est livré (dossier
+ * temporaire passé en paramètre `TMP`, le seul où elle peut écrire), l'Xcode choisi en argument.
+ */
+export function helperCommand(
+  helper: HelperLocation,
+  udid: string,
+  developerDir: string | undefined,
+  tempDir: string
+): string[] {
+  const command = [
+    helper.binary,
+    '--udid',
+    udid,
+    ...(developerDir ? ['--developer-dir', developerDir] : [])
+  ]
+  if (!helper.sandbox) return command
+  return ['/usr/bin/sandbox-exec', '-f', helper.sandbox, '-D', `TMP=${tempDir}`, ...command]
+}
+
+export class NativeDriver implements SimulatorDriver {
+  readonly id = 'native' as const
+  readonly path?: string
+  readonly liveTouch = true
+  /** La lecture de l'écran et le toucher par libellé passent par AXe (dit dans l'onglet). */
+  readonly accessibilityBy: SimulatorDriverId = 'axe'
+  private readonly options: NativeDriverOptions
+  private readonly slots = new Map<string, Slot>()
+  private nextStream = 1
+  private chain: Promise<void> = Promise.resolve()
+  private contact: Contact | undefined
+  private nextMove: Point | undefined
+  private moveQueued = false
+
+  constructor(options: NativeDriverOptions) {
+    this.options = options
+    if (options.helper) this.path = options.helper.binary
+  }
+
+  /** Pourquoi le moteur ne peut pas servir sur ce Mac (registre, Réglages) ; `undefined` s'il le peut. */
+  unavailable(): NativeUnavailable | undefined {
+    return nativeUnavailable(
+      this.options.platform ?? process.platform,
+      this.options.helper,
+      this.options.coreSimulator
+    )
+  }
+
+  async check(): Promise<DriverCheck> {
+    const unavailable = this.unavailable()
+    const helper = this.options.helper
+    if (unavailable === 'missing' || !helper) return { ok: false, problem: 'missing' }
+    if (unavailable) return { ok: false, problem: 'unavailable', detail: unavailable }
+    const result = await this.options.run(helper.binary, ['--version'], { timeoutMs: 10_000 })
+    if (result.code !== 0)
+      return { ok: false, problem: 'unusable', detail: result.stderr.trim().split('\n').at(-1) }
+    try {
+      const version = JSON.parse(result.stdout.toString('utf8')) as {
+        helper?: unknown
+        protocol?: unknown
+      }
+      if (version.protocol !== HELPER_PROTOCOL)
+        return { ok: false, problem: 'too-old', version: String(version.helper ?? '?') }
+      return { ok: true, version: String(version.helper) }
+    } catch {
+      return { ok: false, problem: 'unusable', detail: 'unreadable --version' }
+    }
+  }
+
+  problemText(check: DriverCheck): string | undefined {
+    if (check.ok) return undefined
+    if (check.problem === 'missing') return t('simulator.native.missing')
+    if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
+      return t('simulator.native.needsXcode27')
+    return t('simulator.native.unusable', { detail: check.detail ?? check.version ?? '' })
+  }
+
+  problemForAgent(check: DriverCheck): string {
+    if (check.ok) return ''
+    if (check.problem === 'missing')
+      return 'The native simulator engine (beta) is not installed with this build of Bobine. Ask the user to choose AXe in Settings, or use ios_open_url / ios_launch meanwhile.'
+    if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
+      return 'The native simulator engine (beta) needs Xcode 27. Ask the user to choose AXe in Settings, or to select Xcode 27 (xcode-select).'
+    return `The native simulator engine (beta) does not answer${check.detail ? ` (${check.detail})` : ''}. Ask the user to choose AXe in Settings.`
+  }
+
+  // MARK: - Aides
+
+  private slot(udid: string): Slot {
+    let slot = this.slots.get(udid)
+    if (!slot) {
+      slot = {
+        process: undefined,
+        launching: undefined,
+        crashes: [],
+        disabled: undefined,
+        idle: undefined,
+        streams: new Map()
+      }
+      this.slots.set(udid, slot)
+    }
+    return slot
+  }
+
+  private defaultSpawn(developerDir: string | undefined): SpawnHelper {
+    const helper = this.options.helper
+    return (udid) => {
+      if (!helper) throw new Error('no helper')
+      if (helper.sandbox) mkdirSync(this.options.tempDir, { recursive: true })
+      const command = helperCommand(helper, udid, developerDir, this.options.tempDir)
+      const [file, ...rest] = command as [string, ...string[]]
+      // Son propre groupe (arrêté entier), noté au registre par `HelperProcess` (fiche 138).
+      const child = spawnProcess(file, rest, {
+        stdio: ['pipe', 'pipe', 'pipe'],
+        detached: true,
+        env: { ...process.env, TMPDIR: this.options.tempDir }
+      })
+      return { child, command }
+    }
+  }
+
+  /** L'aide de l'appareil, lancée (ou relancée) au besoin. */
+  private async helper(udid: string): Promise<HelperProcess> {
+    const slot = this.slot(udid)
+    if (slot.disabled) throw new Error(slot.disabled)
+    const unavailable = this.unavailable()
+    if (unavailable)
+      throw new Error(
+        this.problemForAgent({
+          ok: false,
+          problem: unavailable === 'missing' ? 'missing' : 'unavailable',
+          detail: unavailable
+        })
+      )
+    if (!slot.process || slot.process.gone) {
+      // Une seule aide par appareil, même si flux et doigt arrivent pendant l'attente (revue M1).
+      slot.launching ??= this.prepare(udid, slot).finally(() => (slot.launching = undefined))
+      await slot.launching
+    }
+    const process = slot.process
+    if (!process)
+      throw new Error('The simulator device was forgotten while its helper was starting')
+    try {
+      await process.start()
+    } catch (error) {
+      if (error instanceof HelperError && error.kind === 'fatal' && error.code === 'needs-xcode-27')
+        slot.disabled = this.problemForAgent({
+          ok: false,
+          problem: 'unavailable',
+          detail: 'needsXcode27'
+        })
+      throw error
+    }
+    return process
+  }
+
+  /** Prépare l'aide d'une place (sans la lancer : `start` le fait) ; rien si la place est oubliée. */
+  private async prepare(udid: string, slot: Slot): Promise<void> {
+    if (slot.process && !slot.process.gone) return
+    const now = (this.options.now ?? Date.now)()
+    slot.crashes = slot.crashes.filter((at) => now - at < CRASH_WINDOW_MS)
+    if (slot.crashes.length >= MAX_RESTARTS) {
+      slot.disabled = `The native simulator engine stopped ${MAX_RESTARTS} times in a minute for this device; it is off until the device restarts. Ask the user to choose AXe in Settings.`
+      throw new Error(slot.disabled)
+    }
+    const developerDir = await this.options.developerDir?.()
+    // Appareil oublié (arrêt, bascule de moteur) pendant l'attente : rien n'est lancé.
+    if (this.slots.get(udid) !== slot)
+      throw new Error('The simulator device was forgotten while its helper was starting')
+    const spawn = this.options.spawn ?? this.defaultSpawn(developerDir)
+    const helperProcess = new HelperProcess({
+      udid,
+      spawn,
+      ...(this.options.terminate ? { terminate: this.options.terminate } : {}),
+      onFrame: (frame) => {
+        const stream = slot.streams.get(frame.stream)
+        if (stream && !stream.done) stream.sink.frame(Buffer.from(frame.jpeg, 'base64'))
+      },
+      onExit: (reason, expected) => {
+        if (slot.process !== helperProcess) return
+        clearTimeout(slot.idle)
+        if (!expected) slot.crashes.push((this.options.now ?? Date.now)())
+        for (const stream of slot.streams.values()) {
+          if (stream.done) continue
+          stream.done = true
+          stream.sink.end(reason)
+        }
+        slot.streams.clear()
+      }
+    })
+    slot.process = helperProcess
+  }
+
+  private touchIdle(udid: string): void {
+    const slot = this.slots.get(udid)
+    if (!slot?.process) return
+    clearTimeout(slot.idle)
+    const process = slot.process
+    slot.idle = setTimeout(() => {
+      if (slot.process === process && slot.streams.size === 0) process.stop()
+    }, this.options.idleStopMs ?? IDLE_STOP_MS)
+    slot.idle.unref?.()
+  }
+
+  private async call(
+    udid: string,
+    op: HelperOp,
+    args: HelperArgs,
+    timeoutMs = REQUEST_TIMEOUT_MS
+  ): Promise<HelperReplyOk> {
+    const helper = await this.helper(udid)
+    try {
+      return await helper.request(op, args, timeoutMs)
+    } finally {
+      this.touchIdle(udid)
+    }
+  }
+
+  // MARK: - Lecture de l'écran (AXe)
+
+  private accessibility(): AccessibilityDriver {
+    const axe = this.options.accessibility
+    if (!axe)
+      throw new Error(
+        'With the native simulator engine (beta), reading the screen and tapping by label still need AXe, which is not available. Use coordinates (ios_tap with x/y) and screenshots, or ask the user to choose AXe in Settings.'
+      )
+    return axe
+  }
+
+  async describe(udid: string): Promise<UiElement[]> {
+    return this.accessibility().describe(udid)
+  }
+
+  async tapLabel(udid: string, label: string): Promise<void> {
+    return this.accessibility().tapLabel(udid, label)
+  }
+
+  // MARK: - Gestes
+
+  async tap(udid: string, point: Point, holdSeconds?: number): Promise<void> {
+    const hold = Math.max(0, holdSeconds ?? 0)
+    await this.call(
+      udid,
+      'tap',
+      { x: round(point.x), y: round(point.y), hold },
+      REQUEST_TIMEOUT_MS + hold * 1000
+    )
+  }
+
+  async swipe(udid: string, from: Point, to: Point, durationSeconds: number): Promise<void> {
+    const duration = Math.min(Math.max(durationSeconds, 0), 20)
+    await this.call(
+      udid,
+      'swipe',
+      {
+        from_x: round(from.x),
+        from_y: round(from.y),
+        to_x: round(to.x),
+        to_y: round(to.y),
+        duration
+      },
+      REQUEST_TIMEOUT_MS + duration * 1000
+    )
+  }
+
+  async typeKeys(udid: string, text: string): Promise<void> {
+    // ≈ 25 ms par touche dans l'aide (appui de 20 ms) : par morceaux bornés, chacun son délai, pour
+    // qu'une longue saisie ne passe jamais pour une aide muette (arrêtée au second délai dépassé).
+    for (const chunk of typingChunks(text)) {
+      await this.call(udid, 'typeKeys', { text: chunk }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+    }
+  }
+
+  async paste(udid: string): Promise<void> {
+    await this.call(udid, 'paste', {}, 10_000)
+  }
+
+  async button(udid: string, button: HardwareButton): Promise<void> {
+    await this.call(udid, 'button', { button })
+  }
+
+  // MARK: - Doigt en direct (même ordre et mêmes règles que `FakeDriver`, modèle du contrat)
+
+  private enqueue(run: () => Promise<void>): Promise<void> {
+    const next = this.chain.then(run, run)
+    this.chain = next.catch(() => {})
+    return next
+  }
+
+  private armStale(contact: Contact): void {
+    clearTimeout(contact.stale)
+    contact.stale = setTimeout(() => {
+      if (this.contact === contact) void this.touchUp(contact.udid, contact.last).catch(() => {})
+    }, STALE_CONTACT_MS)
+    contact.stale.unref?.()
+  }
+
+  touchDown(udid: string, point: Point): Promise<void> {
+    if (this.contact) clearTimeout(this.contact.stale)
+    const contact: Contact = {
+      udid,
+      failed: false,
+      forgotten: false,
+      last: point,
+      stale: undefined
+    }
+    this.contact = contact
+    this.nextMove = undefined
+    this.armStale(contact)
+    return this.enqueue(async () => {
+      try {
+        await this.call(udid, 'touchDown', { x: round(point.x), y: round(point.y) })
+      } catch (error) {
+        contact.failed = true
+        throw error
+      }
+    })
+  }
+
+  touchMove(udid: string, point: Point): void {
+    const contact = this.contact
+    if (!contact || contact.udid !== udid) return
+    contact.last = point
+    this.armStale(contact)
+    this.nextMove = point
+    if (this.moveQueued) return
+    this.moveQueued = true
+    void this.enqueue(async () => {
+      this.moveQueued = false
+      const to = this.nextMove
+      this.nextMove = undefined
+      if (!to || contact.failed || contact.forgotten) return
+      await this.call(udid, 'touchMove', { x: round(to.x), y: round(to.y) }).catch(() => {})
+    })
+  }
+
+  touchUp(udid: string, point: Point): Promise<void> {
+    const contact = this.contact
+    if (!contact || contact.udid !== udid) return Promise.resolve()
+    this.contact = undefined
+    clearTimeout(contact.stale)
+    return this.enqueue(async () => {
+      if (contact.failed || contact.forgotten) return
+      await this.call(udid, 'touchUp', { x: round(point.x), y: round(point.y) })
+    })
+  }
+
+  // MARK: - Écran
+
+  video(udid: string, _options: VideoOptions, sink: VideoSink): VideoHandle | null {
+    const id = this.nextStream++
+    const slot = this.slot(udid)
+    const entry = { sink, done: false }
+    let stopped = false
+    const fail = (error: unknown) => {
+      if (stopped || entry.done) return
+      entry.done = true
+      slot.streams.delete(id)
+      sink.end(messageOf(error))
+    }
+    void this.helper(udid)
+      .then(async (helper) => {
+        // Flux arrêté pendant le lancement : l'aide lancée pour lui s'arrêtera à l'inactivité.
+        if (stopped) return this.touchIdle(udid)
+        // Un seul flux par aide : le précédent finit, avec sa raison, plutôt que de se taire.
+        for (const [other, previous] of slot.streams) {
+          if (previous.done) continue
+          previous.done = true
+          slot.streams.delete(other)
+          previous.sink.end('Another stream of this device started')
+        }
+        slot.streams.set(id, entry)
+        clearTimeout(slot.idle)
+        await helper.request('videoStart', { stream: id, ...STREAM }, REQUEST_TIMEOUT_MS)
+      })
+      .catch(fail)
+    return {
+      stop: () => {
+        if (stopped) return
+        stopped = true
+        entry.done = true
+        slot.streams.delete(id)
+        const helper = slot.process
+        if (helper && !helper.gone)
+          void helper.request('videoStop', { stream: id }, REQUEST_TIMEOUT_MS).catch(() => {})
+        this.touchIdle(udid)
+      }
+    }
+  }
+
+  async screenshot(udid: string): Promise<Buffer> {
+    const reply = await this.call(udid, 'screenshot', { format: 'jpeg', quality: 0.9 })
+    if (!reply.data) throw new Error('The simulator helper returned no image')
+    return Buffer.from(reply.data, 'base64')
+  }
+
+  // MARK: - Fin
+
+  /**
+   * L'appareil s'arrête ou redémarre : le doigt posé se relève d'abord, au dernier point reçu, après
+   * les étapes déjà en file (les déplacements pas encore envoyés sont abandonnés), puis l'aide de
+   * l'appareil s'arrête. Une requête suivante lance une aide neuve.
+   */
+  forget(udid: string): void {
+    const slot = this.slots.get(udid)
+    let lifted: Promise<void> | undefined
+    const contact = this.contact
+    if (contact?.udid === udid) {
+      clearTimeout(contact.stale)
+      contact.forgotten = true
+      this.contact = undefined
+      this.nextMove = undefined
+      const helper = slot?.process
+      const { x, y } = contact.last
+      lifted = this.enqueue(async () => {
+        if (contact.failed || !helper || helper.gone) return
+        await helper
+          .request('touchUp', { x: round(x), y: round(y) }, REQUEST_TIMEOUT_MS)
+          .catch(() => {})
+      })
+    }
+    if (!slot) return
+    this.slots.delete(udid)
+    clearTimeout(slot.idle)
+    for (const stream of slot.streams.values()) stream.done = true
+    if (lifted) void lifted.finally(() => slot.process?.stop())
+    else slot.process?.stop()
+  }
+
+  /** Autre moteur choisi, ou sortie de l'app : doigt relevé, flux et aides arrêtés. */
+  dispose(): void {
+    const contact = this.contact
+    if (contact && !this.slots.has(contact.udid)) {
+      clearTimeout(contact.stale)
+      contact.forgotten = true
+      this.contact = undefined
+    }
+    for (const udid of [...this.slots.keys()]) this.forget(udid)
+    // AXe (lecture de l'écran, toucher par libellé) arrête aussi ce qu'il a lancé.
+    this.options.accessibility?.dispose?.()
+  }
+}

@@ -2848,14 +2848,22 @@ export type FrResources = {
     readonly noAxe: 'Touchers et vidéo indisponibles : installez AXe (github.com/cameroncooke/AXe).'
     readonly fps: 'Images dessinées par seconde'
     readonly fpsWithAxe: 'Images dessinées par seconde (AXe {{version}})'
+    readonly fpsWithEngine: 'Images dessinées par seconde ({{name}} {{version}})'
     readonly axeVersion: 'Version d’AXe (touchers, lecture, vidéo)'
     readonly axeVersionAt: 'Version d’AXe (touchers, lecture, vidéo) : {{path}}'
     readonly axe: 'AXe {{version}}'
-    readonly accessibilityBy: 'Lecture de l’écran : {{name}}'
+    readonly accessibilityBy: 'lecture de l’écran : {{name}}'
     readonly accessibilityByTitle: 'Moteur qui lit l’écran par l’accessibilité, pour l’agent'
+    readonly engineTitle: 'Moteur du simulateur : {{name}}'
+    readonly engineTitleVersion: 'Moteur du simulateur : {{name}}, version {{version}}'
     readonly engines: { readonly axe: 'AXe'; readonly native: 'Natif' }
     readonly axeInstallHint: 'Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.'
     readonly streamStopped: 'flux arrêté (code {{code}})'
+    readonly native: {
+      readonly missing: 'Le moteur natif (bêta) n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.'
+      readonly needsXcode27: 'Le moteur natif (bêta) nécessite Xcode 27. AXe reste utilisable.'
+      readonly unusable: 'Le moteur natif (bêta) ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général.'
+    }
   }
   readonly annotator: {
     readonly textPlaceholder: 'Texte…'

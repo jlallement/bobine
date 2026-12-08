@@ -50,6 +50,8 @@ export interface SimulatorController {
   /** Démarrage depuis le panneau (fiche 324) ; absent (hors macOS) : canaux refusés. */
   boot?: DeviceBootController
   state: (conversationId: string) => Promise<SimulatorState>
+  /** Moteur changé dans les Réglages : bascule immédiate, onglet rafraîchi (fiche 337). */
+  driverChanged?: () => void
   screenshot: (
     conversationId: string
   ) => Promise<{ data: string; width: number; height: number } | null>

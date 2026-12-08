@@ -1,0 +1,64 @@
+/**
+ * Inscription du moteur natif au registre des moteurs (fiche 337) : disponible sur un Mac où l'aide
+ * est construite (ou livrée) et Xcode 27 installé ; sinon grisé dans les Réglages avec sa raison
+ * (`missing`, `needsXcode27`). Le moteur est créé au premier usage.
+ *
+ * `BOBINE_SIM_HELPER` (essais de bout en bout) : chemin d'une aide imposée, lancée sans bac à sable
+ * ; la version de CoreSimulator n'est alors pas lue (l'aide décide).
+ */
+import type { DriverEntry } from '../drivers'
+import type { Run } from '../run'
+import type { AccessibilityDriver } from './native-driver'
+import { NativeDriver } from './native-driver'
+import {
+  coreSimulatorVersion,
+  findHelper,
+  nativeUnavailable,
+  type HelperLocation
+} from './helper-path'
+
+export interface NativeEntryOptions {
+  /** Dossiers où chercher l'aide, dans l'ordre (app packagée, puis `vendor/sim-helper`). */
+  helperDirs: string[]
+  run: Run
+  /** Dossier temporaire de l'aide (le seul où elle peut écrire). */
+  tempDir: string
+  /** AXe, pour la lecture de l'écran et le toucher par libellé ; absent : ces deux-là refusent. */
+  accessibility: () => AccessibilityDriver | undefined
+  env?: NodeJS.ProcessEnv
+  platform?: NodeJS.Platform
+}
+
+/** Dossier d'Xcode choisi, seulement s'il désigne une app Xcode (pas les seuls outils en ligne de commande). */
+export async function selectedXcode(run: Run): Promise<string | undefined> {
+  const result = await run('xcode-select', ['-p'], { timeoutMs: 10_000 })
+  const path = result.code === 0 ? result.stdout.toString('utf8').trim() : ''
+  return /\.app\/Contents\/Developer$/.test(path) ? path : undefined
+}
+
+export function nativeDriverEntry(options: NativeEntryOptions): DriverEntry {
+  const env = options.env ?? process.env
+  const platform = options.platform ?? process.platform
+  const forced = env['BOBINE_SIM_HELPER']
+  const locate = (): HelperLocation | undefined =>
+    forced ? { binary: forced, sandbox: undefined } : findHelper(options.helperDirs)
+  const coreSimulator = () => (forced || platform !== 'darwin' ? undefined : coreSimulatorVersion())
+  return {
+    id: 'native',
+    beta: true,
+    availability: () => {
+      const reason = nativeUnavailable(platform, locate(), coreSimulator())
+      return reason ? { available: false, reason } : { available: true }
+    },
+    create: () =>
+      new NativeDriver({
+        helper: locate(),
+        coreSimulator: coreSimulator(),
+        platform,
+        run: options.run,
+        tempDir: options.tempDir,
+        ...(forced ? {} : { developerDir: () => selectedXcode(options.run) }),
+        accessibility: options.accessibility()
+      })
+  }
+}

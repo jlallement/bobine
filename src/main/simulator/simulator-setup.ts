@@ -17,6 +17,7 @@ import { bootTimeoutFromEnv } from '../device-boot-queue'
 import type { SimulatorDriverId } from '@shared/simulator'
 import { AxeDriver } from './axe-driver'
 import { DriverRegistry, type DriverEntry } from './drivers'
+import { nativeDriverEntry } from './native/native-entry'
 
 export interface SimulatorSetupOptions {
   /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
@@ -39,6 +40,11 @@ export interface SimulatorSetupOptions {
    * est montré indisponible (« pas encore »).
    */
   extraDrivers?: DriverEntry[]
+  /**
+   * Moteur natif (fiche 337, bêta) : dossiers où chercher son aide (app packagée, puis
+   * `vendor/sim-helper`) et son dossier temporaire. Absent : « Natif (bêta) » reste « pas encore ».
+   */
+  native?: { helperDirs: string[]; tempDir: string }
 }
 
 export interface SimulatorSetup {
@@ -92,7 +98,7 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
 
 /** Registre des moteurs (fiche 336) : AXe toujours, puis ceux donnés (moteur natif, fiche 337). */
 export function simulatorDrivers(
-  options: Pick<SimulatorSetupOptions, 'axeBinary' | 'extraDrivers'>
+  options: Pick<SimulatorSetupOptions, 'axeBinary' | 'extraDrivers' | 'native'>
 ): DriverRegistry {
   const registry = new DriverRegistry()
   registry.register({
@@ -101,6 +107,19 @@ export function simulatorDrivers(
     availability: () => ({ available: true }),
     create: () => new AxeDriver(runCommand, options.axeBinary)
   })
+  if (options.native) {
+    const { helperDirs, tempDir } = options.native
+    registry.register(
+      nativeDriverEntry({
+        helperDirs,
+        tempDir,
+        run: runCommand,
+        // Lecture de l'écran et toucher par libellé : par AXe (fiche 337), s'il est là.
+        accessibility: () =>
+          options.axeBinary ? new AxeDriver(runCommand, options.axeBinary) : undefined
+      })
+    )
+  }
   for (const entry of options.extraDrivers ?? []) registry.register(entry)
   return registry
 }
@@ -130,11 +149,13 @@ export function simulatorController(
     | 'touch'
     | 'startStream'
     | 'stopStream'
+    | 'driverChanged'
   >,
   send: SendEvent
 ): SimulatorController {
   return {
     state: (id) => manager.state(id),
+    driverChanged: () => void manager.driverChanged(),
     screenshot: async (id) => {
       const device = await manager.device(id).catch(() => null)
       if (device?.state !== 'Booted') return null

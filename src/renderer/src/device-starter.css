@@ -477,3 +477,52 @@
   line-height: 1.5;
   text-wrap: balance;
 }
+
+/* Moteur autre que celui par défaut (fiche 337) : son nom (« Natif (bêta) ») toujours lisible,
+   suivi de « · lecture de l'écran : AXe », cédée la première quand la barre manque de place,
+   puis masquée en panneau étroit, plutôt que de rogner le nom de l'appareil. */
+.simulator-bar .simulator-engine {
+  display: flex;
+  min-width: 0;
+  flex-shrink: 1;
+  white-space: nowrap;
+}
+
+/* Panneau étroit avec un autre moteur : le nom de l'appareil (au moins le début) et celui du moteur
+   restent ; la cadence, le niveau de zoom et « 1:1 » leur cèdent la place (dézoomer, ajuster et
+   zoomer restent). */
+@container (max-width: 460px) {
+  .simulator-bar .simulator-engine {
+    flex-shrink: 0;
+  }
+
+  .simulator-bar:has(.simulator-engine) .ds-name {
+    min-width: 72px;
+  }
+
+  .simulator-bar:has(.simulator-engine) .simulator-fps,
+  .simulator-bar:has(.simulator-engine) .device-zoom-level,
+  .simulator-bar:has(.simulator-engine) .device-zoom button:has(.device-zoom-actual) {
+    display: none;
+  }
+}
+
+.simulator-bar .simulator-engine > span:first-child {
+  flex-shrink: 0;
+}
+
+.simulator-bar .simulator-reading {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.simulator-bar .simulator-reading::before {
+  content: '\00a0· ';
+}
+
+@container (max-width: 460px) {
+  .simulator-bar .simulator-reading {
+    display: none;
+  }
+}
