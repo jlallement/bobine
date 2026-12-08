@@ -33,32 +33,50 @@ Aucun de ces seuils n'est visible.
 
 Survol et gestes de l'utilisateur :
 - [ ] **Point de contact au survol.** Sur l'écran du téléphone, un indicateur suit la souris au
-      point exact où partirait le toucher. Il est dessiné à l'échelle affichée (40 pt de l'appareil,
-      bornés entre 20 et 36 px) et suit le zoom (fiche 084) et le défilement de la vue agrandie. Il
-      disparaît quand la souris sort de l'écran, et n'apparaît pas si l'écran n'est pas tactile
-      (`state.touch` faux).
-- [ ] **État « appuyé ».** Bouton enfoncé, l'indicateur change de forme et de remplissage
-      (pas seulement de couleur).
+      point exact où partirait le toucher. Son diamètre vaut 40 pt de l'appareil à l'échelle
+      affichée, borné entre 20 et 36 px. Il suit le zoom (fiche 084) et le défilement de la vue
+      agrandie. Il disparaît quand la souris sort de l'écran, et n'apparaît pas si l'écran n'est pas
+      tactile (`state.touch` faux : curseur ordinaire, rien de dessiné).
+- [ ] **Mesures en px d'écran.** Seules les positions sont en points de l'appareil. Les rayons, les
+      épaisseurs de trait (2 à 4 px) et l'étiquette « Agent » sont en px d'écran et ne changent pas
+      avec le zoom.
+- [ ] **État « appuyé ».** Bouton enfoncé, l'indicateur change de forme : il passe d'un grand
+      anneau fin avec un point à un petit disque, au cœur sombre et à l'anneau blanc épais, sans
+      point. La différence tient sur n'importe quel fond par la taille, l'épaisseur et le point
+      central. Le cœur sombre n'est qu'un plus sur les fonds clairs : sur noir, il ne se voit pas.
 - [ ] **Traînée.** Pendant un glissé (au-delà de 6 px), on voit le point de départ, le trajet et le
-      doigt. Au relâchement, la trace reste 600 ms à demi-teinte, puis s'efface. Cela vaut avec le
-      doigt en direct comme sans, quand le geste n'est rejoué qu'au relâchement.
-- [ ] **Appui long.** Tenu sans bouger, un indicateur se complète jusqu'au seuil réel :
-      `LIVE_HOLD_MS` avec le doigt en direct, sinon `LONG_PRESS_MS`. Une fois le seuil passé, la
-      forme change. Pas d'indicateur d'appui long si l'appareil ne le permet pas.
+      doigt. La trace est un seul tracé continu, estompé vers le départ sans descendre sous 60 %
+      d'opacité. Au relâchement, elle passe à 65 % (liseré : 4,0:1 sur blanc), puis s'efface en
+      600 ms. Avec « Réduire les animations », elle reste 600 ms, puis disparaît d'un coup. Cela vaut avec le doigt
+      en direct comme sans, quand le geste n'est rejoué qu'au relâchement.
+- [ ] **Appui long.** Tenu sans bouger, un anneau apparaît après 150 ms (un clic dure moins) et se
+      complète en `LONG_PRESS_MS` (500 ms). Une fois le seuil passé, il devient un double anneau.
+      Il n'est montré que si un appui long est possible :
+      - avec le doigt en direct (fiche 336), c'est iOS qui décide de l'appui long, et 500 ms est le
+        seuil courant d'iOS ;
+      - avec l'option `longPress` (émulateur Android) ;
+      - sinon (iOS sans doigt en direct, aujourd'hui toucher seul), aucun anneau.
+
+      Écart assumé : le moment où le doigt se pose (300 ms, `LIVE_HOLD_MS`) n'a pas de forme à lui,
+      car pour l'utilisateur le doigt est posé dès l'appui.
 - [ ] **Molette.** Un balayage à la molette ou au trackpad laisse la même trace courte, avec son
       sens.
 - [ ] **Curseur du système.** Avec les variantes A et B, il est masqué sur l'écran du téléphone et
-      revient partout ailleurs, y compris sur le châssis et le bouton principal.
+      revient partout ailleurs, y compris sur le châssis et le bouton principal. Avec C, il reste
+      visible et le dessin s'y ajoute.
 
 Gestes de l'agent :
 - [ ] **Retour visuel des gestes de l'agent.** Quand l'agent appelle `ios_tap` (point, `ref` ou
-      appui long), `ios_swipe`, ou les gestes d'`ios_filmstrip`, le panneau de la conversation
-      montre le geste :
+      appui long), `ios_swipe`, ou les gestes d'`ios_filmstrip`, l'onglet Simulateur du panneau de droite montre le geste :
       - un toucher ou un appui long à son point ;
       - un balayage avec son trajet et son sens.
 
-      Le dessin a une forme propre à l'agent (tirets) et une étiquette « Agent ». Il reste visible
-      1,5 s, puis s'efface. Il est montré seulement si le geste a réussi.
+      Le dessin a une forme propre à l'agent : un liseré continu coupé de tirets blancs, une flèche
+      pour le sens et, pour un appui long, un second anneau. Il porte aussi une étiquette « Agent »,
+      placée du côté le moins chargé. Il reste visible 1,5 s, puis s'efface. Il est montré seulement
+      si le geste a réussi.
+- [ ] **Deux calques.** Celui de l'utilisateur et celui de l'agent sont séparés : un geste de
+      l'agent n'efface jamais le survol ni la trace de l'utilisateur, et inversement.
 - [ ] **`ios_tap` par libellé.** Le point est montré s'il est connu (centre de l'élément trouvé).
       Sinon, rien n'est dessiné : on ne devine jamais le point.
 - [ ] **Événement générique.** C'est l'événement du main `simulator:gesture`, avec
@@ -66,11 +84,17 @@ Gestes de l'agent :
       propre à un agent et n'est émis que pour la conversation qui a fait le geste.
 
 Rendu et accessibilité :
-- [ ] **Clair et sombre.** Le dessin est blanc cerné de noir, sans teinte, et ne dépend ni du thème
-      ni de l'accent. Il est lisible sur une app claire, sombre ou colorée :
-      - trait blanc : 21:1 sur noir, 3,3:1 sur gris moyen ;
-      - liseré : 6,2:1 sur blanc ;
-      - plein gris #8a8a8a : 3,4:1 sur blanc, 6,1:1 sur noir.
+- [ ] **Clair et sombre.** Le dessin est blanc, cerné d'un liseré opaque #3a3a3a, sans teinte, et
+      ne dépend ni du thème ni de l'accent. Sur chaque fond essayé, le trait blanc ou le liseré
+      dépasse 3:1 :
+      - blanc : liseré 11,4:1 ;
+      - gris moyen : 3,3 et 3,5:1 ;
+      - noir : blanc 21:1 ;
+      - jaune #e8b500 : liseré 6,0:1 ;
+      - orange : blanc 4,2:1 ;
+      - bleu : blanc 3,9:1.
+
+      Le cœur du plein (#2b2b2b) fait 14,2:1 sur blanc.
 
       L'étiquette « Agent » vient de l'i18n (fr et en).
 - [ ] **Protanopie.** Aucune information n'est portée par la couleur. Les états se distinguent par
@@ -106,10 +130,13 @@ Essais :
 À écrire en détail après le choix de la variante. Plan prévu :
 
 1. **Calque de dessin.** `src/renderer/src/components/panel/GestureOverlay.tsx`, plus une fonction
-   pure dans `gesture-overlay.ts`, testée : état → éléments SVG. Le calque est un `<svg>` posé dans
-   `.simulator-display`, en coordonnées de l'appareil (`viewBox` = taille de l'écran en points),
-   donc juste au zoom. Le CSS va dans un fichier à part (`gesture-overlay.css`), pas dans
-   `styles.css`.
+   pure dans `gesture-overlay.ts`, testée : état → éléments SVG.
+   - Le calque est un `<svg>` posé dans `.simulator-display`, dont le `viewBox` est sa taille en px
+     d'écran.
+   - Les positions sont converties (points × échelle). Les rayons, traits et étiquette sont en px
+     et ne bougent pas au zoom.
+   - Deux groupes : utilisateur et agent.
+   - Le CSS va dans un fichier à part (`gesture-overlay.css`), pas dans `styles.css`.
 2. **États de l'utilisateur.** `useScreenGestures` expose un état de dessin en plus de ses
    gestionnaires :
    - `hover` ;
@@ -117,8 +144,9 @@ Essais :
    - `trail` ;
    - `holdProgress`.
 
-   Il est mis à jour par `requestAnimationFrame` et ne change pas les gestes envoyés. Les seuils
-   restent les constantes existantes.
+   Il est mis à jour par une seule boucle `requestAnimationFrame` (annulée avant d'en relancer
+   une) et ne change pas les gestes envoyés. Les seuils restent les constantes existantes. La
+   molette expose aussi sa trace courte.
 3. **Gestes de l'agent.**
    - Le main émet `simulator:gesture` depuis `simulator-tools.ts` après un `manager.tap` ou un
      `manager.swipe` réussi.
@@ -154,6 +182,28 @@ structurante. L'événement `simulator:gesture` suit le modèle de `simulator:st
    aident à suivre ce que fait l'agent.
 
 ## Journal
+
+- 2026-12-08 — Relecture de la maquette par un expert UI indépendant : 3 bloquants, 8 majeurs,
+  8 mineurs, tous corrigés.
+  - Traînée en un seul tracé (elle était en maillons).
+  - Tirets sur le blanc seulement, liseré continu.
+  - Appui distinct du survol par la forme, même sur gris moyen.
+  - Tailles à la vraie échelle, avec des téléphones à 67 % et à 1:1.
+  - Mesures en px d'écran écrites dans la fiche.
+  - Opacité minimale de la traînée.
+  - Flèche de B à mi-trajet.
+  - Plus de double curseur dans C.
+  - États ajoutés : molette, appui long de l'agent, agent pendant le survol, fond gris, écran non
+    tactile.
+  - Téléphone à essayer : une seule boucle d'animation et deux calques.
+  - Légendes, étiquette « Agent » et focus clavier corrigés ; six fonds de contrôle.
+  - Contre-relecture : les 19 points sont vérifiés, il reste 2 majeurs et 4 mineurs, corrigés.
+    - Le curseur du système revient dans le téléphone à essayer de C.
+    - La traînée relâchée passe à 65 % (4,0:1 ; il y avait 2,7:1 à 50 %).
+    - L'étiquette ne touche plus le second anneau de l'appui long de l'agent.
+    - Le téléphone 1:1 ne sort plus de son châssis à 375 px.
+    - « Plein » est précisé sur noir (la différence tient par la forme).
+    - Avec « Réduire les animations », la trace reste 600 ms.
 
 - 2026-12-08 — Fiche ouverte.
   - Lecture du code : `SimulatorTab.tsx`, `screen-gestures.ts`, `simulator-tools.ts`, CSS
