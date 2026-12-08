@@ -1301,6 +1301,17 @@ export type FrResources = {
         }
         readonly preview: 'Aperçu, pour un nouveau fichier dans composer/ :'
       }
+      readonly simulatorDriver: {
+        readonly label: 'Moteur du simulateur iOS'
+        readonly hint: 'Ce qui touche l’écran du simulateur, dans le panneau et pour l’agent.'
+        readonly options: { readonly axe: 'AXe (par défaut)'; readonly native: 'Natif (bêta)' }
+        readonly unavailable: '{{name}} : {{reason}}.'
+        readonly reason: {
+          readonly notYet: 'pas encore disponible dans cette version'
+          readonly notMac: 'demande macOS'
+          readonly missing: 'programme introuvable'
+        }
+      }
     }
     readonly fontSize: { readonly smaller: 'Plus petit'; readonly larger: 'Plus grand' }
     readonly conversation: {
@@ -1964,6 +1975,7 @@ export type FrResources = {
     readonly discussion: 'discussion chat espace documents'
     readonly officeSkills: 'skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic'
     readonly commitMessage: 'commit message git conventional commits gitmoji émoji type portée format'
+    readonly simulatorDriver: 'moteur simulateur iOS AXe natif bêta toucher iPhone'
   }
   readonly diagnostics: {
     readonly group: {

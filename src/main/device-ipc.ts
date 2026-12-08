@@ -6,7 +6,7 @@
 import type { AndroidState } from '@shared/android'
 import { DEVICE_OPEN_TARGETS, type DeviceCatalog, type DeviceOpenTarget } from '@shared/device-boot'
 import type { IpcHandlers } from '@shared/ipc'
-import type { SimulatorState } from '@shared/simulator'
+import type { SimulatorDriverInfo, SimulatorState } from '@shared/simulator'
 
 /** Touches que l'onglet Android peut envoyer : barre du haut et boutons de la tranche (fiche 081). */
 const ANDROID_PANEL_KEYS = ['back', 'home', 'recents', 'power', 'volume_up', 'volume_down'] as const
@@ -61,9 +61,19 @@ export interface SimulatorController {
     durationSeconds: number
   ) => Promise<void>
   button: (conversationId: string, button: 'home' | 'lock') => Promise<void>
+  /** Doigt en direct (fiche 336) ; absent : canal refusé. */
+  touch?: (
+    conversationId: string,
+    phase: TouchPhase,
+    point: { x: number; y: number }
+  ) => Promise<void>
+  /** Moteurs pour le réglage (fiche 336) ; absent (hors macOS) : liste vide. */
+  drivers?: () => SimulatorDriverInfo[]
   startStream: (conversationId: string) => Promise<boolean>
   stopStream: () => void
 }
+
+export type TouchPhase = 'down' | 'move' | 'up'
 
 type DeviceChannel = Extract<
   keyof IpcHandlers,
@@ -183,6 +193,18 @@ export function deviceHandlers(
       simulator.stopStream()
       return undefined
     },
+    'simulator:touch': async (id, phase, x, y) => {
+      if (phase !== 'down' && phase !== 'move' && phase !== 'up') {
+        throw new Error('Paramètre invalide : phase')
+      }
+      if (![x, y].every((n) => typeof n === 'number' && Number.isFinite(n))) {
+        throw new Error('Paramètre invalide : point')
+      }
+      if (!simulator.touch) throw new Error('Indisponible : simulator:touch')
+      await simulator.touch(str(id, 'id'), phase, { x, y })
+      return undefined
+    },
+    'simulator:drivers': async () => simulator.drivers?.() ?? [],
     'simulator:button': async (id, button) => {
       if (button !== 'home' && button !== 'lock') throw new Error('Paramètre invalide : button')
       await simulator.button(str(id, 'id'), button)

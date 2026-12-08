@@ -67,6 +67,16 @@ describe('parsePreferences', () => {
     }
   })
 
+  it('moteur du simulateur iOS (fiche 336) : AXe par défaut, natif possible, le reste écarté', () => {
+    expect(DEFAULT_PREFERENCES.simulatorDriver).toBe('axe')
+    for (const simulatorDriver of ['axe', 'native'] as const) {
+      expect(parsePreferences({ simulatorDriver })).toEqual({ simulatorDriver })
+    }
+    for (const simulatorDriver of ['serve', '', null, 1]) {
+      expect(parsePreferences({ simulatorDriver })).toEqual({})
+    }
+  })
+
   it('thème (fiche 136) : l’ancien Nuit noire devient un mode et le thème de ce mode', () => {
     expect(parsePreferences({ theme: 'black' })).toEqual({ theme: 'dark', darkTheme: 'black' })
     expect(parsePreferences({ theme: 'system', lightTheme: 'fjord', darkTheme: 'black' })).toEqual({

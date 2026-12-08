@@ -14,6 +14,9 @@ import { homedir } from 'node:os'
 import type { DeviceBootController } from '../device-ipc'
 import { SimulatorBoot } from './simulator-boot'
 import { bootTimeoutFromEnv } from '../device-boot-queue'
+import type { SimulatorDriverId } from '@shared/simulator'
+import { AxeDriver } from './axe-driver'
+import { DriverRegistry, type DriverEntry } from './drivers'
 
 export interface SimulatorSetupOptions {
   /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
@@ -29,6 +32,13 @@ export interface SimulatorSetupOptions {
   always: CommandMemory
   imageCodec: ImageCodec
   send: SendEvent
+  /** Moteur choisi dans les Réglages (fiche 336), relu à chaque usage. */
+  driverChoice?: () => SimulatorDriverId
+  /**
+   * Autres moteurs que AXe (fiche 337 : le moteur natif s'inscrit ici). Sans eux, « Natif (bêta) »
+   * est montré indisponible (« pas encore »).
+   */
+  extraDrivers?: DriverEntry[]
 }
 
 export interface SimulatorSetup {
@@ -39,9 +49,12 @@ export interface SimulatorSetup {
 }
 
 export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
+  const drivers = simulatorDrivers(options)
   const manager = new SimulatorManager({
     run: runCommand,
     axeBinary: options.axeBinary,
+    drivers,
+    ...(options.driverChoice ? { driverChoice: options.driverChoice } : {}),
     ...(options.axeInstallHint ? { axeInstallHint: options.axeInstallHint } : {}),
     xcrun: options.xcrun,
     resize: options.resize,
@@ -69,10 +82,27 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     }),
     controller: {
       ...simulatorController(manager, options.send),
+      // Simulateur iOS : macOS seulement ; ailleurs, aucun moteur à choisir.
+      ...(process.platform === 'darwin' ? { drivers: () => drivers.list() } : {}),
       // Simulateur iOS : macOS seulement (fiche 145) ; ailleurs, les canaux sont refusés.
       ...(process.platform === 'darwin' ? { boot: simulatorBootController(boot) } : {})
     }
   }
+}
+
+/** Registre des moteurs (fiche 336) : AXe toujours, puis ceux donnés (moteur natif, fiche 337). */
+export function simulatorDrivers(
+  options: Pick<SimulatorSetupOptions, 'axeBinary' | 'extraDrivers'>
+): DriverRegistry {
+  const registry = new DriverRegistry()
+  registry.register({
+    id: 'axe',
+    beta: false,
+    availability: () => ({ available: true }),
+    create: () => new AxeDriver(runCommand, options.axeBinary)
+  })
+  for (const entry of options.extraDrivers ?? []) registry.register(entry)
+  return registry
 }
 
 /** Démarrage depuis le panneau (fiche 324). */

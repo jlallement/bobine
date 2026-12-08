@@ -66,6 +66,8 @@ export interface Settings {
   maxChildren?: number
   /** Proposer des conversations filles (fiche 118) ; « Quand ça s'y prête » si absent. */
   childProposals?: Preferences['childProposals']
+  /** Moteur du simulateur iOS (fiche 336) ; AXe si absent. */
+  simulatorDriver?: Preferences['simulatorDriver']
   /** Conversations gardées actives au plus (fiche 102) ; 6 si absent. */
   maxLive?: number
   /** Éditeur de « Ouvrir dans… » (fiche 156) ; absent : le premier installé. */
@@ -157,6 +159,7 @@ const KNOWN: Record<keyof Settings, true> = {
   browserKeepCookies: true,
   maxChildren: true,
   childProposals: true,
+  simulatorDriver: true,
   maxLive: true,
   editor: true,
   stalledCommandMinutes: true,

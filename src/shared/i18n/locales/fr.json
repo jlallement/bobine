@@ -1319,6 +1319,20 @@
           "hintFirst": "Un émoji d’après le type, en tête du message."
         },
         "preview": "Aperçu, pour un nouveau fichier dans composer/ :"
+      },
+      "simulatorDriver": {
+        "label": "Moteur du simulateur iOS",
+        "hint": "Ce qui touche l’écran du simulateur, dans le panneau et pour l’agent.",
+        "options": {
+          "axe": "AXe (par défaut)",
+          "native": "Natif (bêta)"
+        },
+        "unavailable": "{{name}} : {{reason}}.",
+        "reason": {
+          "notYet": "pas encore disponible dans cette version",
+          "notMac": "demande macOS",
+          "missing": "programme introuvable"
+        }
       }
     },
     "fontSize": {
@@ -2001,7 +2015,8 @@
     "updates": "mise à jour version nouvelle version github vérifier",
     "discussion": "discussion chat espace documents",
     "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic",
-    "commitMessage": "commit message git conventional commits gitmoji émoji type portée format"
+    "commitMessage": "commit message git conventional commits gitmoji émoji type portée format",
+    "simulatorDriver": "moteur simulateur iOS AXe natif bêta toucher iPhone"
   },
   "diagnostics": {
     "group": {
