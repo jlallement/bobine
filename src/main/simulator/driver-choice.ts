@@ -1,5 +1,5 @@
 /**
- * Quel moteur du simulateur iOS sert (fiche 339, ADR-0088) : le choix des Réglages, où
+ * Quel moteur du simulateur iOS sert (fiche 339, ADR-0089) : le choix des Réglages, où
  * « Automatique » (le défaut) veut le moteur natif. Le registre fait déjà retomber sur AXe un moteur
  * indisponible (pas d'Xcode 27, aide absente) ; ici s'ajoute le **repli d'« Automatique »** : un
  * natif disponible qui ne démarre pas cède la place à AXe, une fois, avec une ligne au journal, et

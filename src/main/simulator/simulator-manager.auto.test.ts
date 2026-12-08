@@ -7,7 +7,7 @@ import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
 
 /**
- * Choix du moteur « Automatique » (fiche 339, ADR-0088) : le natif s'il est disponible (Xcode 27),
+ * Choix du moteur « Automatique » (fiche 339, ADR-0089) : le natif s'il est disponible (Xcode 27),
  * sinon AXe sans erreur ; un choix fait à la main est respecté ; un natif qui ne démarre pas en
  * Automatique bascule une fois sur AXe, avec une ligne au journal, sans relance en boucle.
  */

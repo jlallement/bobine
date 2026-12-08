@@ -1,7 +1,7 @@
 # 339 — Moteur natif du simulateur iOS par défaut (« Automatique »)
 
 - **Statut** : fait (relecture du tech lead)
-- **Dépend de** : 336, 337 ; ADR-0088 (remplace en partie l'ADR-0087)
+- **Dépend de** : 336, 337 ; ADR-0089 (remplace en partie l'ADR-0087)
 - **Agents** : les deux (le simulateur est un outil de l'app, rien de propre à un agent)
 
 ## Pourquoi
@@ -65,7 +65,7 @@ a rien à réécrire, et elle ne surprend personne :
    démarre pas (repli, un seul essai, une ligne au journal, « Automatique (AXe) »).
    `e2e/packaged.mjs` : natif livré en « Automatique » sur un Mac avec Xcode 27, puis AXe livré
    choisi à la main.
-10. Papiers : ADR-0088, cette fiche, index, `architecture.md`, CHANGELOG fr/en.
+10. Papiers : ADR-0089, cette fiche, index, `architecture.md`, CHANGELOG fr/en.
 
 ## Journal
 
@@ -90,3 +90,12 @@ Fait selon le plan, depuis `origin/1.5` (fa694b62), branche `feat/339-natif-par-
 - **Essai de l'app packagée** (`e2e/packaged.mjs`) adapté : en « Automatique », sur un Mac avec
   Xcode 27, il vérifie l'aide native livrée, puis choisit AXe à la main pour vérifier l'AXe livré.
   Ailleurs (CI macOS 15), il dit qu'« Automatique » emploie AXe.
+- **Numéro d'ADR** : 0089, la 338 (pas encore fusionnée) ayant pris l'ADR-0088.
+
+Essais : `./scripts/verify` vert. `pnpm build && pnpm e2e --changed --base origin/1.5 --themes
+both` : 257/258. Seul échec, `perf light` (« streaming : aucune tâche > 400 ms », rendu d'un bloc de
+code, sans lien avec ce lot), à une charge de 77 ; vert en clair et en sombre à la relance seule.
+Suite `simulator` : 20 vérifications nouvelles ou mises à jour, toutes vertes (natif par
+« Automatique » sans réglage, repli d'une aide qui ne démarre pas, un seul essai, une ligne au
+journal). Captures 28f, 28g, 28h, 28i, en clair et en sombre.
+

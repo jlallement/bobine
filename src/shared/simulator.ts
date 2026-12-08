@@ -62,7 +62,7 @@ export function isSimulatorDriverId(value: unknown): value is SimulatorDriverId 
 }
 
 /**
- * Choix du réglage « Moteur du simulateur iOS » (fiche 339, ADR-0088) : `auto` (par défaut : le
+ * Choix du réglage « Moteur du simulateur iOS » (fiche 339, ADR-0089) : `auto` (par défaut : le
  * natif s'il est disponible, sinon AXe), ou un moteur choisi à la main.
  */
 export const SIMULATOR_DRIVER_CHOICES = ['auto', ...SIMULATOR_DRIVERS] as const

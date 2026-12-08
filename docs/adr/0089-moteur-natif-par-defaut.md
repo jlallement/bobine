@@ -1,4 +1,4 @@
-# ADR-0088 — Moteur natif du simulateur iOS par défaut (« Automatique »)
+# ADR-0089 — Moteur natif du simulateur iOS par défaut (« Automatique »)
 
 - **Statut** : proposé
 - **Date** : 2026-12-08
