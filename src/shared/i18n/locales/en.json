@@ -2790,14 +2790,8 @@
     "axeVersion": "AXe version (touch input, reading, video)",
     "axeVersionAt": "AXe version (touch input, reading, video): {{path}}",
     "axe": "AXe {{version}}",
-    "accessibilityBy": "screen reading: {{name}}",
-    "accessibilityByTitle": "Engine that reads the screen through accessibility, for the agent",
     "engineTitle": "Simulator engine: {{name}}",
     "engineTitleVersion": "Simulator engine: {{name}}, version {{version}}",
-    "engines": {
-      "axe": "AXe",
-      "native": "Native"
-    },
     "axeInstallHint": "Run “pnpm fetch-axe” in the repository (offline: versioned archive), then restart the app.",
     "streamStopped": "stream stopped (code {{code}})",
     "native": {

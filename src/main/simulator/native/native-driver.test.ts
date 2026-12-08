@@ -12,7 +12,7 @@ const helper = {
 }
 
 const versionRun: Run = () =>
-  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.1.0","protocol":1}\n'), stderr: '' })
+  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.2.0","protocol":2}\n'), stderr: '' })
 
 function make(fake = new FakeHelper(), options: Partial<NativeDriverOptions> = {}) {
   const driver = new NativeDriver({
@@ -35,7 +35,8 @@ driverContractSuite('moteur natif (fausse aide)', () => {
     udid: UDID,
     touches: () => fake.touches,
     failNextDown: () => fake.failNextDown(),
-    keys: () => fake.keys
+    keys: () => fake.keys,
+    screen: { show: (roots) => void (fake.uiScreen = roots), taps: () => fake.taps }
   }
 })
 
@@ -289,9 +290,9 @@ describe('moteur natif : vie de l’aide', () => {
 
   it('version de protocole inconnue au démarrage : refus', async () => {
     const fake = new FakeHelper()
-    fake.options.greeting = { protocol: 2 }
+    fake.options.greeting = { protocol: 9 }
     const { driver } = make(fake)
-    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/protocol 2/)
+    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/protocol 9/)
   })
 
   it('aide muette au démarrage : délai de 10 s, puis arrêt', async () => {
@@ -442,29 +443,93 @@ describe('moteur natif : écran', () => {
   })
 })
 
-describe('moteur natif : lecture de l’écran par AXe', () => {
-  it('describe et tapLabel passent par AXe', async () => {
-    const accessibility = {
-      describe: vi.fn(() => Promise.resolve([{ type: 'Application' }])),
-      tapLabel: vi.fn(() => Promise.resolve()),
-      dispose: vi.fn()
-    }
-    const { driver, fake } = make(undefined, { accessibility })
-    expect(driver.accessibilityBy).toBe('axe')
-    await expect(driver.describe(UDID)).resolves.toEqual([{ type: 'Application' }])
-    await driver.tapLabel(UDID, 'OK')
-    expect(accessibility.tapLabel).toHaveBeenCalledWith(UDID, 'OK')
-    expect(fake.children).toHaveLength(0)
-    // Moteur arrêté (bascule, sortie) : AXe arrête aussi ce qu'il a lancé (son hid-broker).
-    driver.dispose()
-    expect(accessibility.dispose).toHaveBeenCalledTimes(1)
+describe('moteur natif : lecture de l’écran par l’aide (fiche 340)', () => {
+  it('describe : l’arbre rendu par l’aide, sans AXe', async () => {
+    const { driver, fake } = make()
+    fake.uiScreen = [
+      {
+        type: 'Application',
+        role: 'AXApplication',
+        AXLabel: ' ',
+        frame: { x: 0, y: 0, width: 402, height: 874 },
+        children: [
+          {
+            type: 'Button',
+            role: 'AXButton',
+            AXLabel: 'OK',
+            AXUniqueId: 'ok',
+            enabled: true,
+            frame: { x: 10, y: 20, width: 100, height: 40 },
+            children: []
+          }
+        ]
+      }
+    ]
+    const roots = await driver.describe(UDID)
+    expect(roots[0]?.frame).toEqual({ x: 0, y: 0, width: 402, height: 874 })
+    expect(roots[0]?.children?.[0]).toMatchObject({
+      AXLabel: 'OK',
+      AXUniqueId: 'ok',
+      enabled: true
+    })
+    expect(fake.requests.map((r) => r.op)).toEqual(['describe'])
   })
 
-  it('sans AXe : ces deux-là rejettent en disant pourquoi, le reste marche', async () => {
-    const { driver } = make()
-    await expect(driver.describe(UDID)).rejects.toThrow(/still need AXe/)
-    await expect(driver.tapLabel(UDID, 'OK')).rejects.toThrow(/still need AXe/)
-    await expect(driver.tap(UDID, { x: 1, y: 1 })).resolves.toBeUndefined()
+  it('describe : une réponse qui n’a pas la forme attendue est refusée, jamais crue à moitié', async () => {
+    const { driver, fake } = make()
+    for (const bad of [
+      { not: 'an array' },
+      [{ AXLabel: 3 }],
+      [{ frame: { x: 0, y: 0, width: 'large', height: 1 } }],
+      [{ children: [{ enabled: 'yes' }] }]
+    ]) {
+      fake.uiScreen = bad
+      await expect(driver.describe(UDID)).rejects.toThrow(/unreadable screen description/)
+    }
+  })
+
+  it('describe : le refus de l’aide (service muet) va à l’agent tel quel', async () => {
+    const { driver, fake } = make()
+    fake.describeError = {
+      code: 'accessibility-timeout',
+      message: "The simulator's accessibility service did not answer within 5 s"
+    }
+    await expect(driver.describe(UDID)).rejects.toThrow(/did not answer within 5 s/)
+  })
+
+  it('tapLabel : le premier élément de ce libellé qui a une taille, touché en son centre', async () => {
+    const { driver, fake } = make()
+    fake.uiScreen = [
+      {
+        type: 'Application',
+        frame: { x: 0, y: 0, width: 402, height: 874 },
+        children: [
+          { AXLabel: 'Envoyer', frame: { x: 0, y: 0, width: 0, height: 0 } },
+          { AXLabel: 'envoyer', frame: { x: 0, y: 0, width: 50, height: 50 } },
+          { AXLabel: 'Envoyer', frame: { x: 100, y: 200, width: 80, height: 40 } },
+          { AXLabel: 'Envoyer', frame: { x: 300, y: 300, width: 10, height: 10 } }
+        ]
+      }
+    ]
+    await driver.tapLabel(UDID, 'Envoyer')
+    const tap = fake.requests.find((r) => r.op === 'tap')
+    expect([tap?.['x'], tap?.['y']]).toEqual([140, 220])
+  })
+
+  it('tapLabel : libellé absent → refus qui le dit, rien n’est touché', async () => {
+    const { driver, fake } = make()
+    await expect(driver.tapLabel(UDID, 'Absent')).rejects.toThrow(
+      /No element labelled "Absent".*ios_describe/
+    )
+    expect(fake.requests.map((r) => r.op)).toEqual(['describe'])
+  })
+
+  it('aide qui ne démarre pas : la lecture rejette par une DriverStartError (repli possible, fiche 339)', async () => {
+    const fake = new FakeHelper()
+    fake.options.greeting = { fatal: 'not-booted' }
+    const { driver } = make(fake)
+    await expect(driver.tapLabel(UDID, 'OK')).rejects.toBeInstanceOf(DriverStartError)
+    expect(fake.touches).toEqual([])
   })
 })
 
@@ -503,7 +568,7 @@ describe('moteur natif : échec de démarrage, distingué d’un geste raté (fi
       'protocole inconnu au démarrage',
       () => {
         const fake = new FakeHelper()
-        fake.options.greeting = { protocol: 2 }
+        fake.options.greeting = { protocol: 9 }
         return make(fake)
       }
     ]

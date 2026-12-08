@@ -5,7 +5,7 @@
  * `down x,y` / `move x,y` / `up x,y`, dans l'ordre.
  */
 import { describe, expect, it } from 'vitest'
-import type { SimulatorDriver } from './driver'
+import type { SimulatorDriver, UiElement } from './driver'
 
 export interface DriverHarness {
   driver: SimulatorDriver
@@ -16,7 +16,31 @@ export interface DriverHarness {
   failNextDown: () => void
   /** Frappes reçues par l'appareil, `usage:modificateurs` (Maj = 1, Option = 2), dans l'ordre. */
   keys: () => string[]
+  /**
+   * Facultatif (banc qui sait simuler l'accessibilité, fiche 340) : ce que l'appareil montre à la
+   * lecture de l'écran, et les touchers brefs qu'il reçoit (`tap x,y`).
+   */
+  screen?: { show: (roots: UiElement[]) => void; taps: () => string[] }
 }
+
+const SCREEN: UiElement[] = [
+  {
+    type: 'Application',
+    role: 'AXApplication',
+    AXLabel: 'Démo',
+    frame: { x: 0, y: 0, width: 402, height: 874 },
+    children: [
+      {
+        type: 'Button',
+        role: 'AXButton',
+        AXLabel: 'Valider',
+        AXUniqueId: 'valider',
+        enabled: true,
+        frame: { x: 100, y: 700, width: 200, height: 50 }
+      }
+    ]
+  }
+]
 
 export function driverContractSuite(name: string, make: () => DriverHarness): void {
   describe(`contrat SimulatorDriver : ${name}`, () => {
@@ -98,6 +122,29 @@ export function driverContractSuite(name: string, make: () => DriverHarness): vo
         { usage: 0x04, shift: true, option: true }
       ])
       expect(h.keys()).toEqual(['26:1', '31:0', '30:1', '44:0', '47:0', '8:0', '48:2', '4:3'])
+    })
+
+    it('lecture de l’écran : l’arbre de l’appareil, la racine au cadre de l’écran entier', async () => {
+      const h = make()
+      if (!h.screen) return
+      h.screen.show(SCREEN)
+      const roots = await h.driver.describe(h.udid)
+      expect(roots[0]?.frame).toEqual({ x: 0, y: 0, width: 402, height: 874 })
+      expect(roots[0]?.children?.[0]).toMatchObject({
+        AXLabel: 'Valider',
+        AXUniqueId: 'valider',
+        frame: { x: 100, y: 700, width: 200, height: 50 }
+      })
+    })
+
+    it('toucher par libellé : au centre de l’élément ; libellé absent : refus, rien de touché', async () => {
+      const h = make()
+      if (!h.screen) return
+      h.screen.show(SCREEN)
+      await h.driver.tapLabel(h.udid, 'Valider')
+      expect(h.screen.taps()).toEqual(['tap 200,725'])
+      await expect(h.driver.tapLabel(h.udid, 'Annuler')).rejects.toThrow()
+      expect(h.screen.taps()).toEqual(['tap 200,725'])
     })
 
     it('reste utilisable après dispose', async () => {

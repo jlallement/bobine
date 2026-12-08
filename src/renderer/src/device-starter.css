@@ -510,19 +510,3 @@
 .simulator-bar .simulator-engine > span:first-child {
   flex-shrink: 0;
 }
-
-.simulator-bar .simulator-reading {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.simulator-bar .simulator-reading::before {
-  content: '\00a0· ';
-}
-
-@container (max-width: 460px) {
-  .simulator-bar .simulator-reading {
-    display: none;
-  }
-}

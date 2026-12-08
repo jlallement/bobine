@@ -116,12 +116,6 @@ export interface SimulatorDriver {
   readonly id: SimulatorDriverId
   /** Chemin du programme du moteur, montré dans l'onglet ; absent s'il n'y en a pas. */
   readonly path?: string
-  /**
-   * Moteur qui lit l'écran (`describe`) à la place de celui-ci, s'il en délègue la lecture (fiche
-   * 337 : le moteur natif s'appuie sur AXe) ; repris dans l'état de l'onglet, qui le montre. Absent :
-   * le moteur lit l'écran lui-même.
-   */
-  readonly accessibilityBy?: SimulatorDriverId
 
   /**
    * Vérifie que le moteur répond. Peut lancer un processus : le gestionnaire garde le résultat

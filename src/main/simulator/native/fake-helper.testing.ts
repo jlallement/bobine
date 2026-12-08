@@ -8,6 +8,7 @@
 import type { ChildProcess } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { PassThrough, Writable } from 'node:stream'
+import type { UiElement } from '../driver'
 import type { SpawnHelper } from './helper-process'
 
 type Request = Record<string, unknown> & { id: number; op: string }
@@ -46,6 +47,14 @@ export class FakeHelper {
     mode: 'changed',
     afterMs: 20
   }
+  /** Ce que rend `describe` (fiche 340) ; une valeur de toute forme, pour les réponses illisibles. */
+  uiScreen: UiElement[] | unknown = [
+    { type: 'Application', role: 'AXApplication', frame: { x: 0, y: 0, width: 402, height: 874 } }
+  ]
+  /** `describe` refusé par l'aide, avec ce code et ce message. */
+  describeError?: { code: string; message: string }
+  /** Touchers brefs reçus (`tap x,y`), dans l'ordre. */
+  readonly taps: string[] = []
   /** Opérations auxquelles l'aide ne répond jamais. */
   readonly silentOps = new Set<string>()
   private failDown = false
@@ -76,8 +85,8 @@ export class FakeHelper {
       }
       this.write(child, {
         type: 'hello',
-        protocol: greeting && 'protocol' in greeting ? greeting.protocol : 1,
-        helper: '0.1.0',
+        protocol: greeting && 'protocol' in greeting ? greeting.protocol : 2,
+        helper: '0.2.0',
         coreSimulator: '1174.21',
         hid: 'dtuhid',
         frames: true,
@@ -201,7 +210,15 @@ export class FakeHelper {
       case 'typeKeys':
         if (typeof request['keys'] === 'string') this.keys.push(...request['keys'].split(' '))
         return this.settle(child, request)
+      case 'describe':
+        if (this.describeError) {
+          this.write(child, { id: request.id, ok: false, error: this.describeError })
+          return
+        }
+        return this.reply(child, request.id, { elements: this.uiScreen })
       case 'tap':
+        this.taps.push(`tap ${at}`)
+        return this.settle(child, request)
       case 'swipe':
       case 'paste':
       case 'button':

@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Amélioré
+
+- **Lecture de l’écran du simulateur iOS par le moteur natif** : quand l’agent lit l’écran du simulateur (`ios_describe`) ou touche un élément par son nom, le moteur natif le fait lui-même, sans AXe, en une fraction de seconde au lieu de plusieurs secondes, avec le même contenu qu’avant. Sur un simulateur tout juste créé, la lecture marche dès le premier démarrage : pendant la mise en route de son accessibilité (une trentaine de secondes), l’agent est prévenu et relit un peu plus tard. L’onglet Simulateur ne dit plus « lecture de l’écran : AXe ».
+
 ## 1.5.0-beta.3 — 8 décembre 2026
 
 ### Amélioré

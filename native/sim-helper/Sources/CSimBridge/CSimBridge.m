@@ -238,4 +238,19 @@ static id BSSendObject(id target, SEL selector) {
   }
 }
 
+- (BOOL)sendAccessibilityRequest:(id)request
+                         onQueue:(dispatch_queue_t)queue
+                      completion:(void (^)(id _Nullable response))completion
+                           error:(NSError **)error {
+  @try {
+    ((void (*)(id, SEL, id, id, id))objc_msgSend)(
+        _device, NSSelectorFromString(@"sendAccessibilityRequestAsync:completionQueue:completionHandler:"),
+        request, queue, completion);
+    return YES;
+  } @catch (NSException *exception) {
+    if (error) *error = BSExceptionError(exception);
+    return NO;
+  }
+}
+
 @end

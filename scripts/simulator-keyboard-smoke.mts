@@ -161,8 +161,7 @@ async function main(): Promise<void> {
     helper,
     run: runCommand,
     tempDir,
-    developerDir: () => selectedXcode(runCommand),
-    accessibility: axe
+    developerDir: () => selectedXcode(runCommand)
   })
   const page = await startPage()
 

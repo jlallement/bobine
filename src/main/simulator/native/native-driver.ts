@@ -2,8 +2,9 @@
  * Moteur natif du simulateur iOS (fiche 337, ADR-0087, bêta) : une aide persistante par appareil
  * (`bobine-sim-helper`, Swift) qui touche l'écran par le service `dtuhidd` d'Xcode 27 et lit
  * l'image de l'écran dans la mémoire du simulateur. Gestes, saisie, collage, boutons, doigt en
- * direct, flux du panneau et captures passent par elle ; la **lecture de l'écran** (`describe`) et
- * le **toucher par libellé** restent à AXe (bêta : dit dans l'onglet), qui doit alors être là.
+ * direct, flux du panneau et captures passent par elle, comme la **lecture de l'écran** (`describe`,
+ * fiche 340 : l'accessibilité par le traducteur d'Apple) et le **toucher par libellé** (lecture,
+ * puis toucher au centre de l'élément). Rien n'y dépend d'AXe.
  *
  * Vie de l'aide : lancée au premier geste, arrêtée après 5 min sans requête ni flux, à l'arrêt de
  * l'appareil (`forget`) et à `dispose`. Une aide qui tombe est relancée à la requête suivante, 3
@@ -13,13 +14,13 @@ import { spawn as spawnProcess } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
-import type { SimulatorDriverId } from '@shared/simulator'
 import {
   DriverStartError,
   strokeToken,
   type DriverCheck,
   type HardwareButton,
   type KeyStroke,
+  type Frame,
   type Point,
   type SimulatorDriver,
   type UiElement,
@@ -39,14 +40,12 @@ export const MAX_RESTARTS = 3
 export const CRASH_WINDOW_MS = 60_000
 /** Délai d'une requête simple (capture, toucher bref) ; un geste long y ajoute sa durée. */
 const REQUEST_TIMEOUT_MS = 5000
+/** Lecture de l'écran : l'aide la borne à 10 s (5 s par requête au service) ; marge de retour. */
+const DESCRIBE_TIMEOUT_MS = 12_000
 /** Un doigt sans nouvelles depuis ce temps est relevé (fenêtre fermée en plein geste). */
 const STALE_CONTACT_MS = 10_000
 /** Flux du panneau : images par seconde, échelle et qualité demandées à l'aide (fiche 337). */
 const STREAM = { fps: 30, scale: 0.5, quality: 0.7 }
-
-/** Ce dont le moteur natif emprunte la lecture de l'écran (AXe). */
-export type AccessibilityDriver = Pick<SimulatorDriver, 'describe' | 'tapLabel'> &
-  Partial<Pick<SimulatorDriver, 'dispose'>>
 
 export interface NativeDriverOptions {
   /** L'aide construite ou livrée ; absente : le moteur n'est pas disponible (`missing`). */
@@ -60,8 +59,6 @@ export interface NativeDriverOptions {
   tempDir: string
   /** Dossier d'Xcode choisi (`xcode-select -p`), passé à l'aide. */
   developerDir?: () => Promise<string | undefined>
-  /** AXe, pour `describe` et `tapLabel` ; absent : ces deux-là rejettent en disant pourquoi. */
-  accessibility?: AccessibilityDriver | undefined
   /** Remplacements pour les essais. */
   spawn?: SpawnHelper
   terminate?: (pid: number) => void
@@ -135,8 +132,6 @@ export class NativeDriver implements SimulatorDriver {
   readonly id = 'native' as const
   readonly path?: string
   readonly liveTouch = true
-  /** La lecture de l'écran et le toucher par libellé passent par AXe (dit dans l'onglet). */
-  readonly accessibilityBy: SimulatorDriverId = 'axe'
   private readonly options: NativeDriverOptions
   private readonly slots = new Map<string, Slot>()
   private nextStream = 1
@@ -346,23 +341,26 @@ export class NativeDriver implements SimulatorDriver {
     }
   }
 
-  // MARK: - Lecture de l'écran (AXe)
-
-  private accessibility(): AccessibilityDriver {
-    const axe = this.options.accessibility
-    if (!axe)
-      throw new Error(
-        'With the native simulator engine, reading the screen and tapping by label still need AXe, which is not available. Use coordinates (ios_tap with x/y) and screenshots, or ask the user to choose AXe in Settings.'
-      )
-    return axe
-  }
+  // MARK: - Lecture de l'écran (fiche 340)
 
   async describe(udid: string): Promise<UiElement[]> {
-    return this.accessibility().describe(udid)
+    const reply = await this.call(udid, 'describe', {}, DESCRIBE_TIMEOUT_MS)
+    const elements = uiElements(reply.elements)
+    if (!elements) throw new Error('The simulator helper returned an unreadable screen description')
+    return elements
   }
 
+  /**
+   * Lit l'écran, puis touche le centre du premier élément (ordre de l'arbre) dont le libellé est
+   * exactement `label` et qui a une taille. Aucun : refus, rien n'est touché.
+   */
   async tapLabel(udid: string, label: string): Promise<void> {
-    return this.accessibility().tapLabel(udid, label)
+    const frame = labelledFrame(await this.describe(udid), label)
+    if (!frame)
+      throw new Error(
+        `No element labelled "${label}" on the simulator screen. Call ios_describe to see the labels, or tap by x/y.`
+      )
+    await this.tap(udid, { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 })
   }
 
   // MARK: - Gestes
@@ -593,7 +591,59 @@ export class NativeDriver implements SimulatorDriver {
       this.contact = undefined
     }
     for (const udid of [...this.slots.keys()]) this.forget(udid)
-    // AXe (lecture de l'écran, toucher par libellé) arrête aussi ce qu'il a lancé.
-    this.options.accessibility?.dispose?.()
   }
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const optionalText = (value: unknown) =>
+  value === undefined || value === null || typeof value === 'string'
+
+/** Un élément de l'aide, vérifié champ par champ ; `undefined` s'il n'a pas la forme attendue. */
+function uiElement(value: unknown, depth: number): UiElement | undefined {
+  if (!isRecord(value) || depth > 60) return undefined
+  const { type, role, AXLabel, AXValue, AXUniqueId, enabled, frame, children } = value
+  if (![type, role, AXLabel, AXValue, AXUniqueId].every(optionalText)) return undefined
+  if (enabled !== undefined && typeof enabled !== 'boolean') return undefined
+  const element: UiElement = {
+    type: (type as string | null | undefined) ?? null,
+    role: (role as string | null | undefined) ?? null,
+    AXLabel: (AXLabel as string | null | undefined) ?? null,
+    AXValue: (AXValue as string | null | undefined) ?? null,
+    AXUniqueId: (AXUniqueId as string | null | undefined) ?? null
+  }
+  if (enabled !== undefined) element.enabled = enabled
+  if (frame !== undefined) {
+    if (!isRecord(frame)) return undefined
+    const { x, y, width, height } = frame
+    if (![x, y, width, height].every((n) => typeof n === 'number' && Number.isFinite(n)))
+      return undefined
+    element.frame = { x, y, width, height } as Frame
+  }
+  if (children !== undefined) {
+    if (!Array.isArray(children)) return undefined
+    const parsed = children.map((child) => uiElement(child, depth + 1))
+    if (parsed.some((child) => !child)) return undefined
+    element.children = parsed as UiElement[]
+  }
+  return element
+}
+
+/** L'écran rendu par l'aide (`describe`) ; `undefined` s'il n'a pas la forme attendue. */
+export function uiElements(value: unknown): UiElement[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const elements = value.map((element) => uiElement(element, 0))
+  return elements.some((element) => !element) ? undefined : (elements as UiElement[])
+}
+
+/** Cadre du premier élément (ordre de l'arbre) au libellé exact `label` et de taille non nulle. */
+export function labelledFrame(roots: readonly UiElement[], label: string): Frame | undefined {
+  for (const element of roots) {
+    const frame = element.frame
+    if (element.AXLabel === label && frame && frame.width > 0 && frame.height > 0) return frame
+    const inner = labelledFrame(element.children ?? [], label)
+    if (inner) return inner
+  }
+  return undefined
 }

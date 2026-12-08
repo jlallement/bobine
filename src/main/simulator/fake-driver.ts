@@ -24,8 +24,6 @@ export class FakeDriver implements SimulatorDriver {
   readonly id: SimulatorDriverId
   readonly path?: string
   liveTouch = true
-  /** Lecture de l'écran déléguée à un autre moteur (contrat : facultatif). */
-  accessibilityBy?: SimulatorDriverId
   /** Appels reçus, dans l'ordre (`tap 1,2`, `down 3,4`, `video FAUX-1`…). */
   readonly calls: string[] = []
   /** Gestes du doigt en direct tels que l'appareil les reçoit (après fusion des déplacements). */

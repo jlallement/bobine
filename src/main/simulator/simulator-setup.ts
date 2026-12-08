@@ -156,10 +156,7 @@ export function simulatorDrivers(
         helperDirs,
         tempDir,
         ...(packaged === undefined ? {} : { packaged }),
-        run: runCommand,
-        // Lecture de l'écran et toucher par libellé : par AXe (fiche 337), s'il est là.
-        accessibility: () =>
-          options.axeBinary ? new AxeDriver(runCommand, options.axeBinary) : undefined
+        run: runCommand
       })
     )
   }
