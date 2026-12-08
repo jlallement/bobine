@@ -3,6 +3,7 @@
 // stderr : journal. La fermeture de stdin ou l'arrêt du simulateur termine l'aide.
 import CSimBridge
 import Foundation
+import HelperCore
 import IdbSubset
 
 let protocolVersion = 1

@@ -1,6 +1,6 @@
 # 337 — Moteur natif du simulateur iOS (bêta)
 
-- **Statut** : en cours — spec et ADR-0087 (proposé) à valider avant la preuve
+- **Statut** : en cours — moteur complet (étape 3) fait ; branchement après la fusion de la 336
 - **Dépend de** : 336 (contrat `SimulatorDriver` et réglage « Moteur du simulateur iOS »), 138
   (registre des processus), 217 (avis de licence), 324 (présence d'Xcode)
 - **Agents** : tous (rien de propre à un agent : outils `ios_*` et panneau Simulateur)
@@ -18,31 +18,31 @@ défaut et n'est pas touché.
 
 ## Critères d'acceptation
 
-- [ ] **Preuve mesurée** (étape 2) sur le banc de l'expérience (même app de banc, mêmes gestes,
+- [x] **Preuve mesurée** (étape 2) sur le banc de l'expérience (même app de banc, mêmes gestes,
       20 répétitions, médiane et p90, première image changée par `simctl io recordVideo`) :
       toucher ≈ 65 ms et capture ≈ 60 ms visés. Si c'est inatteignable, les chiffres sont donnés et
       l'étape 3 attend la décision.
-- [ ] **Aide native** `native/sim-helper/` (Swift Package) construite par `scripts/build-sim-helper`
+- [x] **Aide native** `native/sim-helper/` (Swift Package) construite par `scripts/build-sim-helper`
       sur macOS ; ailleurs ou sans chaîne Swift, rien n'échoue (dit une fois) et le moteur natif est
       « indisponible » avec sa raison.
-- [ ] **Moteur** `src/main/simulator/native/` derrière le contrat `SimulatorDriver` (336) : toucher,
+- [x] **Moteur** `src/main/simulator/native/` derrière le contrat `SimulatorDriver` (336) : toucher,
       appui long, balayage, glisser, doigt en direct (appui / déplacements / relâchement), touches et
       saisie, boutons matériels, capture, flux d'écran du panneau. Ce que l'aide ne sait pas faire
       (accessibilité, au départ) est dit « non pris en charge » par le moteur, jamais émulé en
       silence ; le contrat de la 336 décide si cette opération passe par AXe.
-- [ ] **Protocole versionné** : bonjour avec version de protocole, version de l'aide et de
+- [x] **Protocole versionné** : bonjour avec version de protocole, version de l'aide et de
       CoreSimulator ; versions incompatibles refusées avec la raison ; réponses par identifiant ;
       chaque requête bornée dans le temps ; aucune file qui gèle (nombre de requêtes en vol borné,
       déplacements fondus, images du flux remplacées et non empilées).
-- [ ] **Durée de vie** : une aide par simulateur, lancée à la demande, dans son propre groupe et dans
+- [x] **Durée de vie** : une aide par simulateur, lancée à la demande, dans son propre groupe et dans
       le registre des processus (fiche 138) ; arrêtée à l'arrêt du simulateur, après 5 min sans
       requête, à la sortie de l'app, et d'elle-même si son entrée standard se ferme ; relancée à la
       requête suivante si elle meurt, au plus 3 fois par minute, puis indisponible avec la raison.
-- [ ] **Bac à sable** : l'aide tourne sous `sandbox-exec` sans réseau (profil livré avec l'app) ;
+- [x] **Bac à sable** : l'aide tourne sous `sandbox-exec` sans réseau (profil livré avec l'app) ;
       ce que le profil doit permettre est relevé par la preuve, et dit dans l'ADR.
 - [ ] **Signature** : l'aide est copiée dans `Contents/Resources/sim-helper/` et signée avec l'app
       (même chemin qu'AXe) ; `pnpm package` échoue si elle manque ; `pnpm e2e:packaged` la trouve.
-- [ ] **Licence** : code repris d'idb (MIT, révision épinglée) avec son en-tête d'origine, avis dans
+- [x] **Licence** : code repris d'idb (MIT, révision épinglée) avec son en-tête d'origine, avis dans
       `THIRD-PARTY-NOTICES.md` (`pnpm third-party-notices`, fiche 217) ; rien d'AXe ≥ 2.1 (GPL),
       rien de l'aide de Claude.
 - [ ] **Essais** : unitaires avec une fausse aide (Node, même protocole), sans simulateur ; essai
@@ -70,14 +70,15 @@ défaut et n'est pas touché.
 | Fichier | Rôle |
 |---|---|
 | `native/sim-helper/Package.swift` | paquet Swift, exécutable `bobine-sim-helper`, macOS 15+, Swift 6.2 |
-| `native/sim-helper/Sources/PrivateHeaders/` | en-têtes privés de CoreSimulator, SimulatorKit, CoreSimDeviceIO repris d'idb (`PrivateHeaders/`, MIT), module C |
-| `native/sim-helper/Sources/IdbSubset/` | sous-ensemble repris de `FBSimulatorControl` (HID : DTUHID et Indigo, contact du doigt ; Framebuffer : surface suivie, image) et le strict nécessaire de `FBControlCore`, en-tête MIT de Meta gardé, mention « modifié pour Bobine » |
-| `native/sim-helper/Sources/BobineSimHelper/` | notre code (Apache-2.0) : boucle JSON, opérations, flux d'écran, encodage JPEG/PNG |
-| `native/sim-helper/Tests/` | essais Swift du protocole (sans simulateur) |
+| `native/sim-helper/Sources/CSimBridge/` | notre pont Objective-C vers CoreSimulator, chargé à l'exécution (`dlopen`, aucun lien avec un cadriciel privé) : appareil, état, service de l'appareil, surface de l'écran, rappels d'images |
+| `native/sim-helper/Sources/IdbSubset/` | repris d'idb (MIT, en-tête de Meta gardé, « modified for Bobine ») : `XPCEncoder`, modèles DTUHID (enveloppe, doigt, boutons, clavier, clavier « universal HID »), connexion XPC au service de l'appareil |
+| `native/sim-helper/Sources/HelperCore/` | notre code sans simulateur : attente d'un changement d'écran, clavier américain, boutons |
+| `native/sim-helper/Sources/BobineSimHelper/` | notre code : boucle JSON, DTUHID, gestes, saisie, collage, boutons, capture, flux d'écran |
+| `native/sim-helper/Tests/HelperCoreTests/` | essais Swift (`swift test`) : attente d'image (les deux cas), clavier |
 | `native/sim-helper/IDB_REVISION` | révision d'idb reprise (aujourd'hui `5e8e86ba90d5f210fd3834429c823797d3edda07`, 2026-12-07) et liste des fichiers repris |
 | `native/sim-helper/sandbox.sb` | profil `sandbox-exec` |
-| `scripts/build-sim-helper` | `swift build -c release --arch arm64` → `vendor/sim-helper/` (ignoré par git) ; sans macOS ou sans `swift` ≥ 6.2 : message, sortie 0 ; `--require` (pour `pnpm package`) : échec |
-| `package.json` | `prebuild` (ou appel dans `predev`/`prepreview`) → `build-sim-helper` ; `pnpm package` l'appelle avec `--require` |
+| `scripts/build-sim-helper` | `swift build -c release` (architecture de la machine) → `vendor/sim-helper/` (binaire, `sandbox.sb`, `LICENSE-idb.txt`), refait seulement si les sources changent (ignoré par git) ; sans macOS ou sans `swift` ≥ 6.2 : message, sortie 0 ; `--require` (pour `pnpm package`) : échec |
+| `package.json` | `predev` / `prepreview` → `build-sim-helper` (sans échec) ; `pnpm build-sim-helper` |
 | `electron-builder.yml` | `extraResources` macOS : `vendor/sim-helper` → `sim-helper` |
 | `scripts/package` | `./scripts/build-sim-helper --require` à côté de `fetch-axe` |
 | `scripts/third-party/…`, `THIRD-PARTY-NOTICES.md` | avis d'idb (MIT) |
@@ -85,8 +86,7 @@ défaut et n'est pas touché.
 | `src/main/simulator/native/helper-process.ts` | lancement, bonjour, requêtes bornées, relance, registre, arrêt |
 | `src/main/simulator/native/helper-path.ts` | chemin de l'aide (dev : `vendor/sim-helper`, app : `Resources/sim-helper`), raison d'indisponibilité |
 | `src/main/simulator/native/native-driver.ts` | moteur derrière `SimulatorDriver` |
-| `src/main/simulator/native/driver-contract.ts` | copie locale du contrat de la 336 (supprimée au branchement) |
-| `src/main/simulator/native/*.test.ts`, `fake-helper.mts` | essais avec la fausse aide |
+| `src/main/simulator/native/*.test.ts`, `fake-helper.testing.ts` | essais avec la fausse aide (processus simulé, même protocole) et un vrai processus node (arrêt du groupe) |
 | `docs/architecture.md`, `docs/adr/0087-…`, `CHANGELOG*.md` | au branchement (le changelog seulement quand le réglage existe) |
 
 Aucune dépendance npm. Dépendance de construction : chaîne Swift ≥ 6.2 (Xcode 26 ou plus, ou les
@@ -163,20 +163,25 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   electron-builder (Hardened Runtime, droits de `build/entitlements.mac.plist` hérités, comme AXe).
   Les frameworks d'Xcode chargés à l'exécution sont signés par Apple : pas de droit en plus attendu ;
   à confirmer sur le `.dmg` (`pnpm e2e:packaged`). Pas de notarisation (choix du projet).
-- Lancée par `sandbox-exec -f sandbox.sb` : réseau refusé, écriture limitée au dossier temporaire de
-  l'aide ; lecture d'Xcode et de `~/Library/Developer/CoreSimulator` ; accès Mach aux services de
-  CoreSimulator. Le profil exact sort de la preuve (ce qu'il faut ouvrir pour que DTUHID et
-  le flux d'écran marchent), relevé dans l'ADR. `sandbox-exec` est déprécié par Apple mais toujours
-  présent ; s'il manque, l'aide est lancée sans bac à sable et le journal le dit.
+- Lancée par `/usr/bin/sandbox-exec -f sandbox.sb -D TMP=<dossier de l'aide>` (profil relevé par
+  la preuve, `native/sim-helper/sandbox.sb`) : tout permis sauf le **réseau IP** (sortant, entrant,
+  écoute) et l'**écriture** hors du dossier temporaire de l'aide (et `/dev`). Les services Mach de
+  CoreSimulator, `dtuhidd` (XPC), la surface de l'écran et le presse-papiers restent ouverts : ce
+  qu'il faut à DTUHID et au flux. Essayé pour de vrai (journal, étape 3). `sandbox-exec` est
+  déprécié par Apple mais toujours présent.
 
 ### CI macOS
 
-- `ci.yml` (`verify-macos`, `macos-26`) : `./scripts/build-sim-helper --require` puis
-  `swift test --package-path native/sim-helper` (protocole, sans simulateur). Le runner a Xcode :
-  rien à installer.
-- `release.yml` (`macos-15`) : `pnpm package` construit l'aide (`--require`) ; Swift 6 présent sur
-  l'image ? À vérifier : il faut Xcode 26 (Swift 6.2) sur `macos-15`, sinon passer ce travail sur
-  `macos-26`.
+- Construire l'aide demande **Swift 6.2, donc Xcode 26 ou plus** sur le runner (le code repris
+  d'idb emploie le mot-clé `unsafe`) ; la faire **toucher** demande Xcode 27 à l'exécution, ce qui
+  n'est jamais le cas en CI (aucun simulateur : la fausse aide sert).
+- `ci.yml` (`verify-macos`, `macos-26`, Xcode 26 par défaut) : `./scripts/build-sim-helper
+  --require` puis `swift test --package-path native/sim-helper` (attente d'image, clavier). À
+  ajouter au branchement (fichier de la CI touché par la 336 aussi).
+- `release.yml` (`macos-15`) : `pnpm package` construit l'aide (`--require`). L'image `macos-15`
+  propose Xcode 16 par défaut (Swift 6.1) : il faut y choisir Xcode 26
+  (`sudo xcode-select -s /Applications/Xcode_26*.app`, s'il y est) ou passer la publication sur
+  `macos-26`. **À trancher au branchement** ; sans cela, la publication échoue (pas d'app sans aide).
 - `e2e.yml` macOS : `pnpm build` construit l'aide ; les e2e utilisent la fausse aide (pas de
   simulateur en CI).
 - Linux, Windows : `build-sim-helper` sort sans rien faire ; capacité `simulator` absente
@@ -252,3 +257,70 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   saisie et boutons, flux d'écran continu (rappels d'images branchés dans le pont, non mesurés),
   Indigo (Xcode < 27), signature, côté TypeScript. Le code repris d'idb emploie le mot-clé `unsafe`
   de Swift 6.2 : construire demande Xcode 26 au moins (corrigé ci-dessus, et dans l'ADR).
+- **2026-12-08 — Moteur complet (étape 3).** Feu vert du chef d'équipe avec sept conditions ; ce
+  qui a été fait pour chacune :
+
+  1. **Attente de l'image après chaque geste.** L'aide prend l'empreinte de l'écran (64 × 64 pixels
+     de la surface, quelques µs) juste avant le dernier évènement du geste, puis, une fois la
+     barrière XPC revenue, attend qu'elle change : réveil à chaque image présentée (rappel
+     `frameCallback`), sondage toutes les 8 ms sans rappel, **100 ms au plus** (`settleMs` de 0 à
+     2000 sur demande) ; rien ne change : la main est rendue quand même (`settled: false`). Vaut
+     pour toucher, appui long, balayage, saisie, collage, boutons. Essais : `swift test`
+     (`HelperCoreTests` : l'écran change à 30 ms → rendu à ce moment ; rien ne change → rendu à
+     100 ms ; sans rappel, le sondage voit le changement ; écran illisible → pas d'attente) et
+     fausse aide côté TypeScript (horloges simulées : pas rendu à 14 ms, rendu à 15 ; pas rendu à
+     99 ms, rendu à 100). **Réel** : toucher puis capture aussitôt, **20/20** visibles (appel 28 /
+     41 ms, dont attente d'image 27 / 40), sous bac à sable. Défaut trouvé en route : la surface
+     passée par le rappel « surfaces changées » n'est pas toujours celle que le simulateur peint
+     (7/20 visibles) ; elle est relue auprès de l'écran à la place (20/20).
+  2. **Xcode < 27.** Pas d'Indigo. Le moteur lit la version de CoreSimulator (`Info.plist`) :
+     sous 1155.4, il est **indisponible, raison `needsXcode27`** (« nécessite Xcode 27 »), rien
+     n'est lancé, AXe intact. Illisible : l'aide le vérifie au lancement et répond `fatal
+     needs-xcode-27`, qui désactive le moteur pour l'appareil. Construire demande Xcode 26 (sans
+     lui : `build-sim-helper` le dit, le moteur est « programme introuvable ») ; CI : section CI
+     macOS ci-dessus.
+  3. **`describe` et `tapLabel` délégués à AXe** (bêta) : `accessibilityBy: 'axe'` sur le moteur,
+     montré par l'onglet (champ ajouté au contrat par la 336, `9385680b`). Sans AXe, ces deux-là
+     rejettent avec la raison (« … still need AXe, which is not available … »), le reste marche
+     (essai).
+  4. **Bac à sable** essayé pour de vrai : `curl` refusé (code 7), écriture hors du dossier refusée,
+     dedans permise ; l'aide sous `sandbox-exec` touche, saisit, colle, capture et filme normalement
+     (mêmes chiffres). Rien de cassé côté DTUHID ou surface.
+  5. **p90 hauts de la preuve (89, 113 ms).** Ce sont des à-coups de la machine, pas de l'aide : la
+     preuve tournait avec une charge moyenne de 27 à 73 (autres sessions) ; des salves de touchers
+     en retard (150 à 558 ms) y ont été vues, toutes les 3 s. Relevé à charge normale (≈ 2) :
+     toucher → écran changé, médiane **30 ms, p90 33, max 43, 0/40 au-delà de 100 ms**.
+  6. **Flux du panneau** branché sur `video()` : l'aide encode en JPEG l'image présentée la plus
+     récente, sans empilement, à la cadence demandée (30 images/s, échelle 0,5, qualité 0,7).
+     Mesuré sur une page animée à 60 images/s : **30,2 images/s** (écart médian 33 ms, p90 37,
+     29 Ko par image) ; 60,1 images/s à 60 demandées ; 30,2 à l'échelle 1 (85 Ko). AXe : ≈ 19.
+     Défaut corrigé en route : la cadence se calait sur la fin de l'encodage (25 images/s).
+  7. **`driverContractSuite()` vert** avec la fausse aide (6 essais), plus 27 essais du moteur, de
+     l'aide et du protocole : disponibilité, attente d'image, aide muette deux fois de suite →
+     groupe arrêté, aide tombée → relancée, 3 fois par minute au plus, puis refus jusqu'au
+     redémarrage de l'appareil, sortie pendant une requête → rejet avec la dernière ligne de son
+     journal, message illisible, version de protocole inconnue, `hello` absent en 10 s, arrêt après
+     5 min sans requête ni flux (pas pendant un flux), `dispose` puis réemploi, flux (images, fin
+     dite une fois, arrêt), capture ; et un **vrai processus** qui ignore SIGTERM et lance un
+     petit-enfant : tout le groupe part (SIGKILL au groupe après 3 s). `./scripts/verify` : tout
+     vert sauf « fiche absente de l'index : 336 » (ligne de la 336, laissée à la 336).
+
+  **Aussi fait** : saisie au clavier américain (appui de 20 ms par touche : en deçà, des touches se
+  perdent ; 30/30 caractères), comme AXe 2.0.4 un appareil réglé en AZERTY reçoit les touches d'un
+  clavier américain ; **⌘V** par un clavier matériel attaché le temps du collage (service
+  « universal HID » de `dtuhidd`, modèles repris d'idb), essayé : le presse-papiers de l'appareil
+  est collé ; boutons matériels (accueil, verrouillage, latéral, Siri, Apple Pay = deux appuis
+  latéraux) ; capture JPEG 8 / 11 ms. Côté main : une aide par appareil, lancée à la demande dans
+  son groupe, notée au registre (fiche 138), `hello` en 10 s, chaque requête bornée (5 s, plus la
+  durée du geste), 32 en vol au plus, déplacements du doigt fondus, doigt sans nouvelles 10 s
+  relevé ; empaquetage (`extraResources` → `Contents/Resources/sim-helper`, `pnpm package`
+  `--require`), avis de licence d'idb dans `THIRD-PARTY-NOTICES.md`.
+
+  **Pas fait** (au branchement, après la fusion de la 336) : inscription au registre des moteurs
+  dans `simulator-setup.ts` (chemin de l'aide, version de CoreSimulator, AXe passé pour
+  l'accessibilité, dossier temporaire sous les données de l'app), e2e `simulator` moteur natif
+  avec la fausse aide, `docs/architecture.md`, CHANGELOG, CI (`swift test`, Xcode 26 pour la
+  publication). `pnpm e2e:packaged` non joué ; `pnpm package --dir` joué : l'aide est dans
+  `Contents/Resources/sim-helper/` (binaire, `sandbox.sb`, `LICENSE-idb.txt`), signée avec l'app
+  (ad hoc, Hardened Runtime ; `codesign --verify --strict` de l'app bon), et touche, capture sous
+  bac à sable depuis l'app construite.

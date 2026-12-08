@@ -2841,6 +2841,11 @@ export type FrResources = {
     readonly axe: 'AXe {{version}}'
     readonly axeInstallHint: 'Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.'
     readonly streamStopped: 'flux arrêté (code {{code}})'
+    readonly native: {
+      readonly missing: 'Le moteur natif (bêta) n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.'
+      readonly needsXcode27: 'Le moteur natif (bêta) nécessite Xcode 27. AXe reste utilisable.'
+      readonly unusable: 'Le moteur natif (bêta) ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général.'
+    }
   }
   readonly annotator: {
     readonly textPlaceholder: 'Texte…'

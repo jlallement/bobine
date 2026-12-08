@@ -1,13 +1,12 @@
 // Clavier et boutons par le service `dtuhidd`. Usages USB HID (page clavier 0x07) d'un clavier
 // américain ; boutons par usages de la page « Consumer » (0x0C), relevés dans idb (MIT).
 import Foundation
-import IdbSubset
 
-enum KeyboardError: Error, CustomStringConvertible {
+public enum KeyboardError: Error, CustomStringConvertible {
   case unsupportedCharacter(Character)
   case unknownButton(String)
 
-  var description: String {
+  public var description: String {
     switch self {
     case let .unsupportedCharacter(c): "cannot type \(String(reflecting: String(c))) with a US keyboard"
     case let .unknownButton(name): "unknown hardware button \(name)"
@@ -15,10 +14,10 @@ enum KeyboardError: Error, CustomStringConvertible {
   }
 }
 
-enum USKeyboard {
-  static let leftShift: UInt64 = 0xE1
-  static let leftCommand: UInt64 = 0xE3
-  static let v: UInt64 = 0x19
+public enum USKeyboard {
+  public static let leftShift: UInt64 = 0xE1
+  public static let leftCommand: UInt64 = 0xE3
+  public static let v: UInt64 = 0x19
 
   private static let plain: [Character: UInt64] = {
     var map: [Character: UInt64] = [:]
@@ -41,16 +40,16 @@ enum USKeyboard {
   }()
 
   /// L'usage d'un caractère, et s'il faut Maj.
-  static func usage(for character: Character) throws -> (usage: UInt64, shift: Bool) {
+  public static func usage(for character: Character) throws -> (usage: UInt64, shift: Bool) {
     if let usage = plain[character] { return (usage, false) }
     if let base = shifted[character], let usage = plain[base] { return (usage, true) }
     throw KeyboardError.unsupportedCharacter(character)
   }
 }
 
-enum HardwareButtons {
+public enum HardwareButtons {
   /// (page, usage) ; Apple Pay : deux appuis sur le bouton latéral.
-  static func usage(_ name: String) throws -> (page: UInt64, code: UInt64) {
+  public static func usage(_ name: String) throws -> (page: UInt64, code: UInt64) {
     switch name {
     case "home": return (0x0C, 0x40)
     case "lock", "side-button", "apple-pay": return (0x0C, 0x30)

@@ -86,6 +86,14 @@ export function shippedPackages(inventory: Inventory): (BundledPackage & { where
 const readText = (path: string): string =>
   readFileSync(path, 'utf8').replace(/\r\n?/g, '\n').replace(/\s+$/, '')
 
+/** Révision d'idb reprise par l'aide native du simulateur (`native/sim-helper/IDB_REVISION`, fiche 337). */
+export function idbRevision(root: string): string {
+  const text = readFileSync(join(root, 'native', 'sim-helper', 'IDB_REVISION'), 'utf8')
+  const revision = /^([0-9a-f]{40})\b/m.exec(text)?.[1]
+  if (!revision) throw new Error('native/sim-helper/IDB_REVISION : révision introuvable')
+  return revision
+}
+
 /** Version d'AXe d'après le texte de licence versionné (`vendor/archives/AXe-<v>-LICENSES.txt`). */
 export function axeVersion(root: string): string {
   const versions = readdirSync(join(root, 'vendor', 'archives'))
@@ -201,6 +209,7 @@ export function noticesFor(
       version: electronRuntime
     },
     axeVersion: axeVersion(root),
+    idbRevision: idbRevision(root),
     officeSkills: officeSkillsNotices(root),
     font: fontNotices(root)
   })

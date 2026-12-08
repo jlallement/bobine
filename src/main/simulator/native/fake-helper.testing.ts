@@ -1,0 +1,221 @@
+/**
+ * Fausse aide native du simulateur (fiche 337), pour les essais : un processus simulé qui parle le
+ * protocole de `bobine-sim-helper` (hello, réponses par identifiant, images du flux) et note ce que
+ * l'appareil reçoit du doigt, sans simulateur ni Xcode. Elle se règle pour rejouer les cas
+ * difficiles : écran qui change ou non après un geste, aide muette, plantage, message illisible,
+ * Xcode trop ancien.
+ */
+import type { ChildProcess } from 'node:child_process'
+import { EventEmitter } from 'node:events'
+import { PassThrough, Writable } from 'node:stream'
+import type { SpawnHelper } from './helper-process'
+
+type Request = Record<string, unknown> & { id: number; op: string }
+
+interface FakeChild extends EventEmitter {
+  pid: number
+  stdin: Writable
+  stdout: PassThrough
+  stderr: PassThrough
+  exitCode: number | null
+}
+
+export interface FakeHelperOptions {
+  /** Premier message : `hello` (défaut), `fatal` avec ce code, rien (aide muette), ou une ligne illisible. */
+  greeting?: { fatal: string } | 'silent' | 'garbage' | { protocol: number }
+}
+
+export class FakeHelper {
+  /** Gestes du doigt reçus par l'appareil (`down x,y`, `move x,y`, `up x,y`), toutes aides confondues. */
+  readonly touches: string[] = []
+  /** Requêtes reçues, dans l'ordre. */
+  readonly requests: Request[] = []
+  /** Aides lancées (relances comprises) ; la dernière est la courante. */
+  readonly children: FakeChild[] = []
+  /** Arrêts de groupe demandés (pid). */
+  readonly terminated: number[] = []
+  /** Réglages de la prochaine aide lancée. */
+  options: FakeHelperOptions = {}
+  /**
+   * Écran après un geste : `changed` (il change au bout de `afterMs`) ou `unchanged` (l'aide rend
+   * la main au bout de son attente bornée, `settleMs` demandé ou 100 ms).
+   */
+  screen: { mode: 'changed'; afterMs: number } | { mode: 'unchanged' } = {
+    mode: 'changed',
+    afterMs: 20
+  }
+  /** Opérations auxquelles l'aide ne répond jamais. */
+  readonly silentOps = new Set<string>()
+  private failDown = false
+  private nextPid = 40_000
+
+  failNextDown(): void {
+    this.failDown = true
+  }
+
+  get current(): FakeChild | undefined {
+    return this.children.at(-1)
+  }
+
+  readonly spawn: SpawnHelper = (udid) => {
+    const child = this.makeChild()
+    this.children.push(child)
+    const greeting = this.options.greeting
+    setImmediate(() => {
+      if (greeting === 'silent') return
+      if (greeting === 'garbage') return this.write(child, 'not json')
+      if (greeting && 'fatal' in greeting) {
+        this.write(child, {
+          type: 'fatal',
+          code: greeting.fatal,
+          message: `fake ${greeting.fatal}`
+        })
+        return this.exit(child, 69)
+      }
+      this.write(child, {
+        type: 'hello',
+        protocol: greeting && 'protocol' in greeting ? greeting.protocol : 1,
+        helper: '0.1.0',
+        coreSimulator: '1174.21',
+        hid: 'dtuhid',
+        frames: true,
+        screen: { width: 402, height: 874, scale: 3 }
+      })
+    })
+    return { child: child as unknown as ChildProcess, command: ['fake-sim-helper', '--udid', udid] }
+  }
+
+  /** Arrêt du groupe (remplace `terminateGroup`) : l'aide sort sur SIGTERM. */
+  readonly terminate = (pid: number): void => {
+    this.terminated.push(pid)
+    const child = this.children.find((c) => c.pid === pid)
+    if (child) setImmediate(() => this.exit(child, null, 'SIGTERM'))
+  }
+
+  /** L'aide courante tombe d'elle-même. */
+  crash(message = 'boom'): void {
+    const child = this.current
+    if (!child) return
+    child.stderr.write(`[sim-helper] ${message}\n`)
+    setImmediate(() => this.exit(child, 1))
+  }
+
+  /** L'aide courante envoie une image sur le flux `stream`. */
+  frame(stream: number, jpeg: Buffer): void {
+    const child = this.current
+    if (child) this.write(child, { type: 'frame', stream, seq: 1, jpeg: jpeg.toString('base64') })
+  }
+
+  private makeChild(): FakeChild {
+    const child = new EventEmitter() as FakeChild
+    child.pid = this.nextPid++
+    child.exitCode = null
+    child.stdout = new PassThrough()
+    child.stderr = new PassThrough()
+    let buffer = ''
+    child.stdin = new Writable({
+      write: (chunk: Buffer, _encoding, done) => {
+        buffer += chunk.toString('utf8')
+        let newline = buffer.indexOf('\n')
+        while (newline >= 0) {
+          const line = buffer.slice(0, newline)
+          buffer = buffer.slice(newline + 1)
+          this.handle(child, JSON.parse(line) as Request)
+          newline = buffer.indexOf('\n')
+        }
+        done()
+      },
+      final: (done) => {
+        setImmediate(() => this.exit(child, 0))
+        done()
+      }
+    })
+    return child
+  }
+
+  private write(child: FakeChild, message: unknown): void {
+    if (child.exitCode !== null) return
+    child.stdout.write(`${typeof message === 'string' ? message : JSON.stringify(message)}\n`)
+  }
+
+  private exit(child: FakeChild, code: number | null, signal: string | null = null): void {
+    if (child.exitCode !== null) return
+    child.exitCode = code ?? 128
+    child.stdout.end()
+    child.stderr.end()
+    child.emit('exit', code, signal)
+  }
+
+  private reply(
+    child: FakeChild,
+    id: number,
+    result: Record<string, unknown> = {},
+    delayMs = 0
+  ): void {
+    // Sans délai : `setImmediate`, que les essais à minuteurs simulés ne figent pas.
+    const send = () => this.write(child, { id, ok: true, ...result })
+    if (delayMs > 0) setTimeout(send, delayMs)
+    else setImmediate(send)
+  }
+
+  private settle(child: FakeChild, request: Request): void {
+    const bound = typeof request['settleMs'] === 'number' ? request['settleMs'] : 100
+    if (this.screen.mode === 'changed') {
+      const waited = Math.min(this.screen.afterMs, bound)
+      this.reply(
+        child,
+        request.id,
+        { settled: this.screen.afterMs <= bound, settleMs: waited },
+        waited
+      )
+    } else {
+      this.reply(child, request.id, { settled: false, settleMs: bound }, bound)
+    }
+  }
+
+  private handle(child: FakeChild, request: Request): void {
+    this.requests.push(request)
+    if (this.silentOps.has(request.op)) return
+    const at = `${Math.round(Number(request['x']))},${Math.round(Number(request['y']))}`
+    switch (request.op) {
+      case 'touchDown':
+        if (this.failDown) {
+          this.failDown = false
+          this.write(child, {
+            id: request.id,
+            ok: false,
+            error: { code: 'hid-unavailable', message: 'fake: touch refused' }
+          })
+          return
+        }
+        this.touches.push(`down ${at}`)
+        return this.reply(child, request.id)
+      case 'touchMove':
+        this.touches.push(`move ${at}`)
+        return this.reply(child, request.id)
+      case 'touchUp':
+        this.touches.push(`up ${at}`)
+        return this.reply(child, request.id)
+      case 'tap':
+      case 'swipe':
+      case 'typeKeys':
+      case 'paste':
+      case 'button':
+        return this.settle(child, request)
+      case 'screenshot':
+        return this.reply(child, request.id, {
+          format: 'jpeg',
+          data: Buffer.from('JPEG').toString('base64')
+        })
+      case 'unknown':
+        this.write(child, {
+          id: request.id,
+          ok: false,
+          error: { code: 'unsupported', message: 'unsupported op unknown' }
+        })
+        return
+      default:
+        return this.reply(child, request.id)
+    }
+  }
+}

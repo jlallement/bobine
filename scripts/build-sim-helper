@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Aide native du simulateur iOS (fiche 337, ADR-0087) : `native/sim-helper` (Swift) construite dans
+# vendor/sim-helper/ (ignoré par git), avec son profil de bac à sable et l'avis de licence d'idb.
+# Utilisé par `pnpm dev` / `pnpm preview` (sans échec : le moteur natif est alors « programme
+# introuvable », AXe reste le moteur) et par `pnpm package` (`--require` : échec sans elle).
+#
+#   ./scripts/build-sim-helper             construit si les sources ont changé
+#   ./scripts/build-sim-helper --require   échoue si elle ne peut pas être construite
+#   ./scripts/build-sim-helper --force     reconstruit
+#
+# Demande Swift 6.2 (Xcode 26) ou plus récent ; la fonction tactile demande Xcode 27 à l'exécution.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+require=0
+force=0
+for arg in "$@"; do
+  case "$arg" in
+    --require) require=1 ;;
+    --force) force=1 ;;
+    *) echo "usage: $0 [--require] [--force]" >&2; exit 64 ;;
+  esac
+done
+
+skip() {
+  if [[ $require -eq 1 ]]; then
+    echo "✗ Aide native du simulateur : $1" >&2
+    exit 1
+  fi
+  echo "⚠ Aide native du simulateur non construite : $1 (moteur natif indisponible, AXe inchangé)"
+  exit 0
+}
+
+# Le simulateur iOS n'existe que sur macOS (CI Linux, Windows…).
+[[ "$(uname)" == "Darwin" ]] || exit 0
+
+SRC="native/sim-helper"
+DEST="vendor/sim-helper"
+command -v swift >/dev/null 2>&1 || skip "swift introuvable (installer Xcode 26 ou plus récent)"
+swift_version="$(swift --version 2>/dev/null | sed -nE 's/.*Swift version ([0-9]+)\.([0-9]+).*/\1 \2/p' | head -1)"
+read -r major minor <<<"${swift_version:-0 0}"
+if (( major < 6 || (major == 6 && minor < 2) )); then
+  skip "Swift ${major}.${minor} trouvé, 6.2 demandé (Xcode 26 ou plus récent)"
+fi
+
+# Empreinte des sources (et de la version de Swift) : rien à refaire si elle n'a pas bougé.
+stamp="$( (swift --version 2>/dev/null; uname -m; find "$SRC/Package.swift" "$SRC/Sources" "$SRC/sandbox.sb" -type f -print0 | sort -z | xargs -0 shasum -a 256) | shasum -a 256 | cut -d' ' -f1)"
+if [[ $force -eq 0 && -x "$DEST/bobine-sim-helper" && -f "$DEST/stamp" && "$(cat "$DEST/stamp")" == "$stamp" ]]; then
+  exit 0
+fi
+
+echo "▶ Construction de l'aide native du simulateur (swift build, release, $(uname -m))"
+if ! swift build --package-path "$SRC" -c release --arch "$(uname -m)" --product bobine-sim-helper; then
+  skip "échec de swift build"
+fi
+bin="$(swift build --package-path "$SRC" -c release --arch "$(uname -m)" --show-bin-path)"
+tmp="$(mktemp -d "${TMPDIR:-/tmp}/bobine-sim-helper.XXXXXX")"
+trap 'rm -rf "$tmp"' EXIT
+cp "$bin/bobine-sim-helper" "$tmp/"
+cp "$SRC/sandbox.sb" "$tmp/"
+cp "$SRC/Sources/IdbSubset/LICENSE-idb.txt" "$tmp/"
+"$tmp/bobine-sim-helper" --version >/dev/null || skip "l'aide construite ne répond pas à --version"
+echo "$stamp" >"$tmp/stamp"
+chmod 755 "$tmp"
+rm -rf "$DEST"
+mkdir -p "$(dirname "$DEST")"
+mv "$tmp" "$DEST"
+trap - EXIT
+echo "✓ $DEST/bobine-sim-helper ($("$DEST/bobine-sim-helper" --version))"

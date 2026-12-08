@@ -229,6 +229,15 @@ texts ship with them: `Contents/Resources/axe/LICENSES.txt` (in the repository:
 license and NOTICE ship unchanged in
 `Contents/Resources/axe/AXe_AXe.bundle/Contents/Resources/licenses/sim-use/`.
 
+## Native simulator helper (macOS app only)
+
+`bobine-sim-helper` (the native iOS Simulator engine, beta) ships in
+`Contents/Resources/sim-helper`. It includes source code from [idb](https://github.com/facebook/idb)
+(FBSimulatorControl: XPC encoder, DTUHID message models, simulator XPC connection), commit
+`5e8e86ba90d5f210fd3834429c823797d3edda07`, MIT — Copyright (c) Meta Platforms, Inc. and affiliates, modified for Bobine; its
+license text ships with it: `Contents/Resources/sim-helper/LICENSE-idb.txt` (in the repository:
+`native/sim-helper/Sources/IdbSubset/LICENSE-idb.txt`).
+
 ## Office skills (macOS app only)
 
 The `docx`, `xlsx`, `pptx` and `pdf` skills published by Anthropic under the Apache

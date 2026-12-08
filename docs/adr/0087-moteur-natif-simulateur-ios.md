@@ -23,12 +23,16 @@ bêta.
 ## Décision
 
 1. **Une aide native persistante** (`bobine-sim-helper`, Swift, `native/sim-helper/`), une par
-   simulateur, qui garde la connexion à CoreSimulator, injecte les touchers (DTUHID sous Xcode 27,
-   Indigo avant) et garde le flux d'écran ouvert pour servir les captures et le panneau sans
-   relancer de processus.
+   simulateur, qui garde la connexion à CoreSimulator, injecte les touchers par **DTUHID** (service
+   `dtuhidd` de l'appareil, **Xcode 27 seulement** : pas d'Indigo ; avant Xcode 27 le moteur est
+   indisponible, raison « nécessite Xcode 27 ») et lit l'écran dans sa surface tenue à jour, pour
+   les captures et le panneau sans relancer de processus. Chaque geste rend la main quand l'écran a
+   changé, ou au bout de 100 ms s'il ne change pas.
 2. **Bêta derrière le réglage « Moteur du simulateur iOS »** (fiche 336) : **AXe reste le moteur par
    défaut** et n'est pas modifié. Le moteur natif implémente le même contrat `SimulatorDriver` ;
-   ce qu'il ne sait pas faire est dit « non pris en charge », pas émulé en silence.
+   ce qu'il ne sait pas faire est dit « non pris en charge », pas émulé en silence. La **lecture de
+   l'écran** (`describe`) et le **toucher par libellé** restent à AXe (`accessibilityBy`, montré
+   dans l'onglet) ; sans AXe, ces deux-là refusent avec la raison.
 3. **Code repris d'idb / FBSimulatorControl (Meta, MIT)**, à une révision épinglée
    (`native/sim-helper/IDB_REVISION`), en copiant le sous-ensemble utile avec ses en-têtes de
    licence, avis dans `THIRD-PARTY-NOTICES.md`. Rien d'AXe ≥ 2.1 (GPL), rien de l'aide de Claude
@@ -39,9 +43,12 @@ bêta.
 5. **Durée de vie** : processus dans son propre groupe, inscrit au registre (fiche 138), arrêté par
    groupe à l'arrêt du simulateur, après inactivité et à la sortie ; se termine si stdin se ferme ;
    relancé à la demande, au plus 3 fois par minute.
-6. **Construction** au `pnpm build` / `pnpm package` sous macOS avec Swift ≥ 6.2 (Xcode 26) ; sans
-   chaîne Swift ou sans Xcode, le moteur natif est indisponible avec la raison, AXe intact.
-   Signée avec l'app (comme AXe), lancée sous `sandbox-exec` sans réseau.
+6. **Construction** par `scripts/build-sim-helper` (`pnpm dev` / `pnpm preview` sans échec,
+   `pnpm package` obligatoire) sous macOS avec Swift ≥ 6.2 (Xcode 26) ; sans chaîne Swift, le
+   moteur natif est « programme introuvable », AXe intact. Signée avec l'app (comme AXe), lancée
+   sous `sandbox-exec` (`native/sim-helper/sandbox.sb`) : réseau IP refusé, écriture limitée à son
+   dossier temporaire ; services Mach de CoreSimulator et `dtuhidd` ouverts (essayé : rien de
+   cassé).
 
 ## Alternatives écartées
 

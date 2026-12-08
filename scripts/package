@@ -103,6 +103,8 @@ if [[ -n "$electron_runtime" && "$electron_runtime" != "$electron_project" ]]; t
 fi
 # AXe livré avec l'app (ADR-0009) : téléchargé et vérifié s'il manque.
 ./scripts/fetch-axe
+# Aide native du simulateur (fiche 337) : construite depuis les sources, obligatoire dans l'app.
+./scripts/build-sim-helper --require
 pnpm -s build
 # Avis de licence livrés avec l'app à jour pour ce build (fiche 217) : sinon, rien n'est construit.
 # Toujours contre la version du projet, plancher ou non.

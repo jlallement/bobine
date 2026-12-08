@@ -2885,7 +2885,12 @@
     "axeVersionAt": "Version d’AXe (touchers, lecture, vidéo) : {{path}}",
     "axe": "AXe {{version}}",
     "axeInstallHint": "Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.",
-    "streamStopped": "flux arrêté (code {{code}})"
+    "streamStopped": "flux arrêté (code {{code}})",
+    "native": {
+      "missing": "Le moteur natif (bêta) n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.",
+      "needsXcode27": "Le moteur natif (bêta) nécessite Xcode 27. AXe reste utilisable.",
+      "unusable": "Le moteur natif (bêta) ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général."
+    }
   },
   "annotator": {
     "textPlaceholder": "Texte…",

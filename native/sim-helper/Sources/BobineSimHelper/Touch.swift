@@ -7,6 +7,7 @@
 // plus `settleTimeout` (rien ne change : la main est rendue quand même).
 import CSimBridge
 import Foundation
+import HelperCore
 import IdbSubset
 import XPC
 

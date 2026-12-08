@@ -15,11 +15,14 @@ let package = Package(
     .target(name: "CSimBridge"),
     // Code repris d'idb (Meta, MIT), révision dans IDB_REVISION ; en-têtes de licence gardés.
     .target(name: "IdbSubset", exclude: ["LICENSE-idb.txt"]),
+    // Logique sans simulateur (attente d'image, clavier), essayée par `swift test`.
+    .target(name: "HelperCore"),
     .executableTarget(
       name: "BobineSimHelper",
-      dependencies: ["CSimBridge", "IdbSubset"],
+      dependencies: ["CSimBridge", "IdbSubset", "HelperCore"],
       // Preuve : la concurrence est tenue à la main (files Dispatch) ; mode 5 en attendant.
       swiftSettings: [.swiftLanguageMode(.v5)]
     ),
+    .testTarget(name: "HelperCoreTests", dependencies: ["HelperCore"]),
   ]
 )

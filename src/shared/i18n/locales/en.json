@@ -2769,7 +2769,12 @@
     "axeVersionAt": "AXe version (touch input, reading, video): {{path}}",
     "axe": "AXe {{version}}",
     "axeInstallHint": "Run “pnpm fetch-axe” in the repository (offline: versioned archive), then restart the app.",
-    "streamStopped": "stream stopped (code {{code}})"
+    "streamStopped": "stream stopped (code {{code}})",
+    "native": {
+      "missing": "The native engine (beta) is not included in this build of Bobine. Choose AXe in Settings › General.",
+      "needsXcode27": "The native engine (beta) requires Xcode 27. AXe still works.",
+      "unusable": "The native engine (beta) does not respond ({{detail}}). Choose AXe in Settings › General."
+    }
   },
   "annotator": {
     "textPlaceholder": "Text…",

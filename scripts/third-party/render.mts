@@ -18,6 +18,8 @@ export interface NoticesInput {
   electron: PackageLicense
   /** Version d'AXe livrée avec l'app macOS. */
   axeVersion: string
+  /** Révision d'idb dont l'aide native du simulateur reprend du code (fiche 337, IDB_REVISION). */
+  idbRevision: string
   /** Skills Office livrés avec l'app macOS (fiche 296) : source, commit, licence. */
   officeSkills: {
     repository: string
@@ -146,6 +148,17 @@ texts ship with them: \`Contents/Resources/axe/LICENSES.txt\` (in the repository
 [sim-use](https://github.com/lycorp-jp/sim-use), Apache-2.0 — Copyright 2026 LY Corporation; its
 license and NOTICE ship unchanged in
 \`Contents/Resources/axe/AXe_AXe.bundle/Contents/Resources/licenses/sim-use/\`.`
+}
+
+function simHelperSection(revision: string): string {
+  return `## Native simulator helper (macOS app only)
+
+\`bobine-sim-helper\` (the native iOS Simulator engine, beta) ships in
+\`Contents/Resources/sim-helper\`. It includes source code from [idb](https://github.com/facebook/idb)
+(FBSimulatorControl: XPC encoder, DTUHID message models, simulator XPC connection), commit
+\`${revision}\`, MIT — Copyright (c) Meta Platforms, Inc. and affiliates, modified for Bobine; its
+license text ships with it: \`Contents/Resources/sim-helper/LICENSE-idb.txt\` (in the repository:
+\`native/sim-helper/Sources/IdbSubset/LICENSE-idb.txt\`).`
 }
 
 function officeSkillsSection(input: NoticesInput, textIds: Map<string, number>): string {
@@ -315,6 +328,7 @@ export function renderNotices(input: NoticesInput): string {
       packagesSection(input, textIds),
       choicesSection(input.packages),
       axeSection(input.axeVersion),
+      simHelperSection(input.idbRevision),
       officeSkillsSection(input, textIds),
       fontSection(input, textIds),
       bundledFontsSection(input, textIds),

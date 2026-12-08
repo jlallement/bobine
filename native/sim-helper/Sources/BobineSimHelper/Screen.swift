@@ -3,6 +3,7 @@
 // l'écran a changé après un geste, et flux d'images JPEG pour le panneau.
 import CSimBridge
 import CoreGraphics
+import HelperCore
 import Foundation
 import ImageIO
 import IOSurface
@@ -24,9 +25,8 @@ final class Screen: @unchecked Sendable {
   private let device: BSDevice
   private let lock = NSLock()
   private var surface: IOSurfaceRef?
-  /// Images présentées depuis le lancement (rappel « frame » du simulateur).
-  private var presented: UInt64 = 0
-  private let presentedSignal = NSCondition()
+  /// Images présentées (rappel « frame » du simulateur), que l'attente d'un changement surveille.
+  private let frames = FrameSignal()
   private let callbackQueue = DispatchQueue(label: "bobine.screen.callbacks", qos: .userInteractive)
   private var token: UUID?
   /// Appelé à chaque image présentée (flux), hors du verrou.
@@ -57,10 +57,7 @@ final class Screen: @unchecked Sendable {
   var callbacksActive: Bool { token != nil }
 
   private func framePresented() {
-    presentedSignal.lock()
-    presented &+= 1
-    presentedSignal.broadcast()
-    presentedSignal.unlock()
+    frames.signal()
     onFrame?()
   }
 
@@ -103,21 +100,9 @@ final class Screen: @unchecked Sendable {
     return hash
   }
 
-  /// Attend que l'écran diffère de `before`, au plus `timeout` secondes. Rend le temps attendu et
-  /// si un changement a été vu. Réveillé à chaque image présentée (sondage toutes les 8 ms sinon).
+  /// Attend que l'écran diffère de `before`, au plus `timeout` secondes (`HelperCore`).
   func waitForChange(from before: UInt64?, timeout: TimeInterval) -> (changed: Bool, waited: TimeInterval) {
-    let start = Date()
-    let deadline = start.addingTimeInterval(timeout)
-    guard let before else { return (false, 0) }
-    while true {
-      if let now = fingerprint(), now != before { return (true, -start.timeIntervalSinceNow) }
-      if Date() >= deadline { return (false, -start.timeIntervalSinceNow) }
-      presentedSignal.lock()
-      let seen = presented
-      let wake = min(deadline, Date().addingTimeInterval(0.008))
-      while presented == seen, presentedSignal.wait(until: wake) {}
-      presentedSignal.unlock()
-    }
+    HelperCore.waitForChange(from: before, timeout: timeout, frames: frames) { fingerprint() }
   }
 
   /// Copie l'image courante (BGRA) dans un CGImage.
