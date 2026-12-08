@@ -11,6 +11,12 @@ Fichiers repris (MIT, Copyright (c) Meta Platforms, Inc. and affiliates), dans S
 Repris comme connaissance, réécrit (sélecteurs et noms de services relevés dans idb) :
 - service DTUHID `com.apple.coredevice.feature.remote.hid.digitizer`, barrière de vie, coordonnées
   normalisées (SimulatorDigitizerHIDTransport.swift, SimulatorDTUHIDConnection.swift) ;
-- écran principal : port IO de classe 0, `framebufferSurface` (FramebufferSurface.swift).
+- écran principal : port IO de classe 0, `framebufferSurface` (FramebufferSurface.swift) ;
+- accessibilité (fiche 340) : requêtes `AXPTranslatorRequest` portées par
+  `-[SimDevice sendAccessibilityRequestAsync:completionQueue:completionHandler:]`, types de requête
+  (application au premier plan 4, plusieurs attributs 5), numéros d'attributs, rôles (1 à 21) et
+  client « XCTest » (4) (FBSimulatorAX/Translation/AXTranslationTransport.swift,
+  AXRawTranslationReader.swift ; FBSimulatorBridgeProtocol/BridgeAXTranslatorAttribute.swift,
+  BridgeAXTranslatorRole.swift, BridgeAXClientType.swift).
 
 Mise à jour : comparer ces fichiers à la nouvelle révision d'idb, reporter, changer la révision.

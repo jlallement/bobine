@@ -7,7 +7,7 @@ import { HELPER_BINARY } from './helper-path'
 import { nativeDriverEntry, selectedXcode } from './native-entry'
 
 const run: Run = () => Promise.resolve({ code: 0, stdout: Buffer.from(''), stderr: '' })
-const base = { run, tempDir: '/tmp/bobine-sim-helper-test', accessibility: () => undefined }
+const base = { run, tempDir: '/tmp/bobine-sim-helper-test' }
 
 describe('moteur natif : inscription au registre', () => {
   it('aide introuvable : « missing »', () => {
@@ -42,7 +42,8 @@ describe('moteur natif : inscription au registre', () => {
     const driver = entry.create()
     expect(driver.id).toBe('native')
     expect(driver.path).toBe('/faux/aide')
-    expect(driver.accessibilityBy).toBe('axe')
+    // Le moteur lit l'écran lui-même (fiche 340) : plus de moteur de lecture délégué.
+    expect('accessibilityBy' in driver).toBe(false)
   })
 
   it('aide imposée vide (essais, comme BOBINE_AXE) : aucune aide, même construite (fiche 339)', () => {

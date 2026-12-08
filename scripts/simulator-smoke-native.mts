@@ -65,7 +65,6 @@ const helpersFor = (udid: string) =>
 
 export async function nativePass(
   udid: string,
-  axeBinary: string,
   check: Check,
   waitTextField: (budgetMs: number) => Promise<{ line: string; point: Point } | undefined>
 ): Promise<void> {
@@ -73,7 +72,6 @@ export async function nativePass(
   const { runCommand } = await import('../src/main/simulator/run.ts')
   const { Simctl } = await import('../src/main/simulator/simctl.ts')
   const { formatScreen } = await import('../src/main/simulator/axe.ts')
-  const { AxeDriver } = await import('../src/main/simulator/axe-driver.ts')
   const { coreSimulatorVersion, findHelper, nativeUnavailable } =
     await import('../src/main/simulator/native/helper-path.ts')
   const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
@@ -97,14 +95,12 @@ export async function nativePass(
   if (unavailable) return
 
   const simctl = new Simctl(runCommand)
-  const accessibility = new AxeDriver(runCommand, axeBinary)
   const driver = new NativeDriver({
     helper,
     coreSimulator,
     run: runCommand,
     tempDir: join(tmpdir(), 'bobine-sim-helper-smoke'),
-    developerDir: () => selectedXcode(runCommand),
-    accessibility
+    developerDir: () => selectedXcode(runCommand)
   })
   const screen = async () =>
     formatScreen(await driver.describe(udid), 20_000, () => 'ref').lines.join('\n')
@@ -259,6 +255,5 @@ export async function nativePass(
     check(false, 'moteur natif', String(error))
   } finally {
     driver.dispose()
-    accessibility.dispose()
   }
 }

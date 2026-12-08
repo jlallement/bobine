@@ -59,11 +59,6 @@ export interface SimulatorState {
   driver?: SimulatorDriverId
   /** Le doigt peut suivre le pointeur (`simulator:touch` : appui, déplacements, relâchement). */
   liveTouch?: true
-  /**
-   * Moteur qui lit l'écran par l'accessibilité, quand ce n'est pas le moteur en service lui-même
-   * (fiche 337 : le moteur natif s'appuie sur AXe pour la lecture) ; absent : le moteur en service.
-   */
-  accessibilityBy?: SimulatorDriverId
 }
 
 /**

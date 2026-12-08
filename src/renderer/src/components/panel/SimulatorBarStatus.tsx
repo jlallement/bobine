@@ -59,17 +59,6 @@ export function SimulatorBarStatus({
           data-testid="simulator-engine"
         >
           <span>{engineName}</span>
-          {state.accessibilityBy && (
-            <span
-              className="simulator-reading"
-              title={t('simulator.accessibilityByTitle')}
-              data-testid="simulator-accessibility-by"
-            >
-              {t('simulator.accessibilityBy', {
-                name: t(`simulator.engines.${state.accessibilityBy}`)
-              })}
-            </span>
-          )}
         </span>
       )}
     </>

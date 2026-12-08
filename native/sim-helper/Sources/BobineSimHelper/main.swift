@@ -6,8 +6,8 @@ import Foundation
 import HelperCore
 import IdbSubset
 
-let protocolVersion = 1
-let helperVersion = "0.1.0"
+let protocolVersion = 2
+let helperVersion = "0.2.0"
 
 func log(_ message: String) {
   FileHandle.standardError.write(Data("[sim-helper] \(message)\n".utf8))
@@ -101,6 +101,10 @@ let stream = FrameStream(screen: screen)
 let touch = Touch(device: device, screen: screen)
 let pixels = device.screenPixels
 let scale = Double(device.screenScale)
+// Lecture de l'écran (fiche 340) : la racine lue doit couvrir l'écran annoncé par `hello`.
+let screenReader = ScreenReader(
+  device: device,
+  screen: scale > 0 ? ScreenSize(width: Double(pixels.width) / scale, height: Double(pixels.height) / scale) : nil)
 
 let stateQueue = DispatchQueue(label: "bobine.state")
 device.onStateChange(on: stateQueue) { state in
@@ -200,6 +204,25 @@ func handle(_ request: [String: Any]) {
       id: streamId, fps: number(request, "fps") ?? 30, scale: number(request, "scale") ?? 0.5,
       quality: number(request, "quality") ?? 0.7)
     reply(id)
+  case "describe":
+    // Lecture de l'écran (fiche 340) : file à part, une lecture à la fois.
+    screenReader.queue.async {
+      do {
+        let read = try screenReader.describe()
+        reply(id, ["elements": read.elements, "truncated": read.truncated])
+      } catch let error as AccessibilityReadError {
+        fail(id, code: error.code, error.description)
+      } catch let error as NSError
+        where error.domain == BSAccessibilityErrorDomain
+        && (error.code == BSAccessibilityTimeout || error.code == BSAccessibilityNoAnswer)
+      {
+        // Service muet ou réponse inexploitable en cours de lecture : la lecture s'arrête (jamais
+        // un arbre à moitié rempli) ; passager, comme un délai dépassé.
+        fail(id, code: "accessibility-timeout", error.localizedDescription)
+      } catch {
+        fail(id, code: "accessibility-unavailable", error.localizedDescription)
+      }
+    }
   case "videoStop":
     stream.stop(id: (request["stream"] as? NSNumber)?.intValue)
     reply(id)
@@ -241,6 +264,10 @@ reader.start()
 // Connexion tactile ouverte d'avance (le premier geste ne la paie pas).
 gestureQueue.async {
   do { try touch.prepare() } catch { log("touch service not ready yet: \(error)") }
+}
+// Lecture de l'écran préparée d'avance : cadriciel chargé, accessibilité de l'appareil mise en route.
+screenReader.queue.async {
+  do { try screenReader.prepare() } catch { log("accessibility not available: \(error)") }
 }
 
 dispatchMain()

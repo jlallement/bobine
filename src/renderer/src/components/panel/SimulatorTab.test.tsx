@@ -180,27 +180,22 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     const axe = screen.getByText('AXe 1.8.0')
     expect(axe.parentElement?.getAttribute('title')).toContain('/app/axe')
     expect(screen.queryByTestId('simulator-fps')).toBeNull()
-    // Moteur qui lit l'écran lui-même (AXe) : rien de plus n'est dit.
-    expect(screen.queryByTestId('simulator-accessibility-by')).toBeNull()
   })
 
   const NATIVE: SimulatorState = {
     ...STATE,
     driver: 'native',
-    accessibilityBy: 'axe',
     axe: { version: '0.1.0', path: '/app/sim-helper/bobine-sim-helper' }
   }
 
-  it('moteur natif : son nom, puis « lecture de l’écran : AXe » ; jamais « AXe <version de l’aide> » (revue 337)', async () => {
+  it('moteur natif : son nom seul (il lit l’écran lui-même, fiche 340) ; jamais « AXe <version de l’aide> » (revue 337)', async () => {
     main({ state: NATIVE })
     show()
     const engine = await screen.findByTestId('simulator-engine')
-    expect(engine.textContent).toMatch(/^Natif\s*lecture de l’écran\s:\sAXe$/)
+    expect(engine.textContent).toBe('Natif')
     expect(engine.getAttribute('title')).toMatch(
       /^Moteur du simulateur\s:\sNatif, version 0\.1\.0$/
     )
-    const by = screen.getByTestId('simulator-accessibility-by')
-    expect(by.getAttribute('title')).toContain('accessibilité')
     expect(screen.queryByText(/AXe 0\.1\.0/)).toBeNull()
   })
 

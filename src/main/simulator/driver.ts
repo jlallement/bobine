@@ -28,6 +28,12 @@ export interface Frame {
 }
 
 /**
+ * Type d'un élément qui n'est pas à l'écran mais une note pour l'agent (arbre tronqué, écran lu par
+ * AXe en repli…) : montré par `formatScreen` comme une note, jamais comme un élément à toucher.
+ */
+export const SCREEN_NOTE = 'BobineNote'
+
+/**
  * Élément de l'écran lu par l'accessibilité d'iOS, de la forme de `axe describe-ui` (champs utiles).
  * Le premier élément racine a pour cadre l'écran entier (sa taille en points).
  */
@@ -116,12 +122,6 @@ export interface SimulatorDriver {
   readonly id: SimulatorDriverId
   /** Chemin du programme du moteur, montré dans l'onglet ; absent s'il n'y en a pas. */
   readonly path?: string
-  /**
-   * Moteur qui lit l'écran (`describe`) à la place de celui-ci, s'il en délègue la lecture (fiche
-   * 337 : le moteur natif s'appuie sur AXe) ; repris dans l'état de l'onglet, qui le montre. Absent :
-   * le moteur lit l'écran lui-même.
-   */
-  readonly accessibilityBy?: SimulatorDriverId
 
   /**
    * Vérifie que le moteur répond. Peut lancer un processus : le gestionnaire garde le résultat

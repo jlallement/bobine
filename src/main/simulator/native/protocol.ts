@@ -1,10 +1,11 @@
 /**
  * Protocole de l'aide native du simulateur (fiche 337, ADR-0087) : JSON, un message par ligne.
  * stdin : requêtes `{"id":1,"op":"tap",...}` ; stdout : `hello` (ou `fatal`), puis réponses par
- * identifiant et images du flux ; stderr : journal de l'aide. Version 1.
+ * identifiant et images du flux ; stderr : journal de l'aide. Version 2 : lecture de l'écran
+ * (`describe`, fiche 340).
  */
 
-export const HELPER_PROTOCOL = 1
+export const HELPER_PROTOCOL = 2
 
 /** Premier message de l'aide quand elle est prête. */
 export interface HelperHello {
@@ -43,6 +44,10 @@ export interface HelperReplyOk {
   /** Capture. */
   format?: string
   data?: string
+  /** Lecture de l'écran (`describe`) : éléments d'`axe describe-ui`, à vérifier avant usage. */
+  elements?: unknown
+  /** `describe` : éléments laissés de côté (arbre tronqué), 0 sinon. */
+  truncated?: unknown
 }
 
 export interface HelperReplyError {
@@ -56,6 +61,7 @@ export type HelperMessage = HelperHello | HelperFatal | HelperFrame | HelperRepl
 
 export type HelperOp =
   | 'ping'
+  | 'describe'
   | 'screenshot'
   | 'videoStart'
   | 'videoStop'

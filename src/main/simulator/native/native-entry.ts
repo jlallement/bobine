@@ -11,7 +11,7 @@
  */
 import type { DriverEntry } from '../drivers'
 import type { Run } from '../run'
-import type { AccessibilityDriver } from './native-driver'
+import type { FallbackReader } from './native-driver'
 import { NativeDriver } from './native-driver'
 import {
   coreSimulatorVersion,
@@ -26,8 +26,8 @@ export interface NativeEntryOptions {
   run: Run
   /** Dossier temporaire de l'aide (le seul où elle peut écrire). */
   tempDir: string
-  /** AXe, pour la lecture de l'écran et le toucher par libellé ; absent : ces deux-là refusent. */
-  accessibility: () => AccessibilityDriver | undefined
+  /** AXe, pour lire l'écran d'un appareil dont l'accessibilité ne démarre pas (repli, fiche 340). */
+  accessibilityFallback?: () => FallbackReader | undefined
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
   /** App installée (`app.isPackaged`) : `BOBINE_SIM_HELPER` toujours ignorée. */
@@ -80,7 +80,9 @@ export function nativeDriverEntry(options: NativeEntryOptions): DriverEntry {
         run: options.run,
         tempDir: options.tempDir,
         ...(forced ? {} : { developerDir: () => selectedXcode(options.run) }),
-        accessibility: options.accessibility()
+        ...(options.accessibilityFallback
+          ? { accessibilityFallback: options.accessibilityFallback }
+          : {})
       })
   }
 }

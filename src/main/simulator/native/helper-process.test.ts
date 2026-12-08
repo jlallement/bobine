@@ -8,7 +8,7 @@ import { HelperProcess } from './helper-process'
 const SCRIPT = `
 process.on('SIGTERM', () => {})
 require('node:child_process').spawn(process.execPath, ['-e', 'process.on("SIGTERM",()=>{});setInterval(()=>{},1000)'], { stdio: 'ignore' })
-console.log(JSON.stringify({ type: 'hello', protocol: 1, helper: '0.1.0', coreSimulator: '1174.21', hid: 'dtuhid', frames: true, screen: { width: 402, height: 874, scale: 3 } }))
+console.log(JSON.stringify({ type: 'hello', protocol: 2, helper: '0.1.0', coreSimulator: '1174.21', hid: 'dtuhid', frames: true, screen: { width: 402, height: 874, scale: 3 } }))
 require('node:readline').createInterface({ input: process.stdin }).on('line', (l) => {
   const m = JSON.parse(l)
   if (m.op === 'ping') console.log(JSON.stringify({ id: m.id, ok: true }))

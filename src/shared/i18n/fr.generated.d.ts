@@ -2859,16 +2859,14 @@ export type FrResources = {
     readonly axeVersion: 'Version d’AXe (touchers, lecture, vidéo)'
     readonly axeVersionAt: 'Version d’AXe (touchers, lecture, vidéo) : {{path}}'
     readonly axe: 'AXe {{version}}'
-    readonly accessibilityBy: 'lecture de l’écran : {{name}}'
-    readonly accessibilityByTitle: 'Moteur qui lit l’écran par l’accessibilité, pour l’agent'
     readonly engineTitle: 'Moteur du simulateur : {{name}}'
     readonly engineTitleVersion: 'Moteur du simulateur : {{name}}, version {{version}}'
-    readonly engines: { readonly axe: 'AXe'; readonly native: 'Natif' }
     readonly axeInstallHint: 'Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.'
     readonly streamStopped: 'flux arrêté (code {{code}})'
     readonly native: {
       readonly missing: 'Le moteur natif n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.'
       readonly needsXcode27: 'Le moteur natif nécessite Xcode 27. AXe reste utilisable.'
+      readonly tooOld: 'L’aide du moteur natif est trop ancienne pour cette version de Bobine ({{version}}) : elle est à reconstruire (en développement : ./scripts/build-sim-helper), ou Bobine à réinstaller. En attendant, choisissez AXe dans Réglages › Général.'
       readonly unusable: 'Le moteur natif ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général.'
     }
   }

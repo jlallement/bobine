@@ -1,12 +1,13 @@
 // Fausse aide native du simulateur (fiche 337) pour les essais de bout en bout : parle le protocole
 // de `bobine-sim-helper` (hello, réponses par identifiant, images du flux) et note chaque requête
 // dans le fichier `FAUX_SIM_HELPER_LOG`, une ligne par requête (`tap 201,437`, `touchDown …`).
-// Image : `FAUX_SIM_HELPER_JPEG`. Lancée par l'app via `BOBINE_SIM_HELPER`.
+// Image : `FAUX_SIM_HELPER_JPEG` ; écran lu (`describe`, fiche 340) : `FAUX_SIM_HELPER_SCREEN`, JSON.
+// Lancée par l'app via `BOBINE_SIM_HELPER`.
 import { appendFileSync, readFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 
 if (process.argv.includes('--version')) {
-  process.stdout.write('{"helper":"0.1.0","protocol":1}\n')
+  process.stdout.write('{"helper":"0.2.0","protocol":2}\n')
   process.exit(0)
 }
 const log = process.env.FAUX_SIM_HELPER_LOG
@@ -18,8 +19,8 @@ const note = (line) => log && appendFileSync(log, `${line}\n`)
 note(`start ${udid} pid ${process.pid}`)
 out({
   type: 'hello',
-  protocol: 1,
-  helper: '0.1.0',
+  protocol: 2,
+  helper: '0.2.0',
   coreSimulator: '1174.21',
   hid: 'dtuhid',
   frames: true,
@@ -34,6 +35,12 @@ createInterface({ input: process.stdin })
     const at = 'x' in request ? ` ${Math.round(request.x)},${Math.round(request.y)}` : ''
     note(`${op}${at}`)
     switch (op) {
+      case 'describe':
+        return out({
+          id,
+          ok: true,
+          elements: JSON.parse(process.env.FAUX_SIM_HELPER_SCREEN ?? '[]')
+        })
       case 'screenshot':
         return out({ id, ok: true, format: 'jpeg', data: jpeg })
       case 'videoStart': {
