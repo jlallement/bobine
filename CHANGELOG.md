@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Saisie touche par touche dans le simulateur iOS** : quand l’agent tape touche par touche (`ios_type` avec `keystrokes`), le texte suit la disposition du clavier du simulateur (AZERTY, QWERTZ, britannique…, accents et touches mortes compris) au lieu d’arriver transformé (« q » pour « a », symboles pour les chiffres) ; un caractère que cette disposition ne sait pas taper est refusé par son nom.
+
 ## 1.5.0-beta.2 — 8 décembre 2026
 
 ### Amélioré
