@@ -164,12 +164,13 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   electron-builder (Hardened Runtime, droits de `build/entitlements.mac.plist` hérités, comme AXe).
   Les frameworks d'Xcode chargés à l'exécution sont signés par Apple : pas de droit en plus attendu ;
   à confirmer sur le `.dmg` (`pnpm e2e:packaged`). Pas de notarisation (choix du projet).
-- Lancée par `/usr/bin/sandbox-exec -f sandbox.sb -D TMP=<dossier de l'aide>` (profil relevé par
-  la preuve, `native/sim-helper/sandbox.sb`) : tout permis sauf le **réseau IP** (sortant, entrant,
-  écoute) et l'**écriture** hors du dossier temporaire de l'aide (et `/dev`). Les services Mach de
-  CoreSimulator, `dtuhidd` (XPC), la surface de l'écran et le presse-papiers restent ouverts : ce
-  qu'il faut à DTUHID et au flux. Essayé pour de vrai (journal, étape 3). `sandbox-exec` est
-  déprécié par Apple mais toujours présent.
+- Lancée par `/usr/bin/sandbox-exec -f sandbox.sb -D TMP=<dossier de l'aide>`
+  (`native/sim-helper/sandbox.sb`, resserré après la relecture du 2026-12-08) : refusés le
+  **réseau IP** (sortant, entrant, écoute), les **sockets Unix distantes** (dont `mDNSResponder`),
+  tout **service Mach** sauf ceux de CoreSimulator (`com.apple.CoreSimulator.*`) et
+  `opendirectoryd.libinfo`, et l'**écriture** hors du dossier temporaire de l'aide (et `/dev`). La
+  liste exacte est dans l'ADR-0087 (point 6). Essayé pour de vrai (journal, étape 3 et 2026-12-08).
+  `sandbox-exec` est déprécié par Apple mais toujours présent.
 
 ### CI macOS
 
@@ -181,8 +182,10 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   ajouter au branchement (fichier de la CI touché par la 336 aussi). **Fait au branchement.**
 - `release.yml` : `pnpm package` construit l'aide (`--require`). L'image `macos-15` ne propose
   qu'Xcode 16 par défaut (Swift 6.1) : **tranché au branchement, le `.dmg` se construit sur
-  `macos-26`** (comme `verify-macos`) ; l'app reste installable dès macOS 15
-  (`minimumSystemVersion`), l'aide aussi (`platforms: [.macOS(.v15)]`).
+  `macos-26`** (comme `verify-macos`). L'app et l'aide visent macOS 15 (`minimumSystemVersion`,
+  `platforms: [.macOS(.v15)]`, `minos 15.0`) ; **le job `dmg-macos-15`** (relecture du 2026-12-08)
+  télécharge le `.dmg` sur `macos-15`, vérifie sa somme, le monte, démarre l'aide livrée sous son
+  bac à sable (`--version`) et refait l'essai natif du DMG ; la publication l'attend.
 - `e2e.yml` macOS : `pnpm build` construit l'aide ; les e2e utilisent la fausse aide (pas de
   simulateur en CI).
 - Linux, Windows : `build-sim-helper` sort sans rien faire ; capacité `simulator` absente
@@ -372,3 +375,45 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   - **Pas fait** : essai réel du moteur natif dans l'app **packagée** (l'aide y a été essayée sous
     bac à sable à l'étape 3, pas depuis le `.dmg` de ce jour) ; captures du moteur natif sur un vrai
     simulateur (les captures `28*` sont faites avec la fausse aide).
+- **2026-12-08 (relecture du tech lead de `0b50f862`)** — aucun bloquant, deux majeurs ; chaque
+  correction commence par un essai rouge.
+  - **M1, deux aides pour un appareil** (`eb1d16e2`) : deux appels pendant `await developerDir()`
+    lançaient chacun une aide. Lancement partagé (`slot.launching`) ; après l'attente, un appareil
+    oublié entre-temps ne lance rien (« forgotten »), et `HelperProcess.launch` refuse après un
+    `stop` d'avant le démarrage. Essais : Xcode lent et deux appels simultanés, oubli pendant le
+    lancement, arrêt avant démarrage.
+  - **M2a, passe « moteur natif » de `pnpm simulator-smoke`** (`86c67417`,
+    `scripts/simulator-smoke-native.mts`, `--sans-natif` pour la sauter) : la vraie aide sous
+    `sandbox-exec`, sur le simulateur de l'essai. Résultat (machine chargée, 51 à 65) : **12/12** —
+    toucher sous bac à sable (1,9 s sous charge), une seule aide, collage « Zoé ça », saisie de
+    1 200 caractères en morceaux de 200 (28 s, même aide), capture JPEG, 77 images de flux pendant
+    des balayages, doigt en direct, appareil oublié → plus d'aide. La passe AXe du même essai a
+    deux rouges **d'AXe, d'avant la 337** : flux MJPEG de secours à 4 i/s et flux BGRA à 0 image,
+    sous cette charge ; **rejoué plus tard (charge ≈ 16) : tout vert**, AXe 11/11 (MJPEG 12 i/s, BGRA
+    28 i/s) et natif 12/12 (toucher 0,8 s, saisie longue 32 s). Les chiffres tapés sortent en symboles
+    (« &é »'(§è!çà ») : clavier US dans un appareil en français, limite connue.
+  - **M2b** (`eb1d16e2`) : `helperCommand` (commande de `defaultSpawn`) essayée : `sandbox-exec -f
+    <profil> -D TMP=<dossier> <aide> --udid … --developer-dir …` ; sans bac à sable, l'aide seule ;
+    titre trompeur de l'essai corrigé (« une aide par appareil, gardée entre les gestes »).
+  - **M2c** (`734e7a4d`) : job `dmg-macos-15` de `release.yml` (ci-dessus), commentaire du job
+    `dmg` corrigé ; essai qui fige le job (rouge sur l'ancien fichier). Jamais lancé : il ne tourne
+    qu'au tag (ou à la main sur GitHub) ; la commande de l'aide (`sandbox-exec … --version`) a été
+    jouée en local.
+  - **Mineurs** : bac à sable resserré (`86c67417`, ci-dessus ; essai réel : `curl` vers 1.1.1.1
+    refusé, `nc -U /var/run/mDNSResponder` refusé, `dns-sd` « Service Not Running », écriture dans
+    `$HOME` refusée ; toutes les opérations de l'aide passent, 3 fois) ; longue saisie en morceaux
+    bornés de 200 points de code, délai par morceau (essai : 1 200 caractères, paire de
+    substitution) ; **doigt immobile relevé à 10 s gardé** (choix assumé : jamais de doigt resté
+    posé si la fenêtre se ferme en plein geste ; un appui maintenu plus de 10 s sans bouger se
+    relève), écrit au contrat (`driver.ts`) ; un second flux du même appareil termine le premier
+    avec sa raison (`sink.end`) ; une commande AXe ponctuelle **en échec** arrête aussi son
+    `hid-broker` ; **onglet Simulateur** (`98428ed4`) : avec le moteur natif, la barre disait
+    « AXe 0.1.0 » (la version de l'aide) ; elle dit « Natif (bêta) », suivi en panneau large de
+    « · lecture de l'écran : AXe » ; infobulle du moteur avec sa version, infobulle des fps
+    « Images dessinées par seconde (Natif (bêta) 0.1.0) ». En panneau étroit, la cadence, le niveau
+    de zoom et « 1:1 » cèdent la place : nom de l'appareil et « Natif (bêta) » lisibles en entier
+    (vérifié par l'e2e). Captures `28g` (étroit) et `28h` (agrandi), clair et sombre, refaites.
+  - **Preuves** : `./scripts/verify` vert ; e2e `pnpm build && pnpm e2e --changed --base origin/1.5
+    --themes both` sous le verrou : **258/258 verts** ; essai réel dans l'app (bobine-337c, iOS 27.2, vraie
+    aide sous le nouveau bac à sable) : 0 échec (outils `ios_*`, glisser en direct, toucher bref,
+    bascules natif ↔ AXe, aucune aide ni AXe restant à la fermeture).
