@@ -45,6 +45,9 @@ function fakeEnvironment(options: { booted?: boolean; axeVersion?: string } = {}
           })
         )
       }
+      // Réglages de clavier de l'appareil (fiche 338) : langue anglaise, aucun mode noté.
+      if (sub === 'spawn' && args.includes('AppleLanguages')) return ok('(\n    "en-US"\n)\n')
+      if (sub === 'spawn') return { code: 1, stdout: Buffer.alloc(0), stderr: 'does not exist' }
       if (sub === 'boot') booted = true
       if (sub === 'launch') return ok('com.demo.app: 77')
       if (sub === 'io') return ok(Buffer.from('jpeg'))
@@ -152,9 +155,15 @@ describe('outils du simulateur iOS', () => {
     await t.call('ios_type', { text: 'Zoé' })
     expect(t.calls).toContain('xcrun simctl pbcopy U1 <<< Zo\u008e')
     expect(t.calls).toContain('axe key-combo --modifiers 227 --key 25 --udid U1')
-    await t.call('ios_type', { text: 'Ada', keystrokes: true })
-    expect(t.calls).toContain('axe type --stdin --udid U1 <<< Ada')
-    await expect(t.call('ios_type', { text: 'é', keystrokes: true })).rejects.toThrow('US keyboard')
+    // Touche par touche (fiche 338) : disposition de l'appareil (US ici, sans aide native), Maj par
+    // `key-combo`, le reste par `key-sequence`.
+    const typed = await t.call('ios_type', { text: 'Ada', keystrokes: true })
+    expect(typed.text).toBe("Text entered. Typed for the simulator's US keyboard layout.")
+    expect(t.calls).toContain('axe key-combo --modifiers 225 --key 4 --udid U1')
+    expect(t.calls).toContain('axe key-sequence --keycodes 7,4 --delay 0.05 --udid U1')
+    await expect(t.call('ios_type', { text: 'é', keystrokes: true })).rejects.toThrow(
+      "These characters cannot be typed key by key with the simulator's US keyboard layout: é."
+    )
     await expect(t.call('ios_type', { text: '🚀' })).rejects.toThrow('🚀')
     await t.call('ios_button', { button: 'home' })
     expect(t.calls).toContain('axe button home --udid U1')

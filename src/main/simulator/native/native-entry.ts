@@ -36,12 +36,20 @@ export async function selectedXcode(run: Run): Promise<string | undefined> {
   return /\.app\/Contents\/Developer$/.test(path) ? path : undefined
 }
 
+/** Où est l'aide : celle de `BOBINE_SIM_HELPER` (sans bac à sable), sinon la première trouvée. */
+export function helperLocator(
+  helperDirs: string[],
+  env: NodeJS.ProcessEnv = process.env
+): () => HelperLocation | undefined {
+  const forced = env['BOBINE_SIM_HELPER']
+  return () => (forced ? { binary: forced, sandbox: undefined } : findHelper(helperDirs))
+}
+
 export function nativeDriverEntry(options: NativeEntryOptions): DriverEntry {
   const env = options.env ?? process.env
   const platform = options.platform ?? process.platform
   const forced = env['BOBINE_SIM_HELPER']
-  const locate = (): HelperLocation | undefined =>
-    forced ? { binary: forced, sandbox: undefined } : findHelper(options.helperDirs)
+  const locate = helperLocator(options.helperDirs, env)
   const coreSimulator = () => (forced || platform !== 'darwin' ? undefined : coreSimulatorVersion())
   return {
     id: 'native',

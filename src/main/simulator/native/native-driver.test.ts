@@ -33,7 +33,8 @@ driverContractSuite('moteur natif (fausse aide)', () => {
     driver,
     udid: UDID,
     touches: () => fake.touches,
-    failNextDown: () => fake.failNextDown()
+    failNextDown: () => fake.failNextDown(),
+    keys: () => fake.keys
   }
 })
 

@@ -17,6 +17,7 @@ import type { SimulatorDriverId } from '@shared/simulator'
 import type {
   DriverCheck,
   HardwareButton,
+  KeyStroke,
   Point,
   SimulatorDriver,
   UiElement,
@@ -24,6 +25,7 @@ import type {
   VideoOptions,
   VideoSink
 } from '../driver'
+import { strokeToken } from '../driver'
 import type { Run } from '../run'
 import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
 import { nativeUnavailable, type HelperLocation, type NativeUnavailable } from './helper-path'
@@ -378,6 +380,15 @@ export class NativeDriver implements SimulatorDriver {
     // qu'une longue saisie ne passe jamais pour une aide muette (arrêtée au second délai dépassé).
     for (const chunk of typingChunks(text)) {
       await this.call(udid, 'typeKeys', { text: chunk }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+    }
+  }
+
+  async typeStrokes(udid: string, strokes: readonly KeyStroke[]): Promise<void> {
+    // Mêmes morceaux bornés que `typeKeys` (≈ 25 ms par frappe dans l'aide).
+    for (let i = 0; i < strokes.length; i += TYPING_CHUNK) {
+      const chunk = strokes.slice(i, i + TYPING_CHUNK)
+      const keys = chunk.map(strokeToken).join(' ')
+      await this.call(udid, 'typeKeys', { keys }, REQUEST_TIMEOUT_MS + chunk.length * 40)
     }
   }
 

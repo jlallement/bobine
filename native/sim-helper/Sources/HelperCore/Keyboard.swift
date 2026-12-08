@@ -16,6 +16,7 @@ public enum KeyboardError: Error, CustomStringConvertible {
 
 public enum USKeyboard {
   public static let leftShift: UInt64 = 0xE1
+  public static let leftOption: UInt64 = 0xE2
   public static let leftCommand: UInt64 = 0xE3
   public static let v: UInt64 = 0x19
 

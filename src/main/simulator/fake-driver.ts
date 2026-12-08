@@ -7,6 +7,7 @@ import type { SimulatorDriverId } from '@shared/simulator'
 import type {
   DriverCheck,
   HardwareButton,
+  KeyStroke,
   Point,
   SimulatorDriver,
   UiElement,
@@ -14,6 +15,7 @@ import type {
   VideoOptions,
   VideoSink
 } from './driver'
+import { strokeToken } from './driver'
 
 const at = (p: Point) => `${Math.round(p.x)},${Math.round(p.y)}`
 
@@ -140,6 +142,15 @@ export class FakeDriver implements SimulatorDriver {
 
   typeKeys(udid: string, text: string): Promise<void> {
     this.calls.push(`type ${text}`)
+    return Promise.resolve()
+  }
+
+  /** Frappes reçues, sous la forme du protocole de l'aide (`usage:modificateurs`). */
+  readonly strokes: string[] = []
+
+  typeStrokes(udid: string, strokes: readonly KeyStroke[]): Promise<void> {
+    this.calls.push(`strokes ${strokes.length}`)
+    this.strokes.push(...strokes.map(strokeToken))
     return Promise.resolve()
   }
 

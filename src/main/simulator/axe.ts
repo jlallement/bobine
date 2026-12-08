@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Run } from './run'
-import type { DriverCheck, Frame, HardwareButton, UiElement } from './driver'
+import type { DriverCheck, Frame, HardwareButton, KeyStroke, UiElement } from './driver'
 import { t } from 'i18next'
 
 /** Élément de `axe describe-ui` : la forme commune à tous les moteurs (fiche 336). */
@@ -110,6 +110,29 @@ export function axeProblemForAgent(check: AxeCheck): string {
   }
 }
 
+/** Pause entre deux touches d'une `key-sequence` (AXe : 0,1 s par défaut). */
+export const KEY_SEQUENCE_DELAY_S = 0.05
+/** Touches au plus par `key-sequence` (limite d'AXe 2.0.4). */
+export const KEY_SEQUENCE_MAX = 100
+
+/**
+ * Frappes groupées pour AXe : une suite d'usages sans modificateur (tableau), ou une frappe avec
+ * modificateur (seule).
+ */
+export function strokeGroups(strokes: readonly KeyStroke[]): (number[] | KeyStroke)[] {
+  const groups: (number[] | KeyStroke)[] = []
+  for (const stroke of strokes) {
+    if (stroke.shift || stroke.option) {
+      groups.push(stroke)
+      continue
+    }
+    const last = groups.at(-1)
+    if (Array.isArray(last) && last.length < KEY_SEQUENCE_MAX) last.push(stroke.usage)
+    else groups.push([stroke.usage])
+  }
+  return groups
+}
+
 export class Axe {
   private readonly run: Run
   readonly binary: string
@@ -173,6 +196,38 @@ export class Axe {
 
   async type(udid: string, text: string): Promise<void> {
     await this.axe(['type', '--stdin', '--udid', udid], text)
+  }
+
+  /**
+   * Frappes traduites pour la disposition de l'appareil (fiche 338) : les suites sans modificateur
+   * par `key-sequence` (100 touches au plus par appel), chaque frappe avec Maj ou Option par
+   * `key-combo` (225 Maj gauche, 226 Option gauche), dans l'ordre.
+   */
+  async keyStrokes(udid: string, strokes: readonly KeyStroke[]): Promise<void> {
+    for (const group of strokeGroups(strokes)) {
+      if (Array.isArray(group)) {
+        await this.axe([
+          'key-sequence',
+          '--keycodes',
+          group.join(','),
+          '--delay',
+          String(KEY_SEQUENCE_DELAY_S),
+          '--udid',
+          udid
+        ])
+      } else {
+        const modifiers = [...(group.shift ? ['225'] : []), ...(group.option ? ['226'] : [])]
+        await this.axe([
+          'key-combo',
+          '--modifiers',
+          modifiers.join(','),
+          '--key',
+          String(group.usage),
+          '--udid',
+          udid
+        ])
+      }
+    }
   }
 
   /** ⌘V au clavier matériel du simulateur : colle le presse-papiers de l'appareil. */

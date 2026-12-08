@@ -20,6 +20,7 @@ import type {
   VideoHandle
 } from './driver'
 import { DriverRegistry } from './drivers'
+import { KeyboardLayouts } from './keyboard-layout'
 import type { Run } from './run'
 import { Simctl, toMacRoman } from './simctl'
 import type { FilmFrame } from '../filmstrip/sheet'
@@ -71,6 +72,11 @@ export interface SimulatorManagerOptions {
   /** Sans encodeur, le flux vidéo reste en MJPEG (captures successives d'AXe). */
   encodeBgra?: EncodeBgra
   emitState: (state: SimulatorState) => void
+  /**
+   * Disposition du clavier de l'appareil pour la saisie touche par touche (fiche 338) ; par défaut,
+   * lue sur l'appareil, avec la seule table américaine intégrée (sans aide native).
+   */
+  keyboard?: KeyboardLayouts
   /** Horloge monotone (essais) ; `performance.now` par défaut (revue 324-onglets-2, m-2). */
   monotonic?: () => number
   /**
@@ -150,10 +156,14 @@ export class SimulatorManager {
   private driverStatus:
     { driver: SimulatorDriver; at: number; check: Promise<DriverCheck> } | undefined
 
+  private readonly keyboard: KeyboardLayouts
+
   constructor(options: SimulatorManagerOptions) {
     this.options = options
     this.simctl = new Simctl(options.run, options.xcrun, (udid) => this.forget(udid))
     this.drivers = options.drivers ?? axeOnly(options.run, options.axeBinary)
+    this.keyboard =
+      options.keyboard ?? new KeyboardLayouts({ run: options.run, xcrun: options.xcrun ?? 'xcrun' })
   }
 
   /**
@@ -396,19 +406,23 @@ export class SimulatorManager {
 
   /**
    * Saisie dans le champ actif. Par défaut, le texte exact est collé (presse-papiers de l'appareil
-   * puis ⌘V) : accents compris, sans correction automatique. `keystrokes` : touche par touche,
-   * caractères du clavier américain seulement (limite d'AXe), correction d'iOS appliquée.
+   * puis ⌘V) : accents compris, sans correction automatique. `keystrokes` : touche par touche, pour
+   * la disposition du clavier de l'appareil (fiche 338), correction d'iOS appliquée ; rend alors ce
+   * que l'agent doit savoir de la disposition employée.
    */
-  async type(conversationId: string, text: string, keystrokes = false) {
+  async type(
+    conversationId: string,
+    text: string,
+    keystrokes = false
+  ): Promise<string | undefined> {
     if (keystrokes) {
-      const other = [...new Set([...text].filter((c) => !/^[\x20-\x7e\n]$/.test(c)))]
-      if (other.length) {
-        throw new Error(
-          `Key-by-key typing only supports US keyboard characters (not: ${other.join(' ')}). Omit keystrokes to paste the exact text.`
-        )
-      }
-      await this.gesture(conversationId, (driver, udid) => driver.typeKeys(udid, text))
-      return
+      let note: string | undefined
+      await this.gesture(conversationId, async (driver, udid) => {
+        const plan = await this.keyboard.plan(udid, text)
+        note = plan.note
+        await driver.typeStrokes(udid, plan.strokes)
+      })
+      return note
     }
     const encoded = toMacRoman(text)
     if ('missing' in encoded) {
@@ -420,6 +434,7 @@ export class SimulatorManager {
       await this.simctl.pbcopy(udid, encoded.bytes)
       await driver.paste(udid)
     })
+    return undefined
   }
 
   async button(conversationId: string, button: HardwareButton) {
