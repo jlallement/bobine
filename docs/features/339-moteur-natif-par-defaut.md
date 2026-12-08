@@ -133,3 +133,8 @@ passent seuls, 65 sur 65. `pnpm e2e --changed --base origin/1.5 --themes both` :
 `simulator` verte en clair et en sombre. Seul échec, `perf` (« streaming : aucune tâche > 400 ms »),
 déjà vu au premier tour : vert deux fois de suite en clair et en sombre, seul, à une charge de 3 à
 5. Captures 28i refaites : l'avis de repli est sur sa propre ligne, avec l'icône.
+
+`pnpm simulator-smoke`, deux passages (charge de 2 à 63, montée par d'autres travaux) : moteur
+natif 14/14 les deux fois, collage compris (toucher 1,7 et 3,0 s, 1 200 caractères en 31 s,
+76-77 images). AXe 10/11 : seul le débit du flux MJPEG de secours, que ce lot ne touche pas, reste
+sous son seuil (2,3 et 3,3 i/s pour 5). Le flux BGRA du panneau est à 23-24 i/s.
