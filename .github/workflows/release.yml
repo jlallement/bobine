@@ -355,7 +355,10 @@ jobs:
           helper_tmp="$(mktemp -d "$RUNNER_TEMP/bobine-sim-helper.XXXXXX")"
           out="$(sandbox-exec -f "$helper/sandbox.sb" -D TMP="$helper_tmp" "$helper/bobine-sim-helper" --version)"
           echo "$out"
-          node -e 'const v = JSON.parse(process.argv[1]); if (v.protocol !== 1 || !v.helper) process.exit(1)' "$out"
+          # Protocole attendu : celui des sources (src/main/simulator/native/protocol.ts), pas un nombre en dur.
+          expected="$(sed -nE 's/^export const HELPER_PROTOCOL = ([0-9]+)$/\1/p' src/main/simulator/native/protocol.ts)"
+          [[ -n "$expected" ]]
+          node -e 'const v = JSON.parse(process.argv[1]); if (v.protocol !== Number(process.argv[2]) || !v.helper) process.exit(1)' "$out" "$expected"
           BOBINE_PACKAGED_APP="$smoke_mount/Bobine.app" node e2e/packaged-ci.mjs
 
       - name: Capture de l’essai sur macOS 15
