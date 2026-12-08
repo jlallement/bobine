@@ -118,6 +118,38 @@ Aucune nouvelle dépendance.
   sous charge (`perf` clair et sombre : tâche > 400 ms en streaming ; `history` sombre : délai),
   verts relancés seuls (`pnpm e2e perf history`).
 
+- 2026-12-08 (après relecture) : essai réel final sous verrou (`simulator-describe-smoke.mts
+  --neuf`, iPhone 18 Pro iOS 27.2 ; le simulateur `bobine-340` du premier essai avait été
+  supprimé : un nouveau, démarré pendant `verify`, environ 10 min avant, puis supprimé, comme le
+  neuf).
+  - **Lectures natives seules** (50 à la suite, sans AXe) : Réglages 50/50 acceptées, un seul
+    arbre ; accueil 50/50 acceptées, deux arbres qui ne diffèrent que par l'**ordre** d'icônes
+    cachées de taille nulle (« Mots de passe » / « Raccourcis », cadre 0×0). Aucun refus.
+  - **En alternance avec AXe** (15 tours, deux lectures natives par tour) : Réglages 14/14
+    acceptées identiques à AXe, 2 lectures refusées `screen-changed` sur 30 ; accueil 4/15
+    identiques, les 11 autres avec exactement les mêmes 236 lignes dans un autre ordre (mêmes
+    icônes cachées), et 8 tours où deux lectures natives différaient entre elles de la même façon.
+    Les deux seuls refus `screen-changed` de l'essai sont venus pendant l'alternance avec AXe,
+    aucun dans les 100 lectures seules : cela va dans le sens de l'hypothèse d'un état laissé par
+    `axe describe-ui`, sans la prouver. L'écart d'ordre vient de l'écran d'accueil lui-même (les
+    lectures natives se contredisent entre elles), pas de la lecture ; le premier essai, sur un
+    appareil démarré depuis des heures, avait donné 15/15.
+  - Médianes : accueil natif 529 ms contre AXe 2155 ms (appareil encore chargé après démarrage,
+    machine à une charge de 40 à 60), Réglages 80 contre 362 ms ; seules : accueil 227 ms, Réglages
+    69 ms.
+  - Toucher par libellé (élément unique visible) : l'écran change, 172 ms ; libellé absent : refusé.
+  - **Premier démarrage** : AXe aussitôt : « Timed out creating the simulator remote automation
+    session » ; lecture native : « démarre encore » de +10 à +46 s, **lue à +51 s** (236 éléments),
+    sous la borne de 60 s. L'essai précédent (avant ce correctif) avait vu, à +35 s, une requête
+    expirer juste avant que l'accessibilité réponde : rendue alors comme « délai dépassé », sans
+    dire de relire. Corrigé : avant la première réponse, un service muet est « démarre encore »
+    (`AccessibilityStartup.unanswered`), borné de même. **À surveiller** : mises en route
+    mesurées à 35, 46 et 51 s pour une borne à 60 s ; au-delà, le repli sur AXe prend le relais.
+  - Bac à sable : mêmes services refusés qu'avec l'aide de la 1.5 (`logd`, `dirhelper`,
+    `coreservicesd`, `diskarbitrationd`, `notification_center`, `opendirectoryd.membership`) ;
+    rien d'ajouté. `pnpm e2e simulator filles` verts (relance de `filles` sombre, rouge sous
+    charge dans `pnpm e2e --changed --base origin/1.5`, dont les 257 autres passages étaient verts).
+
 ## Relecture du 2026-12-08 (verdict « à corriger », décisions de la relecture)
 
 - **M1** — `AccessibilityTree.read` : racine `AXApplication` dont le cadre couvre l'écran de `hello`
