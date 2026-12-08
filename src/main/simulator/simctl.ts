@@ -16,11 +16,17 @@ const BOOT_POLL_MS = 1000
 export class Simctl {
   private readonly run: Run
   private readonly xcrun: string
+  /** Appelé avant et après chaque démarrage ou arrêt lancé par Bobine (fiche 336). */
+  private readonly lifecycle: ((udid: string) => void) | undefined
 
-  /** `xcrun` remplaçable (essais de bout en bout sans simulateur : `BOBINE_XCRUN`). */
-  constructor(run: Run, xcrun = 'xcrun') {
+  /**
+   * `xcrun` remplaçable (essais de bout en bout sans simulateur : `BOBINE_XCRUN`). `lifecycle` :
+   * prévenu quand un appareil démarre ou s'arrête par Bobine (l'appareil mémorisé s'oublie).
+   */
+  constructor(run: Run, xcrun = 'xcrun', lifecycle?: (udid: string) => void) {
     this.run = run
     this.xcrun = xcrun
+    this.lifecycle = lifecycle
   }
 
   /** Appareils disponibles, démarrés d'abord. */
@@ -37,10 +43,12 @@ export class Simctl {
 
   /** Démarre l'appareil (sans attendre) ; sans effet s'il l'est déjà. */
   async boot(udid: string, signal?: AbortSignal): Promise<void> {
+    this.lifecycle?.(udid)
     const result = await this.run(this.xcrun, ['simctl', 'boot', udid], {
       timeoutMs: 60_000,
       ...(signal ? { signal } : {})
     })
+    this.lifecycle?.(udid)
     if (signal?.aborted) throw new Error('aborted')
     if (result.code !== 0 && !/current state: Booted/i.test(result.stderr)) {
       throw new Error(`simctl boot : ${firstLine(result.stderr)}`)
@@ -63,7 +71,9 @@ export class Simctl {
 
   /** Arrête l'appareil (« Arrêter », fiche 324) ; sans effet s'il l'est déjà. */
   async shutdown(udid: string): Promise<void> {
+    this.lifecycle?.(udid)
     const result = await this.run(this.xcrun, ['simctl', 'shutdown', udid], { timeoutMs: 60_000 })
+    this.lifecycle?.(udid)
     if (result.code !== 0 && !/current state: Shutdown/i.test(result.stderr)) {
       throw new Error(`simctl shutdown : ${firstLine(result.stderr)}`)
     }

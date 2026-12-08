@@ -10,29 +10,12 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import type { Run } from './run'
+import type { DriverCheck, Frame, HardwareButton, UiElement } from './driver'
 import { t } from 'i18next'
 
-export interface Frame {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
-/** Élément de `axe describe-ui` (champs utiles). */
-export interface AxeElement {
-  type?: string | null
-  role?: string | null
-  AXLabel?: string | null
-  AXValue?: string | null
-  AXUniqueId?: string | null
-  title?: string | null
-  enabled?: boolean
-  frame?: Frame
-  children?: AxeElement[]
-}
-
-export type HardwareButton = 'home' | 'lock' | 'siri' | 'side-button' | 'apple-pay'
+/** Élément de `axe describe-ui` : la forme commune à tous les moteurs (fiche 336). */
+export type AxeElement = UiElement
+export type { Frame, HardwareButton }
 
 /** Version minimale d'AXe : `stream-video --fps`, `key-combo`, `touch --delay` datent de là. */
 export const MIN_AXE_VERSION = '1.8.0'
@@ -66,9 +49,7 @@ export const AXE_MISSING =
   'Ask the user to install it (https://github.com/cameroncooke/AXe), or use ios_open_url / ios_launch meanwhile.'
 
 /** Résultat de `axe --version` : utilisable, ou pourquoi pas. */
-export type AxeCheck =
-  | { ok: true; version: string }
-  | { ok: false; problem: 'missing' | 'unusable' | 'too-old'; version?: string; detail?: string }
+export type AxeCheck = DriverCheck
 
 /** Première version « x.y.z » de la sortie de `axe --version` (AXe 2 écrit « v2.0.4 »). */
 export function parseAxeVersion(output: string): string | undefined {
@@ -110,6 +91,7 @@ export function axeProblemText(check: AxeCheck, installHint?: string): string | 
     case 'too-old':
       return t('axe.tooOld', { version: check.version ?? '?', minimum: MIN_AXE_VERSION })
     case 'unusable':
+    case 'unavailable':
       return t('axe.silent', { detail: check.detail ? ` (${check.detail})` : '' })
   }
 }
@@ -123,6 +105,7 @@ export function axeProblemForAgent(check: AxeCheck): string {
     case 'too-old':
       return `Touch input needs AXe ${MIN_AXE_VERSION} or newer (found ${check.version ?? '?'}). Ask the user to update it (https://github.com/cameroncooke/AXe), or use ios_open_url / ios_launch meanwhile.`
     case 'unusable':
+    case 'unavailable':
       return `AXe is installed but did not answer --version${check.detail ? ` (${check.detail})` : ''}. Ask the user to check its installation (https://github.com/cameroncooke/AXe), or use ios_open_url / ios_launch meanwhile.`
   }
 }

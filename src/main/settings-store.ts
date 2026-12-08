@@ -124,6 +124,7 @@ export class SettingsStore {
       tipsEnabled: s.tipsEnabled ?? DEFAULT_PREFERENCES.tipsEnabled,
       maxChildren: s.maxChildren ?? DEFAULT_PREFERENCES.maxChildren,
       childProposals: s.childProposals ?? DEFAULT_PREFERENCES.childProposals,
+      simulatorDriver: s.simulatorDriver ?? DEFAULT_PREFERENCES.simulatorDriver,
       maxLive: s.maxLive ?? DEFAULT_PREFERENCES.maxLive,
       ...(s.editor ? { editor: s.editor } : {}),
       stalledCommandMinutes:

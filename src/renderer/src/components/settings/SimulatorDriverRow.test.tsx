@@ -1,0 +1,80 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { SimulatorDriverInfo } from '@shared/simulator'
+import { ALL_FEATURES } from '@shared/platform'
+import { SimulatorDriverRow } from './SimulatorDriverRow'
+
+/** Réglages › Général › Mac › « Moteur du simulateur iOS » (fiche 336). */
+
+const api = window.api
+afterEach(() => {
+  Object.assign(window, { api })
+})
+
+const withDrivers = (list: SimulatorDriverInfo[], simulator = true) =>
+  Object.assign(window, {
+    api: {
+      ...api,
+      app: { ...api.app, features: { ...ALL_FEATURES, simulator } },
+      simulator: { ...api.simulator, drivers: vi.fn(async () => list) }
+    }
+  })
+
+const NOT_YET: SimulatorDriverInfo[] = [
+  { id: 'axe', beta: false, available: true },
+  { id: 'native', beta: true, available: false, reason: 'notYet' }
+]
+
+describe('Réglage du moteur du simulateur (fiche 336)', () => {
+  it('AXe choisi ; « Natif (bêta) » grisé, et la raison dite sous la ligne', async () => {
+    withDrivers(NOT_YET)
+    render(<SimulatorDriverRow value="axe" onChange={vi.fn()} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect(select.value).toBe('axe')
+    const native = [...select.options].find((o) => o.value === 'native')
+    expect(native?.disabled).toBe(true)
+    expect(native?.textContent).toBe('Natif (bêta)')
+    expect(
+      screen.getByText(/Natif \(bêta\) : pas encore disponible dans cette version\./)
+    ).toBeTruthy()
+  })
+
+  it('Xcode trop ancien pour le natif : grisé, « nécessite Xcode 27 » (fiche 337)', async () => {
+    withDrivers([
+      { id: 'axe', beta: false, available: true },
+      { id: 'native', beta: true, available: false, reason: 'needsXcode27' }
+    ])
+    render(<SimulatorDriverRow value="axe" onChange={vi.fn()} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect([...select.options].find((o) => o.value === 'native')?.disabled).toBe(true)
+    expect(screen.getByText(/Natif \(bêta\)\s:\snécessite Xcode 27\./)).toBeTruthy()
+  })
+
+  it('natif enregistré mais indisponible : la liste montre AXe, qui sert', async () => {
+    withDrivers(NOT_YET)
+    render(<SimulatorDriverRow value="native" onChange={vi.fn()} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect(select.value).toBe('axe')
+  })
+
+  it('natif disponible : il se choisit', async () => {
+    withDrivers([
+      { id: 'axe', beta: false, available: true },
+      { id: 'native', beta: true, available: true }
+    ])
+    const onChange = vi.fn()
+    render(<SimulatorDriverRow value="axe" onChange={onChange} />)
+    const select = await screen.findByTestId('settings-simulator-driver')
+    fireEvent.change(select, { target: { value: 'native' } })
+    expect(onChange).toHaveBeenCalledWith('native')
+    expect(screen.queryByText(/pas encore disponible/)).toBeNull()
+  })
+
+  it('hors Mac : pas de ligne, rien demandé au main', async () => {
+    withDrivers(NOT_YET, false)
+    const { container } = render(<SimulatorDriverRow value="axe" onChange={vi.fn()} />)
+    await Promise.resolve()
+    expect(container.innerHTML).toBe('')
+    expect(window.api.simulator.drivers).not.toHaveBeenCalled()
+  })
+})

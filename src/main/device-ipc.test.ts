@@ -72,3 +72,29 @@ describe('canaux du démarrage depuis le panneau (fiche 324)', () => {
     expect(openers.openPath).not.toHaveBeenCalled()
   })
 })
+
+describe('doigt en direct et moteurs (fiche 336)', () => {
+  const handlers = (simulator: Partial<SimulatorController>) => {
+    const h = deviceHandlers(
+      simulator as SimulatorController,
+      {} as unknown as AndroidController
+    ) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
+    return (channel: string, ...args: unknown[]) => h[channel]?.(...args)
+  }
+
+  it('touch : phase et point vérifiés, puis relayés', async () => {
+    const touch = vi.fn(async () => {})
+    const call = handlers({ touch })
+    await call('simulator:touch', 'c1', 'down', 10.5, 20)
+    expect(touch).toHaveBeenCalledWith('c1', 'down', { x: 10.5, y: 20 })
+    await expect(call('simulator:touch', 'c1', 'drag', 1, 1)).rejects.toThrow('phase')
+    await expect(call('simulator:touch', 'c1', 'move', Number.NaN, 1)).rejects.toThrow('point')
+    await expect(call('simulator:touch', '', 'up', 1, 1)).rejects.toThrow('id')
+  })
+
+  it('touch sans moteur qui le permet : refusé ; moteurs absents : liste vide', async () => {
+    const call = handlers({})
+    await expect(call('simulator:touch', 'c1', 'down', 1, 1)).rejects.toThrow('Indisponible')
+    await expect(call('simulator:drivers')).resolves.toEqual([])
+  })
+})

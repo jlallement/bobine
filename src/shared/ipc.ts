@@ -23,7 +23,7 @@ import type { BrowserCommand, BrowserDownload, BrowserState } from './browser'
 import type { DevServersChange, DevServerView } from './launch'
 import type { SentEntry } from './sent-history'
 import type { PageLayerEvent } from './page-notes'
-import type { SimulatorState } from './simulator'
+import type { SimulatorDriverInfo, SimulatorState } from './simulator'
 import type { AndroidState } from './android'
 import type { CommandLineStatus, LaunchPrefill } from './command-line'
 import type { TerminalsChange, TerminalTabInfo } from './terminal'
@@ -663,6 +663,13 @@ export interface IpcInvokeContract
     result: undefined
   }
   'simulator:button': { args: [id: string, button: string]; result: undefined }
+  /**
+   * Doigt en direct (fiche 336) : appui, déplacement, relâchement, en points. Refusé si le moteur
+   * ne le permet pas (`SimulatorState.liveTouch` absent).
+   */
+  'simulator:touch': { args: [id: string, phase: string, x: number, y: number]; result: undefined }
+  /** Moteurs du simulateur et leur disponibilité, pour le réglage (fiche 336). */
+  'simulator:drivers': { args: []; result: SimulatorDriverInfo[] }
   /** Flux vidéo de l'appareil (fiche 009) ; `false` : rester aux captures successives. */
   'simulator:startStream': { args: [id: string]; result: boolean }
   'simulator:stopStream': { args: []; result: undefined }
@@ -995,6 +1002,8 @@ export const IPC_CHANNELS = [
   'simulator:tap',
   'simulator:swipe',
   'simulator:button',
+  'simulator:touch',
+  'simulator:drivers',
   'simulator:startStream',
   'simulator:stopStream',
   'android:getState',

@@ -31,7 +31,45 @@ export interface SimulatorState {
   screen: { width: number; height: number } | null
   /** AXe utilisable (présent, version suffisante) : touchers, glisser, saisie, lecture, vidéo. */
   touch: boolean
-  /** AXe : version trouvée, ou pourquoi il ne sert pas (absent, trop ancien, muet). */
-  /** AXe utilisé : version, problème, et chemin du binaire (livré avec l'app ou installé). */
+  /**
+   * Moteur en service (fiche 336) : version, problème, et chemin de son programme. Le nom du champ
+   * date d'avant les moteurs (AXe seul) ; `driver` dit lequel il décrit.
+   */
   axe?: { version?: string; error?: string; path?: string }
+  /** Moteur qui pilote l'appareil (fiche 336) ; absent : AXe (états d'avant la fiche). */
+  driver?: SimulatorDriverId
+  /** Le doigt peut suivre le pointeur (`simulator:touch` : appui, déplacements, relâchement). */
+  liveTouch?: true
+  /**
+   * Moteur qui lit l'écran par l'accessibilité, quand ce n'est pas le moteur en service lui-même
+   * (fiche 337 : le moteur natif s'appuie sur AXe pour la lecture) ; absent : le moteur en service.
+   */
+  accessibilityBy?: SimulatorDriverId
+}
+
+/**
+ * Moteurs du simulateur iOS (fiche 336) : `axe` (AXe 2.0.4, livré, par défaut) et `native` (aide
+ * persistante écrite pour Bobine, bêta, fiche 337). L'ordre est celui du réglage.
+ */
+export const SIMULATOR_DRIVERS = ['axe', 'native'] as const
+export type SimulatorDriverId = (typeof SIMULATOR_DRIVERS)[number]
+
+export const DEFAULT_SIMULATOR_DRIVER: SimulatorDriverId = 'axe'
+
+export function isSimulatorDriverId(value: unknown): value is SimulatorDriverId {
+  return SIMULATOR_DRIVERS.includes(value as SimulatorDriverId)
+}
+
+/** Pourquoi un moteur ne peut pas être choisi ; une clé de texte par raison (i18n). */
+export const SIMULATOR_DRIVER_REASONS = ['notYet', 'missing', 'needsXcode27'] as const
+export type SimulatorDriverReason = (typeof SIMULATOR_DRIVER_REASONS)[number]
+
+/** Un moteur tel que le montre le réglage (canal `simulator:drivers`). */
+export interface SimulatorDriverInfo {
+  id: SimulatorDriverId
+  /** Bêta : dit dans son nom. */
+  beta: boolean
+  available: boolean
+  /** Raison, quand il n'est pas disponible. */
+  reason?: SimulatorDriverReason
 }

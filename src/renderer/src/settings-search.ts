@@ -68,6 +68,12 @@ const INDEX: readonly IndexedSetting[] = [
   ['general', 'settings.general.quickEntry.label', 'settingsSearch.quickEntry'],
   ['general', 'settings.general.command.label', 'settingsSearch.command'],
   ['general', 'settings.general.editor.label', 'settingsSearch.editor'],
+  [
+    'general',
+    'settings.general.simulatorDriver.label',
+    'settingsSearch.simulatorDriver',
+    'simulator'
+  ],
   ['general', 'settings.general.commitMessage.title', 'settingsSearch.commitMessage'],
   ['general', 'settings.general.commitMessage.conventional.label', 'settingsSearch.commitMessage'],
   ['general', 'settings.general.commitMessage.gitmoji.label', 'settingsSearch.commitMessage'],

@@ -455,7 +455,8 @@ async function start(): Promise<void> {
     encodeBgra,
     always: approvals.commands,
     imageCodec: nativeCodec,
-    send
+    send,
+    driverChoice: () => settings.preferences().simulatorDriver
   })
 
   // Émulateur Android : tout vient du SDK de la machine, rien à installer (fiche 032).
@@ -800,6 +801,8 @@ async function start(): Promise<void> {
       devServers.stopAll()
       stopAllJobs()
       simulator.stopStream(true)
+      // Moteurs du simulateur (fiche 336) : doigt posé relevé, processus persistants arrêtés.
+      simulator.drivers.disposeAll()
       android?.stopStream()
       terminals.closeAll()
       onboarding.stop()

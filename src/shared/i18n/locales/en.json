@@ -1239,6 +1239,20 @@
           "hintFirst": "An emoji matching the type, at the start of the message."
         },
         "preview": "Preview, for a new file in composer/:"
+      },
+      "simulatorDriver": {
+        "label": "iOS Simulator engine",
+        "hint": "What drives the simulator screen, in the panel and for the agent.",
+        "options": {
+          "axe": "AXe (default)",
+          "native": "Native (beta)"
+        },
+        "unavailable": "{{name}}: {{reason}}.",
+        "reason": {
+          "notYet": "not available in this version yet",
+          "missing": "program not found",
+          "needsXcode27": "requires Xcode 27"
+        }
       }
     },
     "fontSize": {
@@ -1914,7 +1928,8 @@
     "updates": "update version new version github check",
     "discussion": "discussion chat space documents",
     "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice tools anthropic",
-    "commitMessage": "commit message git conventional commits gitmoji emoji type scope format"
+    "commitMessage": "commit message git conventional commits gitmoji emoji type scope format",
+    "simulatorDriver": "engine iOS simulator AXe native beta touch iPhone"
   },
   "diagnostics": {
     "group": {
@@ -2768,6 +2783,12 @@
     "axeVersion": "AXe version (touch input, reading, video)",
     "axeVersionAt": "AXe version (touch input, reading, video): {{path}}",
     "axe": "AXe {{version}}",
+    "accessibilityBy": "Screen reading: {{name}}",
+    "accessibilityByTitle": "Engine that reads the screen through accessibility, for the agent",
+    "engines": {
+      "axe": "AXe",
+      "native": "Native"
+    },
     "axeInstallHint": "Run “pnpm fetch-axe” in the repository (offline: versioned archive), then restart the app.",
     "streamStopped": "stream stopped (code {{code}})"
   },

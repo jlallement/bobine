@@ -810,6 +810,9 @@ export function createApi(
         duration: number
       ) => invoke('simulator:swipe', id, from.x, from.y, to.x, to.y, duration),
       button: (id: string, button: string) => invoke('simulator:button', id, button),
+      touch: (id: string, phase: 'down' | 'move' | 'up', x: number, y: number) =>
+        invoke('simulator:touch', id, phase, x, y),
+      drivers: () => invoke('simulator:drivers'),
       onState: (listener: (state: IpcEventContract['simulator:state']) => void) =>
         subscribe('simulator:state', listener),
       startStream: (id: string) => invoke('simulator:startStream', id),

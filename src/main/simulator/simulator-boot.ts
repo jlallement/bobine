@@ -254,10 +254,14 @@ export class SimulatorBoot {
     // Déjà en démarrage (Xcode, terminal) : on le rejoint, `simctl boot` le refuserait (revue
     // 324-inc3, B2) ; s'il passe à `Booting` entre la lecture et l'appel, même réponse tolérée.
     if (state !== 'Booted' && state !== 'Booting') {
-      const result = await this.options.run(this.options.xcrun, ['simctl', 'boot', udid], {
-        timeoutMs: 60_000,
-        signal
-      })
+      // Ce qui était mémorisé de l'appareil (fiche 336) ne vaut plus, avant comme après.
+      this.options.manager.forget(udid)
+      const result = await this.options
+        .run(this.options.xcrun, ['simctl', 'boot', udid], {
+          timeoutMs: 60_000,
+          signal
+        })
+        .finally(() => this.options.manager.forget(udid))
       if (signal.aborted) throw new Error('aborted')
       if (result.code !== 0 && !/current state: Boot(ed|ing)/i.test(result.stderr)) {
         const first = result.stderr.trim().split('\n')[0] ?? ''
