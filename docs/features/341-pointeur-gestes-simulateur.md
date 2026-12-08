@@ -239,6 +239,18 @@ structurante. L'événement `simulator:gesture` suit le modèle de `simulator:st
     [`glisse.png`](../recettes/2026-12-08-341-essai-reel/glisse.png),
     [`video-photos-30fps.png`](../recettes/2026-12-08-341-essai-reel/video-photos-30fps.png).
     La vidéo reste dans la photothèque de ce simulateur (`simctl` ne sait pas la retirer).
+  - Même mesure pour des animations qui ne sont pas des vidéos, toujours sans toucher l'écran :
+    - **animation CSS** (anneau qui tourne, `animation: … infinite`), page servie sur
+      `localhost` et ouverte dans Safari par `xcrun simctl openurl` (une adresse `data:` est
+      refusée par `openurl`, erreur 115) : 151 images différentes en 5 s (30,2/s), compteur
+      « 30 fps » — [`css-anneau-30fps.png`](../recettes/2026-12-08-341-essai-reel/css-anneau-30fps.png) ;
+    - **indicateur de chargement de Safari** (page dont le serveur ne répond pas, puis page
+      envoyée goutte à goutte) : 1 image en 5 s (0,2/s), « 0 fps ». Ce n'est pas le panneau :
+      sur l'appareil, quatre captures `simctl io screenshot` successives sont identiques ; la
+      barre de progression de Safari reste immobile pendant l'attente —
+      [`safari-chargement-immobile.png`](../recettes/2026-12-08-341-essai-reel/safari-chargement-immobile.png) ;
+    - **aiguille des secondes de l'Horloge** : sans objet, l'app Horloge n'est pas installée sur
+      ce simulateur (absente de `simctl listapps`).
 
 - 2026-12-08 — Relecture de la maquette par un expert UI indépendant : 3 bloquants, 8 majeurs,
   8 mineurs, tous corrigés.
