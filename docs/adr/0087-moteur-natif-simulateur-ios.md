@@ -46,9 +46,14 @@ bêta.
 6. **Construction** par `scripts/build-sim-helper` (`pnpm dev` / `pnpm preview` sans échec,
    `pnpm package` obligatoire) sous macOS avec Swift ≥ 6.2 (Xcode 26) ; sans chaîne Swift, le
    moteur natif est « programme introuvable », AXe intact. Signée avec l'app (comme AXe), lancée
-   sous `sandbox-exec` (`native/sim-helper/sandbox.sb`) : réseau IP refusé, écriture limitée à son
-   dossier temporaire ; services Mach de CoreSimulator et `dtuhidd` ouverts (essayé : rien de
-   cassé).
+   sous `sandbox-exec` (`native/sim-helper/sandbox.sb`). **Refusé** : tout réseau IP (sortant,
+   entrant, écoute), toute socket Unix sortante (dont `mDNSResponder`), tout service Mach sauf
+   `com.apple.CoreSimulator.*` et `com.apple.system.opendirectoryd.libinfo` (chemin du dossier
+   personnel, sans lequel CoreSimulator ne trouve pas ses appareils), toute écriture hors de son
+   dossier temporaire et de `/dev`. **Reste permis** : la lecture des fichiers (Xcode,
+   CoreSimulator), l'exécution, IOKit et IOSurface (image de l'écran), et l'XPC vers l'appareil
+   qu'ouvre CoreSimulator (toucher par `dtuhidd`). Liste relevée en retirant les services un à un
+   sur un vrai simulateur (revue de la fiche 337) ; chaque opération de l'aide essayée ensuite.
 
 ## Alternatives écartées
 
@@ -82,8 +87,8 @@ bêta.
   plus à signer dans le `.dmg` (taille attendue : quelques Mo).
 - **Licence** : Bobine (Apache-2.0) inclut du code MIT d'idb, compatible ; l'avis MIT de Meta est
   livré (fiche 217). Aucun code GPL.
-- **Sécurité** : un processus persistant de plus, sans réseau (bac à sable), qui ne parle qu'à
-  Bobine par ses tubes et à CoreSimulator.
+- **Sécurité** : un processus persistant de plus, sans réseau ni services Mach autres que ceux
+  de CoreSimulator (bac à sable), qui ne parle qu'à Bobine par ses tubes et à CoreSimulator.
 - **Interdits** : pas de code de l'aide de Claude Code, pas de désassemblage ; pas de code ni de
   binaire d'AXe ≥ 2.1.
 - **À surveiller** : la sortie de bêta (moteur par défaut ?) se décidera par un nouvel ADR, sur les

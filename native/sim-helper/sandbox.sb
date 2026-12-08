@@ -1,12 +1,22 @@
 ;; Bac à sable de l'aide native du simulateur iOS (fiche 337, ADR-0087).
 ;; Lancée par `sandbox-exec -f sandbox.sb -D TMP=<dossier temporaire> bobine-sim-helper …`.
-;; Pas de réseau IP ; écriture seulement dans son dossier temporaire et /dev ; le reste
-;; (lecture d'Xcode, services Mach de CoreSimulator, XPC vers l'appareil) reste permis.
+;;
+;; Refusé : tout réseau IP (sortant, entrant, écoute), toute socket Unix sortante (dont
+;; mDNSResponder), tout service Mach sauf ceux de CoreSimulator et la résolution des comptes
+;; (`opendirectoryd.libinfo`, pour le chemin `~/Library/Developer/CoreSimulator`), toute écriture
+;; hors de son dossier temporaire et de /dev.
+;; Permis (relevé à l'essai, fiche 337) : lecture des fichiers (Xcode, CoreSimulator), exécution,
+;; IOSurface et IOKit (image de l'écran), XPC vers l'appareil par CoreSimulator (toucher DTUHID).
 (version 1)
 (allow default)
 (deny network-outbound (remote ip))
+(deny network-outbound (remote unix-socket))
 (deny network-inbound (local ip))
 (deny network-bind (local ip))
+(deny mach-lookup)
+(allow mach-lookup
+  (global-name-prefix "com.apple.CoreSimulator.")
+  (global-name "com.apple.system.opendirectoryd.libinfo"))
 (deny file-write*)
 (allow file-write*
   (subpath (param "TMP"))
