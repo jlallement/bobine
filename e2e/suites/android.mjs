@@ -257,6 +257,42 @@ async function deviceFrame(ui, calls, { displaysFile, screenFile }) {
   let b = await box()
   const at = (fx, fy) => ({ x: b.x + b.w * fx, y: b.y + b.h * fy })
 
+  // Calque du pointeur (fiche 341) : même dessin que sur iOS, glissé en cours capturé.
+  await ui.hover(at(0.3, 0.3))
+  await ui.waitFor(`!!${ui.$('gesture-hover')}`)
+  check(
+    await ui.ev(`getComputedStyle(${ui.$('android-display')}).cursor === 'none'`),
+    'survol : point de contact dessiné, curseur du système masqué sur l’écran'
+  )
+  const from = at(0.6, 0.75)
+  await ui.cdp('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...from,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1
+  })
+  for (let i = 1; i <= 6; i++) {
+    await ui.cdp('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: from.x,
+      y: from.y - i * b.h * 0.06,
+      button: 'left',
+      buttons: 1
+    })
+    await sleep(30)
+  }
+  await ui.waitFor(`!!${ui.$('gesture-trail')}`)
+  await ui.shot('29f-android-glisse')
+  await ui.cdp('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: from.x,
+    y: from.y - 6 * b.h * 0.06,
+    button: 'left',
+    clickCount: 1
+  })
+  await sleep(500)
+
   await ui.drag(at(0.5, 0.75), at(0.5, 0.25))
   await sleep(500)
   await ui.wheel(at(0.5, 0.5), 0, 120)

@@ -2656,6 +2656,27 @@ export const scenarios: Record<string, Scenario> = {
       )
     ]
   },
+  'geste-ios-balayage': {
+    description:
+      'Balaie l’écran du simulateur iOS vers le haut (`ios_swipe`) : le geste de l’agent montré dans l’onglet (fiche 341)',
+    steps: [
+      { kind: 'text', text: 'Je fais défiler la liste. ' },
+      ...toolChain(
+        [{ tool: 'ios_swipe', args: () => ({ from: [300, 700], to: [300, 300] }) }],
+        (r) => [{ kind: 'text', text: r[0] ?? '(rien)' }]
+      )
+    ]
+  },
+  'geste-ios-appui': {
+    description:
+      'Appui long de l’agent sur le simulateur iOS (`ios_tap` avec une durée) : montré dans l’onglet (fiche 341)',
+    steps: [
+      { kind: 'text', text: 'J’appuie longuement sur la pastille. ' },
+      ...toolChain([{ tool: 'ios_tap', args: () => ({ x: 110, y: 330, duration: 0.8 }) }], (r) => [
+        { kind: 'text', text: r[0] ?? '(rien)' }
+      ])
+    ]
+  },
   'planche-android': {
     description:
       'Filme l’émulateur Android pendant un balayage vers le haut (`android_filmstrip`, planche contact, fiche 076)',
