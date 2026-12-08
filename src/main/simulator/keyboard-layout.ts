@@ -6,8 +6,8 @@
  *   chaque domaine (`simctl spawn … defaults export`). Relevé sur iOS 27.2 (fiche 338) : tant que la
  *   liste des claviers n'a pas été réglée (`AppleKeyboardsExpanded` ≠ 1), iOS ignore
  *   `AppleKeyboards` et prend la disposition de la première langue ; sinon celle du mode de saisie
- *   en cours (`KeyboardLastUsed` de `com.apple.keyboard.preferences`), à défaut du premier de la liste. Un mode dit sa disposition
- *   (`hw=`), ou `Automatic` : celle du mode.
+ *   en cours (`KeyboardLastUsed` de `com.apple.keyboard.preferences`), à défaut du premier de
+ *   la liste. Un mode dit sa disposition (`hw=`), ou `Automatic` : celle du mode.
  * - **Table** « caractère → frappes » : calculée par l'aide native (`bobine-sim-helper --keymap`,
  *   API publiques de macOS), gardée en mémoire par disposition ; les noms de disposition d'iOS sont
  *   ceux de macOS. Table américaine intégrée pour la seule disposition américaine.
@@ -127,6 +127,10 @@ export interface DevicePrefs {
   expanded: boolean
   /** Mode de saisie en cours (`fr_FR@sw=AZERTY;hw=Automatic`), s'il est noté. */
   lastUsed?: string | undefined
+  /** Premier de `KeyboardsCurrentAndNext` (même domaine), s'il est noté. */
+  currentAndNext?: string | undefined
+  /** `KeyboardLastChosen` (même domaine), s'il est noté. */
+  lastChosen?: string | undefined
   /** `AppleKeyboards` : modes de saisie de l'appareil, dans l'ordre. */
   keyboards: string[]
   /** `AppleLanguages` de l'appareil (`fr-FR`…). */
@@ -182,48 +186,83 @@ const layoutOf = (name: string, from: DeviceLayout['from']): DeviceLayout => ({
   from
 })
 
-/**
- * La disposition matérielle en cours (règle relevée sur iOS 27.2, fiche 338) :
- * - liste réglée (`AppleKeyboardsExpanded` = 1) : mode en cours, sinon le premier de la liste (hors
- *   émojis et dictée) ; `hw=` explicite, sinon la disposition par défaut du mode ; émojis ou
- *   dictée en cours avec plusieurs claviers matériels dans la liste : indéterminable ;
- * - liste jamais réglée et rien de noté : la première langue ;
- * - liste ou mode notés **sans** liste réglée : indéterminable (iOS suit alors la langue d'après
- *   l'essai, mais une lecture faite pendant un changement donnerait le même tableau : on ne devine
- *   pas).
- */
-export function resolveLayout(prefs: DevicePrefs): DeviceLayout | UnknownLayout {
-  if (prefs.expanded) {
-    const last = prefs.lastUsed?.trim()
-    const hardware = [...new Set(prefs.keyboards.map((m) => m.trim()))].filter(
-      (m) => m && !withoutHardware(m)
-    )
-    // Émojis ou dictée en cours : iOS garde le clavier d'avant, qu'on ne connaît pas s'il y en a
-    // plusieurs dans la liste.
-    if (last && withoutHardware(last) && hardware.length > 1)
-      return {
-        unknown: `the ${last} keyboard is in use and the hardware layout of the previous keyboard is not recorded`
-      }
-    const mode = last && !withoutHardware(last) ? last : hardware[0]
-    if (mode) {
-      const hw = /[@;]hw=([^;]+)/.exec(mode)?.[1]?.trim()
-      const name = hw && hw !== 'Automatic' ? hw : defaultFor(mode.split('@')[0] ?? '')
-      return name
-        ? layoutOf(name, 'keyboard')
-        : { unknown: `no known hardware layout for the ${mode} keyboard` }
-    }
-  } else if (prefs.keyboards.length || prefs.lastUsed) {
-    return {
-      unknown:
-        'its keyboard list is set but not marked as in use (AppleKeyboardsExpanded), so the layout iOS applies is uncertain'
-    }
-  }
+const modeLayout = (mode: string): string | undefined => {
+  const hw = /[@;]hw=([^;]+)/.exec(mode)?.[1]?.trim()
+  return hw && hw !== 'Automatic' ? hw : defaultFor(mode.split('@')[0] ?? '')
+}
+
+const languageLayout = (prefs: DevicePrefs): DeviceLayout | UnknownLayout => {
   const language = prefs.languages[0]
   if (!language) return { unknown: 'it has no language set' }
   const name = defaultFor(language.replace('-', '_'))
   return name
     ? layoutOf(name, 'language')
     : { unknown: `no known hardware layout for the language ${language}` }
+}
+
+/**
+ * Le mode en cours noté par iOS, s'il est cohérent : dans la liste, et d'accord avec ce qu'iOS note
+ * à côté (`KeyboardsCurrentAndNext[0]`, `KeyboardLastChosen`). Sinon, la raison du doute.
+ */
+function currentMode(prefs: DevicePrefs, hardware: string[]): string | UnknownLayout | undefined {
+  const last = prefs.lastUsed?.trim()
+  if (!last) return hardware[0]
+  if (withoutHardware(last)) {
+    // Émojis ou dictée en cours : iOS garde le clavier d'avant, inconnu s'il y en a plusieurs.
+    return hardware.length > 1
+      ? {
+          unknown: `the ${last} keyboard is in use and the hardware layout of the previous keyboard is not recorded`
+        }
+      : hardware[0]
+  }
+  if (!hardware.includes(last))
+    return { unknown: `the keyboard in use (${last}) is not in its keyboard list` }
+  for (const [what, other] of [
+    ['KeyboardsCurrentAndNext', prefs.currentAndNext?.trim()],
+    ['KeyboardLastChosen', prefs.lastChosen?.trim()]
+  ] as const)
+    if (other && other !== last && !withoutHardware(other))
+      return {
+        unknown: `its keyboard settings disagree on the keyboard in use (${what}: ${other})`
+      }
+  return last
+}
+
+/**
+ * La disposition matérielle en cours (règle relevée sur iOS 27.2, fiche 338) :
+ * - liste réglée (`AppleKeyboardsExpanded` = 1) : mode en cours (`KeyboardLastUsed` de
+ *   `com.apple.keyboard.preferences`), sinon le premier de la liste (hors émojis et dictée) ;
+ *   `hw=` explicite, sinon la disposition par défaut du mode. Indéterminable si le mode en cours
+ *   n'est pas dans la liste, si iOS note ailleurs un autre mode en cours, ou si ce sont les émojis
+ *   ou la dictée avec plusieurs claviers matériels dans la liste ;
+ * - liste jamais réglée : la première langue ; un mode ou une liste notés (iOS peut noter le mode
+ *   de la langue à l'affichage du clavier) doivent donner la même disposition, sinon
+ *   indéterminable : on ne devine pas.
+ */
+export function resolveLayout(prefs: DevicePrefs): DeviceLayout | UnknownLayout {
+  const hardware = [...new Set(prefs.keyboards.map((m) => m.trim()))].filter(
+    (m) => m && !withoutHardware(m)
+  )
+  if (!prefs.expanded) {
+    const layout = languageLayout(prefs)
+    if ('unknown' in layout) return layout
+    const noted = [prefs.lastUsed?.trim(), ...hardware].filter(
+      (m): m is string => !!m && !withoutHardware(m)
+    )
+    const other = noted.find((m) => modeLayout(m) !== layout.name)
+    return other
+      ? {
+          unknown: `its keyboard list is not marked as set (AppleKeyboardsExpanded) but notes the ${other} keyboard, so the layout iOS applies is uncertain`
+        }
+      : layout
+  }
+  const mode = currentMode(prefs, hardware)
+  if (mode === undefined) return languageLayout(prefs)
+  if (typeof mode !== 'string') return mode
+  const name = modeLayout(mode)
+  return name
+    ? layoutOf(name, 'keyboard')
+    : { unknown: `no known hardware layout for the ${mode} keyboard` }
 }
 
 type PlistValue = string | number | boolean | PlistValue[] | { [key: string]: PlistValue }
@@ -357,10 +396,12 @@ export async function readDevicePrefs(run: Run, xcrun: string, udid: string): Pr
   }
   const [global, keyboard] = await Promise.all([exportDomain('-g'), exportDomain(KEYBOARD_DOMAIN)])
   const expanded = global['AppleKeyboardsExpanded']
-  const lastUsed = keyboard['KeyboardLastUsed']
+  const text = (value: PlistValue | undefined) => (typeof value === 'string' ? value : undefined)
   return {
     expanded: expanded === 1 || expanded === true,
-    lastUsed: typeof lastUsed === 'string' ? lastUsed : undefined,
+    lastUsed: text(keyboard['KeyboardLastUsed']),
+    currentAndNext: strings(keyboard['KeyboardsCurrentAndNext'])[0],
+    lastChosen: text(keyboard['KeyboardLastChosen']),
     keyboards: strings(global['AppleKeyboards']),
     languages: strings(global['AppleLanguages'])
   }

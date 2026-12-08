@@ -17,7 +17,7 @@
  * Supprime le simulateur à la fin (sauf --keep).
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { registerHooks } from 'node:module'
 import type { AddressInfo } from 'node:net'
@@ -51,7 +51,8 @@ const { values } = parseArgs({
     keep: { type: 'boolean' },
     captures: { type: 'string' },
     texte: { type: 'string' },
-    dispositions: { type: 'string' }
+    dispositions: { type: 'string' },
+    'bascule-seule': { type: 'boolean' }
   }
 })
 const TEXT = values.texte ?? 'Zoé a 12 € @home #1'
@@ -187,19 +188,54 @@ async function main(): Promise<void> {
     xcrun('simctl', 'boot', udid)
     screenReady()
   }
-  /** Ses seuls réglages : la liste des claviers, réglée, et le mode en cours. */
-  const setKeyboards = (modes: string[], current: string) => {
+  const KEYBOARD = 'com.apple.keyboard.preferences'
+  const deleteDefault = (domain: string, key: string) => {
+    try {
+      execFileSync('xcrun', ['simctl', 'spawn', udid, 'defaults', 'delete', domain, key], {
+        stdio: 'ignore'
+      })
+    } catch {
+      // clé absente : rien à effacer
+    }
+  }
+  /**
+   * Ses seuls réglages, ceux d'un utilisateur qui a réglé sa liste de claviers : la liste, marquée
+   * réglée ; le mode en cours est celui qu'iOS note lui-même (au démarrage : le premier de la
+   * liste). `noted` : écrit aussi le mode en cours et ses compagnons comme le faisait l'essai
+   * d'avant (contre-relecture 338 : état fabriqué ?), pour comparer.
+   */
+  const setKeyboards = (modes: string[], noted = false) => {
     spawnDefaults('-g', 'AppleKeyboardsExpanded', '-int', '1')
     spawnDefaults('-g', 'AppleKeyboards', '-array', ...modes)
-    spawnDefaults('com.apple.keyboard.preferences', 'KeyboardLastUsed', current)
-    spawnDefaults('com.apple.keyboard.preferences', 'KeyboardLastChosen', current)
-    spawnDefaults(
-      'com.apple.keyboard.preferences',
+    for (const key of [
+      'KeyboardLastUsed',
+      'KeyboardLastChosen',
       'KeyboardsCurrentAndNext',
-      '-array',
-      current,
-      current
-    )
+      'KeyboardLastUsedForLanguage'
+    ])
+      deleteDefault(KEYBOARD, key)
+    const [current = ''] = modes
+    if (noted) {
+      spawnDefaults(KEYBOARD, 'KeyboardLastUsed', current)
+      spawnDefaults(KEYBOARD, 'KeyboardLastChosen', current)
+      spawnDefaults(KEYBOARD, 'KeyboardsCurrentAndNext', '-array', current, current)
+    }
+  }
+  /** Exports réels gardés pour les fixtures des tests (même appareil, même instant). */
+  const saveExports = (name: string) => {
+    writeFileSync(join(CAPTURES, `${name}-global.xml`), exported('-g'))
+    writeFileSync(join(CAPTURES, `${name}-keyboard.xml`), exported(KEYBOARD))
+  }
+  const keyboardKeys = () => {
+    const xml = exported(KEYBOARD)
+    return ['KeyboardLastUsed', 'KeyboardLastChosen', 'KeyboardsCurrentAndNext']
+      .map((key) => {
+        const value = new RegExp(
+          `<key>${key}</key>\\s*(<string>[^<]*</string>|<array>[\\s\\S]*?</array>)`
+        ).exec(xml)?.[1]
+        return `${key}=${value ? value.replace(/<\/?(string|array)>|\s+/g, ' ').trim() : '—'}`
+      })
+      .join(' ; ')
   }
   /** Page ouverte, champ au point par le moteur qui tape ensuite. */
   const openField = async (label: string, driver: typeof native | typeof axe) => {
@@ -214,7 +250,11 @@ async function main(): Promise<void> {
     check(page.focused(), `${label} : champ au point`)
     await sleep(1500) // clavier affiché : une frappe pendant son animation se perd
   }
-  const typeAndCheck = async (step: string, expectedLayout: string) => {
+  /**
+   * `refusalAllowed` : réglages fabriqués par l'essai (comparaison) ; un refus de Bobine y est une
+   * issue juste, une saisie aussi si le texte arrive tel qu'écrit.
+   */
+  const typeAndCheck = async (step: string, expectedLayout: string, refusalAllowed = false) => {
     for (const [label, driver] of [
       ['moteur natif', native],
       ['AXe 2.0.4', axe]
@@ -222,7 +262,12 @@ async function main(): Promise<void> {
       // Un moteur en échec est rouge et n'empêche pas l'autre (ni relance ni contournement).
       try {
         await openField(label, driver)
-        const plan = await keyboard.plan(udid, TEXT)
+        const plan = await keyboard.plan(udid, TEXT).catch((error: unknown) => {
+          if (!refusalAllowed) throw error
+          check(true, `${label} : refusé`, String(error))
+          return undefined
+        })
+        if (!plan) continue
         check(
           plan.note === `Typed for the simulator's ${expectedLayout} keyboard layout.`,
           `${label} : disposition lue`,
@@ -266,47 +311,58 @@ async function main(): Promise<void> {
   try {
     // 1. Appareil neuf : liste jamais réglée, la disposition suit la langue (celle du Mac).
     screenReady()
-    const global = exported('-g')
-    const language = /<key>AppleLanguages<\/key>\s*<array>\s*<string>([^<]+)</.exec(global)?.[1]
-    console.log(`— appareil neuf, langue ${language}`)
-    check(
-      !global.includes('AppleKeyboards') &&
-        !exported('com.apple.keyboard.preferences').includes('Keyboard'),
-      'appareil neuf : aucune liste de claviers ni mode noté'
-    )
-    if (!language) throw new Error('appareil neuf sans langue')
-    await typeAndCheck(`neuf-${language}`, layoutName(language.replace('-', '_')))
+    if (!values['bascule-seule']) {
+      const global = exported('-g')
+      const language = /<key>AppleLanguages<\/key>\s*<array>\s*<string>([^<]+)</.exec(global)?.[1]
+      console.log(`— appareil neuf, langue ${language}`)
+      check(
+        !global.includes('AppleKeyboards') && !exported(KEYBOARD).includes('Keyboard'),
+        'appareil neuf : aucune liste de claviers ni mode noté'
+      )
+      if (!language) throw new Error('appareil neuf sans langue')
+      saveExports('neuf-demarrage')
+      await typeAndCheck(`neuf-${language}`, layoutName(language.replace('-', '_')))
+      // Après le premier affichage du clavier : ce qu'iOS a noté de lui-même (contre-relecture, M1).
+      saveExports('neuf-apres-clavier')
+      console.log(`  après le premier clavier : ${keyboardKeys()}`)
 
-    // 2. Chaque mode, réglé comme mode en cours, appareil redémarré.
-    for (const mode of MODES) {
-      const input = inputMode(mode)
-      console.log(`— ${input}`)
-      setKeyboards([input], input)
-      reboot()
-      await typeAndCheck(mode, layoutName(mode))
+      // 2. Chaque mode, seul dans la liste, appareil redémarré.
+      for (const mode of MODES) {
+        const input = inputMode(mode)
+        console.log(`— ${input}`)
+        setKeyboards([input])
+        reboot()
+        await typeAndCheck(mode, layoutName(mode))
+      }
     }
 
-    // 3. Deux claviers, puis bascule à chaud (⌃Espace au clavier matériel), sans redémarrage.
+    // 3. Deux claviers, puis bascule à chaud (⌃Espace au clavier matériel), sans redémarrage ;
+    // deux fois : réglages d'un utilisateur, puis ceux qu'écrivait l'essai d'avant (comparaison).
     const [first = 'fr_FR', second = 'en_US'] = [MODES[0], MODES.at(-1)]
-    if (first !== second) {
-      console.log(`— bascule ${first} → ${second} sans redémarrage`)
-      setKeyboards([inputMode(first), inputMode(second)], inputMode(first))
+    for (const noted of [false, true]) {
+      if (first === second) break
+      const tag = noted ? '-mode-ecrit' : ''
+      console.log(
+        `— bascule ${first} → ${second} sans redémarrage${noted ? ' (mode écrit par l’essai)' : ''}`
+      )
+      setKeyboards([inputMode(first), inputMode(second)], noted)
       reboot()
-      await typeAndCheck(`bascule-avant-${first}`, layoutName(first))
+      console.log(`  au démarrage : ${keyboardKeys()}`)
+      await typeAndCheck(`bascule${tag}-avant-${first}`, layoutName(first))
       await openField('bascule', native)
       // ⌃Espace : clavier suivant (Contrôle gauche 224, Espace 44).
       execFileSync(axeBinary, ['key-combo', '--modifiers', '224', '--key', '44', '--udid', udid])
       // Lecture bornée de ce qu'iOS note du mode en cours (aucun seuil de temps jugé).
-      let noted = ''
-      for (let i = 0; i < 20; i++) {
-        noted = exported('com.apple.keyboard.preferences')
-        if (noted.includes(`<string>${inputMode(second)}</string>`)) break
-        await sleep(250)
-      }
-      console.log(
-        `  mode noté après ⌃Espace : ${/<key>KeyboardLastUsed<\/key>\s*<string>([^<]+)</.exec(noted)?.[1]}`
+      for (
+        let i = 0;
+        i < 20 && !keyboardKeys().includes(`KeyboardLastUsed=${inputMode(second)}`);
+        i++
       )
-      await typeAndCheck(`bascule-apres-${second}`, layoutName(second))
+        await sleep(250)
+      console.log(`  après ⌃Espace : ${keyboardKeys()}`)
+      saveExports(`bascule${tag}`)
+      await typeAndCheck(`bascule${tag}-apres-${second}`, layoutName(second), noted)
+      console.log(`  après la saisie : ${keyboardKeys()}`)
     }
   } finally {
     native.dispose()
