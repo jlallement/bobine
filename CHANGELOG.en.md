@@ -6,7 +6,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
-- **Key-by-key typing in the iOS simulator**: when the agent types key by key (`ios_type` with `keystrokes`), the text follows the simulator’s keyboard layout (AZERTY, QWERTZ, British…, accents and dead keys included) instead of arriving altered (“q” for “a”, symbols for digits); a character that layout cannot type is refused by name.
+- **Key-by-key typing in the iOS simulator**: when the agent types key by key (`ios_type` with `keystrokes`), the text follows the simulator’s keyboard layout (AZERTY, QWERTZ, British…, accents and dead keys included) instead of arriving altered (“q” for “a”, symbols for digits); a character that layout cannot type is refused by name, and a layout Bobine cannot read is refused rather than guessed (the agent pastes the text instead).
 
 ## 1.5.0-beta.2 — December 8, 2026
 

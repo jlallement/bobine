@@ -5,11 +5,16 @@
  *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/simulator-keyboard-smoke.mts \
  *     [--keep] [--captures <dossier>] [--texte "…"] [--dispositions en_US,fr_FR,de_DE,en_GB]
  *
- * Crée son propre simulateur (« Bobine Keyboard Smoke », jamais celui de l'utilisateur). Pour chaque
- * mode de saisie : le règle comme mode en cours (ses seuls réglages), redémarre l'appareil, ouvre
- * dans Safari une page servie ici (le champ renvoie sa valeur à ce serveur), y tape le texte touche
- * par touche par le vrai code de Bobine (disposition lue sur l'appareil, table de l'aide), avec le
- * moteur natif puis avec AXe, compare, capture l'écran. Supprime le simulateur à la fin (sauf --keep).
+ * Crée son propre simulateur (« Bobine Keyboard Smoke », jamais celui de l'utilisateur). Ouvre dans
+ * Safari une page servie ici (le champ renvoie sa valeur à ce serveur), y tape le texte touche par
+ * touche par le vrai code de Bobine (disposition lue sur l'appareil, table de l'aide), avec le
+ * moteur natif puis avec AXe, compare, capture l'écran :
+ * 1. appareil **neuf**, liste des claviers jamais réglée : la disposition de la langue du Mac ;
+ * 2. pour chaque mode de `--dispositions` : réglé comme mode en cours (ses seuls réglages),
+ *    appareil redémarré ;
+ * 3. **bascule sans redémarrage** : deux claviers (premier et dernier de `--dispositions`), puis
+ *    ⌃Espace au clavier matériel ; Bobine relit la disposition avant de taper.
+ * Supprime le simulateur à la fin (sauf --keep).
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
@@ -51,6 +56,8 @@ const { values } = parseArgs({
 })
 const TEXT = values.texte ?? 'Zoé a 12 € @home #1'
 const MODES = (values.dispositions ?? 'en_US,fr_FR').split(',').filter(Boolean)
+const inputMode = (mode: string) =>
+  `${mode}@sw=${mode.startsWith('fr') ? 'AZERTY' : mode.startsWith('de') ? 'QWERTZ' : 'QWERTY'};hw=Automatic`
 const CAPTURES = values.captures ?? join(tmpdir(), 'bobine-keyboard-smoke')
 const DEVICE_NAME = 'Bobine Keyboard Smoke'
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -132,7 +139,8 @@ async function main(): Promise<void> {
   const { findHelper } = await import('../src/main/simulator/native/helper-path.ts')
   const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
   const { NativeDriver } = await import('../src/main/simulator/native/native-driver.ts')
-  const { helperKeymap, KeyboardLayouts } = await import('../src/main/simulator/keyboard-layout.ts')
+  const { DEFAULT_HW_LAYOUTS, helperKeymap, KeyboardLayouts } =
+    await import('../src/main/simulator/keyboard-layout.ts')
 
   const helper = findHelper([join(root, 'vendor', 'sim-helper')])
   const axeBinary = findAxe(process.env, [join(root, 'vendor', 'axe', 'axe')])
@@ -170,52 +178,131 @@ async function main(): Promise<void> {
     runtime.identifier
   )
   console.log(`Simulateur ${DEVICE_NAME} ${udid} (${runtime.identifier}), texte « ${TEXT} »`)
-  try {
-    for (const mode of MODES) {
-      const sw = mode.startsWith('fr') ? 'AZERTY' : mode.startsWith('de') ? 'QWERTZ' : 'QWERTY'
-      const input = `${mode}@sw=${sw};hw=Automatic`
-      console.log(`— ${input}`)
-      // Ses seuls réglages : le mode de saisie en cours, puis redémarrage (pris au démarrage).
-      xcrun('simctl', 'bootstatus', udid, '-b')
-      const spawnDefaults = (...args: string[]) =>
-        xcrun('simctl', 'spawn', udid, 'defaults', 'write', ...args)
-      // Liste « réglée » : sans elle, iOS ignore la liste et suit la langue (fiche 338).
-      spawnDefaults('-g', 'AppleKeyboardsExpanded', '-int', '1')
-      spawnDefaults('-g', 'AppleKeyboards', '-array', input)
-      spawnDefaults('com.apple.Preferences', 'KeyboardLastUsed', input)
-      spawnDefaults('com.apple.Preferences', 'KeyboardLastChosen', input)
-      spawnDefaults('com.apple.Preferences', 'KeyboardsCurrentAndNext', '-array', input, input)
-      execFileSync('xcrun', ['simctl', 'shutdown', udid])
-      xcrun('simctl', 'boot', udid)
-      xcrun('simctl', 'bootstatus', udid)
+  const spawnDefaults = (...args: string[]) =>
+    xcrun('simctl', 'spawn', udid, 'defaults', 'write', ...args)
+  const exported = (domain: string) =>
+    xcrun('simctl', 'spawn', udid, 'defaults', 'export', domain, '-')
+  const reboot = () => {
+    execFileSync('xcrun', ['simctl', 'shutdown', udid])
+    xcrun('simctl', 'boot', udid)
+    screenReady()
+  }
+  /** Ses seuls réglages : la liste des claviers, réglée, et le mode en cours. */
+  const setKeyboards = (modes: string[], current: string) => {
+    spawnDefaults('-g', 'AppleKeyboardsExpanded', '-int', '1')
+    spawnDefaults('-g', 'AppleKeyboards', '-array', ...modes)
+    spawnDefaults('com.apple.Preferences', 'KeyboardLastUsed', current)
+    spawnDefaults('com.apple.Preferences', 'KeyboardLastChosen', current)
+    spawnDefaults('com.apple.Preferences', 'KeyboardsCurrentAndNext', '-array', current, current)
+  }
+  /** Page ouverte, champ au point (par AXe : seul compte ici le moteur qui tape). */
+  const openField = async (label: string) => {
+    page.reset()
+    xcrun('simctl', 'openurl', udid, `${page.url}?${Date.now()}`)
+    // Essai manuel : on attend ce que la page signale (chargée, champ au point), borné.
+    for (let i = 0; i < 120 && !page.loaded(); i++) await sleep(250)
+    for (let i = 0; i < 10 && !page.focused(); i++) {
+      await axe.tap(udid, { x: 200, y: 140 })
+      for (let j = 0; j < 8 && !page.focused(); j++) await sleep(250)
+    }
+    check(page.focused(), `${label} : champ au point`)
+    await sleep(1500) // clavier affiché : une frappe pendant son animation se perd
+  }
+  const typeAndCheck = async (step: string, expectedLayout: string) => {
+    for (const [label, driver] of [
+      ['moteur natif', native],
+      ['AXe 2.0.4', axe]
+    ] as const) {
+      await openField(label)
+      const plan = await keyboard.plan(udid, TEXT)
+      check(
+        plan.note === `Typed for the simulator's ${expectedLayout} keyboard layout.`,
+        `${label} : disposition lue`,
+        plan.note
+      )
+      await driver.typeStrokes(udid, plan.strokes)
+      for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)
+      const shot = join(CAPTURES, `338-${step}-${label.startsWith('AXe') ? 'axe' : 'natif'}.png`)
+      // Par un fichier : avec Xcode 27, `screenshot -` écrit un fichier nommé « - » (simctl.ts).
+      execFileSync('xcrun', ['simctl', 'io', udid, 'screenshot', shot], { stdio: 'ignore' })
+      check(
+        page.value() === TEXT,
+        `${label} : « ${page.value()} »`,
+        `${plan.strokes.length} frappes ; ${shot}`
+      )
+    }
+  }
+  const layoutName = (mode: string) => {
+    const name = DEFAULT_HW_LAYOUTS[mode]
+    if (!name) throw new Error(`pas de disposition connue pour ${mode}`)
+    return name
+  }
 
-      for (const [label, driver] of [
-        ['moteur natif', native],
-        ['AXe 2.0.4', axe]
-      ] as const) {
-        page.reset()
-        xcrun('simctl', 'openurl', udid, `${page.url}?${Date.now()}`)
-        // Essai manuel : on attend ce que la page signale (chargée, champ au point), borné.
-        for (let i = 0; i < 120 && !page.loaded(); i++) await sleep(250)
-        // Champ mis au point par AXe (seul compte ici le moteur qui tape), retouché s'il le faut.
-        for (let i = 0; i < 10 && !page.focused(); i++) {
-          await axe.tap(udid, { x: 200, y: 140 })
-          for (let j = 0; j < 8 && !page.focused(); j++) await sleep(250)
-        }
-        check(page.focused(), `${label} : champ au point`)
-        await sleep(1500) // clavier affiché : une frappe pendant son animation se perd
-        const plan = await keyboard.plan(udid, TEXT)
-        await driver.typeStrokes(udid, plan.strokes)
-        for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)
-        const shot = join(CAPTURES, `338-${mode}-${label.startsWith('AXe') ? 'axe' : 'natif'}.png`)
-        // Par un fichier : avec Xcode 27, `screenshot -` écrit un fichier nommé « - » (simctl.ts).
-        execFileSync('xcrun', ['simctl', 'io', udid, 'screenshot', shot], { stdio: 'ignore' })
-        check(
-          page.value() === TEXT,
-          `${label} : « ${page.value()} »`,
-          `${plan.note} ${plan.strokes.length} frappes ; ${shot}`
-        )
+  /**
+   * Condition attendue avant le premier geste : l'appareil démarré (`bootstatus -b`) **et** une
+   * lecture de l'écran par AXe réussie (sa session d'automatisation est prête). Sur un appareil
+   * neuf, un geste plus tôt échoue (« Timed out creating the simulator remote automation
+   * session ») : défaut connu, hors fiche 338 (voir la fiche). Lecture refaite tant qu'elle échoue,
+   * bornée ; l'échec final reste visible.
+   */
+  const screenReady = () => {
+    xcrun('simctl', 'bootstatus', udid, '-b')
+    let last = ''
+    for (let i = 0; i < 6; i++) {
+      try {
+        execFileSync(axeBinary, ['describe-ui', '--udid', udid], { stdio: 'pipe' })
+        return
+      } catch (error) {
+        last = String(error).split('\n')[0] ?? ''
+        console.log(`  lecture de l'écran pas encore prête (${last})`)
       }
+    }
+    throw new Error(`écran jamais lisible par AXe : ${last}`)
+  }
+
+  try {
+    // 1. Appareil neuf : liste jamais réglée, la disposition suit la langue (celle du Mac).
+    screenReady()
+    const global = exported('-g')
+    const language = /<key>AppleLanguages<\/key>\s*<array>\s*<string>([^<]+)</.exec(global)?.[1]
+    console.log(`— appareil neuf, langue ${language}`)
+    check(
+      !global.includes('AppleKeyboards') && !exported('com.apple.Preferences').includes('Keyboard'),
+      'appareil neuf : aucune liste de claviers ni mode noté'
+    )
+    if (!language) throw new Error('appareil neuf sans langue')
+    await typeAndCheck(`neuf-${language}`, layoutName(language.replace('-', '_')))
+
+    // 2. Chaque mode, réglé comme mode en cours, appareil redémarré.
+    for (const mode of MODES) {
+      const input = inputMode(mode)
+      console.log(`— ${input}`)
+      setKeyboards([input], input)
+      reboot()
+      await typeAndCheck(mode, layoutName(mode))
+    }
+
+    // 3. Deux claviers, puis bascule à chaud (⌃Espace au clavier matériel), sans redémarrage.
+    const [first = 'fr_FR', second = 'en_US'] = [MODES[0], MODES.at(-1)]
+    if (first !== second) {
+      console.log(`— bascule ${first} → ${second} sans redémarrage`)
+      setKeyboards([inputMode(first), inputMode(second)], inputMode(first))
+      reboot()
+      await typeAndCheck(`bascule-avant-${first}`, layoutName(first))
+      await openField('bascule')
+      // ⌃Espace : clavier suivant (Contrôle gauche 224, Espace 44).
+      execFileSync(axeBinary, ['key-combo', '--modifiers', '224', '--key', '44', '--udid', udid])
+      // Lecture bornée de ce qu'iOS note du mode en cours (aucun seuil de temps jugé).
+      let noted = ''
+      for (let i = 0; i < 20; i++) {
+        noted = exported('com.apple.Preferences')
+        if (noted.includes(`<string>${inputMode(second)}</string>`)) break
+        await sleep(250)
+      }
+      console.log(
+        `  mode noté après ⌃Espace : ${/<key>KeyboardLastUsed<\/key>\s*<string>([^<]+)</.exec(noted)?.[1]}`
+      )
+      await typeAndCheck(`bascule-apres-${second}`, layoutName(second))
     }
   } finally {
     native.dispose()

@@ -17,8 +17,8 @@ mais est sous GPL-3.0 : on n'en prend ni code ni binaire.
 - [x] Avec `keystrokes: true`, le texte arrive tel qu'écrit quelle que soit la disposition du
       clavier matériel du simulateur : au moins US, français AZERTY, allemand QWERTZ, britannique,
       accents, chiffres, `@`, `#`, `€`, touches mortes (`ê`, `ü`…) quand la disposition en a.
-- [x] Disposition lue sur l'appareil à chaque saisie touche par touche ; inconnue → repli US, **dit
-      à l'agent**.
+- [x] Disposition lue sur l'appareil à chaque saisie touche par touche ; illisible, indéterminable
+      ou sans table → **refus** qui propose le collage (revue : plus de repli US à l'aveugle).
 - [x] Un caractère impossible à taper avec cette disposition est **refusé avec son nom**, jamais
       remplacé en silence (l'agent peut coller à la place).
 - [x] Moteur natif : branché. AXe 2.0.4 : branché par `key-sequence` / `key-combo` (MIT).
@@ -37,7 +37,7 @@ Lu pour cette fiche : la documentation publique d'Apple (Text Input Sources `TIS
 `Events.h`), les tables d'usages USB HID (page clavier 0x07), l'aide en ligne d'AXe 2.0.4 (`axe
 key-sequence --help`, `axe key-combo --help`, MIT), le code de Bobine (`HelperCore/Keyboard.swift`,
 dont la table américaine). Observé, pas lu dans un code : les réglages de l'appareil (`simctl spawn
-… defaults read`) et les fichiers de données des modes de saisie du runtime iOS
+… defaults read` puis `defaults export`) et les fichiers de données des modes de saisie du runtime iOS
 (`TextInput_*.bundle/InputMode_*.plist`, disposition matérielle par défaut de chaque mode). **Rien
 d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
 
@@ -62,7 +62,12 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
   `com.apple.keylayout.<nom sans points ni espaces, « - » gardé>` (`U.S.` → `US`, `Spanish - ISO`
   → `Spanish-ISO`, `Swiss French` → `SwissFrench`).
 - TIS et `UCKeyTranslate` marchent sous le bac à sable de l'aide (`sandbox.sb`, rien à ouvrir).
-- `simctl spawn … defaults read` : ≈ 0,3 s (quatre lectures en parallèle).
+- `simctl spawn … defaults read` : ≈ 0,3 s (quatre lectures en parallèle) ; `defaults export
+  <domaine> -` : plist XML du domaine entier, une clé absente n'y est pas, un domaine absent rend
+  `<dict/>` (code 0) ; `simctl bootstatus` sur un appareil prêt : ≈ 0,13 s.
+- Appareil neuf, jamais réglé (export réel, `fixtures/prefs-new-device-*.xml`) : `-g` sans
+  `AppleKeyboards` ni `AppleKeyboardsExpanded`, `AppleLanguages = (fr-FR)` ;
+  `com.apple.Preferences` sans aucune clé de clavier.
 
 ## Plan
 
@@ -77,12 +82,11 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
      par des espaces) ; `text` reste pour le clavier américain.
    - Essais `swift test` : AZERTY, QWERTZ, britannique, US (sur les dispositions de la machine).
 2. **Main** (`src/main/simulator/keyboard-layout.ts`) :
-   - lecture de la disposition : `simctl spawn <udid> defaults read` de `-g
-     AppleKeyboardsExpanded`, `com.apple.Preferences KeyboardLastUsed`, `-g AppleKeyboards`, `-g
-     AppleLanguages`, en parallèle ; règle des constats ; `hw=` explicite, sinon défaut du mode
-     (table relevée du runtime) ; inconnue → US et le dire ;
+   - lecture de la disposition (revue : `simctl bootstatus`, puis `simctl spawn <udid> defaults
+     export` de `-g` et de `com.apple.Preferences`, en parallèle) ; règle des constats ; `hw=`
+     explicite, sinon défaut du mode (table relevée du runtime) ; indéterminable → refus ;
    - tables par l'aide (`--keymap`, sous `sandbox-exec`, gardées en mémoire par disposition) ;
-     aide absente → table US intégrée et le dire ;
+     aide absente → table US intégrée pour la seule disposition US, refus sinon ;
    - traduction texte → frappes, caractères manquants listés.
 3. **Contrat** : `typeStrokes(udid, strokes)` ajouté à `SimulatorDriver` (AXe : `key-sequence` par
    suites sans modificateur, `key-combo` sinon ; natif : `typeKeys` avec `keys` ; factice : noté).
@@ -137,3 +141,45 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
     Disposition par défaut d'un mode hors table (ex. `pt_BR`, `es_MX`) : US, dit à l'agent.
   - Constat corrigé en cours de route : `\` et `|` passent bien en `en_US` (AXe et natif) ; le
     « rien » de 0x31/0x32 ne se voit qu'avec `hw=U.S.` sous un clavier logiciel AZERTY.
+- **2026-12-08 — Relecture du tech lead (« à corriger ») : corrections** (nouveaux commits).
+  - **M1, lecture des réglages.** Le « does not exist » intermittent n'a **pas** été reproduit :
+    46 relevés réels horodatés (scripts du bloc-notes de la session) — 6 redémarrages de mode
+    (`race1`, `race2`) et 2 appareils neufs (`race3`), lectures commencées 0,9 à 3 s après `simctl
+    boot`, avant même la fin de `bootstatus` : `AppleKeyboardsExpanded` toujours lu `1`, code 0 ;
+    puis 40 tours de quatre lectures en parallèle (`race4`) : 0 échec. Corrigé à la cause quand
+    même : (1) `simctl bootstatus` avant toute lecture (≈ 0,13 s sur un appareil prêt) ; (2) une
+    lecture cohérente par domaine, `defaults export <domaine> -` (plist XML entier ; clé absente =
+    absente du plist, domaine absent = `<dict/>` code 0), au lieu de quatre `defaults read` dont un
+    échec passait pour « clé absente » ; (3) une liste ou un mode notés **sans**
+    `AppleKeyboardsExpanded` ne sont plus lus comme « liste jamais réglée » : disposition
+    indéterminable, refus. Sorties réelles gardées en fixtures (`prefs-new-device-global.xml`,
+    `prefs-new-device-preferences.xml`, `prefs-set-list-global.xml`) et rejouées par les tests.
+  - **Mineur 1.** Plus de repli US à l'aveugle : réglages illisibles (cause dans le journal,
+    `log.warn`), disposition indéterminable, disposition sans table (aide absente ou en échec) →
+    refus qui propose le collage ; table intégrée pour la seule disposition US.
+  - **Mineur 2.** `SimulatorManager.type` calcule le plan **avant** `gesture` : un refus ne touche
+    pas l'appareil, ne l'oublie pas, ne date pas de geste, ne prévient pas l'onglet (test dans
+    `simulator-manager.booted.test.ts`).
+  - **Mineur 3.** Région inconnue (`fr_LU`) ou absente : disposition de la langue ; `de_AT` et les
+    modes à une seule disposition possible d'iOS (`MatchedModes`) : la leur ; modes à plusieurs
+    dispositions possibles (`es_MX`, `hr_HR`, `en_IN`…) : refus, plutôt qu'un choix ; `emoji@…` et
+    dictée en cours : le clavier suivant de la liste, sinon la langue.
+  - **Mineur 5.** Tests ajoutés : `strokeGroups` (paquets de 100, alternance, vide), morceaux de
+    200 frappes du natif, majuscules accentuées (`É` = ⌥⇧& puis ⇧E, `Ê`, `Ö`, `À`), touche morte
+    avec modificateurs à la frontière d'un paquet (AXe) et d'un morceau (natif) : ordre et
+    modificateurs gardés ; l'état « touche morte » vit dans iOS, pas dans le moteur.
+  - **Mineur 6 (constats).** *Coût de `key-combo`* : un processus AXe par frappe avec Maj ou
+    Option (mesure : voir l'essai réel ci-dessous) ; un texte riche en capitales est donc lent avec
+    AXe, pas avec le moteur natif (une requête par morceau de 200). *`--delay 0.05` et la dernière
+    touche perdue* : voir l'expérience ci-dessous ; aucun délai ajouté. *Texte partiel* : si un
+    moteur échoue en cours de saisie (processus AXe en erreur, aide en échec), les frappes déjà
+    envoyées restent dans le champ ; l'agent reçoit l'erreur, et doit relire l'écran avant de
+    retaper (pas d'annulation automatique : effacer serait deviner).
+  - **M2, essai réel** : script étendu (appareil neuf jamais réglé ; bascule ⌃Espace entre deux
+    claviers sans redémarrage). Condition attendue avant le premier geste : `bootstatus -b` puis
+    une lecture d'écran par AXe réussie.
+  - **Défaut connu, hors fiche 338** : sur un appareil **neuf**, le premier geste d'AXe peut
+    échouer (« Timed out creating the simulator remote automation session », déjà vu par
+    `simulator-smoke`) ; vu deux fois ici, machine saturée (charge 85 à 208). Pas corrigé ni
+    contourné ici.
+
