@@ -177,9 +177,25 @@ d'AXe ≥ 2.1** (ni code ni notes de version : non nécessaires).
     retaper (pas d'annulation automatique : effacer serait deviner).
   - **M2, essai réel** : script étendu (appareil neuf jamais réglé ; bascule ⌃Espace entre deux
     claviers sans redémarrage). Condition attendue avant le premier geste : `bootstatus -b` puis
-    une lecture d'écran par AXe réussie.
+    **une** lecture d'écran par AXe ; si elle échoue, l'essai s'arrête rouge (aucune relance).
   - **Défaut connu, hors fiche 338** : sur un appareil **neuf**, le premier geste d'AXe peut
     échouer (« Timed out creating the simulator remote automation session », déjà vu par
     `simulator-smoke`) ; vu deux fois ici, machine saturée (charge 85 à 208). Pas corrigé ni
     contourné ici.
+- **2026-12-08 — Contre-relecture : corrections.**
+  - **MA1** : `type` avec `keystrokes` vérifie le moteur d'abord, puis **relit** l'état de
+    l'appareil (un `simctl list`) avant le plan : un appareil mémorisé mais arrêté dit tout de
+    suite d'appeler `ios_boot`, sans lire les réglages. `bootstatus` borné à 15 s. Réglages
+    illisibles (`KeyboardSettingsUnreadable`) : l'appareil est oublié et relu, comme après un geste
+    raté (arrêté entre-temps : l'erreur dit de le démarrer). Tests dans
+    `simulator-manager.booted.test.ts` (mémorisé puis arrêté ; illisible puis arrêté ; relu puis
+    tapé) et `keyboard-layout.test.ts` (`bootstatus` sans réponse).
+  - **MA2** : `screenReady` du script d'essai fait une seule lecture d'écran ; un échec reste rouge.
+  - Émojis ou dictée en cours avec **plusieurs** claviers matériels dans la liste : refus (le
+    clavier d'avant n'est pas noté) ; un seul : celui-là ; aucun : la langue.
+  - Refus « disposition indéterminable » et « sans table » journalisés (`log.warn`), comme les
+    réglages illisibles.
+  - **Noté, pas changé** : un mode `en_*` de région inconnue (`en_IE`, `en_PH`…) prend la
+    disposition US (règle « langue seule » : `en` → `en_US`), alors qu'iOS pourrait lui donner la
+    britannique ; à revoir avec un relevé sur l'appareil si un utilisateur en a besoin.
 

@@ -239,25 +239,14 @@ async function main(): Promise<void> {
   }
 
   /**
-   * Condition attendue avant le premier geste : l'appareil démarré (`bootstatus -b`) **et** une
-   * lecture de l'écran par AXe réussie (sa session d'automatisation est prête). Sur un appareil
-   * neuf, un geste plus tôt échoue (« Timed out creating the simulator remote automation
-   * session ») : défaut connu, hors fiche 338 (voir la fiche). Lecture refaite tant qu'elle échoue,
-   * bornée ; l'échec final reste visible.
+   * Condition attendue avant le premier geste : l'appareil démarré (`bootstatus -b`), puis **une**
+   * lecture de l'écran par AXe. Si elle échoue (sur un appareil neuf : « Timed out creating the
+   * simulator remote automation session », défaut connu hors fiche 338), l'essai s'arrête rouge :
+   * ni relance ni contournement.
    */
   const screenReady = () => {
     xcrun('simctl', 'bootstatus', udid, '-b')
-    let last = ''
-    for (let i = 0; i < 6; i++) {
-      try {
-        execFileSync(axeBinary, ['describe-ui', '--udid', udid], { stdio: 'pipe' })
-        return
-      } catch (error) {
-        last = String(error).split('\n')[0] ?? ''
-        console.log(`  lecture de l'écran pas encore prête (${last})`)
-      }
-    }
-    throw new Error(`écran jamais lisible par AXe : ${last}`)
+    execFileSync(axeBinary, ['describe-ui', '--udid', udid], { stdio: 'pipe' })
   }
 
   try {

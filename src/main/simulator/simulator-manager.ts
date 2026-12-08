@@ -20,7 +20,7 @@ import type {
   VideoHandle
 } from './driver'
 import { DriverRegistry } from './drivers'
-import { KeyboardLayouts } from './keyboard-layout'
+import { KeyboardLayouts, KeyboardSettingsUnreadable, type TypingPlan } from './keyboard-layout'
 import type { Run } from './run'
 import { Simctl, toMacRoman } from './simctl'
 import type { FilmFrame } from '../filmstrip/sheet'
@@ -416,10 +416,25 @@ export class SimulatorManager {
     keystrokes = false
   ): Promise<string | undefined> {
     if (keystrokes) {
-      // Plan calculé avant le geste : un refus (disposition, caractère) ne touche pas l'appareil,
-      // ne l'oublie pas et ne date pas de geste (revue 338, mineur 2).
+      // Moteur d'abord (son absence est la première chose à dire), puis l'état **relu** de
+      // l'appareil : un appareil mémorisé mais arrêté entre-temps dit « ios_boot » tout de suite,
+      // au lieu d'attendre `bootstatus` (contre-relecture 338, MA1).
+      await this.requireDriver()
+      this.booted.delete(conversationId)
       const { udid: planned } = await this.bootedDevice(conversationId)
-      const plan = await this.keyboard.plan(planned, text)
+      // Plan calculé avant le geste : un refus (disposition, caractère) ne touche pas l'appareil,
+      // ne date pas de geste (revue 338, mineur 2). Réglages illisibles : l'appareil n'est plus sûr,
+      // relu comme après un geste raté (arrêté : l'erreur dit de le démarrer).
+      let plan: TypingPlan
+      try {
+        plan = await this.keyboard.plan(planned, text)
+      } catch (error) {
+        if (error instanceof KeyboardSettingsUnreadable) {
+          this.unremember(planned)
+          await this.bootedDevice(conversationId)
+        }
+        throw error
+      }
       await this.gesture(conversationId, async (driver, udid) => {
         if (udid !== planned) throw new Error('The simulator changed while typing; try again.')
         await driver.typeStrokes(udid, plan.strokes)

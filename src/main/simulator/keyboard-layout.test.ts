@@ -117,7 +117,7 @@ describe('disposition de l’appareil', () => {
     ).toMatchObject({ name: 'German', from: 'keyboard' })
   })
 
-  it('émojis ou dictée en cours : le clavier d’avant dans la liste, sinon la langue', () => {
+  it('émojis ou dictée en cours : le seul clavier matériel de la liste, sinon la langue', () => {
     const base = { expanded: true, languages: ['de-DE'] }
     expect(
       resolveLayout({
@@ -129,6 +129,18 @@ describe('disposition de l’appareil', () => {
     expect(
       resolveLayout({ ...base, lastUsed: 'emoji@sw=Emoji', keyboards: ['emoji@sw=Emoji'] })
     ).toMatchObject({ name: 'German', from: 'language' })
+    // Plusieurs claviers matériels : celui d'avant les émojis n'est pas noté, on ne devine pas.
+    expect(
+      resolveLayout({
+        ...base,
+        lastUsed: 'emoji@sw=Emoji',
+        keyboards: [
+          'fr_FR@sw=AZERTY;hw=Automatic',
+          'emoji@sw=Emoji',
+          'en_US@sw=QWERTY;hw=Automatic'
+        ]
+      })
+    ).toMatchObject({ unknown: expect.stringContaining('emoji@sw=Emoji keyboard is in use') })
   })
 
   it('région inconnue ou absente : disposition de la langue ; de_AT a la sienne', () => {
@@ -311,6 +323,11 @@ describe('readDevicePrefs', () => {
     await expect(
       readDevicePrefs(fakeRun({}, undefined, failed(149, 'Invalid device state')).run, 'x', 'U1')
     ).rejects.toThrow('simctl bootstatus: Invalid device state')
+    // Appareil arrêté entre-temps : `bootstatus` attendrait qu'on le démarre ; borné, il rejette.
+    const stalled: RunResult = { ...failed(-1, ''), timedOut: true }
+    await expect(readDevicePrefs(fakeRun({}, undefined, stalled).run, 'x', 'U1')).rejects.toThrow(
+      'simctl bootstatus: not ready after 15 s'
+    )
     const run: Run = (_f, args) =>
       Promise.resolve(
         args.includes('export') && args.includes('-g')

@@ -185,7 +185,8 @@ const layoutOf = (name: string, from: DeviceLayout['from']): DeviceLayout => ({
 /**
  * La disposition matérielle en cours (règle relevée sur iOS 27.2, fiche 338) :
  * - liste réglée (`AppleKeyboardsExpanded` = 1) : mode en cours, sinon le premier de la liste (hors
- *   émojis et dictée) ; `hw=` explicite, sinon la disposition par défaut du mode ;
+ *   émojis et dictée) ; `hw=` explicite, sinon la disposition par défaut du mode ; émojis ou
+ *   dictée en cours avec plusieurs claviers matériels dans la liste : indéterminable ;
  * - liste jamais réglée et rien de noté : la première langue ;
  * - liste ou mode notés **sans** liste réglée : indéterminable (iOS suit alors la langue d'après
  *   l'essai, mais une lecture faite pendant un changement donnerait le même tableau : on ne devine
@@ -193,9 +194,17 @@ const layoutOf = (name: string, from: DeviceLayout['from']): DeviceLayout => ({
  */
 export function resolveLayout(prefs: DevicePrefs): DeviceLayout | UnknownLayout {
   if (prefs.expanded) {
-    const mode = [prefs.lastUsed, ...prefs.keyboards]
-      .map((m) => m?.trim())
-      .find((m): m is string => !!m && !withoutHardware(m))
+    const last = prefs.lastUsed?.trim()
+    const hardware = [...new Set(prefs.keyboards.map((m) => m.trim()))].filter(
+      (m) => m && !withoutHardware(m)
+    )
+    // Émojis ou dictée en cours : iOS garde le clavier d'avant, qu'on ne connaît pas s'il y en a
+    // plusieurs dans la liste.
+    if (last && withoutHardware(last) && hardware.length > 1)
+      return {
+        unknown: `the ${last} keyboard is in use and the hardware layout of the previous keyboard is not recorded`
+      }
+    const mode = last && !withoutHardware(last) ? last : hardware[0]
     if (mode) {
       const hw = /[@;]hw=([^;]+)/.exec(mode)?.[1]?.trim()
       const name = hw && hw !== 'Automatic' ? hw : defaultFor(mode.split('@')[0] ?? '')
@@ -311,6 +320,8 @@ const strings = (value: PlistValue | undefined): string[] =>
  * (code non nul, sortie qui n'est pas un plist) rejette avec la cause : jamais confondu avec une
  * liste jamais réglée.
  */
+const BOOTSTATUS_TIMEOUT_MS = 15_000
+
 export async function readDevicePrefs(run: Run, xcrun: string, udid: string): Promise<DevicePrefs> {
   const exportDomain = async (domain: string): Promise<Record<string, PlistValue>> => {
     const result = await run(xcrun, ['simctl', 'spawn', udid, 'defaults', 'export', domain, '-'], {
@@ -326,7 +337,13 @@ export async function readDevicePrefs(run: Run, xcrun: string, udid: string): Pr
   }
   // `simctl` dit « Booted » avant que l'appareil soit prêt (`cfprefsd` compris) : on attend qu'il
   // le soit (≈ 0,1 s sur un appareil prêt), pour ne jamais lire des réglages pas encore chargés.
-  const ready = await run(xcrun, ['simctl', 'bootstatus', udid], { timeoutMs: 120_000 })
+  // Borné court : l'appareil est censé être démarré ; arrêté entre-temps, `bootstatus` attendrait
+  // qu'on le démarre.
+  const ready = await run(xcrun, ['simctl', 'bootstatus', udid], {
+    timeoutMs: BOOTSTATUS_TIMEOUT_MS
+  })
+  if (ready.timedOut)
+    throw new Error(`simctl bootstatus: not ready after ${BOOTSTATUS_TIMEOUT_MS / 1000} s`)
   if (ready.code !== 0) {
     const reason = ready.stderr.trim().split('\n').at(-1) || `code ${ready.code}`
     throw new Error(`simctl bootstatus: ${reason}`)
@@ -487,6 +504,9 @@ export interface KeyboardLayoutsOptions {
 
 const PASTE_HINT = 'Omit keystrokes to paste the exact text.'
 
+/** Réglages de clavier de l'appareil illisibles : l'appareil n'est peut-être plus démarré. */
+export class KeyboardSettingsUnreadable extends Error {}
+
 /** Disposition de l'appareil et traduction du texte en frappes, tables gardées par disposition. */
 export class KeyboardLayouts {
   private readonly options: KeyboardLayoutsOptions
@@ -521,13 +541,14 @@ export class KeyboardLayouts {
       prefs = await readDevicePrefs(this.options.run, this.options.xcrun, udid)
     } catch (error) {
       log.warn(`Simulateur ${udid} : réglages de clavier illisibles (${messageOf(error)})`)
-      throw new Error(
+      throw new KeyboardSettingsUnreadable(
         `Bobine could not read the simulator's keyboard settings (${messageOf(error)}), so it cannot tell which keys to press. ${PASTE_HINT}`,
         { cause: error }
       )
     }
     const layout = resolveLayout(prefs)
     if ('unknown' in layout) {
+      log.warn(`Simulateur ${udid} : disposition du clavier indéterminable (${layout.unknown})`)
       throw new Error(
         `Bobine cannot tell the simulator's keyboard layout: ${layout.unknown}. ${PASTE_HINT}`
       )
@@ -537,6 +558,9 @@ export class KeyboardLayouts {
       table = await this.table(layout.sourceId)
     } catch (error) {
       if (layout.sourceId !== US_LAYOUT_ID) {
+        log.warn(
+          `Simulateur ${udid} : pas de table pour la disposition ${layout.name} (${messageOf(error)})`
+        )
         throw new Error(
           `The simulator uses the ${layout.name} keyboard layout, which Bobine cannot map (${messageOf(error)}). ${PASTE_HINT}`,
           { cause: error }
