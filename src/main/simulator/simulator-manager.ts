@@ -1,35 +1,33 @@
 /**
  * Simulateur iOS d'une conversation (fiche 008) : appareil choisi, captures à l'échelle des points
- * (mêmes coordonnées que les touchers), lecture de l'écran avec références, touchers par AXe.
+ * (mêmes coordonnées que les touchers), lecture de l'écran avec références, touchers par le moteur
+ * choisi (fiche 336 : AXe par défaut, contrat `SimulatorDriver`).
  */
-import { spawn, type ChildProcess } from 'node:child_process'
-import type { SimDevice, SimulatorState } from '@shared/simulator'
-import type { DeviceBoot } from '@shared/device-boot'
-import { FixedFrames, looksLikeOpaqueBgra, streamGeometry } from './bgra-frames'
-import { MjpegParser } from './mjpeg'
 import {
-  Axe,
-  axeProblemForAgent,
-  axeProblemText,
-  checkAxe,
-  formatScreen,
-  type AxeCheck,
-  type HardwareButton
-} from './axe'
+  DEFAULT_SIMULATOR_DRIVER,
+  type SimDevice,
+  type SimulatorDriverId,
+  type SimulatorState
+} from '@shared/simulator'
+import type { DeviceBoot } from '@shared/device-boot'
+import { formatScreen } from './axe'
+import { AxeDriver } from './axe-driver'
+import type {
+  DriverCheck,
+  EncodeBgra,
+  HardwareButton,
+  SimulatorDriver,
+  VideoHandle
+} from './driver'
+import { DriverRegistry } from './drivers'
 import type { Run } from './run'
 import { Simctl, toMacRoman } from './simctl'
 import type { FilmFrame } from '../filmstrip/sheet'
-import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
 import { delay } from '../delay'
-import { trackChild } from '../process-registry'
 
-/** Images par seconde demandées à AXe (son maximum ; tenu en BGRA, ≈ 10–18 en MJPEG). */
-const STREAM_FPS = 30
-/** Échelle du flux MJPEG (fiche 009). Le flux BGRA a la sienne (`streamGeometry`, fiche 044). */
-const MJPEG_SCALE = 0.5
-/** Sans image BGRA dans ce délai, le flux repasse en MJPEG (AXe sans ce format, appareil muet). */
-const BGRA_FIRST_FRAME_MS = 4000
+export type { EncodeBgra } from './driver'
+
 /** Planche contact (fiche 075) : attente de la première image du flux, images gardées au plus. */
 const FILM_FIRST_FRAME_MS = 6000
 const MAX_FILM_FRAMES = 300
@@ -37,8 +35,8 @@ const MAX_FILM_FRAMES = 300
 const MEASURE_RETRY_MS = 5000
 /** Nouvelles tentatives lancées par le main lui-même ; ensuite, à la relecture suivante de l'état. */
 const MEASURE_AUTO_RETRIES = 3
-/** Un AXe absent ou inutilisable est revérifié après ce délai (installé entre-temps…). */
-const AXE_RECHECK_MS = 10_000
+/** Un moteur absent ou inutilisable est revérifié après ce délai (installé entre-temps…). */
+const DRIVER_RECHECK_MS = 10_000
 
 /** Mise à l'échelle d'une image JPEG (Electron `nativeImage`, injectée pour les tests). */
 export type ResizeJpeg = (
@@ -47,13 +45,17 @@ export type ResizeJpeg = (
   height: number
 ) => { data: string; width: number; height: number; sourceWidth: number; sourceHeight: number }
 
-/** Image BGRA brute (largeur × hauteur × 4 octets) → JPEG (Electron `nativeImage`, injecté). */
-export type EncodeBgra = (bgra: Buffer, width: number, height: number) => Buffer
-
 export interface SimulatorManagerOptions {
   run: Run
   /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
   axeBinary: string | undefined
+  /**
+   * Moteurs (fiche 336) ; par défaut, AXe seul (`axeBinary`). Le registre doit avoir AXe : c'est le
+   * repli quand le moteur choisi n'est pas disponible.
+   */
+  drivers?: DriverRegistry
+  /** Moteur choisi dans les Réglages, relu à chaque usage ; AXe par défaut. */
+  driverChoice?: () => SimulatorDriverId
   /** Marche à suivre quand AXe manque (en développement : `pnpm fetch-axe`). */
   axeInstallHint?: string
   /** `xcrun` à utiliser (défaut : celui du PATH). */
@@ -72,12 +74,12 @@ export interface SimulatorManagerOptions {
   scheduleRetry?: (retry: () => void, ms: number) => void
 }
 
-type StreamFormat = 'bgra' | 'mjpeg'
-
 interface StreamHandle {
   conversationId: string
   udid: string
-  child?: ChildProcess
+  /** Moteur qui filme. */
+  driver: SimulatorDriver
+  video?: VideoHandle
   /** Onglet « Simulateur » qui affiche le flux (absent : flux démarré pour une planche). */
   onFrame?: (jpeg: Buffer) => void
   onEnd?: (reason: string) => void
@@ -87,8 +89,10 @@ interface StreamHandle {
 
 export class SimulatorManager {
   readonly simctl: Simctl
-  private readonly axe: Axe | undefined
+  readonly drivers: DriverRegistry
   private readonly options: SimulatorManagerOptions
+  /** Moteur servi au dernier usage : un autre choisi arrête ce que celui-ci a lancé. */
+  private active: SimulatorDriver | undefined
   private readonly selected = new Map<string, string>()
   /** Mesures d'écran en cours, par appareil : les conversations à prévenir (revue 324-onglets, M2). */
   private readonly measuring = new Map<string, Set<string>>()
@@ -111,23 +115,43 @@ export class SimulatorManager {
         elsewhere?: (conversationId: string, devices: SimDevice[]) => DeviceBoot | undefined
       }
     | undefined
-  /** Dernière vérification d'AXe (`axe --version`) : gardée si bonne, refaite sinon après un délai. */
-  private axeStatus: { at: number; check: Promise<AxeCheck> } | undefined
+  /** Dernière vérification du moteur : gardée si bonne, refaite sinon après un délai. */
+  private driverStatus:
+    { driver: SimulatorDriver; at: number; check: Promise<DriverCheck> } | undefined
 
   constructor(options: SimulatorManagerOptions) {
     this.options = options
     this.simctl = new Simctl(options.run, options.xcrun)
-    this.axe = options.axeBinary ? new Axe(options.run, options.axeBinary) : undefined
+    this.drivers = options.drivers ?? axeOnly(options.run, options.axeBinary)
   }
 
-  /** AXe répond-il, en version suffisante ? Vérifié au premier usage. */
-  async axeCheck(): Promise<AxeCheck> {
-    const cached = this.axeStatus
-    if (cached && (Date.now() - cached.at < AXE_RECHECK_MS || (await cached.check).ok)) {
+  /**
+   * Moteur à employer (fiche 336) : celui des Réglages s'il est disponible, sinon AXe. Un
+   * changement de moteur arrête ce que l'ancien avait lancé (flux, doigt posé).
+   */
+  driver(): SimulatorDriver {
+    const driver = this.drivers.resolve(this.options.driverChoice?.() ?? DEFAULT_SIMULATOR_DRIVER)
+    const previous = this.active
+    if (previous && previous !== driver) {
+      if (this.stream?.driver === previous) this.stopStream(true)
+      previous.dispose()
+    }
+    this.active = driver
+    return driver
+  }
+
+  /** Le moteur répond-il ? Vérifié au premier usage, gardé s'il est bon. */
+  async driverCheck(): Promise<DriverCheck> {
+    const driver = this.driver()
+    const cached = this.driverStatus
+    if (
+      cached?.driver === driver &&
+      (Date.now() - cached.at < DRIVER_RECHECK_MS || (await cached.check).ok)
+    ) {
       return cached.check
     }
-    const check = checkAxe(this.options.run, this.options.axeBinary)
-    this.axeStatus = { at: Date.now(), check }
+    const check = driver.check()
+    this.driverStatus = { driver, at: Date.now(), check }
     return check
   }
 
@@ -200,10 +224,10 @@ export class SimulatorManager {
 
   /** Écran lu par l'accessibilité, une ligne par élément avec sa référence. */
   async describe(conversationId: string, maxChars: number) {
-    const axe = await this.requireAxe()
+    const driver = await this.requireDriver()
     const device = await this.bootedDevice(conversationId)
     const refs = new Map<string, { x: number; y: number }>()
-    const formatted = formatScreen(await axe.describe(device.udid), maxChars, (center) => {
+    const formatted = formatScreen(await driver.describe(device.udid), maxChars, (center) => {
       const ref = `ref_${refs.size + 1}`
       refs.set(ref, center)
       return ref
@@ -220,14 +244,14 @@ export class SimulatorManager {
   }
 
   async tap(conversationId: string, point: { x: number; y: number }, holdSeconds?: number) {
-    const axe = await this.requireAxe()
-    await axe.tap((await this.bootedDevice(conversationId)).udid, point, holdSeconds)
+    const driver = await this.requireDriver()
+    await driver.tap((await this.bootedDevice(conversationId)).udid, point, holdSeconds)
     this.changed(conversationId)
   }
 
   async tapLabel(conversationId: string, label: string) {
-    const axe = await this.requireAxe()
-    await axe.tapLabel((await this.bootedDevice(conversationId)).udid, label)
+    const driver = await this.requireDriver()
+    await driver.tapLabel((await this.bootedDevice(conversationId)).udid, label)
     this.changed(conversationId)
   }
 
@@ -237,8 +261,8 @@ export class SimulatorManager {
     to: { x: number; y: number },
     durationSeconds: number
   ) {
-    const axe = await this.requireAxe()
-    await axe.swipe((await this.bootedDevice(conversationId)).udid, from, to, durationSeconds)
+    const driver = await this.requireDriver()
+    await driver.swipe((await this.bootedDevice(conversationId)).udid, from, to, durationSeconds)
     this.changed(conversationId)
   }
 
@@ -248,7 +272,7 @@ export class SimulatorManager {
    * caractères du clavier américain seulement (limite d'AXe), correction d'iOS appliquée.
    */
   async type(conversationId: string, text: string, keystrokes = false) {
-    const axe = await this.requireAxe()
+    const driver = await this.requireDriver()
     const { udid } = await this.bootedDevice(conversationId)
     if (keystrokes) {
       const other = [...new Set([...text].filter((c) => !/^[\x20-\x7e\n]$/.test(c)))]
@@ -257,7 +281,7 @@ export class SimulatorManager {
           `Key-by-key typing only supports US keyboard characters (not: ${other.join(' ')}). Omit keystrokes to paste the exact text.`
         )
       }
-      await axe.type(udid, text)
+      await driver.typeKeys(udid, text)
     } else {
       const encoded = toMacRoman(text)
       if ('missing' in encoded) {
@@ -266,14 +290,14 @@ export class SimulatorManager {
         )
       }
       await this.simctl.pbcopy(udid, encoded.bytes)
-      await axe.paste(udid)
+      await driver.paste(udid)
     }
     this.changed(conversationId)
   }
 
   async button(conversationId: string, button: HardwareButton) {
-    const axe = await this.requireAxe()
-    await axe.button((await this.bootedDevice(conversationId)).udid, button)
+    const driver = await this.requireDriver()
+    await driver.button((await this.bootedDevice(conversationId)).udid, button)
     this.changed(conversationId)
   }
 
@@ -307,9 +331,10 @@ export class SimulatorManager {
       device?.state === 'Booted' && !bootingHere
         ? (this.screens.get(device.udid) ?? this.measureLater(device.udid, conversationId))
         : null
-    const check = await this.axeCheck()
-    const version = check.ok ? check.version : check.version
-    const error = axeProblemText(check, this.options.axeInstallHint)
+    const driver = this.driver()
+    const check = await this.driverCheck()
+    const version = check.version
+    const error = driver.problemText(check, this.options.axeInstallHint)
     const unreadable = device?.state === 'Booted' && !screen && this.screenFailed(device.udid)
     return {
       conversationId,
@@ -318,10 +343,12 @@ export class SimulatorManager {
       ...(unreadable ? { screenUnreadable: true } : {}),
       ...(shown ? { boot: shown } : {}),
       touch: check.ok,
+      ...(check.ok && driver.liveTouch ? { liveTouch: true as const } : {}),
+      driver: driver.id,
       axe: {
         ...(version ? { version } : {}),
         ...(error ? { error } : {}),
-        ...(this.options.axeBinary ? { path: this.options.axeBinary } : {})
+        ...(driver.path ? { path: driver.path } : {})
       }
     }
   }
@@ -359,7 +386,7 @@ export class SimulatorManager {
     durationMs: number
   ): Promise<FilmFrame[]> {
     await this.bootedDevice(conversationId)
-    await this.requireAxe().catch((error: unknown) => {
+    await this.requireDriver().catch((error: unknown) => {
       const reason = messageOf(error)
       throw new Error(
         `${reason} Without AXe there is no video stream to film: take ios_screenshot captures instead.`
@@ -394,99 +421,44 @@ export class SimulatorManager {
 
   /** Flux de l'appareil de la conversation, démarré s'il ne tourne pas ; `null` si impossible. */
   private async openStream(conversationId: string): Promise<StreamHandle | null> {
-    const binary = this.options.axeBinary
     const device = await this.device(conversationId).catch(() => null)
-    if (!binary || device?.state !== 'Booted' || !(await this.axeCheck()).ok) return null
-    if (this.stream?.conversationId === conversationId && this.stream.udid === device.udid) {
+    if (device?.state !== 'Booted' || !(await this.driverCheck()).ok) return null
+    const driver = this.driver()
+    if (
+      this.stream?.conversationId === conversationId &&
+      this.stream.udid === device.udid &&
+      this.stream.driver === driver
+    ) {
       return this.stream
     }
     this.stopStream(true)
     const udid = device.udid
-    const stream: StreamHandle = { conversationId, udid, watchers: new Set() }
+    const stream: StreamHandle = { conversationId, udid, driver, watchers: new Set() }
     this.stream = stream
-    const deliver = (jpeg: Buffer) => {
-      stream.onFrame?.(jpeg)
-      for (const watch of stream.watchers) watch(jpeg)
-    }
     const encode = this.options.encodeBgra
     const pixels = encode ? await this.pixelSize(udid) : null
     if (this.stream !== stream) return null
-    const geometry = pixels ? streamGeometry(pixels) : null
-
-    const run = (format: StreamFormat) => {
-      const args = ['stream-video', '--udid', udid, '--format', format, '--fps', String(STREAM_FPS)]
-      if (format === 'bgra' && geometry) args.push('--scale', String(geometry.scale))
-      else args.push('--scale', String(MJPEG_SCALE), '--quality', '60')
-      // Son propre groupe, noté au registre (fiche 195) : repris au lancement suivant après un plantage.
-      const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'], detached: true })
-      trackChild(child, [binary, ...args])
-      stream.child = child
-      let stderr = ''
-      let frames = 0
-      const fail = (error: unknown) => {
-        stderr += messageOf(error)
-        child.kill()
-      }
-      if (format === 'bgra' && geometry && encode) {
-        const splitter = new FixedFrames(geometry.frameSize)
-        child.stdout?.on('data', (chunk: Buffer) => {
-          // Seule la plus récente des images arrivées compte : les autres sont déjà en retard.
-          const latest = splitter.push(chunk).at(-1)
-          if (!latest) return
-          if (frames === 0 && !looksLikeOpaqueBgra(latest)) {
-            fail(new Error('image BGRA inattendue (largeur ou lignes), MJPEG à la place'))
-            return
-          }
-          try {
-            const jpeg = encode(latest, geometry.width, geometry.height)
-            frames++
-            deliver(jpeg)
-          } catch (error) {
-            fail(error)
-          }
-        })
-      } else {
-        const parser = new MjpegParser()
-        child.stdout?.on('data', (chunk: Buffer) => {
-          try {
-            for (const jpeg of parser.push(chunk)) {
-              frames++
-              deliver(jpeg)
-            }
-          } catch (error) {
-            fail(error)
-          }
-        })
-      }
-      child.stderr?.on('data', (chunk: Buffer) => {
-        stderr = (stderr + chunk.toString('utf8')).slice(-2000)
-      })
-      const silent =
-        format === 'bgra'
-          ? setTimeout(() => {
-              if (frames === 0 && stream.child === child) child.kill()
-            }, BGRA_FIRST_FRAME_MS)
-          : undefined
-      const end = (reason: string) => {
-        clearTimeout(silent)
-        if (this.stream !== stream || stream.child !== child) return
-        // Flux BGRA tombé avant la première image (AXe sans ce format, image inattendue…) :
-        // les captures enchaînées d'AXe, comme avant.
-        if (format === 'bgra' && frames === 0) {
-          run('mjpeg')
-          return
+    const video = driver.video(
+      udid,
+      { pixels, ...(encode ? { encodeBgra: encode } : {}) },
+      {
+        frame: (jpeg) => {
+          if (this.stream !== stream) return
+          stream.onFrame?.(jpeg)
+          for (const watch of stream.watchers) watch(jpeg)
+        },
+        end: (reason) => {
+          if (this.stream !== stream) return
+          this.stream = undefined
+          stream.onEnd?.(reason)
         }
-        this.stream = undefined
-        stream.onEnd?.(reason)
       }
-      child.on('error', (error) => end(error.message))
-      child.on('exit', (code) =>
-        end(
-          stderr.trim().split('\n').at(-1) || t('simulator.streamStopped', { code: String(code) })
-        )
-      )
+    )
+    if (!video) {
+      if (this.stream === stream) this.stream = undefined
+      return null
     }
-    run(geometry ? 'bgra' : 'mjpeg')
+    stream.video = video
     return stream
   }
 
@@ -503,7 +475,7 @@ export class SimulatorManager {
       return
     }
     this.stream = undefined
-    if (stream.child && stream.child.exitCode === null) stream.child.kill('SIGINT')
+    stream.video?.stop()
   }
 
   /** Taille de l'écran en pixels (une capture `simctl`, gardée par appareil) ; `null` si impossible. */
@@ -580,18 +552,23 @@ export class SimulatorManager {
     return (this.options.monotonic ?? performance.now.bind(performance))()
   }
 
-  /** AXe utilisable (présent, répond, version suffisante), sinon une erreur qui dit quoi faire. */
-  private async requireAxe(): Promise<Axe> {
-    const check = await this.axeCheck()
-    if (!check.ok || !this.axe) throw new Error(axeProblemForAgent(check))
-    return this.axe
+  /** Moteur utilisable (présent, répond, version suffisante), sinon une erreur qui dit quoi faire. */
+  private async requireDriver(): Promise<SimulatorDriver> {
+    const check = await this.driverCheck()
+    const driver = this.driver()
+    if (!check.ok) throw new Error(driver.problemForAgent(check))
+    return driver
   }
 
   private async screenOf(udid: string, jpeg?: Buffer): Promise<{ width: number; height: number }> {
     const known = this.screens.get(udid)
     if (known) return known
-    if (this.axe && (await this.axeCheck()).ok) {
-      const root = (await this.axe.describe(udid).catch(() => []))[0]?.frame
+    if ((await this.driverCheck()).ok) {
+      const root = (
+        await this.driver()
+          .describe(udid)
+          .catch(() => [])
+      )[0]?.frame
       if (root) {
         const screen = { width: Math.round(root.width), height: Math.round(root.height) }
         this.screens.set(udid, screen)
@@ -607,4 +584,16 @@ export class SimulatorManager {
     this.screens.set(udid, screen)
     return screen
   }
+}
+
+/** Registre par défaut : AXe seul (essais, et l'app avant le choix d'un moteur). */
+function axeOnly(run: Run, binary: string | undefined): DriverRegistry {
+  const registry = new DriverRegistry()
+  registry.register({
+    id: 'axe',
+    beta: false,
+    availability: () => ({ available: true }),
+    create: () => new AxeDriver(run, binary)
+  })
+  return registry
 }
