@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Improved
+
+- **Faster iOS Simulator**: a tap responds in half the time, and the agent’s screenshot is taken from the image already on screen (≈ 0.08 s instead of 0.5 s; never an image from before the last gesture). In the panel, dragging follows the mouse live instead of being replayed on release, and holding the button down becomes a long press. New “iOS Simulator engine” setting (Settings › General › Mac): AXe, the current engine, until a native engine arrives in beta.
+
 ## 1.5.0-beta.1 — December 7, 2026
 
 ### Fixes

@@ -108,6 +108,10 @@ export async function settingsSuite(scheme) {
         await menu('settings')
         await ui.waitFor(`!!${ui.$('settings')}`)
         await ui.shot('81-general')
+        // Groupe Mac de Général (fiche 336 : ligne « Moteur du simulateur iOS » sur Mac)
+        await ui.ev(`${ui.$('settings-keep-awake')}?.scrollIntoView({ block: 'center' })`)
+        await ui.shot('336-reglages-mac')
+        await ui.ev(`${ui.$('settings-language')}?.scrollIntoView({ block: 'center' })`)
         // Apparence (fiche 136) : huit thèmes en deux rangées (Fjord, fiche 168 ; Aurore, fiche
         // 226), polices et tailles, aperçu.
         await ui.click(ui.$('settings-appearance'))
