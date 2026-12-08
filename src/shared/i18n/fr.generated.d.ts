@@ -2851,6 +2851,7 @@ export type FrResources = {
     readonly none: 'Aucun simulateur démarré. L’agent peut en démarrer un, ou ouvrez-en un dans Xcode.'
     readonly title: 'Simulateur {{name}}'
     readonly lock: 'Verrouiller'
+    readonly agentGesture: 'Agent'
     readonly noAxe: 'Touchers et vidéo indisponibles : installez AXe (github.com/cameroncooke/AXe).'
     readonly fps: 'Images dessinées par seconde'
     readonly fpsWithAxe: 'Images dessinées par seconde (AXe {{version}})'

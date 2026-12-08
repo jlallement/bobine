@@ -14,6 +14,25 @@ export interface SimDevice {
   deviceType?: string
 }
 
+/**
+ * Geste fait par l'agent (outils `ios_tap`, `ios_swipe`, et ceux d'`ios_filmstrip`), que l'onglet
+ * montre un instant (fiche 341). Positions en points de l'appareil ; émis après un geste réussi.
+ */
+export type SimulatorAgentGesture =
+  | {
+      conversationId: string
+      kind: 'tap'
+      at: { x: number; y: number }
+      /** Appui long : durée tenue. */
+      holdMs?: number
+    }
+  | {
+      conversationId: string
+      kind: 'swipe'
+      from: { x: number; y: number }
+      to: { x: number; y: number }
+    }
+
 /** Appareil de la conversation et ce qu'on sait faire dessus. */
 export interface SimulatorState {
   conversationId: string

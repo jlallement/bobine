@@ -7,6 +7,7 @@ import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
 import { simulatorToolsModule } from './simulator-tools'
 import { XcodeBuilds } from './xcode'
+import type { SimulatorAgentGesture } from '@shared/simulator'
 
 const UI = JSON.stringify([
   {
@@ -68,7 +69,13 @@ function fakeEnvironment(options: { booted?: boolean; axeVersion?: string } = {}
 }
 
 function setup(
-  options: { booted?: boolean; axe?: boolean; axeVersion?: string; answer?: string[] | null } = {}
+  options: {
+    booted?: boolean
+    axe?: boolean
+    axeVersion?: string
+    answer?: string[] | null
+    onAgentGesture?: (gesture: SimulatorAgentGesture) => void
+  } = {}
 ) {
   const env = fakeEnvironment(options)
   const workspace = mkdtempSync(join(tmpdir(), 'ios-'))
@@ -90,6 +97,7 @@ function setup(
     builds: new XcodeBuilds(mkdtempSync(join(tmpdir(), 'dd-'))),
     run: env.run,
     budgetMs: 200,
+    ...(options.onAgentGesture ? { onAgentGesture: options.onAgentGesture } : {}),
     imageCodec: {
       bitmap: (jpeg, width, height) => ({
         width,
@@ -216,6 +224,50 @@ describe('outils du simulateur iOS', () => {
       expect.objectContaining({ question: expect.stringContaining('xcodebuild -project') }),
       expect.any(Function)
     )
+  })
+})
+
+describe('gestes de l’agent montrés dans l’onglet (fiche 341)', () => {
+  it('toucher (référence, point, appui long) et balayage réussis : signalés, en points', async () => {
+    const gestures: SimulatorAgentGesture[] = []
+    const t = setup({ onAgentGesture: (g) => gestures.push(g) })
+    await t.call('ios_describe')
+    await t.call('ios_tap', { ref: 'ref_1' })
+    await t.call('ios_tap', { x: 10, y: 20, duration: 1.2 })
+    await t.call('ios_swipe', { from: [200, 600], to: [200, 200] })
+    expect(gestures).toEqual([
+      { conversationId: 'c1', kind: 'tap', at: { x: 200, y: 425 } },
+      { conversationId: 'c1', kind: 'tap', at: { x: 10, y: 20 }, holdMs: 1200 },
+      { conversationId: 'c1', kind: 'swipe', from: { x: 200, y: 600 }, to: { x: 200, y: 200 } }
+    ])
+  })
+
+  it('toucher par libellé : point inconnu, rien de dessiné ; geste raté : rien non plus', async () => {
+    const gestures: SimulatorAgentGesture[] = []
+    const t = setup({ onAgentGesture: (g) => gestures.push(g) })
+    await t.call('ios_tap', { label: 'Valider' })
+    expect(gestures).toEqual([])
+    const without = setup({ axe: false, onAgentGesture: (g) => gestures.push(g) })
+    await expect(without.call('ios_tap', { x: 1, y: 2 })).rejects.toThrow('AXe')
+    await expect(without.call('ios_swipe', { from: [1, 2], to: [3, 4] })).rejects.toThrow('AXe')
+    expect(gestures).toEqual([])
+  })
+
+  it('gestes d’ios_filmstrip : signalés comme les autres', async () => {
+    const gestures: SimulatorAgentGesture[] = []
+    const t = setup({ onAgentGesture: (g) => gestures.push(g) })
+    vi.spyOn(t.manager, 'film').mockImplementation(async (_id, run) => {
+      await run()
+      return [0, 30].map((at, i) => ({ at, jpeg: Buffer.from([i * 50]) }))
+    })
+    await t.call('ios_filmstrip', {
+      actions: [{ tool: 'ios_swipe', args: { from: [200, 600], to: [200, 200] } }],
+      duration_ms: 500,
+      frames: 2
+    })
+    expect(gestures).toEqual([
+      { conversationId: 'c1', kind: 'swipe', from: { x: 200, y: 600 }, to: { x: 200, y: 200 } }
+    ])
   })
 })
 

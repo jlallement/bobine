@@ -11,6 +11,7 @@ import type { HardwareButton } from './axe'
 import type { Run } from './run'
 import type { SimulatorManager } from './simulator-manager'
 import type { SimulatorBoot } from './simulator-boot'
+import type { SimulatorAgentGesture } from '@shared/simulator'
 import { withinBudget } from '../device-boot-queue'
 import { deviceFilmstripTool } from '../filmstrip/device-tool'
 import type { ImageCodec } from '../filmstrip/sheet'
@@ -46,6 +47,8 @@ export interface SimulatorToolsOptions {
   imageCodec?: ImageCodec
   /** File des démarrages partagée avec le panneau (fiche 324) ; sans elle, démarrage direct. */
   boot?: SimulatorBoot
+  /** Geste réussi de l'agent, montré dans l'onglet (fiche 341). Jamais après un échec. */
+  onAgentGesture?: (gesture: SimulatorAgentGesture) => void
 }
 
 export function simulatorToolsModule(options: SimulatorToolsOptions): AppToolModule {
@@ -392,6 +395,12 @@ function createTools(
             ? manager.pointOf(id, args['ref'])
             : pointArg([args['x'], args['y']], 'x/y', 'points')
         await manager.tap(id, point, hold)
+        options.onAgentGesture?.({
+          conversationId: id,
+          kind: 'tap',
+          at: point,
+          ...(hold ? { holdMs: Math.round(hold * 1000) } : {})
+        })
         return textResult(`Tapped (${point.x}, ${point.y})${hold ? ` for ${hold} s` : ''}.`)
       }
     ),
@@ -409,6 +418,7 @@ function createTools(
         const duration =
           typeof args['duration'] === 'number' ? Math.min(5, Math.max(0.05, args['duration'])) : 0.3
         await manager.swipe(id, from, to, duration)
+        options.onAgentGesture?.({ conversationId: id, kind: 'swipe', from, to })
         return textResult(`Swiped from (${from.x}, ${from.y}) to (${to.x}, ${to.y}).`)
       },
       ['from', 'to']

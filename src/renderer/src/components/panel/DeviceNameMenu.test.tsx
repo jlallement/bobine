@@ -51,6 +51,7 @@ function main(state: SimulatorState = RUNNING) {
       return () => {}
     },
     onFrame: () => () => {},
+    onGesture: () => () => {},
     onStreamEnded: () => () => {},
     startStream: vi.fn(async () => false),
     stopStream: vi.fn(async () => undefined),

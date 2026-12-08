@@ -1,0 +1,109 @@
+/*
+ * Calque du pointeur sur l'écran d'un appareil (fiche 341, variante A « Pastille »). Couleurs fixes,
+ * sans teinte et hors thème : le dessin est posé sur l'écran du téléphone, clair, sombre ou coloré.
+ * Blanc pour le trait, gris très sombre pour le liseré : sur chaque fond, l'un des deux dépasse 3:1.
+ */
+.gesture-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.gesture-overlay > svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+/*
+ * Le dessin remplace le curseur du système sur l'écran (il revient sur le châssis). Plus précis que
+ * `.simulator-display.touchable` de `styles.css`, chargé après ce fichier.
+ */
+:is(.simulator-display, .android-display).touchable:has(> .gesture-overlay) {
+  cursor: none;
+}
+
+.go-halo,
+.go-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.go-halo {
+  stroke: #3a3a3a;
+}
+
+.go-line {
+  stroke: #fff;
+}
+
+.go-line.dashed {
+  stroke-linecap: butt;
+}
+
+.go-dot {
+  fill: #fff;
+  stroke: #3a3a3a;
+  stroke-width: 1.5;
+}
+
+.go-core-halo {
+  fill: #3a3a3a;
+}
+
+.go-core {
+  fill: #2b2b2b;
+  stroke: #fff;
+  stroke-width: 3;
+}
+
+.go-mask-stop {
+  stop-color: #fff;
+}
+
+.go-label {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgb(255 255 255 / 0.8);
+  background: rgb(18 18 18 / 0.92);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.go-label.left {
+  transform: translate(-100%, -50%);
+}
+
+/* Trace relâchée et molette : 600 ms en s'effaçant ; geste de l'agent : 900 ms, puis 600 ms. */
+@keyframes go-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+.go-fade {
+  animation: go-fade 600ms ease-out forwards;
+}
+
+.go-agent {
+  animation: go-fade 600ms ease-out 900ms forwards;
+}
+
+/* Réduire les animations : rien ne s'efface en fondu ; le calque retire la trace à la fin. */
+@media (prefers-reduced-motion: reduce) {
+  .go-fade,
+  .go-agent {
+    animation: none;
+  }
+}

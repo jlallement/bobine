@@ -57,7 +57,10 @@ exit 0
   // Deux couleurs, cinq images chacune : le flux change, comme un écran qui défile (fiche 075).
   for (const [name, color] of [
     ['frame.bgra', [40, 90, 200, 255]],
-    ['frame2.bgra', [200, 120, 40, 255]]
+    ['frame2.bgra', [200, 120, 40, 255]],
+    // Fonds unis des captures du pointeur (fiche 341), en BGRA : noir, puis gris clair d'iOS.
+    ['noir.bgra', [0, 0, 0, 255]],
+    ['clair.bgra', [247, 242, 242, 255]]
   ]) {
     const frame = Buffer.alloc(geometry.frameSize)
     for (let p = 0; p < geometry.frameSize; p += 4) frame.set(color, p)
@@ -79,8 +82,11 @@ if [ "$1" = "--output" ] && [ "$3" = "touch" ]; then
 fi
 if [ "$1" = "stream-video" ] && [ "$5" = "bgra" ]; then
   i=0
-  while [ $i -lt 80 ]; do
-    if [ $(( (i / 5) % 2 )) -eq 0 ]; then cat '${join(bin, 'frame.bgra')}'; else cat '${join(bin, 'frame2.bgra')}'; fi
+  # Fiche 341 : \`fond\` (écrit par l'essai) impose un fond uni et un flux qui ne s'arrête pas.
+  while [ $i -lt 80 ] || [ -s '${join(bin, 'fond')}' ]; do
+    choice=$(cat '${join(bin, 'fond')}' 2>/dev/null)
+    if [ -n "$choice" ]; then cat '${bin}'/"$choice".bgra
+    elif [ $(( (i / 5) % 2 )) -eq 0 ]; then cat '${join(bin, 'frame.bgra')}'; else cat '${join(bin, 'frame2.bgra')}'; fi
     i=$((i + 1))
     sleep 0.05
   done
@@ -224,6 +230,9 @@ exit 0
         await ui.wheel({ x: video.x, y: video.y }, 0, 240)
         await sleep(600)
         await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 20000)
+        // Souris hors de l'écran : pas de point de contact dessiné (fiche 341) sur cette capture.
+        await ui.hover({ x: 5, y: 5 })
+        await ui.waitFor(`!${ui.$('gesture-hover')}`)
         await ui.shot('28-simulateur')
 
         // Zoom (fiche 084) : « ajuster » au départ, taille réelle (1 point de l'appareil = 1 point),
@@ -272,6 +281,161 @@ exit 0
       }
     )
 
+    // Calque du pointeur (fiche 341) : flux en direct sans interruption (pas d'avis « flux
+    // interrompu »), sur fond noir puis clair. Les fondus et l'anneau de l'appui long sont figés
+    // avant chaque capture : `requestAnimationFrame` suspendu fige l'anneau là où il en est.
+    const fond = join(bin, 'fond')
+    writeFileSync(fond, 'noir')
+    try {
+      await withApp(
+        scheme,
+        async (ui) => {
+          await ui.ready()
+          await ui.send('Teste l’app iOS')
+          await ui.ready()
+          await ui.ev(
+            `[...document.querySelectorAll('[data-testid=attachment]')].forEach((a) => a.querySelector('.attachment-remove')?.click())`
+          )
+          await ui.waitFor(`!document.querySelector('[data-testid=attachment]')`)
+          const live = () =>
+            ui.waitFor(
+              `!${ui.$('simulator-video')}.classList.contains('hidden') && !document.querySelector('[data-testid=simulator-tab] .simulator-hint')`,
+              10000
+            )
+          await live()
+          const freeze = () => ui.ev(`document.getAnimations().forEach((a) => a.pause())`)
+          const holdFrames = () =>
+            ui.ev(
+              `(() => { window.__raf = window.requestAnimationFrame; window.__held = []; window.requestAnimationFrame = (cb) => { window.__held.push(cb); return 0 }; return true })()`
+            )
+          // Reprise : les images retenues repartent, la boucle de l'anneau continue.
+          const resumeFrames = () =>
+            ui.ev(
+              `(() => { if (window.__raf) { window.requestAnimationFrame = window.__raf; window.__held.splice(0).forEach((cb) => window.__raf(cb)) } return true })()`
+            )
+          const mouse = (type, at, buttons = 0) =>
+            ui.cdp('Input.dispatchMouseEvent', {
+              type,
+              ...at,
+              button: type === 'mouseMoved' && !buttons ? 'none' : 'left',
+              buttons,
+              clickCount: type === 'mouseMoved' ? 0 : 1
+            })
+          const box = await ui.ev(
+            `(() => { const r = ${ui.$('simulator-display')}.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } })()`
+          )
+          const at = (fx, fy) => ({ x: box.x + box.w * fx, y: box.y + box.h * fy })
+          const released = () =>
+            ui.waitFor(
+              `!${ui.$('gesture-released')} && !${ui.$('gesture-press')} && !document.querySelector('[data-testid=gesture-hold]')`
+            )
+
+          // Survol.
+          await ui.hover(at(0.35, 0.3))
+          await ui.waitFor(`!!${ui.$('gesture-hover')}`)
+          check(
+            await ui.ev(
+              `getComputedStyle(${ui.$('simulator-display')}).cursor === 'none' && ${ui.$('gesture-overlay')}.getAttribute('aria-hidden') === 'true'`
+            ),
+            'survol : point de contact dessiné, curseur du système masqué sur l’écran'
+          )
+          await ui.shot('28j-simulateur-pointeur')
+
+          // Appui simple : le disque plein, avant le seuil où l'anneau de l'appui long paraît.
+          await holdFrames()
+          await mouse('mousePressed', at(0.35, 0.3), 1)
+          await ui.waitFor(`!!${ui.$('gesture-press')}`)
+          check(
+            await ui.ev(
+              `!document.querySelector('[data-testid=gesture-hold]') && !${ui.$('gesture-hover')}`
+            ),
+            'appui : disque plein à la place du point de contact, pas encore d’anneau'
+          )
+          await ui.shot('28j2-simulateur-appui')
+          await mouse('mouseReleased', at(0.35, 0.3))
+          await resumeFrames()
+          await released()
+
+          // Glissé en cours, puis trace relâchée.
+          const dragFrom = at(0.65, 0.55)
+          await mouse('mousePressed', dragFrom, 1)
+          for (let i = 1; i <= 6; i++) {
+            await mouse('mouseMoved', { x: dragFrom.x + i, y: dragFrom.y - i * box.h * 0.035 }, 1)
+            await sleep(30)
+          }
+          await ui.waitFor(`!!${ui.$('gesture-trail')}`)
+          await ui.shot('28k-simulateur-glisse')
+          await mouse('mouseReleased', { x: dragFrom.x + 6, y: dragFrom.y - 6 * box.h * 0.035 })
+          await ui.waitFor(`!!${ui.$('gesture-released')}`)
+          await freeze()
+          await ui.shot('28l-simulateur-trace-relachee')
+          await ui.ev(`document.getAnimations().forEach((a) => a.play())`)
+          await released()
+
+          // Appui long en cours (arc partiel), puis accompli (double anneau).
+          const holdAt = at(0.3, 0.5)
+          await mouse('mousePressed', holdAt, 1)
+          await ui.waitFor(
+            `!!document.querySelector('[data-testid=gesture-hold]:not([data-done])')`,
+            3000
+          )
+          await holdFrames()
+          check(
+            await ui.ev(
+              `!!document.querySelector('[data-testid=gesture-hold]:not([data-done]) path.go-line')`
+            ),
+            'appui tenu : l’anneau se dessine en arc avant le seuil'
+          )
+          await ui.shot('28m2-simulateur-appui-long-en-cours')
+          await resumeFrames()
+          check(
+            await ui
+              .waitFor(`!!document.querySelector('[data-testid=gesture-hold][data-done]')`, 3000)
+              .then(
+                () => true,
+                () => false
+              ),
+            'appui tenu : l’anneau se complète en double anneau au seuil de l’appui long'
+          )
+          await ui.shot('28m-simulateur-appui-long')
+          check(
+            await ui.ev(`!document.querySelector('[data-testid=simulator-tab] .simulator-hint')`),
+            'captures du pointeur : flux en direct, sans avis de flux interrompu'
+          )
+          await mouse('mouseReleased', holdAt)
+          await released()
+
+          // Fond clair (fiche 341, lisibilité) : survol et appui long accompli.
+          writeFileSync(fond, 'clair')
+          await ui.waitFor(
+            `(() => { const c = ${ui.$('simulator-video')}; const g = document.createElement('canvas'); g.width = g.height = 1; const x = g.getContext('2d'); x.drawImage(c, c.width / 2, c.height / 2, 1, 1, 0, 0, 1, 1); return x.getImageData(0, 0, 1, 1).data[0] > 200 })()`,
+            5000
+          )
+          await ui.hover(at(0.35, 0.3))
+          await ui.waitFor(`!!${ui.$('gesture-hover')}`)
+          await live()
+          await ui.shot('28s-simulateur-pointeur-fond-clair')
+          await mouse('mousePressed', at(0.3, 0.5), 1)
+          await ui.waitFor(
+            `!!document.querySelector('[data-testid=gesture-hold][data-done]')`,
+            3000
+          )
+          await ui.shot('28t-simulateur-appui-long-fond-clair')
+          await mouse('mouseReleased', at(0.3, 0.5))
+          await released()
+        },
+        undefined,
+        'simulateur',
+        {
+          BOBINE_WORKSPACE: workspace,
+          BOBINE_XCRUN: join(bin, 'xcrun'),
+          BOBINE_AXE: join(bin, 'axe')
+        }
+      )
+    } finally {
+      rmSync(fond, { force: true })
+    }
+
     // Planche contact (fiche 075) : le flux d'AXe filmé pendant un balayage, en une image.
     await withApp(
       scheme,
@@ -286,6 +450,47 @@ exit 0
           'planche contact iOS affichée dans la carte de l’outil'
         )
         await ui.shot('28c-planche-simulateur')
+
+        // Gestes de l'agent montrés dans l'onglet (fiche 341) : figés à leur apparition (1,5 s).
+        const freeze = () => ui.ev(`document.getAnimations().forEach((a) => a.pause())`)
+        await ui.send('/scenario geste-ios-balayage')
+        await ui.waitFor(`!!${ui.$('gesture-agent')}?.querySelector('line')`)
+        await freeze()
+        check(
+          (await ui.ev(`${ui.$('gesture-agent-label')}.innerText.trim()`)) ===
+            L('simulator.agentGesture'),
+          'balayage de l’agent : trajet, sens et étiquette « Agent » dans l’onglet'
+        )
+        await ui.shot('28n-simulateur-agent-balayage')
+        await ui.ready()
+        await ui.send('/scenario geste-ios-appui')
+        await ui.waitFor(
+          `${ui.$('gesture-agent')}?.querySelectorAll('circle.go-line').length === 2`
+        )
+        await freeze()
+        await ui.shot('28n3-simulateur-agent-appui-long')
+        await ui.ready()
+        check(
+          await ui
+            .waitFor(`!${ui.$('gesture-agent')} && !${ui.$('gesture-agent-label')}`, 5000)
+            .then(
+              () => true,
+              () => false
+            ),
+          'geste de l’agent effacé avec son étiquette après 1,5 s'
+        )
+        // Toucher simple de l'agent : un seul anneau en tirets, sans second anneau.
+        await ui.send('/scenario geste-ios-toucher')
+        await ui.waitFor(
+          `${ui.$('gesture-agent')}?.querySelectorAll('circle.go-line').length === 1`
+        )
+        await freeze()
+        check(
+          await ui.ev(`!!${ui.$('gesture-agent-label')}`),
+          'toucher de l’agent : un anneau en tirets et l’étiquette « Agent »'
+        )
+        await ui.shot('28n2-simulateur-agent-toucher')
+        await ui.ready()
       },
       undefined,
       'simulateur',

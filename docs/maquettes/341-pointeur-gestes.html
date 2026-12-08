@@ -1,0 +1,1148 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pointeur des gestes</title>
+    <!--
+  Fiche 341 — maquette statique (aucun code de l'app) : pointeur et trace des gestes sur le
+  téléphone du panneau Simulateur. Trois variantes, chacune en clair et en sombre (bouton en haut),
+  et deux vues de contrôle : protanopie simulée (Machado 2009, sévérité 1) et luminance seule.
+  Paramètres d'adresse pour les captures : ?theme=dark&vision=protan|gris&only=A|B|C
+  Mesures du dessin en px d'écran (constantes) ; seules les positions suivent l'échelle.
+-->
+    <style>
+      :root {
+        --bg: #faf9f5;
+        --surface: #ffffff;
+        --surface-2: #f0eee6;
+        --border: #e3e0d6;
+        --border-strong: #8f8b81;
+        --text: #2b2a26;
+        --muted: #6d6b64;
+        --accent: #b75534;
+        --phone-bg: #ffffff;
+        --phone-text: #111111;
+        --phone-muted: #6b6b70;
+        --phone-row: #e5e5ea;
+        --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        --bg: #262624;
+        --surface: #30302e;
+        --surface-2: #383835;
+        --border: #3e3d39;
+        --border-strong: #7d7b74;
+        --text: #f0eee6;
+        --muted: #a6a39a;
+        --accent: #db8062;
+        --phone-bg: #000000;
+        --phone-text: #f5f5f7;
+        --phone-muted: #98989f;
+        --phone-row: #2c2c2e;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 var(--font);
+      }
+      main {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 24px 16px 64px;
+      }
+      main.protan {
+        filter: url(#protan);
+      }
+      main.gris {
+        filter: grayscale(1);
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      h3 {
+        font-size: 14px;
+        margin: 16px 0 8px;
+      }
+      p {
+        margin: 0 0 8px;
+        max-width: 78ch;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        align-items: center;
+        margin: 12px 0 20px;
+      }
+      .seg {
+        display: inline-flex;
+        border: 1px solid var(--border-strong);
+        border-radius: 999px;
+      }
+      .seg button {
+        font: inherit;
+        border: 0;
+        background: transparent;
+        color: var(--text);
+        padding: 4px 12px;
+        cursor: pointer;
+        border-radius: 999px;
+      }
+      .seg button[aria-pressed='true'] {
+        background: var(--text);
+        color: var(--bg);
+        font-weight: 600;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--text);
+        outline-offset: 2px;
+        box-shadow: 0 0 0 2px var(--bg);
+      }
+      section.variant {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin: 0 0 24px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 0 8px;
+        margin-left: 8px;
+        vertical-align: 2px;
+        background: var(--text);
+        color: var(--bg);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+        gap: 20px 12px;
+      }
+      .grid.wide {
+        grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      }
+      .scroll-x {
+        overflow-x: auto;
+        padding: 16px 0 4px;
+        display: flex;
+      }
+      .scroll-x .cell {
+        margin: 0 auto;
+        flex: none;
+      }
+      .scroll-x .phone {
+        max-width: none;
+      }
+      .cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      .cell figcaption {
+        text-align: center;
+        font-size: 12.5px;
+        max-width: 280px;
+      }
+      .cell figcaption b {
+        display: block;
+        font-size: 13px;
+      }
+      figure {
+        margin: 0;
+      }
+      /* Téléphone : châssis sombre comme dans l'app. Échelle 1 = 50 % (402 × 874 pt → 201 × 437 px). */
+      .phone {
+        position: relative;
+        padding: 9px;
+        background: #1a1a1c;
+        border-radius: 34px;
+        max-width: 100%;
+        box-shadow:
+          0 8px 22px rgb(0 0 0 / 0.25),
+          inset 0 0 0 1.5px rgb(255 255 255 / 0.09);
+      }
+      .screen {
+        position: relative;
+        border-radius: 26px;
+        overflow: hidden;
+        background: var(--phone-bg);
+        color: var(--phone-text);
+        user-select: none;
+      }
+      .screen.gray {
+        background: #8e8e93;
+        --phone-row: #a1a1a6;
+        --phone-muted: #2c2c2e;
+        color: #111;
+      }
+      .screen .ov {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        overflow: visible;
+      }
+      .screen.try {
+        cursor: none;
+        touch-action: none;
+      }
+      .screen.try.keep-cursor {
+        cursor: default;
+      }
+      .app {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 201px;
+        height: 437px;
+        font-size: 11px;
+        transform-origin: 0 0;
+      }
+      .app .sb {
+        position: absolute;
+        top: 10px;
+        left: 22px;
+        font-weight: 600;
+        font-size: 10px;
+      }
+      .app .t {
+        position: absolute;
+        top: 50px;
+        width: 100%;
+        text-align: center;
+        font-weight: 700;
+        font-size: 18px;
+      }
+      .app .st {
+        position: absolute;
+        top: 76px;
+        width: 100%;
+        text-align: center;
+        color: var(--phone-muted);
+      }
+      .app .dots {
+        position: absolute;
+        top: 104px;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+      }
+      .app .dots i {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: block;
+      }
+      .app ul {
+        position: absolute;
+        top: 150px;
+        left: 12px;
+        right: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .app li {
+        height: 40px;
+        border-bottom: 1px solid var(--phone-row);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 6px;
+      }
+      .app li::after {
+        content: '›';
+        color: var(--phone-muted);
+        font-size: 15px;
+      }
+      .app .btns {
+        position: absolute;
+        bottom: 24px;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+      }
+      .app .btns span {
+        border-radius: 999px;
+        padding: 6px 14px;
+        font-weight: 600;
+        color: #fff;
+      }
+      .legend {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+        margin-top: 4px;
+      }
+      .legend th,
+      .legend td {
+        text-align: left;
+        padding: 6px 8px;
+        border-bottom: 1px solid var(--border);
+        vertical-align: top;
+      }
+      .legend th {
+        font-weight: 600;
+        color: var(--muted);
+      }
+      .legend-wrap {
+        overflow-x: auto;
+      }
+      .strip {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+        gap: 12px;
+      }
+      .swatch {
+        position: relative;
+        height: 84px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        overflow: hidden;
+      }
+      .swatch svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .swatch span {
+        position: absolute;
+        left: 6px;
+        bottom: 4px;
+        font-size: 11px;
+        padding: 0 6px;
+        border-radius: 4px;
+        background: rgb(0 0 0 / 0.7);
+        color: #fff;
+      }
+      .try-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 20px;
+        align-items: flex-start;
+        margin-bottom: 8px;
+      }
+      .try-side {
+        flex: 1 1 280px;
+        min-width: 0;
+      }
+      .try-side .btn {
+        font: inherit;
+        border: 1px solid var(--border-strong);
+        background: var(--surface-2);
+        color: var(--text);
+        border-radius: 8px;
+        padding: 4px 10px;
+        cursor: pointer;
+        margin: 0 6px 6px 0;
+      }
+      .note {
+        border-left: 3px solid var(--border-strong);
+        padding: 4px 12px;
+        margin: 12px 0;
+      }
+      .fade {
+        transition: opacity 600ms ease-out;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .fade {
+          transition: none;
+        }
+      }
+      @media (max-width: 600px) {
+        section.variant {
+          padding: 14px;
+        }
+        .try-row {
+          justify-content: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <filter id="protan" color-interpolation-filters="linearRGB">
+        <feColorMatrix
+          type="matrix"
+          values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.107216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"
+        />
+      </filter>
+    </svg>
+    <main id="main">
+      <h1>Fiche 341 — Pointeur et trace des gestes sur le téléphone</h1>
+      <p class="muted">
+        Maquette statique de l'onglet Simulateur du panneau de droite (pas de code de l'app).
+        Aujourd'hui, au survol de l'écran, on ne voit qu'une main. Rien ne montre l'endroit exact du
+        toucher, ni le trajet d'un balayage, ni un appui long, ni les gestes de l'agent.
+      </p>
+      <div class="bar" role="group" aria-label="Affichage">
+        <span>Thème</span>
+        <span class="seg" data-group="theme"
+          ><button data-v="light">Clair</button><button data-v="dark">Sombre</button></span
+        >
+        <span>Vue</span>
+        <span class="seg" data-group="vision"
+          ><button data-v="normal">Couleurs</button
+          ><button data-v="protan">Protanopie simulée</button
+          ><button data-v="gris">Luminance seule</button></span
+        >
+      </div>
+
+      <section class="variant" style="background: transparent; border-style: dashed">
+        <h2>Commun aux trois variantes</h2>
+        <p>
+          Le dessin est <b>blanc, cerné d'un liseré gris très sombre</b> (#3a3a3a), sans teinte. Il
+          se lit sur une app claire, sombre ou colorée, et ne dépend ni de l'accent choisi ni du
+          thème de Bobine. Les états se distinguent par la <b>forme</b> : creux ou plein, grand ou
+          petit, trait continu ou en tirets, anneau qui se complète. Ils se distinguent aussi par la
+          <b>luminosité</b>. Le plein a un cœur sombre sous un anneau blanc épais. Sur une app
+          noire, ce cœur ne se voit plus : l'appui se distingue alors du survol par la taille,
+          l'épaisseur du trait et l'absence de point central.
+        </p>
+        <p>
+          Tailles en pixels d'écran, quel que soit le zoom : le doigt mesure 40 pt de l'appareil à
+          l'échelle affichée, entre 20 et 36 px. Les traits font 2 à 4 px, et l'étiquette « Agent »
+          garde toujours la même taille. Seule la position suit le zoom et le défilement de la vue
+          agrandie.
+        </p>
+        <p>
+          Le dessin ne capte aucun clic et reste muet pour les lecteurs d'écran. Le curseur du
+          système revient sur le châssis et le bouton principal. Si l'écran n'est pas tactile, rien
+          n'est dessiné. Avec « Réduire les animations », rien ne s'anime : les traces disparaissent
+          sans fondu.
+        </p>
+        <h3>Contrastes mesurés</h3>
+        <p class="muted">
+          Rapport de luminance WCAG, le même en protanopie puisqu'il n'y a aucune teinte. Sur chaque
+          fond, le trait blanc ou le liseré dépasse 3 : 1.
+        </p>
+        <div class="legend-wrap">
+          <table class="legend">
+            <thead>
+              <tr>
+                <th>Élément</th>
+                <th>blanc</th>
+                <th>gris moyen #8e8e93</th>
+                <th>noir</th>
+                <th>jaune #e8b500</th>
+                <th>orange #c06034</th>
+                <th>bleu #2f7cf6</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Trait blanc</td>
+                <td>1 : 1</td>
+                <td>3,3 : 1</td>
+                <td><b>21 : 1</b></td>
+                <td>1,9 : 1</td>
+                <td><b>4,2 : 1</b></td>
+                <td><b>3,9 : 1</b></td>
+              </tr>
+              <tr>
+                <td>Liseré #3a3a3a</td>
+                <td><b>11,4 : 1</b></td>
+                <td><b>3,5 : 1</b></td>
+                <td>1,8 : 1</td>
+                <td><b>6,0 : 1</b></td>
+                <td>2,7 : 1</td>
+                <td>2,9 : 1</td>
+              </tr>
+              <tr>
+                <td>Cœur du plein #2b2b2b</td>
+                <td><b>14,2 : 1</b></td>
+                <td><b>4,3 : 1</b></td>
+                <td>1,5 : 1 (l'anneau blanc épais prend le relais)</td>
+                <td><b>7,4 : 1</b></td>
+                <td><b>3,3 : 1</b></td>
+                <td><b>3,6 : 1</b></td>
+              </tr>
+              <tr>
+                <td>Traînée estompée</td>
+                <td colspan="6">
+                  Pendant le geste, l'opacité ne descend jamais sous 60 % vers le départ. Une fois
+                  relâchée, la traînée est à 65 % (liseré : 4,0 : 1 sur blanc), puis s'efface en 600
+                  ms ; avec « Réduire les animations », elle reste 600 ms puis disparaît d'un coup.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div id="variants"></div>
+
+      <section class="variant">
+        <h2>Recommandation : variante A, « Pastille »</h2>
+        <p>
+          Elle reprend la métaphore la plus connue, le bout de doigt d'un écran tactile. Chaque état
+          y change de <b>forme</b>, sur n'importe quel fond, même gris moyen :
+        </p>
+        <ul>
+          <li>survol : grand anneau fin, avec un point au centre ;</li>
+          <li>appui : petit disque au cœur sombre et à l'anneau blanc épais ;</li>
+          <li>appui long : un anneau extérieur qui se complète, puis un double anneau ;</li>
+          <li>
+            agent : un trait sombre continu, coupé de tirets blancs, avec l'étiquette « Agent ».
+          </li>
+        </ul>
+        <p>Elle est montrée à 50 %, à 67 % (l'échelle de l'app) et à 1:1.</p>
+        <p>
+          B (« Réticule ») vise mieux un petit bouton. Mais elle se lit comme un outil de mesure,
+          pas comme un doigt, et sa croix couvre davantage la cible.
+        </p>
+        <p>
+          C (« Onde ») garde le curseur du système. C'est la plus discrète, mais le petit anneau
+          sous la flèche se perd sur une app claire chargée.
+        </p>
+      </section>
+    </main>
+
+    <script>
+      // ——— Dessin commun (mesures en px d'écran) ———
+      const W = '#ffffff' // trait principal
+      const H = '#3a3a3a' // liseré, opaque : les superpositions ne foncent pas
+      const D = '#2b2b2b' // cœur du « plein »
+      let R = 10 // rayon du doigt : 40 pt × échelle / 2, borné à 10–18 px (fixé par phone())
+      let SW = 201 // largeur de l'écran dessiné (pour placer l'étiquette)
+      let STATIC = true // états figés : la variante C dessine aussi le curseur du système
+      let uid = 0
+
+      const f = (n) => Math.round(n * 10) / 10
+      const pts = (a) => a.map(([x, y]) => `${f(x)},${f(y)}`).join(' ')
+      /** Trait doublé : liseré dessous, blanc dessus. `dash` ne s'applique qu'au blanc (liseré continu). */
+      const halo = (tag, attrs, w, dash = '') =>
+        `<${tag} ${attrs} fill="none" stroke="${H}" stroke-width="${w + 3}" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<${tag} ${attrs} fill="none" stroke="${W}" stroke-width="${w}" stroke-linecap="${dash ? 'butt' : 'round'}" stroke-linejoin="round" ${dash ? `stroke-dasharray="${dash}"` : ''}/>`
+      const circle = (x, y, r) => `cx="${f(x)}" cy="${f(y)}" r="${f(r)}"`
+      const dot = (x, y, r = 2.2) =>
+        `<circle ${circle(x, y, r)} fill="${W}" stroke="${H}" stroke-width="1.5"/>`
+      /** « Plein » : cœur sombre sous un anneau blanc épais, cerné du liseré. */
+      const filled = (x, y, r) =>
+        `<circle ${circle(x, y, r + 3)} fill="${H}"/><circle ${circle(x, y, r)} fill="${D}" stroke="${W}" stroke-width="3"/>`
+      /** Arc depuis le haut, sens horaire, fraction p. */
+      function arc(x, y, r, p) {
+        if (p >= 0.999) return `<circle ${circle(x, y, r)}`
+        const a = p * 2 * Math.PI
+        return `<path d="M ${f(x)} ${f(y - r)} A ${f(r)} ${f(r)} 0 ${p > 0.5 ? 1 : 0} 1 ${f(x + r * Math.sin(a))} ${f(y - r * Math.cos(a))}"`
+      }
+      const arcHalo = (x, y, r, p, w) => {
+        const o = arc(x, y, r, p)
+        return `${o} fill="none" stroke="${H}" stroke-width="${w + 3}" stroke-linecap="round"/>${o} fill="none" stroke="${W}" stroke-width="${w}" stroke-linecap="round"/>`
+      }
+      /** Groupe estompé du départ (opacité a) à l'arrivée (b), par un masque le long de la corde. */
+      function faded(t, a, b, inner) {
+        const id = 'm' + ++uid,
+          [s, e] = [t[0], t[t.length - 1]]
+        return (
+          `<defs><linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${f(s[0])}" y1="${f(s[1])}" x2="${f(e[0])}" y2="${f(e[1])}"><stop offset="0" stop-color="#fff" stop-opacity="${a}"/><stop offset="1" stop-color="#fff" stop-opacity="${b}"/></linearGradient>` +
+          `<mask id="${id}" maskUnits="userSpaceOnUse" x="-2000" y="-2000" width="5000" height="5000"><rect x="-2000" y="-2000" width="5000" height="5000" fill="url(#${id}g)"/></mask></defs><g mask="url(#${id})">${inner}</g>`
+        )
+      }
+      const arrowHead = (from, to, size = 7) => {
+        const a = Math.atan2(to[1] - from[1], to[0] - from[0])
+        const p = (d) => [to[0] - size * Math.cos(a + d), to[1] - size * Math.sin(a + d)]
+        return halo('polyline', `points="${pts([p(0.55), to, p(-0.55)])}"`, 2.5)
+      }
+      /** Flèche à mi-trajet, jamais cachée par le doigt. */
+      const midArrow = (t, size = 8) => {
+        const i = Math.max(1, Math.floor(t.length / 2))
+        return arrowHead(t[i - 1], t[i], size)
+      }
+      /** Étiquette « Agent » : pastille sombre, texte blanc, icône ; du côté le moins chargé. */
+      function agentLabel(x, y, gap = R) {
+        const w = 54,
+          h = 18
+        let lx = x > SW / 2 ? x - gap - 6 - w : x + gap + 6
+        let ly = y - h / 2
+        lx = Math.max(6, Math.min(SW - w - 6, lx))
+        return (
+          `<g><rect x="${f(lx)}" y="${f(ly)}" width="${w}" height="${h}" rx="9" fill="#121212" fill-opacity="0.92" stroke="#fff" stroke-opacity="0.8"/>` +
+          `<g transform="translate(${f(lx + 7)} ${f(ly + 4)})" fill="none" stroke="#fff" stroke-width="1.3"><rect x="0.5" y="3" width="9" height="7" rx="1.5"/><path d="M5 3V0.8"/><circle cx="3.3" cy="6.5" r="0.4" fill="#fff"/><circle cx="6.7" cy="6.5" r="0.4" fill="#fff"/></g>` +
+          `<text x="${f(lx + 20)}" y="${f(ly + 12.6)}" fill="#fff" font-size="10.5" font-weight="600" font-family="-apple-system, system-ui, sans-serif">Agent</text></g>`
+        )
+      }
+      /** Curseur du système : seulement dans les états figés (le vrai curseur reste au survol réel). */
+      const sysCursor = (x, y) =>
+        STATIC
+          ? `<path d="M ${f(x)} ${f(y)} l 0 15 l 4 -3.6 l 2.6 6 l 2.4 -1 l -2.6 -6 l 5.4 0 z" fill="#fff" stroke="#000" stroke-width="1" stroke-linejoin="round"/>`
+          : ''
+
+      // ——— Variantes ———
+      const VARIANTS = {
+        A: {
+          name: 'Pastille',
+          sub: 'le bout du doigt',
+          hideCursor: true,
+          hover: (x, y) => halo('circle', circle(x, y, R), 2) + dot(x, y),
+          press: (x, y) => filled(x, y, R * 0.55),
+          trail: (t, live = true) => {
+            const [ex, ey] = t[t.length - 1]
+            const line =
+              halo('circle', circle(t[0][0], t[0][1], 3.5), 1.6) +
+              halo('polyline', `points="${pts(t)}"`, 4)
+            return (
+              (live ? faded(t, 0.6, 1, line) : `<g opacity="0.65">${line}</g>`) +
+              (live ? filled(ex, ey, R * 0.55) : '')
+            )
+          },
+          hold: (x, y, p) =>
+            filled(x, y, R * 0.55) +
+            arcHalo(x, y, R + 3, p, 3) +
+            (p >= 1 ? halo('circle', circle(x, y, R + 8), 1.5) : ''),
+          agentTap: (x, y, hold = false) =>
+            halo('circle', circle(x, y, R), 2.5, '4 3') +
+            dot(x, y) +
+            (hold ? halo('circle', circle(x, y, R + 6), 2, '4 3') : '') +
+            agentLabel(x, y, hold ? R + 10 : R),
+          agentSwipe: (a, b) =>
+            halo('circle', circle(a[0], a[1], 3.5), 1.6) +
+            halo('line', `x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"`, 3, '7 5') +
+            arrowHead(a, b, 9) +
+            agentLabel(a[0], a[1] - 22),
+          wheel: (a, b) =>
+            faded(
+              [a, b],
+              0.6,
+              1,
+              halo('circle', circle(a[0], a[1], 3.5), 1.6) +
+                halo('line', `x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"`, 4)
+            ) + arrowHead(a, b, 8),
+          legend: [
+            ['Survol', 'grand anneau fin, point central', 'continu, 2 px', 'creux'],
+            [
+              'Appui',
+              'petit disque (0,55 du survol), sans point central',
+              'anneau blanc épais, 3 px',
+              'cœur sombre (visible sur fond clair)'
+            ],
+            [
+              'Glissé',
+              'point de départ → traînée → petit disque',
+              'continu, 4 px ; 60 % → 100 %',
+              'plein au bout'
+            ],
+            [
+              'Appui long',
+              'anneau extérieur qui se complète, puis double anneau',
+              'continu',
+              'plein + anneau(x)'
+            ],
+            [
+              'Agent',
+              'anneau, flèche du sens, étiquette « Agent »',
+              'liseré continu coupé de tirets blancs',
+              'creux'
+            ]
+          ]
+        },
+        B: {
+          name: 'Réticule',
+          sub: 'la précision',
+          hideCursor: true,
+          hover: (x, y) =>
+            [
+              [0, -1],
+              [1, 0],
+              [0, 1],
+              [-1, 0]
+            ]
+              .map(([dx, dy]) =>
+                halo(
+                  'line',
+                  `x1="${f(x + dx * R * 0.4)}" y1="${f(y + dy * R * 0.4)}" x2="${f(x + dx * R)}" y2="${f(y + dy * R)}"`,
+                  2
+                )
+              )
+              .join('') + dot(x, y, 1.6),
+          press: (x, y) => {
+            const s = R * 0.55
+            return `<rect x="${f(x - s - 3)}" y="${f(y - s - 3)}" width="${f(2 * s + 6)}" height="${f(2 * s + 6)}" fill="${H}"/><rect x="${f(x - s)}" y="${f(y - s)}" width="${f(2 * s)}" height="${f(2 * s)}" fill="${D}" stroke="${W}" stroke-width="3"/>`
+          },
+          trail: (t, live = true) => {
+            const [ex, ey] = t[t.length - 1],
+              [sx, sy] = t[0]
+            const line =
+              halo('rect', `x="${f(sx - 3.5)}" y="${f(sy - 3.5)}" width="7" height="7"`, 1.6) +
+              halo('polyline', `points="${pts(t)}"`, 2) +
+              t
+                .slice(1, -1)
+                .map(([x, y]) => dot(x, y, 1.8))
+                .join('') +
+              midArrow(t, 9)
+            return (
+              (live ? faded(t, 0.6, 1, line) : `<g opacity="0.65">${line}</g>`) +
+              (live ? VARIANTS.B.press(ex, ey) : '')
+            )
+          },
+          hold: (x, y, p) => {
+            const s = 3 * R,
+              per = 4 * s
+            const sq = `x="${f(x - s / 2)}" y="${f(y - s / 2)}" width="${f(s)}" height="${f(s)}" pathLength="${per}"`
+            const o = p < 1 ? `stroke-dasharray="${f(per * p)} ${per}"` : ''
+            return (
+              VARIANTS.B.press(x, y) +
+              `<rect ${sq} fill="none" stroke="${H}" stroke-width="5.5" ${o}/><rect ${sq} fill="none" stroke="${W}" stroke-width="2.5" ${o}/>` +
+              (p >= 1
+                ? halo(
+                    'rect',
+                    `x="${f(x - s / 2 - 5)}" y="${f(y - s / 2 - 5)}" width="${f(s + 10)}" height="${f(s + 10)}"`,
+                    1.5
+                  )
+                : '')
+            )
+          },
+          agentTap: (x, y) =>
+            halo(
+              'rect',
+              `x="${f(x - R * 0.75)}" y="${f(y - R * 0.75)}" width="${f(R * 1.5)}" height="${f(R * 1.5)}" transform="rotate(45 ${f(x)} ${f(y)})"`,
+              2.5,
+              '4 3'
+            ) +
+            dot(x, y, 1.8) +
+            agentLabel(x, y),
+          agentSwipe: (a, b) =>
+            halo(
+              'rect',
+              `x="${a[0] - 3.5}" y="${a[1] - 3.5}" width="7" height="7" transform="rotate(45 ${a[0]} ${a[1]})"`,
+              1.6
+            ) +
+            halo('line', `x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"`, 2.5, '6 4') +
+            arrowHead(a, b, 9) +
+            agentLabel(a[0], a[1] - 22),
+          legend: [
+            ['Survol', 'croix ouverte (4 traits), point', 'continu, 2 px', 'creux'],
+            [
+              'Appui',
+              'carré au centre, croix retirée',
+              'bord blanc épais, 3 px',
+              'cœur sombre (visible sur fond clair)'
+            ],
+            [
+              'Glissé',
+              'carré de départ → trait fin jalonné → flèche à mi-trajet',
+              'continu, 2 px ; jalons réguliers',
+              'plein au bout'
+            ],
+            [
+              'Appui long',
+              'cadre carré qui se trace, puis double cadre',
+              'continu',
+              'plein + cadre(s)'
+            ],
+            [
+              'Agent',
+              'losange, flèche, étiquette « Agent »',
+              'liseré continu coupé de tirets blancs',
+              'creux'
+            ]
+          ]
+        },
+        C: {
+          name: 'Onde',
+          sub: 'la discrétion',
+          hideCursor: false,
+          hover: (x, y) => halo('circle', circle(x, y, R * 0.45), 1.5) + sysCursor(x, y),
+          press: (x, y) =>
+            filled(x, y, R * 0.5) +
+            `<g opacity="0.6">${halo('circle', circle(x, y, R * 1.6), 1.5)}</g>` +
+            sysCursor(x, y),
+          trail: (t, live = true) => {
+            const n = t.length,
+              [ex, ey] = t[n - 1]
+            const dots = t
+              .map(
+                ([x, y], i) =>
+                  `<circle ${circle(x, y, 1.2 + 3 * (i / (n - 1)))} fill="${W}" stroke="${H}" stroke-width="1.5"/>`
+              )
+              .join('')
+            return (
+              (live ? faded(t, 0.6, 1, dots) : `<g opacity="0.65">${dots}</g>`) +
+              (live ? filled(ex, ey, R * 0.5) + sysCursor(ex, ey) : '')
+            )
+          },
+          hold: (x, y, p) =>
+            filled(x, y, R * 0.5) +
+            halo('circle', circle(x, y, R * 1.2), 1.5) +
+            arcHalo(x, y, R * 1.7, p, 2) +
+            (p >= 1 ? halo('circle', circle(x, y, R * 2.2), 1.2) : '') +
+            sysCursor(x, y),
+          agentTap: (x, y) =>
+            halo('circle', circle(x, y, R * 0.6), 2.5, '3 3') +
+            `<g opacity="0.6">${halo('circle', circle(x, y, R * 1.4), 1.5, '4 3')}</g>` +
+            agentLabel(x, y),
+          agentSwipe: (a, b) => {
+            const n = 9,
+              t = Array.from({ length: n }, (_, i) => [
+                a[0] + ((b[0] - a[0]) * i) / (n - 1),
+                a[1] + ((b[1] - a[1]) * i) / (n - 1)
+              ])
+            return (
+              t.map(([x, y]) => halo('circle', circle(x, y, 2.6), 1.6)).join('') +
+              arrowHead(a, b, 9) +
+              agentLabel(a[0], a[1] - 22)
+            )
+          },
+          legend: [
+            [
+              'Survol',
+              'curseur du système + petit anneau sous sa pointe',
+              'continu, 1,5 px',
+              'creux'
+            ],
+            [
+              'Appui',
+              'petit disque + onde fixe autour, plus pâle',
+              'anneau blanc épais',
+              'cœur sombre'
+            ],
+            [
+              'Glissé',
+              'chapelet de points qui grossissent vers le doigt',
+              'points pleins',
+              'plein au bout'
+            ],
+            [
+              'Appui long',
+              'ondes concentriques ; la dernière se complète',
+              'continu',
+              'plein + anneaux'
+            ],
+            [
+              'Agent',
+              'onde en tirets ; chapelet de cercles creux ; étiquette « Agent »',
+              'liseré continu coupé de tirets blancs',
+              'creux'
+            ]
+          ]
+        }
+      }
+
+      // ——— Contenu factice du téléphone (l'app « Pastilles » des essais e2e) ———
+      const APP = (
+        k
+      ) => `<div class="app" style="transform:scale(${k})" aria-hidden="true"><div class="sb">15:44</div><div class="t">Pastilles</div><div class="st">4 pastilles</div>
+<div class="dots"><i style="background:#3b82f6"></i><i style="background:#c03ee0"></i><i style="background:#ef4444"></i><i style="background:#4ade80"></i></div>
+<ul><li>Bleue</li><li>Violette</li><li>Rouge</li><li>Verte</li><li>Jaune</li></ul>
+<div class="btns"><span style="background:#2f7cf6">Ajouter</span><span style="background:#e8b500;color:#1a1a1a">Mélanger</span></div></div>`
+
+      /** Téléphone à l'échelle k (1 = 50 % de l'appareil). `draw` reçoit P(x, y), positions en points / 2. */
+      function phone(draw, { k = 1, cls = '' } = {}) {
+        const w = 201 * k,
+          h = 437 * k
+        R = Math.min(18, Math.max(10, (40 * 0.5 * k) / 2))
+        SW = w
+        const P = (x, y) => [x * k, y * k]
+        const svg = draw ? draw(P) : ''
+        return `<div class="phone"><div class="screen ${cls}" style="width:${w}px;height:${h}px;border-radius:${26 * k}px">${APP(k)}<svg class="ov" viewBox="0 0 ${f(w)} ${f(h)}" aria-hidden="true">${svg}</svg></div></div>`
+      }
+
+      // Lignes : Bleue 150–190, Violette 190–230, Rouge 230–270, Verte 270–310, Jaune 310–350.
+      const SWIPE = [
+        [112, 372],
+        [113, 352],
+        [114, 330],
+        [114, 306],
+        [115, 282],
+        [115, 258],
+        [116, 236],
+        [116, 216],
+        [117, 198]
+      ]
+      const S = (P) => SWIPE.map(([x, y]) => P(x, y))
+      const STATES = [
+        [
+          'Survol',
+          'Le doigt suit la souris, au point exact du toucher.',
+          (v, P) => v.hover(...P(124, 210))
+        ],
+        ['Appui', 'Bouton enfoncé : le doigt se pose.', (v, P) => v.press(...P(124, 210))],
+        ['Glissé', 'Départ, trajet et doigt pendant le balayage.', (v, P) => v.trail(S(P))],
+        [
+          'Glissé relâché',
+          "La trace reste à 65 %, puis s'efface en 600 ms.",
+          (v, P) => v.trail(S(P), false) + v.hover(...P(117, 198))
+        ],
+        [
+          'Appui long, en cours',
+          "Tenu sans bouger : l'indicateur se complète.",
+          (v, P) => v.hold(...P(64, 250), 0.62)
+        ],
+        [
+          'Appui long, atteint',
+          'Seuil passé (500 ms) : la forme change.',
+          (v, P) => v.hold(...P(64, 250), 1)
+        ],
+        [
+          'Agent : toucher',
+          "Montré 1,5 s là où l'agent a touché (ios_tap), ici « Verte ».",
+          (v, P) => v.agentTap(...P(52, 290))
+        ],
+        [
+          'Agent : balayage',
+          "Trajet et sens d'un ios_swipe.",
+          (v, P) => v.agentSwipe(P(100, 380), P(100, 200))
+        ]
+      ]
+      // États en plus, pour la variante recommandée.
+      const EXTRA = [
+        [
+          'Molette ou trackpad',
+          'Balayage court au pointeur, avec son sens.',
+          (v, P) => v.wheel(P(124, 260), P(124, 205)) + v.hover(...P(124, 260))
+        ],
+        [
+          'Agent : appui long',
+          'ios_tap avec une durée : second anneau en tirets.',
+          (v, P) => v.agentTap(...P(52, 290), true)
+        ],
+        [
+          'Agent pendant votre survol',
+          "Deux calques : le vôtre reste, celui de l'agent s'efface seul.",
+          (v, P) => v.hover(...P(150, 210)) + v.agentTap(...P(52, 290))
+        ],
+        [
+          'Sur une app au fond gris',
+          'Gris moyen #8e8e93 : survol creux, appui au cœur sombre.',
+          (v, P) => v.hover(...P(70, 210)) + v.press(...P(150, 210)) + v.hold(...P(100, 290), 1),
+          'gray'
+        ],
+        [
+          'Écran non tactile',
+          "Outil de toucher absent : rien n'est dessiné, curseur ordinaire.",
+          (v, P) => {
+            const s = STATIC
+            STATIC = true
+            const c = sysCursor(...P(124, 210))
+            STATIC = s
+            return c
+          }
+        ]
+      ]
+
+      const BGS = [
+        ['Blanc', '#ffffff'],
+        ['Gris moyen', '#8e8e93'],
+        ['Noir', '#000000'],
+        ['Jaune', '#e8b500'],
+        ['Orange', '#c06034'],
+        ['Couleurs vives', 'vives']
+      ]
+      function strip(v, id) {
+        R = 13.4
+        SW = 1000
+        document.getElementById(id).innerHTML = BGS.map(([label, fill], i) => {
+          const gid = `vives-${id}-${i}`
+          return `<div class="swatch"><svg aria-hidden="true"><defs><linearGradient id="${gid}" x1="0" x2="1"><stop offset="0" stop-color="#2f7cf6"/><stop offset=".33" stop-color="#c03ee0"/><stop offset=".66" stop-color="#ef4444"/><stop offset="1" stop-color="#e8b500"/></linearGradient></defs>
+    <rect width="100%" height="100%" fill="${fill === 'vives' ? `url(#${gid})` : fill}"/>${v.hover(28, 34)}${v.press(70, 34)}${v.hold(118, 34, 1)}${v.agentTap(168, 34)}</svg><span>${label}</span></div>`
+        }).join('')
+      }
+
+      // ——— Rendu des variantes ———
+      const host = document.getElementById('variants')
+      const only = new URLSearchParams(location.search).get('only')
+      const cell = (v, [t, d, draw, cls], k = 1) =>
+        `<figure class="cell">${phone((P) => draw(v, P), { k, cls })}<figcaption><b>${t}</b>${d}</figcaption></figure>`
+      for (const [key, v] of Object.entries(VARIANTS)) {
+        if (only && only !== key) continue
+        const s = document.createElement('section')
+        s.className = 'variant'
+        s.id = 'v' + key
+        s.innerHTML = `<h2>Variante ${key} — « ${v.name} » <span class="muted" style="font-weight:400">: ${v.sub}</span>${key === 'A' ? '<span class="tag">recommandée</span>' : ''}</h2>
+  <p class="muted">${v.hideCursor ? "Sur l'écran du téléphone, le curseur du système laisse la place au dessin." : "Le curseur du système reste visible ; le dessin s'y ajoute."}</p>
+  <div class="try-row">
+    <figure class="cell">${phone(null, { cls: 'try' + (v.hideCursor ? '' : ' keep-cursor') })}<figcaption><b>À essayer à la souris</b>survolez, cliquez, glissez, tenez</figcaption></figure>
+    <div class="try-side">
+      <h3 style="margin-top:0">Formes et luminosité</h3>
+      <div class="legend-wrap"><table class="legend"><thead><tr><th>État</th><th>Forme</th><th>Trait</th><th>Remplissage</th></tr></thead>
+      <tbody>${v.legend.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <h3>Essayer un geste de l'agent</h3>
+      <button class="btn" data-agent="tap">Toucher de l'agent</button><button class="btn" data-agent="swipe">Balayage de l'agent</button>
+      <p class="muted" style="font-size:12.5px">L'appui long se complète en 500 ms ; il n'apparaît qu'après 150 ms (un clic dure moins). Le téléphone à essayer ne répond qu'à la souris.</p>
+    </div>
+  </div>
+  <h3>Les états, figés (téléphone à 50 %)</h3>
+  <div class="grid">${STATES.map((st) => cell(v, st)).join('')}</div>
+  ${
+    key === 'A'
+      ? `<h3>États en plus</h3><div class="grid">${EXTRA.map((st) => cell(v, st)).join('')}</div>
+  <h3>À l'échelle de l'app (67 %) et à 1:1</h3>
+  <div class="grid wide">${cell(v, ['67 % : survol et agent', 'Taille réelle dans le panneau (≈ 27 px).', (v, P) => v.hover(...P(124, 210)) + v.agentTap(...P(52, 290))], 1.34)}
+  ${cell(v, ['67 % : glissé', 'Trace pendant le balayage.', (v, P) => v.trail(S(P))], 1.34)}</div>
+  <div class="scroll-x">${cell(v, ['1:1 : appui long atteint', 'Borné à 36 px : le doigt ne grossit plus.', (v, P) => v.hold(...P(64, 250), 1) + v.hover(...P(150, 210))], 2)}</div>`
+      : ''
+  }
+  <h3>Sur six fonds (survol, appui, appui long atteint, agent)</h3><div class="strip" id="strip-${key}"></div>`
+        host.appendChild(s)
+        strip(v, 'strip-' + key)
+        wireTry(s.querySelector('.screen.try'), v, s)
+      }
+
+      // ——— Téléphone à essayer : seuils de l'app (6 px de glissé, 500 ms d'appui long) ———
+      function wireTry(screen, v, section) {
+        const svg = screen.querySelector('svg.ov')
+        const ns = 'http://www.w3.org/2000/svg'
+        const mk = (cls) => {
+          const g = document.createElementNS(ns, 'g')
+          if (cls) g.setAttribute('class', cls)
+          svg.appendChild(g)
+          return g
+        }
+        const userFade = mk('fade'),
+          agentFade = mk('fade'),
+          now = mk() // deux calques : utilisateur et agent
+        const timers = new Map()
+        let g = null,
+          hover = null,
+          raf = 0
+        const at = (e) => {
+          const b = screen.getBoundingClientRect()
+          return [((e.clientX - b.left) * 201) / b.width, ((e.clientY - b.top) * 437) / b.height]
+        }
+        const paint = (fn) => {
+          R = 10
+          SW = 201
+          STATIC = false
+          const out = fn()
+          STATIC = true
+          return out
+        }
+        const showFade = (layer, svgText, ms) => {
+          clearTimeout(timers.get(layer))
+          layer.style.transition = 'none'
+          layer.style.opacity = '1'
+          layer.innerHTML = svgText
+          void layer.getBoundingClientRect()
+          timers.set(
+            layer,
+            setTimeout(() => {
+              layer.style.transition = ''
+              layer.style.opacity = '0'
+            }, ms)
+          )
+        }
+        const draw = () => {
+          cancelAnimationFrame(raf)
+          if (!g) {
+            now.innerHTML = hover ? paint(() => v.hover(...hover)) : ''
+            return
+          }
+          if (g.drag) {
+            now.innerHTML = paint(() => v.trail(g.trail))
+            return
+          }
+          const held = performance.now() - g.t0
+          now.innerHTML = paint(() =>
+            held < 150 ? v.press(...g.start) : v.hold(...g.start, Math.min(1, held / 500))
+          )
+          if (held < 500) raf = requestAnimationFrame(draw)
+        }
+        screen.addEventListener('pointerenter', (e) => {
+          hover = at(e)
+          draw()
+        })
+        screen.addEventListener('pointerleave', () => {
+          hover = null
+          if (!g) draw()
+        })
+        screen.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return
+          screen.setPointerCapture(e.pointerId)
+          g = {
+            start: at(e),
+            cx: e.clientX,
+            cy: e.clientY,
+            t0: performance.now(),
+            trail: [at(e)],
+            drag: false
+          }
+          draw()
+        })
+        screen.addEventListener('pointermove', (e) => {
+          hover = at(e)
+          if (g) {
+            if (!g.drag && Math.hypot(e.clientX - g.cx, e.clientY - g.cy) >= 6) g.drag = true
+            if (g.drag) g.trail.push(hover)
+          }
+          draw()
+        })
+        const end = () => {
+          if (!g) return
+          const still = matchMedia('(prefers-reduced-motion: reduce)').matches ? 600 : 0
+          if (g.drag && g.trail.length > 2)
+            showFade(
+              userFade,
+              paint(() => v.trail(g.trail, false)),
+              still
+            )
+          g = null
+          draw()
+        }
+        screen.addEventListener('pointerup', end)
+        screen.addEventListener('pointercancel', end)
+        section.querySelector('[data-agent="tap"]').addEventListener('click', () =>
+          showFade(
+            agentFade,
+            paint(() => v.agentTap(150, 290)),
+            1500
+          )
+        )
+        section.querySelector('[data-agent="swipe"]').addEventListener('click', () =>
+          showFade(
+            agentFade,
+            paint(() => v.agentSwipe([100, 380], [100, 200])),
+            1500
+          )
+        )
+      }
+
+      // ——— Thème et vue ———
+      const params = new URLSearchParams(location.search)
+      function set(group, value) {
+        if (group === 'theme') document.documentElement.dataset.theme = value
+        if (group === 'vision')
+          document.getElementById('main').className = value === 'normal' ? '' : value
+        document
+          .querySelectorAll(`[data-group="${group}"] button`)
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === value)))
+      }
+      document.querySelectorAll('.seg').forEach((seg) =>
+        seg.addEventListener('click', (e) => {
+          const b = e.target.closest('button')
+          if (b) set(seg.dataset.group, b.dataset.v)
+        })
+      )
+      set(
+        'theme',
+        params.get('theme') ??
+          (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      )
+      set('vision', params.get('vision') ?? 'normal')
+    </script>
+  </body>
+</html>

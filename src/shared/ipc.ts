@@ -23,7 +23,7 @@ import type { BrowserCommand, BrowserDownload, BrowserState } from './browser'
 import type { DevServersChange, DevServerView } from './launch'
 import type { SentEntry } from './sent-history'
 import type { PageLayerEvent } from './page-notes'
-import type { SimulatorDriversView, SimulatorState } from './simulator'
+import type { SimulatorAgentGesture, SimulatorDriversView, SimulatorState } from './simulator'
 import type { AndroidState } from './android'
 import type { CommandLineStatus, LaunchPrefill } from './command-line'
 import type { TerminalsChange, TerminalTabInfo } from './terminal'
@@ -747,6 +747,8 @@ export interface IpcEventContract {
   'simulator:streamEnded': { conversationId: string; reason: string }
   /** Moteurs changés sans geste des Réglages : « Automatique » a basculé sur AXe (fiche 339). */
   'simulator:driversChanged': SimulatorDriversView
+  /** Geste réussi de l'agent, montré un instant dans l'onglet Simulateur (fiche 341). */
+  'simulator:gesture': SimulatorAgentGesture
   'android:state': AndroidState
   /** Image H.264 (Annex B) du flux de l'émulateur. */
   'android:frame': { conversationId: string; data: Uint8Array; key: boolean; codec?: string }

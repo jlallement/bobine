@@ -7,6 +7,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 ### Amélioré
 
 - **Lecture de l’écran du simulateur iOS par le moteur natif** : quand l’agent lit l’écran du simulateur (`ios_describe`) ou touche un élément par son nom, le moteur natif le fait lui-même, en général environ quatre fois plus vite qu’avec AXe, avec les mêmes éléments. Si l’écran change pendant la lecture, l’agent en est prévenu et relit. Toucher par nom ne devine plus : un nom porté par plusieurs éléments visibles, ou seulement par un élément hors de l’écran, est refusé en le disant. Sur un simulateur tout juste créé, la lecture attend la mise en route de son accessibilité (une trentaine de secondes) : l’agent en est prévenu et relit ; si elle ne démarre pas, AXe lit l’écran à la place, s’il est installé. L’onglet Simulateur ne dit plus « lecture de l’écran : AXe ».
+- **Gestes visibles sur le téléphone du panneau Simulateur** : au survol de l’écran, un anneau montre l’endroit exact du toucher ; l’appui, le trajet d’un glissé (et de la molette) et l’appui long (un anneau qui se complète) se voient aussi. Les gestes de l’agent apparaissent un instant à leur place, en tirets, avec l’étiquette « Agent ». Le dessin est blanc cerné de gris très sombre, lisible sur une app claire, sombre ou colorée, et ses états se distinguent par la forme, pas par la couleur. Même dessin sur l’émulateur Android pour vos gestes.
 
 ## 1.5.0-beta.3 — 8 décembre 2026
 

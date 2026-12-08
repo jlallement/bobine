@@ -97,7 +97,10 @@ case "$*" in
     i=0
     while [ $i -lt 12 ]; do cat '${sdk}'/frame$(( (i / 3) % 4 )).raw; i=$((i + 1)); sleep 0.08; done
     sleep ${nap(20)} ;;
-  "exec-out screenrecord --output-format=h264 --size 544x1200"*) cat '${video}'; sleep ${nap(3)} ;;
+  "exec-out screenrecord --output-format=h264 --size 544x1200"*)
+    cat '${video}'
+    # Fiche 341 : \`flux-tenu\` garde le flux ouvert (captures du pointeur sans avis d'interruption).
+    if [ -f '${join(sdk, 'flux-tenu')}' ]; then sleep ${nap(90)}; else sleep ${nap(3)}; fi ;;
   "exec-out screenrecord"*) sleep ${nap(30)} ;;
 esac
 exit 0
@@ -114,6 +117,7 @@ exit 0
     }
   }
   try {
+    writeFileSync(join(sdk, 'flux-tenu'), '')
     await withApp(
       scheme,
       async (ui) => {
@@ -164,6 +168,7 @@ exit 0
       'android',
       { BOBINE_WORKSPACE: workspace, ANDROID_HOME: sdk }
     )
+    rmSync(join(sdk, 'flux-tenu'), { force: true })
     await nothingLeft('vidéo de l’émulateur')
 
     // Planche contact (fiche 076) : un second screenrecord, en images brutes, pendant un balayage.
@@ -256,6 +261,68 @@ async function deviceFrame(ui, calls, { displaysFile, screenFile }) {
   )
   let b = await box()
   const at = (fx, fy) => ({ x: b.x + b.w * fx, y: b.y + b.h * fy })
+
+  // Calque du pointeur (fiche 341) : même dessin que sur iOS, glissé en cours capturé.
+  await ui.hover(at(0.3, 0.3))
+  await ui.waitFor(`!!${ui.$('gesture-hover')}`)
+  check(
+    await ui.ev(`getComputedStyle(${ui.$('android-display')}).cursor === 'none'`),
+    'survol : point de contact dessiné, curseur du système masqué sur l’écran'
+  )
+  check(
+    await ui.ev(`!document.querySelector('[data-testid=android-tab] .simulator-hint')`),
+    'captures du pointeur : flux en direct, sans avis de flux interrompu'
+  )
+  await ui.shot('29g-android-survol')
+  // Appui long : l'anneau se complète en double anneau au seuil (500 ms).
+  const held = at(0.3, 0.3)
+  await ui.cdp('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...held,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1
+  })
+  await ui.waitFor(`!!document.querySelector('[data-testid=gesture-hold][data-done]')`)
+  await ui.shot('29h-android-appui-long')
+  await ui.cdp('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    ...held,
+    button: 'left',
+    clickCount: 1
+  })
+  await ui.waitFor(
+    `!document.querySelector('[data-testid=gesture-hold]') && !${ui.$('gesture-press')}`
+  )
+  const from = at(0.6, 0.75)
+  await ui.cdp('Input.dispatchMouseEvent', {
+    type: 'mousePressed',
+    ...from,
+    button: 'left',
+    buttons: 1,
+    clickCount: 1
+  })
+  for (let i = 1; i <= 6; i++) {
+    await ui.cdp('Input.dispatchMouseEvent', {
+      type: 'mouseMoved',
+      x: from.x,
+      y: from.y - i * b.h * 0.06,
+      button: 'left',
+      buttons: 1
+    })
+    await sleep(30)
+  }
+  await ui.waitFor(`!!${ui.$('gesture-trail')}`)
+  await ui.shot('29f-android-glisse')
+  await ui.cdp('Input.dispatchMouseEvent', {
+    type: 'mouseReleased',
+    x: from.x,
+    y: from.y - 6 * b.h * 0.06,
+    button: 'left',
+    clickCount: 1
+  })
+  await ui.waitFor(`!!${ui.$('gesture-released')}`)
+  await ui.waitFor(`!${ui.$('gesture-released')}`)
 
   await ui.drag(at(0.5, 0.75), at(0.5, 0.25))
   await sleep(500)
