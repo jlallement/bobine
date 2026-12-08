@@ -14,7 +14,7 @@ import { homedir } from 'node:os'
 import type { DeviceBootController } from '../device-ipc'
 import { SimulatorBoot } from './simulator-boot'
 import { bootTimeoutFromEnv } from '../device-boot-queue'
-import type { SimulatorDriverId } from '@shared/simulator'
+import type { SimulatorDriverChoice } from '@shared/simulator'
 import { AxeDriver } from './axe-driver'
 import { DriverRegistry, type DriverEntry } from './drivers'
 import { nativeDriverEntry } from './native/native-entry'
@@ -34,15 +34,15 @@ export interface SimulatorSetupOptions {
   imageCodec: ImageCodec
   send: SendEvent
   /** Moteur choisi dans les Réglages (fiche 336), relu à chaque usage. */
-  driverChoice?: () => SimulatorDriverId
+  driverChoice?: () => SimulatorDriverChoice
   /**
-   * Autres moteurs que AXe (fiche 337 : le moteur natif s'inscrit ici). Sans eux, « Natif (bêta) »
-   * est montré indisponible (« pas encore »).
+   * Autres moteurs que AXe (fiche 337 : le moteur natif s'inscrit ici). Sans eux, « Natif » est
+   * montré indisponible (« pas encore »).
    */
   extraDrivers?: DriverEntry[]
   /**
-   * Moteur natif (fiche 337, bêta) : dossiers où chercher son aide (app packagée, puis
-   * `vendor/sim-helper`) et son dossier temporaire. Absent : « Natif (bêta) » reste « pas encore ».
+   * Moteur natif (fiche 337) : dossiers où chercher son aide (app packagée, puis
+   * `vendor/sim-helper`) et son dossier temporaire. Absent : « Natif » reste « pas encore ».
    */
   native?: { helperDirs: string[]; tempDir: string }
 }
@@ -89,7 +89,7 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     controller: {
       ...simulatorController(manager, options.send),
       // Simulateur iOS : macOS seulement ; ailleurs, aucun moteur à choisir.
-      ...(process.platform === 'darwin' ? { drivers: () => drivers.list() } : {}),
+      ...(process.platform === 'darwin' ? { drivers: () => manager.driversView() } : {}),
       // Simulateur iOS : macOS seulement (fiche 145) ; ailleurs, les canaux sont refusés.
       ...(process.platform === 'darwin' ? { boot: simulatorBootController(boot) } : {})
     }
@@ -103,7 +103,6 @@ export function simulatorDrivers(
   const registry = new DriverRegistry()
   registry.register({
     id: 'axe',
-    beta: false,
     availability: () => ({ available: true }),
     create: () => new AxeDriver(runCommand, options.axeBinary)
   })

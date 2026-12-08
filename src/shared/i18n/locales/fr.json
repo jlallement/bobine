@@ -1324,9 +1324,15 @@
         "label": "Moteur du simulateur iOS",
         "hint": "Ce qui touche l’écran du simulateur, dans le panneau et pour l’agent.",
         "options": {
-          "axe": "AXe (par défaut)",
-          "native": "Natif (bêta)"
+          "auto": "Automatique ({{engine}})",
+          "axe": "AXe",
+          "native": "Natif"
         },
+        "engine": {
+          "axe": "AXe",
+          "native": "natif"
+        },
+        "autoFellBack": "Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine.",
         "unavailable": "{{name}} : {{reason}}.",
         "reason": {
           "notYet": "pas encore disponible dans cette version",
@@ -2016,7 +2022,7 @@
     "discussion": "discussion chat espace documents",
     "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic",
     "commitMessage": "commit message git conventional commits gitmoji émoji type portée format",
-    "simulatorDriver": "moteur simulateur iOS AXe natif bêta toucher iPhone"
+    "simulatorDriver": "moteur simulateur iOS AXe natif automatique toucher iPhone Xcode"
   },
   "diagnostics": {
     "group": {
@@ -2911,9 +2917,9 @@
     "axeInstallHint": "Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.",
     "streamStopped": "flux arrêté (code {{code}})",
     "native": {
-      "missing": "Le moteur natif (bêta) n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.",
-      "needsXcode27": "Le moteur natif (bêta) nécessite Xcode 27. AXe reste utilisable.",
-      "unusable": "Le moteur natif (bêta) ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général."
+      "missing": "Le moteur natif n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.",
+      "needsXcode27": "Le moteur natif nécessite Xcode 27. AXe reste utilisable.",
+      "unusable": "Le moteur natif ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général."
     }
   },
   "annotator": {

@@ -36,7 +36,6 @@ function bench(options: { listDelays?: number[] } = {}) {
   const drivers = new DriverRegistry()
   drivers.register({
     id: 'axe',
-    beta: false,
     availability: () => (availabilityCalls++, { available: true }),
     create: () => driver
   })

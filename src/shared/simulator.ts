@@ -48,28 +48,49 @@ export interface SimulatorState {
 }
 
 /**
- * Moteurs du simulateur iOS (fiche 336) : `axe` (AXe 2.0.4, livré, par défaut) et `native` (aide
- * persistante écrite pour Bobine, bêta, fiche 337). L'ordre est celui du réglage.
+ * Moteurs du simulateur iOS (fiche 336) : `axe` (AXe 2.0.4, livré) et `native` (aide persistante
+ * écrite pour Bobine, fiche 337). L'ordre est celui du réglage.
  */
 export const SIMULATOR_DRIVERS = ['axe', 'native'] as const
 export type SimulatorDriverId = (typeof SIMULATOR_DRIVERS)[number]
 
-export const DEFAULT_SIMULATOR_DRIVER: SimulatorDriverId = 'axe'
+/** Moteur de repli, toujours inscrit : sert quand le moteur voulu ne peut pas servir. */
+export const FALLBACK_SIMULATOR_DRIVER: SimulatorDriverId = 'axe'
 
 export function isSimulatorDriverId(value: unknown): value is SimulatorDriverId {
   return SIMULATOR_DRIVERS.includes(value as SimulatorDriverId)
+}
+
+/**
+ * Choix du réglage « Moteur du simulateur iOS » (fiche 339, ADR-0088) : `auto` (par défaut : le
+ * natif s'il est disponible, sinon AXe), ou un moteur choisi à la main.
+ */
+export const SIMULATOR_DRIVER_CHOICES = ['auto', ...SIMULATOR_DRIVERS] as const
+export type SimulatorDriverChoice = (typeof SIMULATOR_DRIVER_CHOICES)[number]
+export const DEFAULT_SIMULATOR_DRIVER_CHOICE: SimulatorDriverChoice = 'auto'
+/** Moteur voulu par « Automatique », quand il est disponible. */
+export const AUTO_SIMULATOR_DRIVER: SimulatorDriverId = 'native'
+
+export function isSimulatorDriverChoice(value: unknown): value is SimulatorDriverChoice {
+  return SIMULATOR_DRIVER_CHOICES.includes(value as SimulatorDriverChoice)
 }
 
 /** Pourquoi un moteur ne peut pas être choisi ; une clé de texte par raison (i18n). */
 export const SIMULATOR_DRIVER_REASONS = ['notYet', 'missing', 'needsXcode27'] as const
 export type SimulatorDriverReason = (typeof SIMULATOR_DRIVER_REASONS)[number]
 
-/** Un moteur tel que le montre le réglage (canal `simulator:drivers`). */
+/** Un moteur tel que le montre le réglage. */
 export interface SimulatorDriverInfo {
   id: SimulatorDriverId
-  /** Bêta : dit dans son nom. */
-  beta: boolean
   available: boolean
   /** Raison, quand il n'est pas disponible. */
   reason?: SimulatorDriverReason
+}
+
+/** Canal `simulator:drivers` (fiche 339) : les moteurs, et celui que « Automatique » emploie. */
+export interface SimulatorDriversView {
+  drivers: SimulatorDriverInfo[]
+  auto: SimulatorDriverId
+  /** « Automatique » a quitté le natif, qui n'a pas démarré (jusqu'au prochain lancement). */
+  autoFellBack?: true
 }

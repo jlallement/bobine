@@ -359,6 +359,9 @@ export const NEUTRAL_ENV = {
   BOBINE_ANDROID_STUDIO: '',
   // Vide : pas d'AXe (ni celui livré avec l'app, ni celui du PATH).
   BOBINE_AXE: '',
+  // Vide : pas d'aide native (ni livrée, ni construite par `pnpm build`) ; en « Automatique », les
+  // essais restent sur AXe (fiche 339). La suite `simulateur` impose sa fausse aide.
+  BOBINE_SIM_HELPER: '',
   ANDROID_HOME: join(neutral, 'sdk'),
   ANDROID_SDK_ROOT: join(neutral, 'sdk'),
   // Avis de nouvelle version (fiche 274) : jamais GitHub dans un essai. Vérification automatique

@@ -1244,9 +1244,15 @@
         "label": "iOS Simulator engine",
         "hint": "What drives the simulator screen, in the panel and for the agent.",
         "options": {
-          "axe": "AXe (default)",
-          "native": "Native (beta)"
+          "auto": "Automatic ({{engine}})",
+          "axe": "AXe",
+          "native": "Native"
         },
+        "engine": {
+          "axe": "AXe",
+          "native": "native"
+        },
+        "autoFellBack": "The native engine did not start: AXe replaces it until Bobine is restarted.",
         "unavailable": "{{name}}: {{reason}}.",
         "reason": {
           "notYet": "not available in this version yet",
@@ -1929,7 +1935,7 @@
     "discussion": "discussion chat space documents",
     "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice tools anthropic",
     "commitMessage": "commit message git conventional commits gitmoji emoji type scope format",
-    "simulatorDriver": "engine iOS simulator AXe native beta touch iPhone"
+    "simulatorDriver": "engine iOS simulator AXe native automatic touch iPhone Xcode"
   },
   "diagnostics": {
     "group": {
@@ -2795,9 +2801,9 @@
     "axeInstallHint": "Run “pnpm fetch-axe” in the repository (offline: versioned archive), then restart the app.",
     "streamStopped": "stream stopped (code {{code}})",
     "native": {
-      "missing": "The native engine (beta) is not included in this build of Bobine. Choose AXe in Settings › General.",
-      "needsXcode27": "The native engine (beta) requires Xcode 27. AXe still works.",
-      "unusable": "The native engine (beta) does not respond ({{detail}}). Choose AXe in Settings › General."
+      "missing": "The native engine is not included in this build of Bobine. Choose AXe in Settings › General.",
+      "needsXcode27": "The native engine requires Xcode 27. AXe still works.",
+      "unusable": "The native engine does not respond ({{detail}}). Choose AXe in Settings › General."
     }
   },
   "annotator": {

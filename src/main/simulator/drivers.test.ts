@@ -43,14 +43,12 @@ const registry = (native: DriverAvailability = { available: false, reason: 'notY
   const r = new DriverRegistry(() => clock.t)
   r.register({
     id: 'axe',
-    beta: false,
     availability: () => ({ available: true }),
     create: () => (created.push('axe'), axe)
   })
   let nativeAvailability = native
   r.register({
     id: 'native',
-    beta: true,
     availability: () => nativeAvailability,
     create: () => (created.push('native'), nativeDriver)
   })
@@ -68,8 +66,8 @@ describe('DriverRegistry', () => {
   it('liste les moteurs dans l’ordre du réglage, avec leur raison', () => {
     const { r } = registry()
     expect(r.list()).toEqual([
-      { id: 'axe', beta: false, available: true },
-      { id: 'native', beta: true, available: false, reason: 'notYet' }
+      { id: 'axe', available: true },
+      { id: 'native', available: false, reason: 'notYet' }
     ])
   })
 
@@ -77,7 +75,6 @@ describe('DriverRegistry', () => {
     const r = new DriverRegistry()
     expect(r.list().find((d) => d.id === 'native')).toEqual({
       id: 'native',
-      beta: true,
       available: false,
       reason: 'notYet'
     })

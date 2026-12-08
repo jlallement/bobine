@@ -95,6 +95,6 @@ describe('doigt en direct et moteurs (fiche 336)', () => {
   it('touch sans moteur qui le permet : refusé ; moteurs absents : liste vide', async () => {
     const call = handlers({})
     await expect(call('simulator:touch', 'c1', 'down', 1, 1)).rejects.toThrow('Indisponible')
-    await expect(call('simulator:drivers')).resolves.toEqual([])
+    await expect(call('simulator:drivers')).resolves.toEqual({ drivers: [], auto: 'axe' })
   })
 })

@@ -4,7 +4,7 @@
  * disponible ; sinon AXe, le moteur par défaut, qui doit toujours être inscrit.
  */
 import {
-  DEFAULT_SIMULATOR_DRIVER,
+  FALLBACK_SIMULATOR_DRIVER,
   SIMULATOR_DRIVERS,
   type SimulatorDriverId,
   type SimulatorDriverInfo,
@@ -17,7 +17,6 @@ export type DriverAvailability =
 
 export interface DriverEntry {
   id: SimulatorDriverId
-  beta: boolean
   /**
    * Relue par les Réglages à chaque affichage ; pour les gestes, gardée `AVAILABILITY_TTL_MS` (un
    * moteur peut devenir disponible pendant que l'app tourne, mais pas à chaque déplacement du doigt).
@@ -65,12 +64,10 @@ export class DriverRegistry {
   list(): SimulatorDriverInfo[] {
     return SIMULATOR_DRIVERS.map((id) => {
       const entry = this.entries.get(id)
-      if (!entry)
-        return { id, beta: id !== DEFAULT_SIMULATOR_DRIVER, available: false, reason: 'notYet' }
+      if (!entry) return { id, available: false, reason: 'notYet' }
       const availability = this.read(entry)
       return {
         id,
-        beta: entry.beta,
         available: availability.available,
         ...(availability.available ? {} : { reason: availability.reason })
       }
@@ -81,8 +78,8 @@ export class DriverRegistry {
   resolve(preferred: SimulatorDriverId): SimulatorDriver {
     const entry = this.entries.get(preferred)
     const usable = entry && this.availableNow(entry) ? entry : undefined
-    const chosen = usable ?? this.entries.get(DEFAULT_SIMULATOR_DRIVER)
-    if (!chosen) throw new Error(`No ${DEFAULT_SIMULATOR_DRIVER} simulator driver registered`)
+    const chosen = usable ?? this.entries.get(FALLBACK_SIMULATOR_DRIVER)
+    if (!chosen) throw new Error(`No ${FALLBACK_SIMULATOR_DRIVER} simulator driver registered`)
     let driver = this.created.get(chosen.id)
     if (!driver) {
       driver = chosen.create()

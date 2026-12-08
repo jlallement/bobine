@@ -189,9 +189,9 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     main({ state: NATIVE })
     show()
     const engine = await screen.findByTestId('simulator-engine')
-    expect(engine.textContent).toMatch(/^Natif \(bêta\)\s*lecture de l’écran\s:\sAXe$/)
+    expect(engine.textContent).toMatch(/^Natif\s*lecture de l’écran\s:\sAXe$/)
     expect(engine.getAttribute('title')).toMatch(
-      /^Moteur du simulateur\s:\sNatif \(bêta\), version 0\.1\.0$/
+      /^Moteur du simulateur\s:\sNatif, version 0\.1\.0$/
     )
     const by = screen.getByTestId('simulator-accessibility-by')
     expect(by.getAttribute('title')).toContain('accessibilité')
@@ -205,8 +205,8 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     const pump = setInterval(() => app.frame(), 50)
     try {
       const fps = await screen.findByTestId('simulator-fps', {}, { timeout: 2500 })
-      expect(fps.getAttribute('title')).toBe('Images dessinées par seconde (Natif (bêta) 0.1.0)')
-      expect(screen.getByTestId('simulator-engine').textContent).toMatch(/^Natif \(bêta\)/)
+      expect(fps.getAttribute('title')).toBe('Images dessinées par seconde (Natif 0.1.0)')
+      expect(screen.getByTestId('simulator-engine').textContent).toMatch(/^Natif/)
     } finally {
       clearInterval(pump)
     }

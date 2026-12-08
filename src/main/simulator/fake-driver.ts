@@ -4,15 +4,16 @@
  * en direct y suit exactement les règles écrites dans `driver.ts`.
  */
 import type { SimulatorDriverId } from '@shared/simulator'
-import type {
-  DriverCheck,
-  HardwareButton,
-  Point,
-  SimulatorDriver,
-  UiElement,
-  VideoHandle,
-  VideoOptions,
-  VideoSink
+import {
+  DriverStartError,
+  type DriverCheck,
+  type HardwareButton,
+  type Point,
+  type SimulatorDriver,
+  type UiElement,
+  type VideoHandle,
+  type VideoOptions,
+  type VideoSink
 } from './driver'
 
 const at = (p: Point) => `${Math.round(p.x)},${Math.round(p.y)}`
@@ -33,6 +34,13 @@ export class FakeDriver implements SimulatorDriver {
   touchDelayMs = 0
   /** L'appui suivant échoue. */
   failNextDown = false
+  /**
+   * Moteur qui ne démarre pas (fiche 339) : chaque toucher et chaque flux échouent par une
+   * `DriverStartError` de ce texte, sans rien envoyer à l'appareil.
+   */
+  failStart?: string
+  /** Le toucher suivant échoue après envoi (erreur ordinaire, pas un échec de démarrage). */
+  failNextTap?: string
   /** Flux ouverts, avec de quoi leur faire envoyer des images. */
   readonly videos: Array<{ udid: string; sink: VideoSink; stopped: boolean }> = []
   disposed = 0
@@ -68,8 +76,11 @@ export class FakeDriver implements SimulatorDriver {
   }
 
   tap(udid: string, point: Point, holdSeconds?: number): Promise<void> {
+    if (this.failStart) return Promise.reject(new DriverStartError(this.failStart))
     this.calls.push(`tap ${at(point)}${holdSeconds ? ` hold ${holdSeconds}` : ''}`)
-    return Promise.resolve()
+    const failure = this.failNextTap
+    this.failNextTap = undefined
+    return failure ? Promise.reject(new Error(failure)) : Promise.resolve()
   }
 
   tapLabel(udid: string, label: string): Promise<void> {
@@ -157,6 +168,11 @@ export class FakeDriver implements SimulatorDriver {
     this.calls.push(`video ${udid}`)
     const entry = { udid, sink, stopped: false }
     this.videos.push(entry)
+    const failStart = this.failStart
+    if (failStart)
+      queueMicrotask(() => {
+        if (!entry.stopped) sink.end(failStart, new DriverStartError(failStart))
+      })
     return { stop: () => void (entry.stopped = true) }
   }
 

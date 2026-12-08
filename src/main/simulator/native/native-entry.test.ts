@@ -1,12 +1,16 @@
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Run } from '../run'
+import { HELPER_BINARY } from './helper-path'
 import { nativeDriverEntry, selectedXcode } from './native-entry'
 
 const run: Run = () => Promise.resolve({ code: 0, stdout: Buffer.from(''), stderr: '' })
 const base = { run, tempDir: '/tmp/bobine-sim-helper-test', accessibility: () => undefined }
 
 describe('moteur natif : inscription au registre', () => {
-  it('bêta ; aide introuvable : « missing »', () => {
+  it('aide introuvable : « missing »', () => {
     const entry = nativeDriverEntry({
       ...base,
       helperDirs: ['/nulle/part'],
@@ -14,7 +18,6 @@ describe('moteur natif : inscription au registre', () => {
       platform: 'darwin'
     })
     expect(entry.id).toBe('native')
-    expect(entry.beta).toBe(true)
     expect(entry.availability()).toEqual({ available: false, reason: 'missing' })
   })
 
@@ -40,6 +43,20 @@ describe('moteur natif : inscription au registre', () => {
     expect(driver.id).toBe('native')
     expect(driver.path).toBe('/faux/aide')
     expect(driver.accessibilityBy).toBe('axe')
+  })
+
+  it('aide imposée vide (essais, comme BOBINE_AXE) : aucune aide, même construite (fiche 339)', () => {
+    const built = mkdtempSync(join(tmpdir(), 'sim-helper-'))
+    writeFileSync(join(built, HELPER_BINARY), '')
+    const entry = (env: NodeJS.ProcessEnv) =>
+      nativeDriverEntry({ ...base, helperDirs: [built], env, platform: 'darwin' })
+    // Sans la variable, l'aide construite est trouvée…
+    expect(entry({}).create().path).toBe(join(built, HELPER_BINARY))
+    // … vide, elle ne l'est pas.
+    expect(entry({ BOBINE_SIM_HELPER: '' }).availability()).toEqual({
+      available: false,
+      reason: 'missing'
+    })
   })
 
   it('Xcode choisi : seulement une app Xcode, pas les outils en ligne de commande seuls', async () => {

@@ -74,9 +74,22 @@ export interface VideoSink {
   frame: (jpeg: Buffer) => void
   /**
    * Fin du flux, appelée **une fois** au plus, jamais après `stop()` : appareil arrêté, programme
-   * tombé… `reason` est montré à l'utilisateur.
+   * tombé… `reason` est montré à l'utilisateur ; `cause`, l'erreur d'origine s'il y en a une (une
+   * `DriverStartError` : le moteur n'a pas pu démarrer, fiche 339).
    */
-  end: (reason: string) => void
+  end: (reason: string, cause?: unknown) => void
+}
+
+/**
+ * Le moteur n'a pas pu démarrer pour cet appareil (programme absent, qui refuse, ne se présente pas
+ * ou tombe sans arrêt) : **rien n'a été envoyé à l'appareil**. En mode « Automatique » (fiche 339),
+ * le gestionnaire bascule alors sur AXe et peut refaire le geste sans risque de le doubler.
+ */
+export class DriverStartError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options)
+    this.name = 'DriverStartError'
+  }
 }
 
 export interface VideoHandle {

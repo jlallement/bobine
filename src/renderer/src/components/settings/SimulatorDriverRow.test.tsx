@@ -1,53 +1,111 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { SimulatorDriverInfo } from '@shared/simulator'
+import type {
+  SimulatorDriverId,
+  SimulatorDriverInfo,
+  SimulatorDriversView
+} from '@shared/simulator'
 import { ALL_FEATURES } from '@shared/platform'
 import { SimulatorDriverRow } from './SimulatorDriverRow'
 
-/** Réglages › Général › Mac › « Moteur du simulateur iOS » (fiche 336). */
+/** Réglages › Général › Mac › « Moteur du simulateur iOS » (fiches 336, 339). */
 
 const api = window.api
 afterEach(() => {
   Object.assign(window, { api })
 })
 
-const withDrivers = (list: SimulatorDriverInfo[], simulator = true) =>
+const withDrivers = (
+  list: SimulatorDriverInfo[],
+  simulator = true,
+  extra: Partial<SimulatorDriversView> = {}
+) => {
+  // « Automatique » emploie le natif s'il est disponible (comme le main, fiche 339).
+  const auto: SimulatorDriverId = list.find((d) => d.id === 'native')?.available ? 'native' : 'axe'
+  const view: SimulatorDriversView = { drivers: list, auto, ...extra }
   Object.assign(window, {
     api: {
       ...api,
       app: { ...api.app, features: { ...ALL_FEATURES, simulator } },
-      simulator: { ...api.simulator, drivers: vi.fn(async () => list) }
+      simulator: { ...api.simulator, drivers: vi.fn(async () => view) }
     }
   })
+}
+
+const XCODE_27: SimulatorDriverInfo[] = [
+  { id: 'axe', available: true },
+  { id: 'native', available: true }
+]
 
 const NOT_YET: SimulatorDriverInfo[] = [
-  { id: 'axe', beta: false, available: true },
-  { id: 'native', beta: true, available: false, reason: 'notYet' }
+  { id: 'axe', available: true },
+  { id: 'native', available: false, reason: 'notYet' }
 ]
 
 describe('Réglage du moteur du simulateur (fiche 336)', () => {
-  it('AXe choisi ; « Natif (bêta) » grisé, et la raison dite sous la ligne', async () => {
+  it('« Automatique » par défaut, en tête, avec le moteur qu’il emploie : le natif (fiche 339)', async () => {
+    withDrivers(XCODE_27)
+    render(<SimulatorDriverRow value="auto" onChange={vi.fn()} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect(select.value).toBe('auto')
+    expect([...select.options].map((o) => [o.value, o.textContent])).toEqual([
+      ['auto', 'Automatique (natif)'],
+      ['axe', 'AXe'],
+      ['native', 'Natif']
+    ])
+    expect(screen.queryByText(/bêta/)).toBeNull()
+  })
+
+  it('« Automatique » sans Xcode 27 : « Automatique (AXe) », la raison dite, sans erreur', async () => {
+    withDrivers([
+      { id: 'axe', available: true },
+      { id: 'native', available: false, reason: 'needsXcode27' }
+    ])
+    render(<SimulatorDriverRow value="auto" onChange={vi.fn()} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect(select.value).toBe('auto')
+    expect(select.options[0]?.textContent).toBe('Automatique (AXe)')
+    expect(screen.getByText(/Natif\s:\snécessite Xcode 27\./)).toBeTruthy()
+  })
+
+  it('« Automatique » replié sur AXe (natif qui n’a pas démarré) : dit sous la ligne', async () => {
+    withDrivers(XCODE_27, true, { auto: 'axe', autoFellBack: true })
+    render(<SimulatorDriverRow value="auto" onChange={vi.fn()} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect(select.options[0]?.textContent).toBe('Automatique (AXe)')
+    expect(screen.getByText(/Le moteur natif n’a pas démarré/)).toBeTruthy()
+  })
+
+  it('AXe choisi à la main : respecté, sans mention d’« Automatique » replié', async () => {
+    withDrivers(XCODE_27)
+    const onChange = vi.fn()
+    render(<SimulatorDriverRow value="axe" onChange={onChange} />)
+    const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
+    expect(select.value).toBe('axe')
+    fireEvent.change(select, { target: { value: 'auto' } })
+    expect(onChange).toHaveBeenCalledWith('auto')
+  })
+
+  it('AXe choisi ; « Natif » grisé, et la raison dite sous la ligne', async () => {
     withDrivers(NOT_YET)
     render(<SimulatorDriverRow value="axe" onChange={vi.fn()} />)
     const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
     expect(select.value).toBe('axe')
     const native = [...select.options].find((o) => o.value === 'native')
     expect(native?.disabled).toBe(true)
-    expect(native?.textContent).toBe('Natif (bêta)')
-    expect(
-      screen.getByText(/Natif \(bêta\) : pas encore disponible dans cette version\./)
-    ).toBeTruthy()
+    expect(native?.textContent).toBe('Natif')
+    expect(screen.getByText(/Natif\s:\spas encore disponible dans cette version\./)).toBeTruthy()
   })
 
   it('Xcode trop ancien pour le natif : grisé, « nécessite Xcode 27 » (fiche 337)', async () => {
     withDrivers([
-      { id: 'axe', beta: false, available: true },
-      { id: 'native', beta: true, available: false, reason: 'needsXcode27' }
+      { id: 'axe', available: true },
+      { id: 'native', available: false, reason: 'needsXcode27' }
     ])
     render(<SimulatorDriverRow value="axe" onChange={vi.fn()} />)
     const select = (await screen.findByTestId('settings-simulator-driver')) as HTMLSelectElement
     expect([...select.options].find((o) => o.value === 'native')?.disabled).toBe(true)
-    expect(screen.getByText(/Natif \(bêta\)\s:\snécessite Xcode 27\./)).toBeTruthy()
+    expect(screen.getByText(/Natif\s:\snécessite Xcode 27\./)).toBeTruthy()
   })
 
   it('natif enregistré mais indisponible : la liste montre AXe, qui sert', async () => {
@@ -59,8 +117,8 @@ describe('Réglage du moteur du simulateur (fiche 336)', () => {
 
   it('natif disponible : il se choisit', async () => {
     withDrivers([
-      { id: 'axe', beta: false, available: true },
-      { id: 'native', beta: true, available: true }
+      { id: 'axe', available: true },
+      { id: 'native', available: true }
     ])
     const onChange = vi.fn()
     render(<SimulatorDriverRow value="axe" onChange={onChange} />)
