@@ -60,18 +60,21 @@ export function Advanced({
 }
 
 /**
- * Une ligne de réglage. `sub` : il dépend de la ligne du dessus, et se met en retrait de 16 px
+ * Une ligne de réglage. `note` : un avis sur sa propre ligne (`settings-row-note`). `sub` : il dépend de la ligne du dessus, et se met en retrait de 16 px
  * sous elle (le seul retrait des réglages, jamais deux niveaux).
  */
 export function Row({
   label,
   hint,
   sub,
+  note,
   children
 }: {
   label: string
   hint?: string
   sub?: boolean
+  /** Avis sur sa propre ligne, sous l'aide (état à connaître, pas une explication du réglage). */
+  note?: ReactNode
   children: ReactNode
 }) {
   return (
@@ -79,6 +82,7 @@ export function Row({
       <div className="settings-row-text">
         <div className="settings-row-label">{label}</div>
         {hint && <div className="settings-row-hint">{hint}</div>}
+        {note}
       </div>
       <div className="settings-row-control">{children}</div>
     </div>

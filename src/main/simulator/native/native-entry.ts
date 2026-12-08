@@ -4,7 +4,10 @@
  * (`missing`, `needsXcode27`). Le moteur est créé au premier usage.
  *
  * `BOBINE_SIM_HELPER` (essais de bout en bout) : chemin d'une aide imposée, lancée sans bac à sable
- * ; la version de CoreSimulator n'est alors pas lue (l'aide décide).
+ * ; la version de CoreSimulator n'est alors pas lue (l'aide décide). Vide (comme `BOBINE_AXE`) :
+ * aucune aide, même construite — les essais restent sur AXe en « Automatique » (fiche 339).
+ * Dans l'app installée, la variable est ignorée (l'aide livrée sert, jamais un programme désigné par
+ * l'environnement), sans exception.
  */
 import type { DriverEntry } from '../drivers'
 import type { Run } from '../run'
@@ -27,6 +30,8 @@ export interface NativeEntryOptions {
   accessibility: () => AccessibilityDriver | undefined
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
+  /** App installée (`app.isPackaged`) : `BOBINE_SIM_HELPER` toujours ignorée. */
+  packaged?: boolean
 }
 
 /** Dossier d'Xcode choisi, seulement s'il désigne une app Xcode (pas les seuls outils en ligne de commande). */
@@ -36,24 +41,33 @@ export async function selectedXcode(run: Run): Promise<string | undefined> {
   return /\.app\/Contents\/Developer$/.test(path) ? path : undefined
 }
 
-/** Où est l'aide : celle de `BOBINE_SIM_HELPER` (sans bac à sable), sinon la première trouvée. */
+/**
+ * Où est l'aide : celle de `BOBINE_SIM_HELPER` (sans bac à sable ; vide : aucune, pour les essais),
+ * sinon la première trouvée. App installée : jamais celle de l'environnement.
+ */
 export function helperLocator(
   helperDirs: string[],
-  env: NodeJS.ProcessEnv = process.env
+  env: NodeJS.ProcessEnv = process.env,
+  packaged = false
 ): () => HelperLocation | undefined {
-  const forced = env['BOBINE_SIM_HELPER']
-  return () => (forced ? { binary: forced, sandbox: undefined } : findHelper(helperDirs))
+  const forced = packaged ? undefined : env['BOBINE_SIM_HELPER']
+  return () =>
+    forced === ''
+      ? undefined
+      : forced
+        ? { binary: forced, sandbox: undefined }
+        : findHelper(helperDirs)
 }
 
 export function nativeDriverEntry(options: NativeEntryOptions): DriverEntry {
   const env = options.env ?? process.env
   const platform = options.platform ?? process.platform
-  const forced = env['BOBINE_SIM_HELPER']
-  const locate = helperLocator(options.helperDirs, env)
+  // App installée : jamais d'aide désignée par l'environnement (elle tournerait hors bac à sable).
+  const forced = options.packaged ? undefined : env['BOBINE_SIM_HELPER']
+  const locate = helperLocator(options.helperDirs, env, options.packaged)
   const coreSimulator = () => (forced || platform !== 'darwin' ? undefined : coreSimulatorVersion())
   return {
     id: 'native',
-    beta: true,
     availability: () => {
       const reason = nativeUnavailable(platform, locate(), coreSimulator())
       return reason ? { available: false, reason } : { available: true }

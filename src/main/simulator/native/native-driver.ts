@@ -14,18 +14,19 @@ import { mkdirSync } from 'node:fs'
 import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
 import type { SimulatorDriverId } from '@shared/simulator'
-import type {
-  DriverCheck,
-  HardwareButton,
-  KeyStroke,
-  Point,
-  SimulatorDriver,
-  UiElement,
-  VideoHandle,
-  VideoOptions,
-  VideoSink
+import {
+  DriverStartError,
+  strokeToken,
+  type DriverCheck,
+  type HardwareButton,
+  type KeyStroke,
+  type Point,
+  type SimulatorDriver,
+  type UiElement,
+  type VideoHandle,
+  type VideoOptions,
+  type VideoSink
 } from '../driver'
-import { strokeToken } from '../driver'
 import type { Run } from '../run'
 import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
 import { nativeUnavailable, type HelperLocation, type NativeUnavailable } from './helper-path'
@@ -190,10 +191,10 @@ export class NativeDriver implements SimulatorDriver {
   problemForAgent(check: DriverCheck): string {
     if (check.ok) return ''
     if (check.problem === 'missing')
-      return 'The native simulator engine (beta) is not installed with this build of Bobine. Ask the user to choose AXe in Settings, or use ios_open_url / ios_launch meanwhile.'
+      return 'The native simulator engine is not installed with this build of Bobine. Ask the user to choose AXe in Settings, or use ios_open_url / ios_launch meanwhile.'
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
-      return 'The native simulator engine (beta) needs Xcode 27. Ask the user to choose AXe in Settings, or to select Xcode 27 (xcode-select).'
-    return `The native simulator engine (beta) does not answer${check.detail ? ` (${check.detail})` : ''}. Ask the user to choose AXe in Settings.`
+      return 'The native simulator engine needs Xcode 27. Ask the user to choose AXe in Settings, or to select Xcode 27 (xcode-select).'
+    return `The native simulator engine does not answer${check.detail ? ` (${check.detail})` : ''}. Ask the user to choose AXe in Settings.`
   }
 
   // MARK: - Aides
@@ -231,9 +232,27 @@ export class NativeDriver implements SimulatorDriver {
     }
   }
 
-  /** L'aide de l'appareil, lancée (ou relancée) au besoin. */
+  /**
+   * L'aide de l'appareil, lancée (ou relancée) au besoin. Si elle ne peut pas servir (pas d'Xcode 27,
+   * absente, refus au démarrage, tombée trop souvent), rien n'a été envoyé à l'appareil : l'erreur
+   * est une `DriverStartError` (fiche 339). Un appareil oublié pendant le lancement ne l'est pas.
+   */
   private async helper(udid: string): Promise<HelperProcess> {
     const slot = this.slot(udid)
+    let process: HelperProcess | undefined
+    try {
+      process = await this.startHelper(udid, slot)
+    } catch (error) {
+      if (this.slots.get(udid) !== slot) throw error
+      throw new DriverStartError(messageOf(error), { cause: error })
+    }
+    if (!process)
+      throw new Error('The simulator device was forgotten while its helper was starting')
+    return process
+  }
+
+  /** Lance l'aide de la place ; `undefined` si la place est oubliée entre-temps. */
+  private async startHelper(udid: string, slot: Slot): Promise<HelperProcess | undefined> {
     if (slot.disabled) throw new Error(slot.disabled)
     const unavailable = this.unavailable()
     if (unavailable)
@@ -250,8 +269,7 @@ export class NativeDriver implements SimulatorDriver {
       await slot.launching
     }
     const process = slot.process
-    if (!process)
-      throw new Error('The simulator device was forgotten while its helper was starting')
+    if (!process) return undefined
     try {
       await process.start()
     } catch (error) {
@@ -334,7 +352,7 @@ export class NativeDriver implements SimulatorDriver {
     const axe = this.options.accessibility
     if (!axe)
       throw new Error(
-        'With the native simulator engine (beta), reading the screen and tapping by label still need AXe, which is not available. Use coordinates (ios_tap with x/y) and screenshots, or ask the user to choose AXe in Settings.'
+        'With the native simulator engine, reading the screen and tapping by label still need AXe, which is not available. Use coordinates (ios_tap with x/y) and screenshots, or ask the user to choose AXe in Settings.'
       )
     return axe
   }
@@ -378,17 +396,35 @@ export class NativeDriver implements SimulatorDriver {
   async typeKeys(udid: string, text: string): Promise<void> {
     // ≈ 25 ms par touche dans l'aide (appui de 20 ms) : par morceaux bornés, chacun son délai, pour
     // qu'une longue saisie ne passe jamais pour une aide muette (arrêtée au second délai dépassé).
+    // Un seul geste, plusieurs requêtes : seule la première peut être un échec de démarrage (rien
+    // de tapé, le geste peut être refait ailleurs). Ensuite, une partie est tapée : erreur
+    // ordinaire, jamais rejouée, sinon le début apparaîtrait deux fois (relecture 339, M1).
+    let typed = false
     for (const chunk of typingChunks(text)) {
-      await this.call(udid, 'typeKeys', { text: chunk }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+      try {
+        await this.call(udid, 'typeKeys', { text: chunk }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+      } catch (error) {
+        if (typed && error instanceof DriverStartError)
+          throw new Error(`Typing stopped part way: ${error.message}`, { cause: error })
+        throw error
+      }
+      typed = true
     }
   }
 
   async typeStrokes(udid: string, strokes: readonly KeyStroke[]): Promise<void> {
-    // Mêmes morceaux bornés que `typeKeys` (≈ 25 ms par frappe dans l'aide).
+    // Mêmes morceaux bornés que `typeKeys` (≈ 25 ms par frappe dans l'aide), même règle : seul le
+    // premier peut être un échec de démarrage ; après, une partie est tapée, erreur ordinaire.
     for (let i = 0; i < strokes.length; i += TYPING_CHUNK) {
       const chunk = strokes.slice(i, i + TYPING_CHUNK)
       const keys = chunk.map(strokeToken).join(' ')
-      await this.call(udid, 'typeKeys', { keys }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+      try {
+        await this.call(udid, 'typeKeys', { keys }, REQUEST_TIMEOUT_MS + chunk.length * 40)
+      } catch (error) {
+        if (i > 0 && error instanceof DriverStartError)
+          throw new Error(`Typing stopped part way: ${error.message}`, { cause: error })
+        throw error
+      }
     }
   }
 
@@ -477,7 +513,7 @@ export class NativeDriver implements SimulatorDriver {
       if (stopped || entry.done) return
       entry.done = true
       slot.streams.delete(id)
-      sink.end(messageOf(error))
+      sink.end(messageOf(error), error)
     }
     void this.helper(udid)
       .then(async (helper) => {

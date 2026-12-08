@@ -1304,7 +1304,13 @@ export type FrResources = {
       readonly simulatorDriver: {
         readonly label: 'Moteur du simulateur iOS'
         readonly hint: 'Ce qui touche l’écran du simulateur, dans le panneau et pour l’agent.'
-        readonly options: { readonly axe: 'AXe (par défaut)'; readonly native: 'Natif (bêta)' }
+        readonly options: {
+          readonly auto: 'Automatique ({{engine}})'
+          readonly axe: 'AXe'
+          readonly native: 'Natif'
+        }
+        readonly engine: { readonly axe: 'AXe'; readonly native: 'natif' }
+        readonly autoFellBack: 'Le moteur natif n’a pas démarré : AXe le remplace. Pour réessayer le natif, choisissez Natif, ou relancez Bobine.'
         readonly unavailable: '{{name}} : {{reason}}.'
         readonly reason: {
           readonly notYet: 'pas encore disponible dans cette version'
@@ -1975,7 +1981,7 @@ export type FrResources = {
     readonly discussion: 'discussion chat espace documents'
     readonly officeSkills: 'skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic'
     readonly commitMessage: 'commit message git conventional commits gitmoji émoji type portée format'
-    readonly simulatorDriver: 'moteur simulateur iOS AXe natif bêta toucher iPhone'
+    readonly simulatorDriver: 'moteur simulateur iOS AXe natif automatique toucher iPhone Xcode'
   }
   readonly diagnostics: {
     readonly group: {
@@ -2860,9 +2866,9 @@ export type FrResources = {
     readonly axeInstallHint: 'Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.'
     readonly streamStopped: 'flux arrêté (code {{code}})'
     readonly native: {
-      readonly missing: 'Le moteur natif (bêta) n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.'
-      readonly needsXcode27: 'Le moteur natif (bêta) nécessite Xcode 27. AXe reste utilisable.'
-      readonly unusable: 'Le moteur natif (bêta) ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général.'
+      readonly missing: 'Le moteur natif n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.'
+      readonly needsXcode27: 'Le moteur natif nécessite Xcode 27. AXe reste utilisable.'
+      readonly unusable: 'Le moteur natif ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général.'
     }
   }
   readonly annotator: {

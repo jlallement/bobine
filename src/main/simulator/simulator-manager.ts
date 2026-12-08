@@ -1,24 +1,26 @@
 /**
  * Simulateur iOS d'une conversation (fiche 008) : appareil choisi, captures à l'échelle des points
  * (mêmes coordonnées que les touchers), lecture de l'écran avec références, touchers par le moteur
- * choisi (fiche 336 : AXe par défaut, contrat `SimulatorDriver`).
+ * choisi (fiche 336, contrat `SimulatorDriver` ; « Automatique » par défaut, fiche 339).
  */
-import {
-  DEFAULT_SIMULATOR_DRIVER,
-  type SimDevice,
-  type SimulatorDriverId,
-  type SimulatorState
+import type {
+  SimDevice,
+  SimulatorDriverChoice,
+  SimulatorDriversView,
+  SimulatorState
 } from '@shared/simulator'
 import type { DeviceBoot } from '@shared/device-boot'
 import { formatScreen } from './axe'
 import { AxeDriver } from './axe-driver'
-import type {
-  DriverCheck,
-  EncodeBgra,
-  HardwareButton,
-  SimulatorDriver,
-  VideoHandle
+import {
+  DriverStartError,
+  type DriverCheck,
+  type EncodeBgra,
+  type HardwareButton,
+  type SimulatorDriver,
+  type VideoHandle
 } from './driver'
+import { DriverChoice, checkProblem } from './driver-choice'
 import { DriverRegistry } from './drivers'
 import { KeyboardLayouts, KeyboardSettingsUnreadable, type TypingPlan } from './keyboard-layout'
 import type { Run } from './run'
@@ -62,8 +64,8 @@ export interface SimulatorManagerOptions {
    * repli quand le moteur choisi n'est pas disponible.
    */
   drivers?: DriverRegistry
-  /** Moteur choisi dans les Réglages, relu à chaque usage ; AXe par défaut. */
-  driverChoice?: () => SimulatorDriverId
+  /** Moteur choisi dans les Réglages, relu à chaque usage ; « Automatique » par défaut (fiche 339). */
+  driverChoice?: () => SimulatorDriverChoice
   /** Marche à suivre quand AXe manque (en développement : `pnpm fetch-axe`). */
   axeInstallHint?: string
   /** `xcrun` à utiliser (défaut : celui du PATH). */
@@ -77,6 +79,8 @@ export interface SimulatorManagerOptions {
    * lue sur l'appareil, avec la seule table américaine intégrée (sans aide native).
    */
   keyboard?: KeyboardLayouts
+  /** « Automatique » a basculé sur AXe : les Réglages ouverts se mettent à jour (fiche 339). */
+  emitDrivers?: (view: SimulatorDriversView) => void
   /** Horloge monotone (essais) ; `performance.now` par défaut (revue 324-onglets-2, m-2). */
   monotonic?: () => number
   /**
@@ -96,6 +100,8 @@ interface StreamHandle {
   /** Onglet « Simulateur » qui affiche le flux (absent : flux démarré pour une planche). */
   onFrame?: (jpeg: Buffer) => void
   onEnd?: (reason: string) => void
+  /** Fin déjà dite à l'onglet : un `startStream` qui revient ensuite rend `false` (relecture 339). */
+  ended?: true
   /** Planches contact en cours (fiche 075) : elles reçoivent aussi chaque image. */
   watchers: Set<(jpeg: Buffer) => void>
   /** Dernière image, pour les captures servies depuis le flux (fiche 336). */
@@ -155,6 +161,8 @@ export class SimulatorManager {
   /** Dernière vérification du moteur : gardée si bonne, refaite sinon après un délai. */
   private driverStatus:
     { driver: SimulatorDriver; at: number; check: Promise<DriverCheck> } | undefined
+  /** Choix du moteur, et repli d'« Automatique » (fiche 339). */
+  private readonly choice: DriverChoice
 
   private readonly keyboard: KeyboardLayouts
 
@@ -164,14 +172,15 @@ export class SimulatorManager {
     this.drivers = options.drivers ?? axeOnly(options.run, options.axeBinary)
     this.keyboard =
       options.keyboard ?? new KeyboardLayouts({ run: options.run, xcrun: options.xcrun ?? 'xcrun' })
+    this.choice = new DriverChoice(this.drivers, options.driverChoice)
   }
 
   /**
-   * Moteur à employer (fiche 336) : celui des Réglages s'il est disponible, sinon AXe. Un
-   * changement de moteur arrête ce que l'ancien avait lancé (flux, doigt posé).
+   * Moteur à employer (fiches 336, 339) : celui des Réglages (« Automatique » : le natif) s'il est
+   * disponible, sinon AXe. Un changement de moteur arrête ce que l'ancien avait lancé (flux, doigt).
    */
   driver(): SimulatorDriver {
-    const driver = this.drivers.resolve(this.options.driverChoice?.() ?? DEFAULT_SIMULATOR_DRIVER)
+    const driver = this.drivers.resolve(this.choice.wanted())
     const previous = this.active
     if (previous && previous !== driver) {
       if (this.stream?.driver === previous) this.stopStream(true)
@@ -181,9 +190,20 @@ export class SimulatorManager {
     return driver
   }
 
-  /** Le moteur répond-il ? Vérifié au premier usage, gardé s'il est bon. */
+  /**
+   * Le moteur répond-il ? Vérifié au premier usage, gardé s'il est bon. En « Automatique », un natif
+   * qui ne répond pas cède la place à AXe (fiche 339), dont la vérification est alors rendue.
+   */
   async driverCheck(): Promise<DriverCheck> {
     const driver = this.driver()
+    const check = await this.checkOf(driver)
+    if (check.ok) return check
+    this.startFailed(driver, checkProblem(check))
+    const now = this.driver()
+    return now === driver ? check : this.checkOf(now)
+  }
+
+  private async checkOf(driver: SimulatorDriver): Promise<DriverCheck> {
     const cached = this.driverStatus
     if (
       cached?.driver === driver &&
@@ -194,6 +214,21 @@ export class SimulatorManager {
     const check = driver.check()
     this.driverStatus = { driver, at: Date.now(), check }
     return check
+  }
+
+  /**
+   * Le moteur en service n'a pas pu démarrer : en « Automatique », bascule sur AXe (une fois, flux
+   * de l'onglet repris) ; sinon rien, l'erreur est dite telle quelle.
+   */
+  private startFailed(driver: SimulatorDriver, reason: string): void {
+    if (this.active !== driver || !this.choice.fallBack(driver, reason)) return
+    this.options.emitDrivers?.(this.driversView())
+    void this.switchDriver()
+  }
+
+  /** Les moteurs pour les Réglages, et celui qu'« Automatique » emploie (fiche 339). */
+  driversView(): SimulatorDriversView {
+    return this.choice.view()
   }
 
   /** Appareil de la conversation : celui choisi, sinon le premier démarré. */
@@ -229,14 +264,23 @@ export class SimulatorManager {
   /**
    * Geste sur l'appareil démarré de la conversation, par le moteur. Un échec sur un appareil
    * mémorisé le fait relire : arrêté entre-temps, l'erreur dit de le démarrer ; sinon l'erreur du
-   * moteur, telle quelle. Le geste n'est jamais rejoué.
+   * moteur, telle quelle. Le geste n'est jamais rejoué, sauf un moteur qui n'a pas pu démarrer
+   * (rien n'a atteint l'appareil) quand « Automatique » vient de basculer sur AXe (fiche 339).
    */
   private async onDevice<T>(
     conversationId: string,
     act: (driver: SimulatorDriver, udid: string) => Promise<T>
   ): Promise<T> {
     const driver = await this.requireDriver()
-    return this.onBooted(conversationId, (device) => act(driver, device.udid))
+    try {
+      return await this.onBooted(conversationId, (device) => act(driver, device.udid))
+    } catch (error) {
+      if (!(error instanceof DriverStartError)) throw error
+      this.startFailed(driver, error.message)
+      if (this.driver() === driver) throw error
+      const fallback = await this.requireDriver()
+      return this.onBooted(conversationId, (device) => act(fallback, device.udid))
+    }
   }
 
   /**
@@ -502,6 +546,8 @@ export class SimulatorManager {
       return {
         done: driver.touchDown(udid, point).catch((error: unknown) => {
           this.unremember(udid)
+          // Le doigt n'est pas reposé avec AXe : le geste suivant du panneau ira à lui.
+          if (error instanceof DriverStartError) this.startFailed(driver, error.message)
           throw error
         })
       }
@@ -600,8 +646,9 @@ export class SimulatorManager {
     onFrame: (jpeg: Buffer) => void,
     onEnd: (reason: string) => void
   ): Promise<boolean> {
-    const stream = await this.openStream(conversationId)
-    if (!stream) return false
+    const stream = await this.openStream(conversationId, { onFrame, onEnd })
+    // Fini avant de revenir (moteur qui tombe aussitôt) : l'onglet a déjà reçu la fin.
+    if (!stream || stream.ended) return false
     stream.onFrame = onFrame
     stream.onEnd = onEnd
     return true
@@ -652,7 +699,11 @@ export class SimulatorManager {
   }
 
   /** Flux de l'appareil de la conversation, démarré s'il ne tourne pas ; `null` si impossible. */
-  private async openStream(conversationId: string): Promise<StreamHandle | null> {
+  private async openStream(
+    conversationId: string,
+    // Branchés dès la création : un moteur qui échoue tout de suite trouve à qui le dire (fiche 339).
+    handlers?: Pick<StreamHandle, 'onFrame' | 'onEnd'>
+  ): Promise<StreamHandle | null> {
     const device = await this.device(conversationId).catch(() => null)
     if (device?.state !== 'Booted' || !(await this.driverCheck()).ok) return null
     const driver = this.driver()
@@ -670,7 +721,8 @@ export class SimulatorManager {
       udid,
       driver,
       watchers: new Set(),
-      frames: new FrameKeeper()
+      frames: new FrameKeeper(),
+      ...handlers
     }
     this.stream = stream
     const encode = this.options.encodeBgra
@@ -686,10 +738,16 @@ export class SimulatorManager {
           stream.onFrame?.(jpeg)
           for (const watch of stream.watchers) watch(jpeg)
         },
-        end: (reason) => {
+        end: (reason, cause) => {
           stream.frames.end()
           if (this.stream !== stream) return
+          // « Automatique » : le natif n'a pas démarré ; le flux reprend avec AXe (fiche 339).
+          if (cause instanceof DriverStartError) {
+            this.startFailed(driver, reason)
+            if (this.stream !== stream) return
+          }
           this.stream = undefined
+          stream.ended = true
           stream.onEnd?.(reason)
         }
       }
@@ -739,13 +797,26 @@ export class SimulatorManager {
    * son état (moteur, « Lecture de l'écran »).
    */
   async driverChanged(): Promise<void> {
+    // Choix fait à la main : « Automatique » réessaiera le natif (fiche 339).
+    this.choice.reset()
+    return this.switchDriver()
+  }
+
+  /** Passe au moteur voulu maintenant ; le flux de l'onglet affiché reprend avec lui. */
+  private async switchDriver(): Promise<void> {
     const shown = this.stream
     const driver = this.driver()
     if (!shown) return
     const { conversationId, onFrame, onEnd } = shown
     if (shown.driver !== driver && onFrame && onEnd) {
-      const started = await this.startStream(conversationId, onFrame, onEnd).catch(() => false)
-      if (!started) onEnd('simulator engine changed')
+      // Une fin déjà annoncée par le nouveau flux garde sa vraie raison : pas de seconde fin.
+      let ended = false
+      const end = (reason: string) => {
+        ended = true
+        onEnd(reason)
+      }
+      const started = await this.startStream(conversationId, onFrame, end).catch(() => false)
+      if (!started && !ended) onEnd('simulator engine changed')
     }
     this.changed(conversationId)
   }
@@ -864,7 +935,6 @@ function axeOnly(run: Run, binary: string | undefined): DriverRegistry {
   const registry = new DriverRegistry()
   registry.register({
     id: 'axe',
-    beta: false,
     availability: () => ({ available: true }),
     create: () => new AxeDriver(run, binary)
   })

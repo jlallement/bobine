@@ -296,10 +296,10 @@ exit 0
       }
     )
 
-    // Moteur natif (fiche 337, bêta) choisi dans les Réglages : une fausse aide (même protocole
-    // que `bobine-sim-helper`) touche et filme ; la lecture de l'écran reste à AXe (le faux).
+    // Moteur natif (fiche 337) par « Automatique », le réglage par défaut (fiche 339) : une fausse
+    // aide (même protocole que `bobine-sim-helper`) touche et filme ; la lecture de l'écran reste à
+    // AXe (le faux). Aucun réglage enregistré : c'est le cas d'une installation neuve.
     const nativeData = mkdtempSync(join(tmpdir(), 'bob-e2e-natif-'))
-    writeFileSync(join(nativeData, 'settings.json'), JSON.stringify({ simulatorDriver: 'native' }))
     const helperLog = join(bin, 'aide.log')
     writeFileSync(
       join(bin, 'sim-helper'),
@@ -324,11 +324,18 @@ exit 0
           await ui.click(ui.$('open-settings'))
           await ui.waitFor(`!!${ui.$('settings-simulator-driver')}`)
           const row = ui.$('settings-simulator-driver')
+          const autoNative = L('settings.general.simulatorDriver.options.auto', {
+            engine: L('settings.general.simulatorDriver.engine.native')
+          })
           check(
             await ui.ev(
-              `(() => { const s = ${row}; const o = [...s.options].find((o) => o.value === 'native'); return s.value === 'native' && !!o && !o.disabled && o.innerText === ${JSON.stringify(L('settings.general.simulatorDriver.options.native'))} })()`
+              `(() => { const s = ${row}; const o = [...s.options].find((o) => o.value === 'native'); return s.value === 'auto' && s.options[0].innerText === ${JSON.stringify(autoNative)} && !!o && !o.disabled && o.innerText === ${JSON.stringify(L('settings.general.simulatorDriver.options.native'))} })()`
             ),
-            'Réglages : « Natif (bêta) » choisissable, et choisi'
+            'Réglages : « Automatique (natif) » par défaut, « Natif » choisissable'
+          )
+          check(
+            !/bêta|beta/i.test(await ui.ev(`${row}.closest('.settings-row').textContent`)),
+            'Réglages : plus de mention « bêta » pour le moteur'
           )
           await ui.ev(`${row}.scrollIntoView({ block: 'center' })`)
           await ui.shot('28f-reglages-moteur-natif')
@@ -389,7 +396,7 @@ exit 0
             await ui.ev(
               `(() => { const el = ${ui.$('simulator-engine')}; return !!el && el.innerText.trim() === ${JSON.stringify(engineName)} && el.offsetParent !== null && el.scrollWidth <= el.clientWidth + 1 })()`
             ),
-            'moteur natif, panneau étroit : « Natif (bêta) » lisible en entier'
+            'moteur natif, panneau étroit : « Natif » lisible en entier'
           )
           check(
             await ui.ev(
@@ -418,7 +425,7 @@ exit 0
                 `getComputedStyle(${ui.$('simulator-accessibility-by')}, '::before').content`
               )
             ).includes('·'),
-            'moteur natif, panneau large : « Natif (bêta) · lecture de l’écran : AXe »'
+            'moteur natif, panneau large : « Natif · lecture de l’écran : AXe »'
           )
           await ui.shot('28h-simulateur-natif-lecture-axe')
           await ui.click(ui.$('panel-maximize'))
@@ -436,6 +443,84 @@ exit 0
       )
     } finally {
       rmSync(nativeData, { recursive: true, force: true })
+    }
+
+    // « Automatique » et une aide native qui ne démarre pas (fiche 339) : AXe prend le relais, une
+    // fois, avec une ligne au journal ; les Réglages disent « Automatique (AXe) » et pourquoi.
+    const brokenData = mkdtempSync(join(tmpdir(), 'bob-e2e-natif-casse-'))
+    const brokenLog = join(bin, 'aide-cassee.log')
+    writeFileSync(
+      join(bin, 'sim-helper-casse'),
+      `#!/bin/sh\necho "$@" >> '${brokenLog}'\necho 'dyld: CoreSimulator introuvable' >&2\nexit 1\n`
+    )
+    chmodSync(join(bin, 'sim-helper-casse'), 0o755)
+    try {
+      await withApp(
+        scheme,
+        async (ui) => {
+          await ui.ready()
+          const axeStart = calls().length
+          await ui.send('Teste l’app iOS')
+          await ui.ready()
+          check(
+            (await ui.lastAgentText()).includes('fr.bobine.demo launched'),
+            'natif qui ne démarre pas : l’agent travaille quand même (AXe)'
+          )
+          await ui.waitFor(`!!${ui.$('simulator-live')} && ${ui.$('simulator-video')}.width > 10`)
+          check(
+            calls().slice(axeStart).includes('axe stream-video'),
+            'natif qui ne démarre pas : le flux du panneau vient d’AXe'
+          )
+          check(
+            !(await ui.ev(`!!${ui.$('simulator-engine')}`)),
+            'natif qui ne démarre pas : la barre ne dit plus « Natif »'
+          )
+          const tries = readFileSync(brokenLog, 'utf8').trim().split('\n')
+          check(
+            tries.length === 1 && tries[0] === '--version',
+            `natif qui ne démarre pas : essayé une seule fois, pas de relance (${tries.join(' | ')})`
+          )
+          const fallbackLines = readFileSync(join(brokenData, 'logs', 'main.log'), 'utf8')
+            .split('\n')
+            .filter((line) => line.includes('AXe prend le relais'))
+          check(
+            fallbackLines.length === 1 && fallbackLines[0].includes('CoreSimulator introuvable'),
+            `natif qui ne démarre pas : une ligne au journal, avec la raison (${fallbackLines.length})`
+          )
+          await ui.click(ui.$('open-settings'))
+          await ui.waitFor(`!!${ui.$('settings-simulator-driver')}`)
+          const row = ui.$('settings-simulator-driver')
+          const autoAxe = L('settings.general.simulatorDriver.options.auto', {
+            engine: L('settings.general.simulatorDriver.engine.axe')
+          })
+          check(
+            await ui.ev(
+              `${row}.value === 'auto' && ${row}.options[0].innerText === ${JSON.stringify(autoAxe)}`
+            ),
+            'Réglages : « Automatique (AXe) » après l’échec du natif'
+          )
+          check(
+            await ui.ev(
+              `document.body.innerText.includes(${JSON.stringify(L('settings.general.simulatorDriver.autoFellBack'))})`
+            ),
+            'Réglages : la raison du repli est dite sous la ligne'
+          )
+          await ui.ev(`${row}.scrollIntoView({ block: 'center' })`)
+          await ui.shot('28i-reglages-moteur-auto-repli')
+          await ui.key('Escape')
+          await ui.waitFor(`!${ui.$('settings')}`)
+        },
+        brokenData,
+        'simulateur',
+        {
+          BOBINE_WORKSPACE: workspace,
+          BOBINE_XCRUN: join(bin, 'xcrun'),
+          BOBINE_AXE: join(bin, 'axe'),
+          BOBINE_SIM_HELPER: join(bin, 'sim-helper-casse')
+        }
+      )
+    } finally {
+      rmSync(brokenData, { recursive: true, force: true })
     }
   } finally {
     rmSync(workspace, { recursive: true, force: true })

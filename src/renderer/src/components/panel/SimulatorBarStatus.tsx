@@ -5,7 +5,7 @@
  * AXe »), pour qu'on ne croie pas que le moteur est AXe.
  */
 import { useTranslation } from 'react-i18next'
-import { DEFAULT_SIMULATOR_DRIVER, type SimulatorState } from '@shared/simulator'
+import { FALLBACK_SIMULATOR_DRIVER, type SimulatorState } from '@shared/simulator'
 
 export function SimulatorBarStatus({
   state,
@@ -18,7 +18,8 @@ export function SimulatorBarStatus({
 }) {
   const { t } = useTranslation()
   const version = state.axe?.version
-  const other = state.driver && state.driver !== DEFAULT_SIMULATOR_DRIVER ? state.driver : undefined
+  const other =
+    state.driver && state.driver !== FALLBACK_SIMULATOR_DRIVER ? state.driver : undefined
   const engineName = other ? t(`settings.general.simulatorDriver.options.${other}`) : undefined
   const fpsTitle = !version
     ? t('simulator.fps')

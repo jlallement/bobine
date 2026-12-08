@@ -4,6 +4,10 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## Next version
 
+### Improved
+
+- **Native iOS Simulator engine by default**: with Xcode 27, the simulator switches on its own to the native engine, which is much more responsive; without Xcode 27, AXe keeps working, with no message. The “iOS Simulator engine” setting offers “Automatic”, the new default, which names the engine in use (“Automatic (native)”); “AXe” and “Native” can still be chosen, and a choice you already made is kept. If the native engine does not start, AXe takes over once, without interrupting your work, and the setting says so. The native engine is no longer marked “beta”.
+
 ### Fixes
 
 - **Key-by-key typing in the iOS simulator**: when the agent types key by key (`ios_type` with `keystrokes`), the text follows the simulator’s keyboard layout (AZERTY, QWERTZ, British…, accents and dead keys included) instead of arriving altered (“q” for “a”, symbols for digits); a character that layout cannot type is refused by name, and a layout Bobine cannot read is refused rather than guessed (the agent pastes the text instead).

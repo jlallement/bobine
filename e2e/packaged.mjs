@@ -244,16 +244,36 @@ async function basics() {
       `police des icônes du terminal chargée dans l’app packagée (${symbols})`
     )
 
+    // Moteur du simulateur « Automatique » (fiche 339) : sur un Mac avec Xcode 27, l'aide native
+    // livrée (Contents/Resources/sim-helper) sert, sous son bac à sable ; sinon AXe livré.
+    const simulatorState = () =>
+      ev(`(async () => {
+        const { activeId } = await window.api.conversations.get()
+        return window.api.simulator.getState(activeId)
+      })()`)
+    const auto = await simulatorState()
+    const engines = await ev(`window.api.simulator.drivers()`)
+    if (engines?.auto === 'native') {
+      const bundledHelper = join(app, 'Contents', 'Resources', 'sim-helper', 'bobine-sim-helper')
+      check(
+        auto?.driver === 'native' && auto?.touch === true && auto?.axe?.path === bundledHelper,
+        `moteur natif livré utilisé en « Automatique » (${auto?.axe?.version ?? auto?.axe?.error ?? 'aucun état'} : ${auto?.axe?.path ?? 'aucun'})`
+      )
+    } else {
+      console.log(
+        `    · « Automatique » emploie AXe ici (natif : ${JSON.stringify(engines?.drivers?.find((d) => d.id === 'native'))})`
+      )
+    }
     // AXe livré avec l'app (Contents/Resources/axe) : trouvé sans PATH, répond, version suffisante.
-    const simulator = await ev(`(async () => {
-      const { activeId } = await window.api.conversations.get()
-      return window.api.simulator.getState(activeId)
-    })()`)
+    // Choisi à la main (profil temporaire de l'essai) pour l'essayer même quand le natif sert.
+    await ev(`window.api.settings.setPreferences({ simulatorDriver: 'axe' })`)
+    const simulator = await simulatorState()
     // Le binaire du paquet, pas un AXe installé sur la machine (`~/.local/bin`, Homebrew) : l'app
     // y retomberait sinon en silence.
     const bundledAxe = join(app, 'Contents', 'Resources', 'axe', 'axe')
     check(
-      simulator?.touch === true &&
+      simulator?.driver !== 'native' &&
+        simulator?.touch === true &&
         typeof simulator?.axe?.version === 'string' &&
         simulator?.axe?.path === bundledAxe,
       `AXe embarqué utilisé (${simulator?.axe?.version ?? simulator?.axe?.error ?? 'aucun état'} : ${simulator?.axe?.path ?? 'aucun'})`

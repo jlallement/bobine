@@ -4,6 +4,10 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ## Prochaine version
 
+### Amélioré
+
+- **Moteur natif du simulateur iOS par défaut** : avec Xcode 27, le simulateur passe tout seul au moteur natif, bien plus réactif ; sans Xcode 27, AXe continue de servir, sans message. Le réglage « Moteur du simulateur iOS » propose « Automatique », nouveau choix par défaut, qui dit le moteur employé (« Automatique (natif) ») ; « AXe » et « Natif » restent au choix, et un choix déjà fait est gardé. Si le moteur natif ne démarre pas, AXe prend le relais une fois, sans interrompre le travail, et le réglage le dit. Le moteur natif n’est plus marqué « bêta ».
+
 ### Corrections
 
 - **Saisie touche par touche dans le simulateur iOS** : quand l’agent tape touche par touche (`ios_type` avec `keystrokes`), le texte suit la disposition du clavier du simulateur (AZERTY, QWERTZ, britannique…, accents et touches mortes compris) au lieu d’arriver transformé (« q » pour « a », symboles pour les chiffres) ; un caractère que cette disposition ne sait pas taper est refusé par son nom, et une disposition que Bobine ne sait pas lire est refusée plutôt que devinée (l’agent colle le texte à la place).

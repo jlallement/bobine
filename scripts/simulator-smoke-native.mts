@@ -38,6 +38,24 @@ type Point = { x: number; y: number }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/**
+ * Relit `probe` jusqu'à ce que `ok` soit vrai ou que le budget soit épuisé (machine chargée : pas
+ * d'attente fixe qui tombe juste à côté) ; rend la dernière lecture.
+ */
+async function waitUntil<T>(
+  probe: () => Promise<T>,
+  ok: (value: T) => boolean,
+  budgetMs: number,
+  everyMs = 250
+): Promise<T> {
+  const until = Date.now() + budgetMs
+  for (;;) {
+    const value = await probe()
+    if (ok(value) || Date.now() >= until) return value
+    await sleep(everyMs)
+  }
+}
+
 /** Aides en marche pour cet appareil (ligne de commande lue par `ps`). */
 const helpersFor = (udid: string) =>
   execFileSync('ps', ['-axo', 'pid=,command='])
@@ -51,7 +69,7 @@ export async function nativePass(
   check: Check,
   waitTextField: (budgetMs: number) => Promise<{ line: string; point: Point } | undefined>
 ): Promise<void> {
-  console.log('— Moteur natif (bêta) avec la vraie aide')
+  console.log('— Moteur natif avec la vraie aide')
   const { runCommand } = await import('../src/main/simulator/run.ts')
   const { Simctl } = await import('../src/main/simulator/simctl.ts')
   const { formatScreen } = await import('../src/main/simulator/axe.ts')
@@ -119,9 +137,12 @@ export async function nativePass(
     const t0 = performance.now()
     if (target) await driver.tap(udid, target)
     const tapMs = performance.now() - t0
-    await sleep(1200)
+    const firstScreen = first.lines.join('\n')
+    const changed = target
+      ? await waitUntil(screen, (now) => now !== firstScreen, 10_000)
+      : firstScreen
     check(
-      !!target && (await screen()) !== first.lines.join('\n'),
+      !!target && changed !== firstScreen,
       'toucher par l’aide (sous bac à sable) : l’écran a changé',
       `${tapMs.toFixed(0)} ms`
     )
@@ -146,8 +167,11 @@ export async function nativePass(
       if ('bytes' in encoded) {
         await simctl.pbcopy(udid, encoded.bytes)
         await driver.paste(udid)
-        await sleep(800)
-        const pasted = await waitTextField(0)
+        const pasted = await waitUntil(
+          () => waitTextField(0),
+          (now) => !!now?.line.includes('Zoé ça'),
+          5000
+        )
         check(
           !!pasted?.line.includes('Zoé ça'),
           'collage (⌘V par le clavier de l’aide)',
@@ -165,7 +189,11 @@ export async function nativePass(
         `longue saisie (${long.length} caractères, morceaux de ${TYPING_CHUNK}) : sans erreur, même aide`,
         typedError || `${seconds.toFixed(1)} s`
       )
-      const typed = await waitTextField(0)
+      const typed = await waitUntil(
+        () => waitTextField(0),
+        (now) => !!now && now.line !== field.line && !now.line.includes('Zoé ça'),
+        5000
+      )
       check(
         !!typed && typed.line !== field.line,
         'la saisie est dans le champ',
@@ -212,8 +240,11 @@ export async function nativePass(
       await sleep(16)
     }
     await driver.touchUp(udid, { x: 60, y: 500 })
-    await sleep(1000)
-    const after = await driver.screenshot(udid)
+    const after = await waitUntil(
+      () => driver.screenshot(udid),
+      (now) => !before.equals(now),
+      5000
+    )
     check(
       !before.equals(after),
       'doigt en direct (appui, déplacements, relâchement) : l’écran a changé'
