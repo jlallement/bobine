@@ -382,15 +382,43 @@ exit 0
             'moteur natif : aucun geste par AXe, la lecture de l’écran seulement'
           )
           await ui.shot('28g-simulateur-natif')
-          // Panneau étroit : le libellé cède sa place au nom de l'appareil (infobulle de l'onglet inchangée).
+          // Panneau étroit : le moteur reste lisible en entier ; « lecture de l'écran » cède sa place
+          // au nom de l'appareil.
+          const engineName = L('settings.general.simulatorDriver.options.native')
+          check(
+            await ui.ev(
+              `(() => { const el = ${ui.$('simulator-engine')}; return !!el && el.innerText.trim() === ${JSON.stringify(engineName)} && el.offsetParent !== null && el.scrollWidth <= el.clientWidth + 1 })()`
+            ),
+            'moteur natif, panneau étroit : « Natif (bêta) » lisible en entier'
+          )
+          check(
+            await ui.ev(
+              `(() => { const name = document.querySelector('.simulator-bar .ds-name .simulator-name'); return !!name && name.getBoundingClientRect().width >= 40 })()`
+            ),
+            'moteur natif, panneau étroit : le nom de l’appareil reste (au moins son début)'
+          )
           check(
             await ui.ev(`${ui.$('simulator-accessibility-by')}.offsetParent === null`),
-            'moteur natif, panneau étroit : « Lecture de l’écran » masquée au profit du nom'
+            'moteur natif, panneau étroit : « lecture de l’écran » masquée au profit du nom'
+          )
+          check(
+            !(await ui.ev(`document.querySelector('.simulator-bar').textContent`)).includes(
+              L('simulator.axe', { version: '0.1.0' })
+            ),
+            'moteur natif : la barre ne dit jamais « AXe <version de l’aide> »'
           )
           // Panneau agrandi : la barre de l'appareil dit en entier qui lit l'écran (AXe).
           await ui.click(ui.$('panel-maximize'))
           await ui.waitFor(
             `(() => { const el = ${ui.$('simulator-accessibility-by')}; return !!el && el.offsetParent !== null && el.scrollWidth <= el.clientWidth + 1 })()`
+          )
+          check(
+            (
+              await ui.ev(
+                `getComputedStyle(${ui.$('simulator-accessibility-by')}, '::before').content`
+              )
+            ).includes('·'),
+            'moteur natif, panneau large : « Natif (bêta) · lecture de l’écran : AXe »'
           )
           await ui.shot('28h-simulateur-natif-lecture-axe')
           await ui.click(ui.$('panel-maximize'))

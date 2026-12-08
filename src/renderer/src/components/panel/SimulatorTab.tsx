@@ -9,6 +9,7 @@ import {
   useStarterHandoff
 } from './DeviceStarter'
 import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
+import { SimulatorBarStatus } from './SimulatorBarStatus'
 import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { SimulatorState } from '@shared/simulator'
 import { deviceChassis } from '../../device-chassis'
@@ -311,47 +312,7 @@ export function SimulatorTab({
             }}
           />
           {streaming && <LiveBadge testId="simulator-live" />}
-          {streaming && fps !== null ? (
-            <span
-              className="simulator-name simulator-fps"
-              title={
-                state.axe?.version
-                  ? t('simulator.fpsWithAxe', { version: state.axe.version })
-                  : t('simulator.fps')
-              }
-              data-testid="simulator-fps"
-            >
-              <span>{t('panel.device.fps', { fps })}</span>
-            </span>
-          ) : (
-            state.axe?.version &&
-            state.touch && (
-              <span
-                className="simulator-name"
-                title={
-                  state.axe.path
-                    ? t('simulator.axeVersionAt', { path: state.axe.path })
-                    : t('simulator.axeVersion')
-                }
-              >
-                <span>{t('simulator.axe', { version: state.axe.version })}</span>
-              </span>
-            )
-          )}
-          {/* Lecture de l'écran déléguée à un autre moteur (fiche 337) : dite seulement alors. */}
-          {state.accessibilityBy && state.touch && (
-            <span
-              className="simulator-name simulator-reading"
-              title={t('simulator.accessibilityByTitle')}
-              data-testid="simulator-accessibility-by"
-            >
-              <span>
-                {t('simulator.accessibilityBy', {
-                  name: t(`simulator.engines.${state.accessibilityBy}`)
-                })}
-              </span>
-            </span>
-          )}
+          <SimulatorBarStatus state={state} streaming={streaming} fps={fps} />
           <span className="grow" />
           {screen && chassis && (
             <DeviceZoomControls

@@ -2780,11 +2780,14 @@
     "noAxe": "Touch input and video unavailable: install AXe (github.com/cameroncooke/AXe).",
     "fps": "Frames drawn per second",
     "fpsWithAxe": "Frames drawn per second (AXe {{version}})",
+    "fpsWithEngine": "Frames drawn per second ({{name}} {{version}})",
     "axeVersion": "AXe version (touch input, reading, video)",
     "axeVersionAt": "AXe version (touch input, reading, video): {{path}}",
     "axe": "AXe {{version}}",
-    "accessibilityBy": "Screen reading: {{name}}",
+    "accessibilityBy": "screen reading: {{name}}",
     "accessibilityByTitle": "Engine that reads the screen through accessibility, for the agent",
+    "engineTitle": "Simulator engine: {{name}}",
+    "engineTitleVersion": "Simulator engine: {{name}}, version {{version}}",
     "engines": {
       "axe": "AXe",
       "native": "Native"
