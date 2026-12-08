@@ -7,6 +7,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 ### Amélioré
 
 - **Simulateur iOS plus rapide** : un toucher répond en deux fois moins de temps, et la capture d’écran de l’agent est prise dans l’image déjà affichée (≈ 0,08 s au lieu de 0,5 s ; jamais une image d’avant le dernier geste). Dans le panneau, glisser suit la souris en direct au lieu d’être rejoué au relâchement, et un appui maintenu devient un appui long. Nouveau réglage « Moteur du simulateur iOS » (Réglages › Général › Mac) : AXe, le moteur actuel, en attendant un moteur natif en bêta.
+- **Moteur natif du simulateur iOS (bêta)** : avec Xcode 27, le réglage « Moteur du simulateur iOS » propose « Natif (bêta) » : les touchers et les images de l’écran passent directement par le simulateur, sans AXe ; AXe reste seulement pour lire l’écran pour l’agent, ce que dit l’onglet Simulateur (« Lecture de l’écran : AXe »). Sans Xcode 27, le choix est grisé avec sa raison. Changer de moteur prend effet tout de suite, sans relancer Bobine.
 
 ## 1.5.0-beta.1 — 7 décembre 2026
 

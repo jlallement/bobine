@@ -1,6 +1,7 @@
 # 337 — Moteur natif du simulateur iOS (bêta)
 
-- **Statut** : en cours — moteur complet (étape 3) fait ; branchement après la fusion de la 336
+- **Statut** : fait (relecture du tech lead) — moteur branché, choisissable dans les Réglages avec
+  Xcode 27 ; ADR-0087 toujours « proposé »
 - **Dépend de** : 336 (contrat `SimulatorDriver` et réglage « Moteur du simulateur iOS »), 138
   (registre des processus), 217 (avis de licence), 324 (présence d'Xcode)
 - **Agents** : tous (rien de propre à un agent : outils `ios_*` et panneau Simulateur)
@@ -40,15 +41,15 @@ défaut et n'est pas touché.
       requête suivante si elle meurt, au plus 3 fois par minute, puis indisponible avec la raison.
 - [x] **Bac à sable** : l'aide tourne sous `sandbox-exec` sans réseau (profil livré avec l'app) ;
       ce que le profil doit permettre est relevé par la preuve, et dit dans l'ADR.
-- [ ] **Signature** : l'aide est copiée dans `Contents/Resources/sim-helper/` et signée avec l'app
+- [x] **Signature** : l'aide est copiée dans `Contents/Resources/sim-helper/` et signée avec l'app
       (même chemin qu'AXe) ; `pnpm package` échoue si elle manque ; `pnpm e2e:packaged` la trouve.
 - [x] **Licence** : code repris d'idb (MIT, révision épinglée) avec son en-tête d'origine, avis dans
       `THIRD-PARTY-NOTICES.md` (`pnpm third-party-notices`, fiche 217) ; rien d'AXe ≥ 2.1 (GPL),
       rien de l'aide de Claude.
-- [ ] **Essais** : unitaires avec une fausse aide (Node, même protocole), sans simulateur ; essai
+- [x] **Essais** : unitaires avec une fausse aide (Node, même protocole), sans simulateur ; essai
       réel sur un simulateur dédié, supprimé à la fin ; `./scripts/verify` vert ; Linux et Windows
       compilent et n'essaient jamais de lancer l'aide.
-- [ ] Testé contre l'agent factice : scénario existant des outils `ios_*` (suite e2e `simulator`)
+- [x] Testé contre l'agent factice : scénario existant des outils `ios_*` (suite e2e `simulator`)
       rejoué moteur natif choisi, avec la fausse aide (après le branchement, donc après la 336).
 
 ## Plan
@@ -177,11 +178,11 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   n'est jamais le cas en CI (aucun simulateur : la fausse aide sert).
 - `ci.yml` (`verify-macos`, `macos-26`, Xcode 26 par défaut) : `./scripts/build-sim-helper
   --require` puis `swift test --package-path native/sim-helper` (attente d'image, clavier). À
-  ajouter au branchement (fichier de la CI touché par la 336 aussi).
-- `release.yml` (`macos-15`) : `pnpm package` construit l'aide (`--require`). L'image `macos-15`
-  propose Xcode 16 par défaut (Swift 6.1) : il faut y choisir Xcode 26
-  (`sudo xcode-select -s /Applications/Xcode_26*.app`, s'il y est) ou passer la publication sur
-  `macos-26`. **À trancher au branchement** ; sans cela, la publication échoue (pas d'app sans aide).
+  ajouter au branchement (fichier de la CI touché par la 336 aussi). **Fait au branchement.**
+- `release.yml` : `pnpm package` construit l'aide (`--require`). L'image `macos-15` ne propose
+  qu'Xcode 16 par défaut (Swift 6.1) : **tranché au branchement, le `.dmg` se construit sur
+  `macos-26`** (comme `verify-macos`) ; l'app reste installable dès macOS 15
+  (`minimumSystemVersion`), l'aide aussi (`platforms: [.macOS(.v15)]`).
 - `e2e.yml` macOS : `pnpm build` construit l'aide ; les e2e utilisent la fausse aide (pas de
   simulateur en CI).
 - Linux, Windows : `build-sim-helper` sort sans rien faire ; capacité `simulator` absente
@@ -328,3 +329,46 @@ ne publie pas FBSimulatorControl en paquet Swift ; son `Package.swift` ne constr
   `accessibilityBy`). Le moteur en reprend les types (plus de copie locale) ; `./scripts/verify`
   vert. Reste à faire au branchement : capture claire et sombre de l'onglet avec « Lecture de
   l'écran : AXe », moteur natif choisi (`FakeDriver.accessibilityBy` réglable pour les essais).
+- **2026-12-08 (branchement)** — 336 fusionnée dans `1.5` (`949235bd`), fusionnée ici (`6f55fb88`).
+  - **Inscription** : `native/native-entry.ts` (`nativeDriverEntry`), appelée par `simulatorDrivers`
+    (`simulator-setup.ts`) avec les dossiers de l'aide (`Contents/Resources/sim-helper`, puis
+    `vendor/sim-helper`) et son dossier temporaire ; disponible avec une aide construite et
+    CoreSimulator ≥ 1155.4, sinon grisé avec `missing` ou `needsXcode27` ; AXe lui est passé pour
+    la lecture de l'écran. `BOBINE_SIM_HELPER` impose une aide (essais : fausse aide, sans bac à sable).
+  - **Contrat mis à jour** : `forget` relève d'abord le doigt posé (au dernier point), puis arrête
+    l'aide (essai dédié) ; `dispose` arrête aussi l'AXe de lecture. Raison `notMac` retirée par la
+    1.5 : hors Mac, `missing`.
+  - **Construction** : `prebuild` lance `scripts/build-sim-helper` sur macOS (sans échec ; `pnpm
+    package` garde `--require`) ; CI : `verify-macos` construit l'aide (`--require`) et joue
+    `swift test` ; le `.dmg` de `release.yml` se construit sur `macos-26` (Swift 6.2).
+  - **Défauts trouvés par l'essai réel, corrigés** : (1) changer de moteur ne prenait effet qu'au
+    geste suivant, le flux de l'onglet restait figé sur l'ancien moteur et « Lecture de l'écran :
+    AXe » restait affichée : `SimulatorManager.driverChanged` (appelé par `settings:setPreferences`)
+    bascule aussitôt, reprend le flux avec le nouveau moteur et relit l'état ; (2) **code de la
+    336** : une commande AXe ponctuelle (`axe tap`, aussi `tap --label`) lance un `hid-broker`
+    détaché que seul le doigt en direct notait ; il survivait ≈ 25 s à une bascule ou à la sortie de
+    l'app : noté après chaque commande qui touche l'appareil, `stop()` attend une recherche en cours,
+    et une commande finie après l'arrêt du moteur arrête son broker (3 essais) ; (3) barre de
+    l'appareil : « 18 fps » collé à « Lecture de l'écran : AXe » et à « en direct », nom de
+    l'appareil rogné en « i… » en panneau étroit : espacés, et le libellé masqué en panneau étroit.
+  - **Preuves** : `./scripts/verify` vert. `swift test` : 6 essais. e2e `pnpm build && pnpm e2e
+    --changed --base origin/1.5 --themes both` (sous le verrou) : 257/258, seul `perf light` rouge
+    (« aucune tâche > 400 ms » pendant le défilement, charge de la machine ≈ 13), vert rejoué seul
+    en clair et en sombre ; `simulator`, `android`, `demarrer-appareil`, `demarrer-appareil-onglets`
+    rejoués après les retouches de la barre, clair et sombre : verts. Bloc e2e « moteur natif »
+    (fausse aide) : Natif (bêta) choisissable et choisi, aide lancée pour l'appareil et flux par
+    elle, AXe ne filme pas, clic bref → `tap`, glisser → `touchDown touchMove… touchUp`, aucun
+    geste par AXe (lecture de l'écran seulement), « Lecture de l'écran : AXe » (captures `28f`,
+    `28g`, `28h`). `pnpm third-party-notices --check` à jour. `pnpm package --dry-run`, `pnpm
+    package` (`.dmg`) et `pnpm e2e:packaged` verts ; l'aide est dans `Contents/Resources/sim-helper/`
+    du `.app` et du `.dmg` (binaire, `sandbox.sb`, `LICENSE-idb.txt`), signée ad hoc avec Hardened
+    Runtime, `codesign --verify --strict` de l'app bon.
+  - **Essai réel dans l'app** (simulateur dédié iPhone 17 Pro, iOS 27.2, vrai `xcrun`, vrai AXe,
+    vraie aide, agent factice, script hors dépôt) : outils `ios_*` par le moteur natif (`ios_devices`,
+    `ios_type`, `ios_screenshot` 402×874 ; `ios_launch` refuse une app non installée, comme prévu) ;
+    panneau : glisser en direct change l'accueil, toucher bref ouvre une app ; bascule natif → AXe :
+    l'aide s'arrête, AXe filme, le libellé disparaît ; AXe → natif : une seule aide relancée, aucun
+    processus AXe restant ; app fermée : ni aide ni AXe. 12/12.
+  - **Pas fait** : essai réel du moteur natif dans l'app **packagée** (l'aide y a été essayée sous
+    bac à sable à l'étape 3, pas depuis le `.dmg` de ce jour) ; captures du moteur natif sur un vrai
+    simulateur (les captures `28*` sont faites avec la fausse aide).

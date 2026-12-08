@@ -7,6 +7,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 ### Improved
 
 - **Faster iOS Simulator**: a tap responds in half the time, and the agent’s screenshot is taken from the image already on screen (≈ 0.08 s instead of 0.5 s; never an image from before the last gesture). In the panel, dragging follows the mouse live instead of being replayed on release, and holding the button down becomes a long press. New “iOS Simulator engine” setting (Settings › General › Mac): AXe, the current engine, until a native engine arrives in beta.
+- **Native iOS Simulator engine (beta)**: with Xcode 27, the “iOS Simulator engine” setting offers “Native (beta)”: taps and screen images go straight through the simulator, without AXe; AXe is only kept to read the screen for the agent, as the Simulator tab says (“Screen reading: AXe”). Without Xcode 27, the choice is greyed out with its reason. Switching engines takes effect at once, without restarting Bobine.
 
 ## 1.5.0-beta.1 — December 7, 2026
 
