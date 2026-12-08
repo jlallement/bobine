@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Amélioré
+
+- **Moteur natif du simulateur iOS par défaut** : avec Xcode 27, le simulateur passe tout seul au moteur natif, bien plus réactif ; sans Xcode 27, AXe continue de servir, sans message. Le réglage « Moteur du simulateur iOS » propose « Automatique », nouveau choix par défaut, qui dit le moteur employé (« Automatique (natif) ») ; « AXe » et « Natif » restent au choix, et un choix déjà fait est gardé. Si le moteur natif ne démarre pas, AXe prend le relais une fois, sans interrompre le travail, et le réglage le dit. Le moteur natif n’est plus marqué « bêta ».
+
 ## 1.5.0-beta.2 — 8 décembre 2026
 
 ### Amélioré

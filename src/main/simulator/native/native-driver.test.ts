@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { driverContractSuite } from '../driver-contract.testing'
+import { DriverStartError } from '../driver'
 import type { Run } from '../run'
 import { FakeHelper } from './fake-helper.testing'
 import { helperCommand, NativeDriver, type NativeDriverOptions } from './native-driver'
@@ -178,6 +179,8 @@ describe('moteur natif : vie de l’aide', () => {
     driver.forget(UDID)
     xcode.release()
     await expect(tap).rejects.toThrow(/forgotten/)
+    // Pas un échec de démarrage du moteur : « Automatique » ne bascule pas pour si peu (fiche 339).
+    await expect(tap).rejects.not.toBeInstanceOf(DriverStartError)
     await new Promise((r) => setImmediate(r))
     expect(fake.children.filter((c) => c.exitCode === null)).toHaveLength(0)
   })
@@ -448,5 +451,122 @@ describe('moteur natif : oubli de l’appareil', () => {
     await vi.waitFor(() => expect(fake.children[0]?.exitCode).not.toBeNull())
     expect(fake.touches.at(-1)).toBe('up 3,9')
     expect(fake.children).toHaveLength(1)
+  })
+})
+
+describe('moteur natif : échec de démarrage, distingué d’un geste raté (fiche 339)', () => {
+  const startFailures: Array<[string, () => { driver: NativeDriver; fake: FakeHelper }]> = [
+    ['Xcode < 27', () => make(undefined, { coreSimulator: '1051.17' })],
+    [
+      'l’aide dit `needs-xcode-27`',
+      () => {
+        const fake = new FakeHelper()
+        fake.options.greeting = { fatal: 'needs-xcode-27' }
+        return make(fake, { coreSimulator: undefined })
+      }
+    ],
+    [
+      'message illisible au démarrage',
+      () => {
+        const fake = new FakeHelper()
+        fake.options.greeting = 'garbage'
+        return make(fake)
+      }
+    ],
+    [
+      'protocole inconnu au démarrage',
+      () => {
+        const fake = new FakeHelper()
+        fake.options.greeting = { protocol: 2 }
+        return make(fake)
+      }
+    ]
+  ]
+  for (const [name, setup] of startFailures) {
+    it(`${name} : DriverStartError, rien d’envoyé à l’appareil`, async () => {
+      const { driver, fake } = setup()
+      const error = await driver.tap(UDID, { x: 1, y: 1 }).catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(DriverStartError)
+      expect(fake.requests.filter((r) => r.op === 'tap')).toHaveLength(0)
+    })
+  }
+
+  it('aide tombée 3 fois en une minute : DriverStartError', async () => {
+    let now = 1_000_000
+    const fake = new FakeHelper()
+    const { driver } = make(fake, { now: () => now })
+    await driver.tap(UDID, { x: 1, y: 1 })
+    for (let i = 0; i < 3; i++) {
+      const exited = new Promise((resolve) => fake.current?.once('exit', resolve))
+      fake.crash(`crash ${i}`)
+      await exited
+      now += 1000
+      if (i < 2) await driver.tap(UDID, { x: 1, y: 1 })
+    }
+    const error = await driver.tap(UDID, { x: 1, y: 1 }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(DriverStartError)
+  })
+
+  it('aide tombée pendant le geste : erreur ordinaire (le geste a pu partir)', async () => {
+    const fake = new FakeHelper()
+    const { driver } = make(fake)
+    await driver.tap(UDID, { x: 1, y: 1 })
+    fake.silentOps.add('tap')
+    const pending = driver.tap(UDID, { x: 1, y: 1 }).catch((e: unknown) => e)
+    await new Promise((r) => setImmediate(r))
+    fake.crash('dtuhidd went away')
+    const error = await pending
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(DriverStartError)
+  })
+
+  it('flux dont l’aide ne démarre pas : la fin porte la DriverStartError', async () => {
+    const fake = new FakeHelper()
+    fake.options.greeting = 'garbage'
+    const { driver } = make(fake)
+    const ends: Array<{ reason: string; cause: unknown }> = []
+    driver.video(
+      UDID,
+      { pixels: null },
+      { frame: () => {}, end: (reason, cause) => ends.push({ reason, cause }) }
+    )
+    await vi.waitFor(() => expect(ends).toHaveLength(1))
+    expect(ends[0]?.cause).toBeInstanceOf(DriverStartError)
+    expect(ends[0]?.reason).toMatch(/unreadable/)
+  })
+})
+
+describe('moteur natif : saisie en plusieurs morceaux (relecture 339, M1)', () => {
+  type Call = (udid: string, op: string, args: unknown, timeoutMs?: number) => Promise<unknown>
+  const typing = (outcomes: Array<'ok' | Error>) => {
+    const { driver } = make()
+    const sent: string[] = []
+    let n = 0
+    vi.spyOn(driver as unknown as { call: Call }, 'call').mockImplementation(
+      async (_udid, op, args) => {
+        const outcome = outcomes[n++] ?? 'ok'
+        if (outcome !== 'ok') throw outcome
+        sent.push(`${op} ${String((args as { text: string }).text.length)}`)
+        return { id: n, ok: true }
+      }
+    )
+    return { driver, sent }
+  }
+  const long = 'a'.repeat(450) // 3 morceaux : 200, 200, 50
+
+  it('le 1er morceau ne démarre pas : DriverStartError (rien n’a été tapé, le geste peut être refait)', async () => {
+    const { driver, sent } = typing([new DriverStartError('helper did not start')])
+    const error = await driver.typeKeys(UDID, long).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(DriverStartError)
+    expect(sent).toEqual([])
+  })
+
+  it('le 2ᵉ morceau ne démarre pas : erreur ordinaire, car le 1er a été tapé (pas de rejeu)', async () => {
+    const { driver, sent } = typing(['ok', new DriverStartError('helper did not start')])
+    const error = await driver.typeKeys(UDID, long).catch((e: unknown) => e)
+    expect(sent).toEqual(['typeKeys 200'])
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(DriverStartError)
+    expect(String(error)).toMatch(/helper did not start/)
   })
 })

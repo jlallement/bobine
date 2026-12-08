@@ -229,7 +229,19 @@ async function main(): Promise<void> {
     check(booted, 'simulateur démarré')
     if (!booted) return
 
-    await simctl.launch(udid, 'com.apple.Preferences')
+    // Juste après le démarrage, SpringBoard peut refuser le lancement (machine chargée) : réessayé
+    // pendant 30 s au plus, chaque refus dit avec sa cause.
+    for (let attempt = 1, until = Date.now() + 30_000; ; attempt++) {
+      try {
+        await simctl.launch(udid, 'com.apple.Preferences')
+        break
+      } catch (error) {
+        const cause = error instanceof Error ? error.message : String(error)
+        console.log(`  … lancement de Réglages refusé (essai ${attempt}) : ${cause.trim()}`)
+        if (Date.now() >= until) throw error
+        await sleep(2000)
+      }
+    }
     await sleep(2500)
 
     const refs: { x: number; y: number }[] = []
@@ -250,8 +262,13 @@ async function main(): Promise<void> {
     const point = refs[target]
     if (point) {
       await axe.tap(udid, point)
-      await sleep(1500)
-      const after = formatScreen(await axe.describe(udid), 20_000, () => 'ref')
+      // Jusqu'à 10 s pour voir l'écran changer (machine chargée), plutôt qu'une attente fixe.
+      const until = Date.now() + 10_000
+      let after = formatScreen(await axe.describe(udid), 20_000, () => 'ref')
+      while (after.lines.join('\n') === first.lines.join('\n') && Date.now() < until) {
+        await sleep(250)
+        after = formatScreen(await axe.describe(udid), 20_000, () => 'ref')
+      }
       check(
         after.lines.join('\n') !== first.lines.join('\n'),
         'toucher à un point : l’écran a changé',
@@ -277,8 +294,13 @@ async function main(): Promise<void> {
       if ('bytes' in encoded) {
         await simctl.pbcopy(udid, encoded.bytes)
         await axe.paste(udid)
-        await sleep(800)
-        const typed = await waitTextField(axe, udid, 0)
+        // Jusqu'à 5 s pour voir le texte collé, plutôt qu'une attente fixe et une lecture unique.
+        const until = Date.now() + 5000
+        let typed = await waitTextField(axe, udid, 0)
+        while (!typed?.line.includes('Zoé ça') && Date.now() < until) {
+          await sleep(250)
+          typed = await waitTextField(axe, udid, 0)
+        }
         check(
           !!typed?.line.includes('Zoé ça'),
           'saisie exacte collée (pbcopy MacRoman + ⌘V)',

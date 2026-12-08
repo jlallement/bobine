@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Improved
+
+- **Native iOS Simulator engine by default**: with Xcode 27, the simulator switches on its own to the native engine, which is much more responsive; without Xcode 27, AXe keeps working, with no message. The “iOS Simulator engine” setting offers “Automatic”, the new default, which names the engine in use (“Automatic (native)”); “AXe” and “Native” can still be chosen, and a choice you already made is kept. If the native engine does not start, AXe takes over once, without interrupting your work, and the setting says so. The native engine is no longer marked “beta”.
+
 ## 1.5.0-beta.2 — December 8, 2026
 
 ### Improved

@@ -67,12 +67,12 @@ describe('parsePreferences', () => {
     }
   })
 
-  it('moteur du simulateur iOS (fiche 336) : AXe par défaut, natif possible, le reste écarté', () => {
-    expect(DEFAULT_PREFERENCES.simulatorDriver).toBe('axe')
-    for (const simulatorDriver of ['axe', 'native'] as const) {
+  it('moteur du simulateur iOS (fiches 336, 339) : Automatique par défaut, AXe et natif possibles, le reste écarté', () => {
+    expect(DEFAULT_PREFERENCES.simulatorDriver).toBe('auto')
+    for (const simulatorDriver of ['auto', 'axe', 'native'] as const) {
       expect(parsePreferences({ simulatorDriver })).toEqual({ simulatorDriver })
     }
-    for (const simulatorDriver of ['serve', '', null, 1]) {
+    for (const simulatorDriver of ['serve', 'automatic', '', null, 1]) {
       expect(parsePreferences({ simulatorDriver })).toEqual({})
     }
   })

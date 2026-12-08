@@ -11,10 +11,11 @@ import { SimulatorManager, type EncodeBgra, type ResizeJpeg } from './simulator-
 import { simulatorToolsModule } from './simulator-tools'
 import { XcodeBuilds } from './xcode'
 import { homedir } from 'node:os'
+import { join } from 'node:path'
 import type { DeviceBootController } from '../device-ipc'
 import { SimulatorBoot } from './simulator-boot'
 import { bootTimeoutFromEnv } from '../device-boot-queue'
-import type { SimulatorDriverId } from '@shared/simulator'
+import type { SimulatorDriverChoice } from '@shared/simulator'
 import { AxeDriver } from './axe-driver'
 import { DriverRegistry, type DriverEntry } from './drivers'
 import { nativeDriverEntry } from './native/native-entry'
@@ -34,17 +35,17 @@ export interface SimulatorSetupOptions {
   imageCodec: ImageCodec
   send: SendEvent
   /** Moteur choisi dans les Réglages (fiche 336), relu à chaque usage. */
-  driverChoice?: () => SimulatorDriverId
+  driverChoice?: () => SimulatorDriverChoice
   /**
-   * Autres moteurs que AXe (fiche 337 : le moteur natif s'inscrit ici). Sans eux, « Natif (bêta) »
-   * est montré indisponible (« pas encore »).
+   * Autres moteurs que AXe (fiche 337 : le moteur natif s'inscrit ici). Sans eux, « Natif » est
+   * montré indisponible (« pas encore »).
    */
   extraDrivers?: DriverEntry[]
   /**
-   * Moteur natif (fiche 337, bêta) : dossiers où chercher son aide (app packagée, puis
-   * `vendor/sim-helper`) et son dossier temporaire. Absent : « Natif (bêta) » reste « pas encore ».
+   * Moteur natif (fiche 337) : dossiers où chercher son aide (app packagée, puis
+   * `vendor/sim-helper`) et son dossier temporaire. Absent : « Natif » reste « pas encore ».
    */
-  native?: { helperDirs: string[]; tempDir: string }
+  native?: { helperDirs: string[]; tempDir: string; packaged?: boolean }
 }
 
 export interface SimulatorSetup {
@@ -65,7 +66,8 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     xcrun: options.xcrun,
     resize: options.resize,
     encodeBgra: options.encodeBgra,
-    emitState: (state) => options.send('simulator:state', state)
+    emitState: (state) => options.send('simulator:state', state),
+    emitDrivers: (view) => options.send('simulator:driversChanged', view)
   })
   const bootTimeout = bootTimeoutFromEnv()
   const boot = new SimulatorBoot({
@@ -89,10 +91,26 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     controller: {
       ...simulatorController(manager, options.send),
       // Simulateur iOS : macOS seulement ; ailleurs, aucun moteur à choisir.
-      ...(process.platform === 'darwin' ? { drivers: () => drivers.list() } : {}),
+      ...(process.platform === 'darwin' ? { drivers: () => manager.driversView() } : {}),
       // Simulateur iOS : macOS seulement (fiche 145) ; ailleurs, les canaux sont refusés.
       ...(process.platform === 'darwin' ? { boot: simulatorBootController(boot) } : {})
     }
+  }
+}
+
+/**
+ * Moteur natif dans l'app (fiches 337, 339) : aide livrée (`Contents/Resources/sim-helper`), sinon
+ * construite par `pnpm dev` / `pnpm build` (`vendor/sim-helper`) ; elle n'écrit que dans son
+ * dossier temporaire. App installée : `BOBINE_SIM_HELPER` n'y désigne pas l'aide.
+ */
+export function nativeHelperOptions(
+  app: { getAppPath: () => string; getPath: (name: 'temp') => string; isPackaged: boolean },
+  resourcesPath: string
+): NonNullable<SimulatorSetupOptions['native']> {
+  return {
+    helperDirs: [join(resourcesPath, 'sim-helper'), join(app.getAppPath(), 'vendor', 'sim-helper')],
+    tempDir: join(app.getPath('temp'), 'bobine-sim-helper'),
+    packaged: app.isPackaged
   }
 }
 
@@ -103,16 +121,16 @@ export function simulatorDrivers(
   const registry = new DriverRegistry()
   registry.register({
     id: 'axe',
-    beta: false,
     availability: () => ({ available: true }),
     create: () => new AxeDriver(runCommand, options.axeBinary)
   })
   if (options.native) {
-    const { helperDirs, tempDir } = options.native
+    const { helperDirs, tempDir, packaged } = options.native
     registry.register(
       nativeDriverEntry({
         helperDirs,
         tempDir,
+        ...(packaged === undefined ? {} : { packaged }),
         run: runCommand,
         // Lecture de l'écran et toucher par libellé : par AXe (fiche 337), s'il est là.
         accessibility: () =>

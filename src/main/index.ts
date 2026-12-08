@@ -20,7 +20,7 @@ import { runCommand } from './simulator/run'
 import { gitRun } from './git/git-queue'
 import { committedSince } from './conversations/committed-since'
 import { encodeBgra, resizeJpeg } from './simulator/images'
-import { setupSimulator } from './simulator/simulator-setup'
+import { nativeHelperOptions, setupSimulator } from './simulator/simulator-setup'
 import { previewToolsModule } from './preview/preview-tools'
 import { appAttention } from './notifications/app-attention'
 import { GitChangesReader } from './changes/git'
@@ -457,15 +457,8 @@ async function start(): Promise<void> {
     imageCodec: nativeCodec,
     send,
     driverChoice: () => settings.preferences().simulatorDriver,
-    // Moteur natif (fiche 337) : aide livrée (Contents/Resources/sim-helper) ou construite par
-    // `pnpm dev` (vendor/sim-helper) ; elle n'écrit que dans son dossier temporaire.
-    native: {
-      helperDirs: [
-        join(process.resourcesPath, 'sim-helper'),
-        join(app.getAppPath(), 'vendor', 'sim-helper')
-      ],
-      tempDir: join(app.getPath('temp'), 'bobine-sim-helper')
-    }
+    // Moteur natif (fiches 337, 339) : aide livrée ou construite, son dossier temporaire.
+    native: nativeHelperOptions(app, process.resourcesPath)
   })
 
   // Émulateur Android : tout vient du SDK de la machine, rien à installer (fiche 032).

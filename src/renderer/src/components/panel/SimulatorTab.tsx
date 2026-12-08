@@ -148,8 +148,11 @@ export function SimulatorTab({
       latest = frame.data
       void draw()
     })
+    // Fin reçue avant la réponse du démarrage : la réponse ne remet pas « en direct ».
+    let ended = false
     const offEnd = window.api.simulator.onStreamEnded((end) => {
       if (end.conversationId !== conversationId || !alive) return
+      ended = true
       setStreaming(false)
       setFps(null)
       setStreamNote(i18next.t('panel.device.streamInterrupted', { reason: end.reason }))
@@ -157,7 +160,7 @@ export function SimulatorTab({
     void window.api.simulator
       .startStream(conversationId)
       .then((started) => {
-        if (alive) setStreaming(started)
+        if (alive) setStreaming(started && !ended)
       })
       .catch(() => alive && setStreaming(false))
     return () => {
