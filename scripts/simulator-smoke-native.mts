@@ -148,7 +148,13 @@ export async function nativePass(udid: string, check: Check): Promise<void> {
     let first = formatScreen([], 20_000, () => 'ref')
     for (let i = 0; i < 15; i++) {
       points = []
-      first = formatScreen(await driver.describe(udid), 20_000, (center) => {
+      // Réglages encore en train de s'ouvrir : l'aide refuse de lire un écran qui change (elle le
+      // dit) ; c'est « pas encore affiché », comme une liste vide. Toute autre erreur remonte.
+      const elements = await driver.describe(udid).catch((error: unknown) => {
+        if (/screen changed while it was being read/.test(String(error))) return []
+        throw error
+      })
+      first = formatScreen(elements, 20_000, (center) => {
         points.push(center)
         return `ref_${points.length}`
       })

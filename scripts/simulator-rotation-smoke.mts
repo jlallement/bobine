@@ -3,7 +3,7 @@
  * un simulateur **déjà démarré** et l'aide construite : `./scripts/build-sim-helper`).
  *
  *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/simulator-rotation-smoke.mts \
- *     --udid <simulateur démarré> [--captures <dossier>] [--etape simulator-app|video|tout]
+ *     --udid <simulateur démarré> [--captures <dossier>] [--etape simulator-app|video|tout|lecture]
  *
  * L'aide est lancée comme l'app la lance (sous `sandbox-exec` avec son profil, Xcode choisi) et
  * pilotée par son protocole (une ligne JSON par message) : les messages `screen` et les champs
@@ -146,15 +146,43 @@ async function main(): Promise<void> {
   }
   const flat = (elements: Element[]): Element[] =>
     elements.flatMap((e) => [e, ...flat(e.children ?? [])])
+  // Relit l'écran jusqu'à trouver un élément de ce libellé (ou jusqu'à la limite) : on attend
+  // ce que l'on veut voir, pas une durée.
+  const untilFound = async (label: RegExp, limitMs: number): Promise<Element | undefined> => {
+    const end = Date.now() + limitMs
+    while (Date.now() < end) {
+      // Un écran qui bouge encore est refusé par l'aide (elle le dit) : relu jusqu'à la limite.
+      const read = await request('describe').catch((error: unknown) => {
+        if (/screen-changed|accessibility-timeout/.test(String(error))) return {} as Message
+        throw error
+      })
+      const found = flat((read['elements'] as Element[] | undefined) ?? []).find(
+        (e) => !!e.AXLabel && label.test(e.AXLabel)
+      )
+      if (found) return found
+      await sleep(250)
+    }
+    return undefined
+  }
 
   try {
     await helloSeen
     const start = hello?.['screen'] as Message | undefined
     console.log(`Aide ${String(hello?.['helper'])}, écran ${JSON.stringify(start)}`)
 
+    if (STEP === 'lecture') {
+      // Ce que l'aide lit de l'écran tel qu'il est : pour écrire une vérification sur les vrais
+      // libellés plutôt que sur ceux qu'on suppose.
+      const read = await request('describe')
+      for (const e of flat((read['elements'] as Element[] | undefined) ?? []))
+        if (e.AXLabel) console.log(`  ${e.role ?? '?'} « ${e.AXLabel} »`)
+    }
+
     if (STEP === 'tout' || STEP === 'simulator-app') {
       console.log('— 1. Rotation faite dans Simulator.app')
-      execFileSync('xcrun', ['simctl', 'launch', UDID, SAFARI], { stdio: 'ignore' })
+      // Une page (même en erreur) plutôt qu'un simple lancement : Safari quitte la vue des
+      // onglets d'un essai précédent et montre sa barre, donc le bouton « Onglets ».
+      execFileSync('xcrun', ['simctl', 'openurl', UDID, 'http://localhost:9/'], { stdio: 'ignore' })
       await sleep(2000) // Safari s'affiche (essai mené à la main, pas un test)
       const before = await shot('346-c1-avant')
       console.log(`  capture droite ${before.width}×${before.height}`)
@@ -162,35 +190,29 @@ async function main(): Promise<void> {
       console.log('  >>> Tournez l’appareil dans Simulator.app : Appareil › Tourner à gauche (⌘←)')
       const turned = await screenWhere((m) => m['rotation'] !== 0, 90_000)
       check(!!turned, 'message `screen` après la rotation de Simulator.app', JSON.stringify(turned))
-      await sleep(1500) // l'animation de rotation finit
+      // La barre de Safari revient une fois la rotation finie : on attend son bouton « Onglets »,
+      // puis la capture montre l'écran posé.
+      const target = await untilFound(/^(onglets|tabs)$/i, 10_000)
+      check(!!target, 'lecture couchée : bouton « Onglets » trouvé', target?.AXLabel ?? 'absent')
       const after = await shot('346-c1-couche')
       check(
         after.width > after.height,
         'capture couchée',
         `${after.width}×${after.height} ; ${after.path}`
       )
-      const read = await request('describe')
-      const all = flat((read['elements'] as Element[] | undefined) ?? [])
-      const target = all.find(
-        (e) =>
-          e.role === 'AXButton' &&
-          !!e.AXLabel &&
-          /onglets|tabs/i.test(e.AXLabel) &&
-          !!e.frame &&
-          e.frame.width > 0
-      )
-      check(!!target, 'lecture couchée : bouton « Onglets » trouvé', target?.AXLabel ?? 'absent')
       if (target?.frame) {
         const { x, y, width, height } = target.frame
         const tapped = await request('tap', { x: x + width / 2, y: y + height / 2 })
+        // La preuve que le toucher est tombé sur « Onglets » : la vue des onglets s'ouvre, avec
+        // son bouton « OK » (le seul de ses libellés que Safari garde en paysage comme en
+        // portrait). `settled` ne dit que si l'écran a fini de bouger.
+        const overview = await untilFound(/^(ok|done)$/i, 10_000)
         check(
-          tapped['changed'] === true || tapped['settled'] === true,
-          'toucher par libellé en paysage : l’écran change',
-          JSON.stringify(tapped)
+          !!overview,
+          'toucher par libellé en paysage : la vue des onglets s’ouvre',
+          `${JSON.stringify(tapped)} ; ${overview?.AXLabel ?? 'vue absente'}`
         )
-        await sleep(1000)
         await shot('346-c1-apres-toucher')
-        await request('button', { button: 'home' }).catch(() => undefined)
       }
       screens.length = 0
       console.log('  >>> Remettez l’appareil droit dans Simulator.app : Tourner à droite (⌘→)')
@@ -200,8 +222,18 @@ async function main(): Promise<void> {
 
     if (STEP === 'tout' || STEP === 'video') {
       console.log('— 2. Enregistrement pendant que l’app tourne d’elle-même')
-      execFileSync('xcrun', ['simctl', 'terminate', UDID, SAFARI], { stdio: 'ignore' })
+      try {
+        execFileSync('xcrun', ['simctl', 'terminate', UDID, SAFARI], { stdio: 'ignore' })
+      } catch {
+        // Safari pas lancé : rien à fermer
+      }
       await request('button', { button: 'home' })
+      // Appareil remis droit (un essai interrompu a pu le laisser tourné) : quart de tour à droite
+      // jusqu'au portrait, quatre au plus.
+      for (let turn = 0; turn < 4; turn++) {
+        const answer = await request('rotate', { direction: 'right' })
+        if (answer['orientation'] === 'portrait') break
+      }
       await sleep(1000)
       const rotated = await request('rotate', { direction: 'left' })
       console.log(`  appareil tourné, accueil droit : ${JSON.stringify(rotated)}`)
@@ -210,10 +242,18 @@ async function main(): Promise<void> {
       console.log(`  enregistrement ${JSON.stringify(started)}`)
       await sleep(2000)
       screens.length = 0
-      execFileSync('xcrun', ['simctl', 'launch', UDID, SAFARI], { stdio: 'ignore' })
+      // Une page (comme en 1) : Safari quitte sa vue des onglets et montre sa barre.
+      execFileSync('xcrun', ['simctl', 'openurl', UDID, 'http://localhost:9/'], { stdio: 'ignore' })
       const turned = await screenWhere((m) => m['rotation'] !== 0, 15_000)
       check(!!turned, 'Safari tourne de lui-même pendant l’enregistrement', JSON.stringify(turned))
-      await sleep(3000)
+      // Safari affiché en paysage (sa barre lue), une capture de référence, puis encore une
+      // seconde d'images de cet écran dans la vidéo.
+      // Démarrage à froid lent sous charge : l'écran de l'appareil reste noir plusieurs secondes
+      // (mesuré), la vidéo aussi.
+      const bar = await untilFound(/^(onglets|tabs)$/i, 60_000)
+      check(!!bar, 'Safari affiché en paysage pendant l’enregistrement', bar?.AXLabel ?? 'absent')
+      const reference = await shot('346-c2-reference')
+      await sleep(1000)
       const ended = await request('recordStop', {}, 20_000)
       console.log(`  fin : ${JSON.stringify(ended)}`)
       check(!ended['failure'], 'enregistrement fini sans échec', String(ended['failure'] ?? ''))
@@ -257,6 +297,30 @@ async function main(): Promise<void> {
         last
       ])
       console.log(`  image d'après la rotation (bandes attendues) : ${last}`)
+      // Luminance moyenne (0-255) : l'écran de Safari est clair ; une image noire (≈ 16 en
+      // YUV limité) dirait que le paysage n'est pas enregistré.
+      const luma = (file: string) =>
+        Number(
+          /YAVG=([\d.]+)/.exec(
+            execFileSync('ffmpeg', [
+              '-v',
+              'error',
+              '-i',
+              file,
+              '-vf',
+              'signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-',
+              '-f',
+              'null',
+              '-'
+            ]).toString()
+          )?.[1] ?? 0
+        )
+      const lastLuma = luma(last)
+      check(
+        lastLuma > 40,
+        'dernière image de la vidéo : l’écran paysage (pas noire)',
+        `luminance ${lastLuma.toFixed(1)}, référence ${luma(reference.path).toFixed(1)}`
+      )
       // Remise droite : Safari fermé, accueil, appareil tourné dans l'autre sens.
       execFileSync('xcrun', ['simctl', 'terminate', UDID, SAFARI], { stdio: 'ignore' })
       await request('button', { button: 'home' })
