@@ -1,6 +1,6 @@
 # ADR-0090 — Lecture native de l'écran du simulateur iOS (accessibilité par le traducteur d'Apple)
 
-- **Statut** : proposé
+- **Statut** : accepté (2026-12-09)
 - **Date** : 2026-12-08
 - **Remplace en partie** : ADR-0087 (point 2 : lecture de l'écran et toucher par libellé par AXe)
 

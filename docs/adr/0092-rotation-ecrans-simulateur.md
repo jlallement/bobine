@@ -1,6 +1,6 @@
 # ADR-0092 — Rotation, écrans et charnière du simulateur par l'aide native
 
-- **Statut** : proposé
+- **Statut** : accepté (2026-12-09)
 - **Date** : 2026-12-09
 
 ## Contexte

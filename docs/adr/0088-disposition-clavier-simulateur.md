@@ -1,6 +1,6 @@
 # ADR-0088 — Saisie touche par touche selon la disposition du clavier du simulateur
 
-- **Statut** : proposé (2026-12-08)
+- **Statut** : accepté (2026-12-09)
 - **Date** : 2026-12-08
 
 ## Contexte
