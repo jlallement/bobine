@@ -52,7 +52,9 @@ function setup() {
     changed: (id) => changed.push(id)
   })
   const send = (id: string, event: AgentEvent) => watch.onEvent({ conversationId: id, event })
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
+  // Fin de la vérification de fin de tour (empreintes lues sur le disque) : un évènement, jamais un
+  // délai (20 ms ne suffisaient pas quand la file d'E/S de node était occupée, fiche 345).
+  const settle = (id = 'f') => watch.settled(id)
   return {
     watch,
     posted,

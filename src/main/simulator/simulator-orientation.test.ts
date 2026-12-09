@@ -302,22 +302,24 @@ describe('courses entre rotation, lecture, gestes et enregistrement (relecture 3
 
   it('lecture pendant une rotation : refusée tout de suite', async () => {
     const { manager, helper } = setup()
-    helper.turnMs = 60
+    helper.holdTurns()
     const turning = manager.rotate('c1', 'right')
     await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'rotate')).toBe(true))
     await expect(manager.describe('c1', 10_000)).rejects.toThrow(SCREEN_TURNING)
+    helper.releaseTurns()
     await turning
   })
 
   it('deux rotations croisées : la seconde est refusée, jamais mise en file', async () => {
     const { manager, helper, states } = setup()
-    helper.turnMs = 60
+    helper.holdTurns()
     const first = manager.rotate('c1', 'left')
     await vi.waitFor(() => expect(states.some((s) => s.turning?.action === 'rotate')).toBe(true))
     const second = manager.rotate('c1', 'right')
     await expect(second).rejects.toThrow(BUSY_TURNING)
     await expect(second).rejects.toBeInstanceOf(TurnRefused)
     await expect(manager.setPosture('c1', 'open')).rejects.toThrow(BUSY_TURNING)
+    helper.releaseTurns()
     await first
     expect(helper.requests.filter((r) => r.op === 'rotate')).toHaveLength(1)
     expect((await manager.state('c1')).turning).toBeUndefined()
@@ -325,30 +327,33 @@ describe('courses entre rotation, lecture, gestes et enregistrement (relecture 3
 
   it('posture en cours : l’état le dit, puis plus rien en cours', async () => {
     const { manager, helper, states } = setup({ device: 'duo' })
-    helper.turnMs = 60
+    helper.holdTurns()
     const opening = manager.setPosture('c1', 'open')
     await vi.waitFor(() => expect(states.some((s) => s.turning?.action === 'posture')).toBe(true))
     expect(states.find((s) => s.turning)?.turning).toEqual({ action: 'posture', posture: 'open' })
+    helper.releaseTurns()
     await opening
     expect((await manager.state('c1')).turning).toBeUndefined()
   })
 
   it('enregistrement demandé pendant une posture : refusé (la vidéo garderait l’ancien écran)', async () => {
     const { manager, helper } = setup({ device: 'duo' })
-    helper.turnMs = 60
+    helper.holdTurns()
     const opening = manager.setPosture('c1', 'open')
     await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'posture')).toBe(true))
     await expect(manager.startRecording('c1', 'user', 60)).rejects.toThrow(RECORDING_WHILE_TURNING)
+    helper.releaseTurns()
     await opening
     expect(helper.requests.some((r) => r.op === 'recordStart')).toBe(false)
   })
 
   it('toucher pendant une rotation : refusé, les points ne vaudraient plus', async () => {
     const { manager, helper } = setup()
-    helper.turnMs = 60
+    helper.holdTurns()
     const turning = manager.rotate('c1', 'left')
     await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'rotate')).toBe(true))
     await expect(manager.tap('c1', { x: 10, y: 10 })).rejects.toThrow(SCREEN_TURNING)
+    helper.releaseTurns()
     await turning
     expect(helper.requests.some((r) => r.op === 'tap')).toBe(false)
   })
