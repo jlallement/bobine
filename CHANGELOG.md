@@ -10,6 +10,9 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
+- **Saisie dans le simulateur iOS avec Xcode 27** : quand le presse-papiers du simulateur ne prend pas le texte (cas vu avec Xcode 27), Bobine ne colle plus du vide ou un ancien texte en silence ; rien n’est collé et l’agent sait qu’il peut recommencer touche par touche.
+- **Niveau de zoom du simulateur** : il est de retour dans la barre à la largeur par défaut du panneau (il disparaissait depuis peu) ; seul le direct, qui remplit la barre, le masque encore.
+- **Fin d’enregistrement du simulateur** : l’avis de fin d’une vidéo reste affiché quand le simulateur est arrêté.
 - **Réglages › Diagnostic lisible sans les couleurs** : chaque vérification a désormais sa forme (coche si tout va bien, triangle à regarder, croix en erreur, cercle pointillé si facultatif), et « à regarder » ou « en erreur » est écrit à côté de son nom. Avant, seule la couleur (vert, ambre, rouge) distinguait les niveaux, ce qui ne suffisait pas à tout le monde.
 - **Tour de table, modèle imposé** : quand l’ordinateur était très occupé, un participant dont l’agent avait gardé un autre modèle que celui demandé pouvait passer pour avoir le bon modèle. Bobine lit désormais la réponse de l’agent avant de conclure, et refuse ce participant en le disant.
 

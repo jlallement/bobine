@@ -10,6 +10,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
+- **Typing in the iOS simulator with Xcode 27**: when the simulator’s clipboard does not take the text (seen with Xcode 27), Bobine no longer silently pastes nothing or an old text; nothing is pasted and the agent knows it can retry key by key.
+- **Simulator zoom level**: it is back in the bar at the panel’s default width (it had recently disappeared); only the live view, which fills the bar, still hides it.
+- **Simulator recording end**: the notice that a video ended stays visible when the simulator is shut down.
 - **Settings › Diagnostics readable without colours**: each check now has its own shape (a check mark when all is well, a triangle to look at, a cross for an error, a dashed circle when optional), and “needs a look” or “error” is written next to its name. Before, only colour (green, amber, red) told the levels apart, which was not enough for everyone.
 - **Round table, required model**: when the computer was very busy, a participant whose agent kept a different model than the one asked for could pass as having the right one. Bobine now reads the agent’s answer before deciding, and refuses that participant, saying why.
 

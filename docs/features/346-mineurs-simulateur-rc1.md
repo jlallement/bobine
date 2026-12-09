@@ -14,10 +14,12 @@ restés ouverts dans la 343.
 
 ## Critères d'acceptation
 
-- [x] **A1** Collage (⌘V) sur un simulateur en AZERTY : reproduit ; cause trouvée **hors de
-      Bobine** (`simctl pbcopy` n'écrit plus le presse-papiers de l'appareil), prouvée par le
-      journal de l'appareil ; aucun code changé sans preuve d'un défaut chez nous (consigne du
-      tech lead). Suivi possible, plus bas.
+- [x] **A1** Collage (⌘V) sur un simulateur en AZERTY : reproduit ; cause hors de Bobine
+      (`simctl pbcopy` rend 0 sans écrire le presse-papiers de l'appareil, Xcode 27) ; corrigé à
+      la cause côté Bobine : presse-papiers **relu** (`simctl pbpaste`, borné à 10 s) avant ⌘V ;
+      pas pris, **rien n'est collé** et l'agent reçoit un refus clair qui lui dit de recommencer
+      avec `keystrokes: true` (décision du tech lead : pas de repli automatique, la frappe peut
+      échouer selon la disposition). Essais unitaires et essai réel (iPhone 18 Pro AZERTY).
 - [x] **A2** Diagnostic : chaque niveau a sa forme (coche, triangle, croix, cercle pointillé) et
       « à regarder » / « en erreur » sont écrits ; captures avant/après, clair et sombre, protanopie
       simulée.
@@ -38,7 +40,10 @@ restés ouverts dans la 343.
       tourne d'elle-même), critères cochés dans la fiche 343.
 - [x] **e2e `demarrer-appareil`** (rouge sur `origin/1.5`, demandé par le tech lead) : cause
       trouvée, affichage corrigé, suite verte.
-- [x] `./scripts/verify` vert (926 fichiers, 10 573 essais) ; `pnpm e2e --changed` clair et sombre ; captures relues.
+- [ ] `./scripts/verify` vert : lint, types et e2e touchées verts. Les essais unitaires ne
+      tombent que par dépassements de délai, à une charge de 40 à 67, dans des fichiers que la
+      branche ne touche pas ; ils sont différents à chaque passage et verts quand on les relance
+      seuls (164/164, 38/38). À relancer machine calme. ; `pnpm e2e --changed` clair et sombre ; captures relues.
 
 ## Plan
 
@@ -61,11 +66,71 @@ Pas de nouvelle dépendance. Fichiers : `DiagnosticsSettings.tsx` et `styles.css
   l'essai s'arrêtait avant le collage.
 - **Script d'essai de la rotation** (`scripts/simulator-rotation-smoke.mts`, nouveau) : les
   vérifications attendent ce qu'elles veulent voir (bouton « Onglets », bouton « OK » de la vue des
-  onglets, que Safari garde en paysage comme en portrait), jamais une durée ; une étape `lecture`
-  liste les libellés de l'écran tel que l'aide le lit.
+  onglets, que Safari garde en paysage comme en portrait). Les attentes sont bornées et suivent
+  l'état de l'écran ; les courtes pauses du script (affichage de Safari, fin d'enregistrement)
+  servent à mener l'essai à la main et ne sont jamais des critères. Une étape `lecture` liste les
+  libellés de l'écran tel que l'aide le lit (m7).
+- **Clavier logiciel (`sw=`)** (338, m6) : la partie `sw=` du mode de saisie est **ignorée** pour
+  savoir quelles touches frapper. Seuls la langue (`fr_FR`) et la disposition matérielle (`hw=`,
+  ou celle par défaut de la langue) comptent ; `sw=AZERTY` et `sw=AZERTY-French` donnent donc le
+  même clavier.
+- **Niveau de zoom pendant le direct** (m1, compromis accepté par le tech lead pour la rc.1) : à
+  la largeur par défaut, avec le flux en direct (pastille « en direct » et cadence), le niveau de
+  zoom reste masqué pour laisser le nom entier. Les boutons de zoom restent, et le niveau revient
+  dès que le flux s'arrête (vérifié par la suite `simulator`).
 
 ## Journal
 
+- 2026-12-09 — **e2e après la relecture** : `simulator`, `simulator-rotation`, `demarrer-appareil`
+  et `diagnostic`, en clair et en sombre, sous verrou : 8/8 verts.
+- 2026-12-09 — **Relecture du tech lead, mineurs** :
+  - **m2** : `forgetConversation` (appelé à la suppression et à l'archivage, par
+    `conversation-release.ts`) retire la conversation de `shownDevice`, des appareils mémorisés et
+    des références. Les conversations prévenues ont leurs références oubliées.
+  - **m3** : `turn()` prévient la même union que `screenChanged` (helper `concerned`). L'essai
+    retient la rotation chez l'aide et échoue sans le correctif (vérifié en le retirant).
+  - **m4** : `POINTED_OPS` déplacé sous les imports.
+  - **m9** : CHANGELOG fr et en.
+  - **m1, m6, m7** : voir Écarts.
+
+- 2026-12-09 — **A1, correctif** (demandé par le tech lead après la preuve ; relecture M1) :
+  - **Essai de bascule « Use Shared Clipboard »** (accord de Jérôme, « décocher puis recocher ») :
+    **pas fait**. L'accessibilité de Device Hub lit ce réglage **décoché** (aucune coche sur tout le
+    menu Édition), et non coché comme je l'avais supposé. Je ne pouvais donc pas le « décocher » ;
+    la bascule inverse (cocher, essayer, décocher) a été refusée par macOS, l'écran du Mac étant
+    verrouillé. **Device Hub n'a pas été touché** : le réglage est dans son état d'origine
+    (décoché, relu par l'accessibilité). Le lien avec ce réglage reste **non prouvé** ; le défaut
+    de `pbcopy`, lui, est prouvé. Témoin sur un simulateur neuf, réglage tel quel : 3 `pbcopy`
+    (dont un en `code 60`, délai dépassé), 3 `pbpaste` vides.
+  - **Correctif** : `Simctl.pbpaste`, `clipboardHolds` et `pbcopyChecked` (`simctl.ts`).
+    `pbcopyChecked` relit après `pbcopy`. La comparaison tolère MacRoman ou UTF-8 et un saut de
+    ligne final. Si le texte n'est pas là : aucun ⌘V, et un refus (`DeviceRefusal`) au texte
+    anglais clair pour l'agent (`CLIPBOARD_NOT_TAKEN` : « …nothing was pasted. Retry with
+    keystrokes: true… »). Le refus ne fait pas oublier l'appareil. Un presse-papiers qui marche ne
+    change rien. Aucun chemin de collage côté panneau (seul `ios_type` colle), donc pas de texte
+    traduit à ajouter.
+  - **Essais** :
+    - `simctl.test.ts` : relecture en MacRoman, en UTF-8, vide, ancien texte, illisible.
+    - `simulator-tools.test.ts` : presse-papiers figé → refus, ni ⌘V ni oubli de l'appareil ;
+      `keystrokes: true` passe ensuite.
+    - Faux `simctl` fidèles (`pbpaste` rend ce que `pbcopy` a reçu) dans les essais
+      d'orientation et dans la suite e2e `simulator` ; c'est ce qui corrige l'échec de « saisie et
+      boutons pendant une rotation » et le rejet `HelperError: exited` qui le suivait.
+  - **Essai réel** : `pnpm simulator-smoke --udid` sur l'iPhone 18 Pro AZERTY, sous verrou.
+    - Avec la première version (repli automatique), le presse-papiers relu sur l'appareil est
+      bien détecté « pas pris », puis le champ lit `valeur="Zoé ça"` ✓. C'est la même relecture
+      (`clipboardHolds`) que dans la version finale.
+    - La version finale (refus, puis l'agent recommence touche par touche) n'a **pas pu être
+      rejouée jusqu'au collage** : la machine était à une charge de 40 à 67 (d'autres sessions),
+      et les deux passages se sont arrêtés avant, à la lecture de Réglages (accessibilité muette,
+      champ non trouvé en 10 s, flux à 16 images). Son comportement est couvert par les essais
+      unitaires et e2e ; l'essai réel est à rejouer machine calme. L'attente de Réglages traite
+      aussi « accessibilité pas encore prête » comme « pas encore affiché », dans sa limite.
+  - **Reste rouge dans ce smoke, avant comme après le correctif** : « la saisie est dans le
+    champ » après 1 200 chiffres tapés dans la recherche de Réglages. C'était déjà rouge au premier
+    passage du jour, quand le collage était encore cassé. Pendant cette recherche, le service
+    d'accessibilité ne répond plus (machine chargée, charge de 11 à 41). Sans lien avec le
+    collage ; noté en suivi.
 - 2026-12-09 — **Clôture** : `./scripts/verify` vert ; `pnpm e2e --changed` (260 tâches, clair et
   sombre, CSS touché) : 3 échecs isolés, rejoués seuls et verts en clair et en sombre — `perf`
   sombre (tâche > 400 ms, machine chargée à 11), `demarrer-appareil` clair (« `simctl boot`
