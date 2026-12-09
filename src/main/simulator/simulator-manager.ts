@@ -15,6 +15,7 @@ import type { DeviceBoot } from '@shared/device-boot'
 import { formatScreen } from './screen-format'
 import {
   DriverStartError,
+  DeviceRefusal,
   TurnRefused,
   type DriverCheck,
   type DriverScreen,
@@ -149,6 +150,11 @@ export class SimulatorManager {
   private readonly screens = new Map<string, { width: number; height: number }>()
   /** Flux vidéo de l'onglet visible (fiche 009) : un seul à la fois. */
   private stream: StreamHandle | undefined
+  /**
+   * Appareil montré à chaque conversation par son dernier état : un écran qui change de lui-même la
+   * prévient même si l'appareil n'est pas mémorisé pour elle (onglet ouvert sans geste, fiche 346).
+   */
+  private readonly shownDevice = new Map<string, string>()
   /** Références de la dernière lecture d'écran (`ref_N` → point), par conversation. */
   private readonly refs = new Map<string, Map<string, { x: number; y: number }>>()
   private boots:
@@ -331,6 +337,9 @@ export class SimulatorManager {
     try {
       return await act(device)
     } catch (error) {
+      // Un refus connu (rotation en cours, doigt posé…) ne dit rien de l'appareil : il reste
+      // mémorisé, pour cette conversation comme pour les autres (fiche 346).
+      if (error instanceof DeviceRefusal) throw error
       this.unremember(device.udid)
       if (remembered) await this.bootedDevice(conversationId)
       throw error
@@ -422,13 +431,16 @@ export class SimulatorManager {
 
   /**
    * L'écran montré a changé (fiche 343) : sa taille vient du moteur, les références de la dernière
-   * lecture ne valent plus, et les conversations de cet appareil reçoivent leur état.
+   * lecture ne valent plus, et les conversations de cet appareil (mémorisé, ou montré par leur
+   * dernier état) reçoivent leur état.
    */
   private screenChanged(udid: string): void {
     if (!this.shownScreen(this.active, udid)) this.screens.delete(udid)
     this.orientation.screenChanged(udid)
     this.lastGesture.set(udid, this.monotonic())
-    for (const id of this.refsOf(udid)) this.changed(id)
+    const ids = new Set(this.refsOf(udid))
+    for (const [id, shown] of this.shownDevice) if (shown === udid) ids.add(id)
+    for (const id of ids) this.changed(id)
   }
 
   /** Écran montré, déjà connu du moteur : sa taille, qui suit la rotation, est retenue. */
@@ -574,11 +586,15 @@ export class SimulatorManager {
   }
 
   async tap(conversationId: string, point: { x: number; y: number }, holdSeconds?: number) {
-    await this.gesture(conversationId, (driver, udid) => driver.tap(udid, point, holdSeconds))
+    await this.gesture(conversationId, (driver, udid) => driver.tap(udid, point, holdSeconds), {
+      pointed: true
+    })
   }
 
   async tapLabel(conversationId: string, label: string) {
-    await this.gesture(conversationId, (driver, udid) => driver.tapLabel(udid, label))
+    await this.gesture(conversationId, (driver, udid) => driver.tapLabel(udid, label), {
+      pointed: true
+    })
   }
 
   async swipe(
@@ -587,8 +603,10 @@ export class SimulatorManager {
     to: { x: number; y: number },
     durationSeconds: number
   ) {
-    await this.gesture(conversationId, (driver, udid) =>
-      driver.swipe(udid, from, to, durationSeconds)
+    await this.gesture(
+      conversationId,
+      (driver, udid) => driver.swipe(udid, from, to, durationSeconds),
+      { pointed: true }
     )
   }
 
@@ -689,7 +707,7 @@ export class SimulatorManager {
     if (phase === 'down') {
       return {
         done: driver.touchDown(udid, point).catch((error: unknown) => {
-          this.unremember(udid)
+          if (!(error instanceof DeviceRefusal)) this.unremember(udid)
           throw error
         })
       }
@@ -699,14 +717,19 @@ export class SimulatorManager {
     }
   }
 
-  /** Geste qui change l'écran : noté (une capture plus ancienne n'est plus servie), onglet prévenu. */
+  /**
+   * Geste qui change l'écran : noté (une capture plus ancienne n'est plus servie), onglet prévenu.
+   * `pointed` : ses points dépendent du sens de l'écran (toucher, glisser), refusé pendant une
+   * rotation ou une posture ; la saisie et les boutons passent, comme l'aide les accepte (346).
+   */
   private async gesture(
     conversationId: string,
-    act: (driver: SimulatorDriver, udid: string) => Promise<void>
+    act: (driver: SimulatorDriver, udid: string) => Promise<void>,
+    { pointed = false }: { pointed?: boolean } = {}
   ): Promise<void> {
     await this.onDevice(conversationId, async (driver, udid) => {
       // Pendant une rotation ou une posture, les points ne vaudraient plus (relecture 343, M3).
-      this.orientation.refuseWhileTurning(udid)
+      if (pointed) this.orientation.refuseWhileTurning(udid)
       try {
         await act(driver, udid)
       } finally {
@@ -714,6 +737,12 @@ export class SimulatorManager {
       }
     })
     this.changed(conversationId)
+  }
+
+  /** Appareil montré à la conversation par l'état qu'elle va recevoir (liste lue). */
+  private noteShown(conversationId: string, device: SimDevice | null): void {
+    if (device) this.shownDevice.set(conversationId, device.udid)
+    else this.shownDevice.delete(conversationId)
   }
 
   async state(conversationId: string): Promise<SimulatorState> {
@@ -731,6 +760,7 @@ export class SimulatorManager {
     const forgets = this.forgets
     const devices = await this.simctl.devices().catch(() => null)
     const device = devices ? this.deviceIn(conversationId, devices) : null
+    if (devices) this.noteShown(conversationId, device)
     if (devices && forgets === this.forgets) this.refreshBooted(conversationId, devices, device)
     // Appareil arrêté (ou qui redémarre) : l'échec de mesure d'avant ne vaut plus. Au redémarrage,
     // l'onglet repart de la roue, et les nouvelles tentatives du main de zéro (revue 3, m-9).

@@ -26,21 +26,25 @@ import { XcodeBuilds } from './xcode'
 
 /** Rotation et posture de la charnière, par l'outil, le gestionnaire et l'aide (fiche 343). */
 
-const booted = JSON.stringify({
-  devices: {
-    'com.apple.CoreSimulator.SimRuntime.iOS-27-0': [
-      { udid: 'FAUX-1', name: 'iPhone 17 Pro', state: 'Booted', isAvailable: true }
-    ]
-  }
-})
+/** État de l'appareil que rend `simctl list` (un essai peut l'arrêter pour voir qui relit). */
+let deviceState = 'Booted'
+const listed = () =>
+  JSON.stringify({
+    devices: {
+      'com.apple.CoreSimulator.SimRuntime.iOS-27-0': [
+        { udid: 'FAUX-1', name: 'iPhone 17 Pro', state: deviceState, isAvailable: true }
+      ]
+    }
+  })
 const run: Run = async (_file, args) => ({
   code: 0,
-  stdout: Buffer.from(args.includes('list') ? booted : ''),
+  stdout: Buffer.from(args.includes('list') ? listed() : ''),
   stderr: ''
 })
 
 const drivers: NativeDriver[] = []
 afterEach(() => {
+  deviceState = 'Booted'
   for (const driver of drivers.splice(0)) driver.dispose()
 })
 
@@ -359,6 +363,72 @@ describe('courses entre rotation, lecture, gestes et enregistrement (relecture 3
     await vi.waitFor(() => expect(helper.touches).toContain('up 100,100'))
     await manager.rotate('c1', 'left')
     expect((await manager.state('c1')).orientation).toEqual({ rotation: 270 })
+  })
+})
+
+describe('refus et notifications pendant une rotation (fiche 346)', () => {
+  it('un refus reçu par une conversation ne fait pas oublier l’appareil aux autres', async () => {
+    const { manager, helper, states } = setup()
+    await manager.tap('c1', { x: 1, y: 1 })
+    await manager.tap('c2', { x: 1, y: 1 })
+    helper.holdTurns()
+    const turning = manager.rotate('c1', 'left')
+    // États « rotation en cours » émis (ils relisent la liste) avant de changer ce qu'elle dit.
+    await vi.waitFor(() =>
+      expect(
+        ['c1', 'c2'].every((id) =>
+          states.some((s) => s.conversationId === id && s.turning?.action === 'rotate')
+        )
+      ).toBe(true)
+    )
+    await expect(manager.rotate('c2', 'right')).rejects.toThrow(BUSY_TURNING)
+    await expect(manager.tap('c2', { x: 2, y: 2 })).rejects.toThrow(SCREEN_TURNING)
+    // `simctl list` dirait maintenant « arrêté » : un appareil oublié serait relu et refusé. c1
+    // l'a gardé en mémoire malgré les refus de c2 : son bouton (accepté pendant une rotation) passe.
+    deviceState = 'Shutdown'
+    await manager.button('c1', 'home')
+    expect(helper.requests.some((r) => r.op === 'button')).toBe(true)
+    deviceState = 'Booted'
+    helper.releaseTurns()
+    await turning
+  })
+
+  it('saisie et boutons pendant une rotation : acceptés, comme par l’aide (seuls les points refusent)', async () => {
+    const { manager, helper } = setup()
+    helper.holdTurns()
+    const turning = manager.rotate('c1', 'left')
+    await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'rotate')).toBe(true))
+    await manager.button('c1', 'home')
+    await manager.type('c1', 'Zoé')
+    await expect(manager.swipe('c1', { x: 1, y: 1 }, { x: 2, y: 2 }, 0.2)).rejects.toThrow(
+      SCREEN_TURNING
+    )
+    helper.releaseTurns()
+    await turning
+    const ops = helper.requests.map((r) => r.op)
+    expect(ops).toContain('button')
+    expect(ops).toContain('paste')
+    expect(ops).not.toContain('swipe')
+  })
+
+  it('écran changé de lui-même : prévient aussi une conversation qui ne l’a que montré', async () => {
+    const { manager, helper, states } = setup()
+    // c2 a ouvert l'onglet (son état est lu, sans geste) ; puis un appui raté de c1 fait oublier
+    // l'appareil à tous : c2 ne l'a plus en mémoire, mais son onglet le montre toujours.
+    expect((await manager.state('c2')).device?.udid).toBe('FAUX-1')
+    // Mesure de l'écran lancée par cet état : finie (elle prévient c2 à sa fin) avant la suite.
+    await vi.waitFor(() =>
+      expect(states.some((s) => s.conversationId === 'c2' && s.screen !== null)).toBe(true)
+    )
+    helper.failNextDown()
+    await expect(manager.touch('c1', 'down', { x: 5, y: 5 })).rejects.toThrow()
+    states.length = 0
+    helper.changeScreen({ rotation: 90 })
+    await vi.waitFor(() =>
+      expect(states.some((s) => s.conversationId === 'c2' && s.orientation?.rotation === 90)).toBe(
+        true
+      )
+    )
   })
 })
 

@@ -87,10 +87,16 @@ export interface RotationResult {
 }
 
 /**
+ * Refus connu, sans rien dire de l'état de l'appareil (rotation en cours, doigt posé,
+ * enregistrement…) : l'appareil mémorisé reste sûr, rien n'est oublié (fiche 346).
+ */
+export class DeviceRefusal extends Error {}
+
+/**
  * Rotation ou posture refusée pour une raison connue (fiche 343) : `message` en anglais pour
  * l'agent, `reason` pour le panneau, qui le dit dans sa langue.
  */
-export class TurnRefused extends Error {
+export class TurnRefused extends DeviceRefusal {
   readonly reason: SimulatorTurnRefusal
 
   constructor(reason: SimulatorTurnRefusal, message: string) {

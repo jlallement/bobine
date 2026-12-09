@@ -165,10 +165,17 @@ export function recordController(
           : { refused: 'failed', detail: messageOf(error) }
       }
     },
-    // La fin (fichier ou échec) arrive dans l'état (`lastRecording`), gardée par le main ; un arrêt
-    // impossible (plus rien en cours) est dit à l'onglet, jamais tu.
+    // La fin (fichier ou échec) arrive dans l'état (`lastRecording`), gardée par le main, et le
+    // bandeau de fin la dit. Un « Stop » cliqué pile quand la limite arrête l'enregistrement, ou un
+    // enregistrement perdu pendant l'arrêt, ne redit donc rien : cette fin est déjà dans l'état
+    // (fiche 346 ; sinon l'erreur s'affichait deux fois). Un arrêt sans aucune fin connue est dit à
+    // l'onglet, jamais tu.
     stop: async (id) => {
-      await manager.stopRecording(id, 'user')
+      try {
+        await manager.stopRecording(id, 'user')
+      } catch (error) {
+        if (!manager.recordings?.lastEnded(id)) throw error
+      }
     },
     dismiss: (id) => manager.dismissRecording(id),
     open: async (path, how) => {

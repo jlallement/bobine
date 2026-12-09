@@ -12,6 +12,7 @@ import type {
   SimulatorTurningView
 } from '@shared/simulator'
 import {
+  DeviceRefusal,
   TurnRefused,
   type DriverScreen,
   type PostureResult,
@@ -90,7 +91,7 @@ export class SimulatorOrientation {
 
   /** Geste ou lecture : refusés pendant une rotation ou une posture (les points ne vaudraient plus). */
   refuseWhileTurning(udid: string): void {
-    if (this.isTurning(udid)) throw new Error(SCREEN_TURNING)
+    if (this.isTurning(udid)) throw new DeviceRefusal(SCREEN_TURNING)
   }
 
   /**

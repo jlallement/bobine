@@ -136,13 +136,19 @@ describe('enregistrements par conversation (fiche 342)', () => {
     expect(file.bytes).toBeGreaterThan(0)
   })
 
-  it('deux conversations, deux appareils du même nom, au même instant : deux fichiers distincts', async () => {
-    const recordings = new SimulatorRecordings({
-      dir: () => join(mkdtempSync(join(tmpdir(), 'bobine-342-same-')), 'Bobine'),
+  /** Un seul dossier (un dossier neuf par appel de `dir` rendait l'essai vert d'office, 346). */
+  const sameSecond = () => {
+    const dir = join(mkdtempSync(join(tmpdir(), 'bobine-342-same-')), 'Bobine')
+    return new SimulatorRecordings({
+      dir: () => dir,
       changed: () => {},
       free: async () => 50 * 1024 ** 3,
       now: () => new Date(2026, 11, 9, 10, 0, 0).getTime()
     })
+  }
+
+  it('deux conversations, deux appareils du même nom, au même instant : deux fichiers distincts', async () => {
+    const recordings = sameSecond()
     const driver = new FakeDriver()
     await Promise.all([
       recordings.start('c1', { udid: 'U1', name: 'iPhone 17' } as SimDevice, driver, 'user', 10),
@@ -151,6 +157,21 @@ describe('enregistrements par conversation (fiche 342)', () => {
     const paths = driver.recordings.map((r) => r.options.path)
     expect(paths).toHaveLength(2)
     expect(new Set(paths).size).toBe(2)
+  })
+
+  it('même nom, même seconde, l’un après l’autre, fichier pas encore écrit : deux fichiers (346)', async () => {
+    const recordings = sameSecond()
+    const driver = new FakeDriver()
+    // Le faux moteur n'écrit aucun fichier : comme l'aide avant son premier fragment.
+    await recordings.start('c1', { udid: 'U1', name: 'iPhone 17' } as SimDevice, driver, 'user', 10)
+    await recordings.start('c2', { udid: 'U2', name: 'iPhone 17' } as SimDevice, driver, 'user', 10)
+    const [first, second] = driver.recordings.map((r) => r.options.path)
+    expect(second).not.toBe(first)
+    // Fini : le nom est rendu (un départ suivant peut le prendre si le fichier n'existe pas).
+    driver.recordings[0]?.finish(driver.recorded(first ?? '', 'stopped', 1000))
+    await vi.waitFor(() => expect(recordings.view('c1')).toBeUndefined())
+    await recordings.start('c3', { udid: 'U3', name: 'iPhone 17' } as SimDevice, driver, 'user', 10)
+    expect(driver.recordings[2]?.options.path).toBe(first)
   })
 
   it('dernière fin gardée jusqu’à la fermeture du bandeau ; effacée par un nouveau départ', async () => {
@@ -237,6 +258,33 @@ describe('outil ios_record (fiche 342)', () => {
     await expect(call('ios_record', { action: 'start' })).rejects.toThrow(
       /needs Xcode 27: tell the user to install Xcode 27/
     )
+  })
+
+  it('« Stop » du bouton cliqué pile quand la limite arrête : aucune erreur, la fin est dans l’état (346)', async () => {
+    const { manager, native, ended } = setup()
+    const controller = recordController(manager, { open: vi.fn(async () => ''), reveal: vi.fn() })
+    await controller.start('c1')
+    const fake = native as FakeDriver
+    fake.endRecording(fake.recorded(fake.recordings[0]?.options.path ?? '', 'limit', 300_000))
+    await vi.waitFor(() => expect(ended()).toBeDefined())
+    await expect(controller.stop('c1')).resolves.toBeUndefined()
+    expect(ended()?.file?.ending).toBe('limit')
+  })
+
+  it('enregistrement perdu puis « Stop » : l’erreur n’est dite qu’une fois, par le bandeau de fin (346)', async () => {
+    const { manager, native, ended } = setup()
+    const controller = recordController(manager, { open: vi.fn(async () => ''), reveal: vi.fn() })
+    await controller.start('c1')
+    ;(native as FakeDriver).endRecording(new Error('The recording was lost: helper exited'))
+    await vi.waitFor(() => expect(ended()).toBeDefined())
+    await expect(controller.stop('c1')).resolves.toBeUndefined()
+    expect((await manager.state('c1')).lastRecording?.error).toMatch(/recording was lost/)
+  })
+
+  it('« Stop » sans aucun enregistrement ni fin connue : dit à l’onglet, jamais tu', async () => {
+    const { manager } = setup()
+    const controller = recordController(manager, { open: vi.fn(async () => ''), reveal: vi.fn() })
+    await expect(controller.stop('c1')).rejects.toThrow(/No recording in progress/)
   })
 
   it('arrêté par l’utilisateur au bouton, puis stop de l’agent : l’agent reçoit le fichier', async () => {

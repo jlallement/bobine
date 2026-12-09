@@ -69,20 +69,34 @@ final class Screen: @unchecked Sendable {
   private let callbackQueue = DispatchQueue(label: "bobine.screen.callbacks", qos: .userInteractive)
   private var tokens: [(screen: BSScreen, token: UUID)] = []
   /// Appelés à chaque image présentée (flux du panneau, enregistrement), hors du verrou.
-  private var frameListeners: [() -> Void] = []
+  private var frameListeners: [(id: UUID, call: () -> Void)] = []
   /// Appelés à chaque changement de vue, hors du verrou.
   private var viewListeners: [(ScreenView) -> Void] = []
   /// Appelé quand les propriétés d'un écran changent, sur un appareil à plusieurs écrans (l'écran
   /// allumé a peut-être changé : à l'appelant de relire `displayinfo`).
   var onDisplaysMayHaveChanged: (() -> Void)?
-  /// Image tournée ou changée de taille en cours d'enregistrement déjà dite au journal (une fois).
+  /// Image tournée ou changée de taille déjà dite au journal pour l'enregistrement en cours.
   private var fittedLogged = false
 
   /// Ajoute un abonné aux images présentées. Appelé à chaque image, sur la file des rappels, hors
   /// du verrou, que l'abonné en ait l'usage ou non : à lui d'écarter vite ce qui ne le concerne pas
-  /// (le flux sans spectateur, l'enregistrement à l'arrêt).
-  func onEachFrame(_ listener: @escaping () -> Void) {
-    lock.withLock { frameListeners.append(listener) }
+  /// (le flux sans spectateur). Rend de quoi le retirer (`removeFrameListener`).
+  @discardableResult
+  func onEachFrame(_ listener: @escaping () -> Void) -> UUID {
+    let id = UUID()
+    lock.withLock { frameListeners.append((id, listener)) }
+    return id
+  }
+
+  /// Retire un abonné aux images (l'enregistrement fini ne tourne plus à chaque image, fiche 346).
+  func removeFrameListener(_ id: UUID) {
+    lock.withLock { frameListeners.removeAll { $0.id == id } }
+  }
+
+  /// Nouvel enregistrement : l'ajustement d'une image tournée ou d'une autre taille sera redit une
+  /// fois au journal (une fois par enregistrement, pas une fois pour la vie de l'aide).
+  func resetRecordingLog() {
+    lock.withLock { fittedLogged = false }
   }
 
   /// Ajoute un abonné aux changements de vue (écran affiché, rotation de l'interface).
@@ -142,7 +156,7 @@ final class Screen: @unchecked Sendable {
   private func framePresented(_ index: Int) {
     guard isCurrent(index) else { return }
     frames.signal()
-    for listener in lock.withLock({ frameListeners }) { listener() }
+    for listener in lock.withLock({ frameListeners }) { listener.call() }
   }
 
   /// La surface a été remontée : relue auprès de l'écran à la prochaine lecture (celle que passe

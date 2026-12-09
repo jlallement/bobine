@@ -155,6 +155,33 @@ describe('moteur natif : enregistrement vidéo (fiche 342)', () => {
     expect(readFileSync(path, 'utf8')).toBe('écrit par l’aide')
   })
 
+  it('départ sans réponse : ni arrêt d’inactivité ni nouveau départ pendant le recordStop qui suit (346)', async () => {
+    const { driver, fake, path } = make({ idleStopMs: 1000 })
+    await driver.screenshot(UDID) // aide lancée avec les vrais minuteurs
+    fake.silentOps.add('recordStart')
+    fake.silentOps.add('recordStop')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const start = driver.record(UDID, { path, maxSeconds: 60 })
+      const failed = expect(start).rejects.toThrow(/did not answer recordStart/)
+      await vi.advanceTimersByTimeAsync(10_000)
+      await failed
+      expect(requests(fake)).toContain('recordStop')
+      // Le recordStop court (12 s au plus) : l'inactivité (1 s) n'arrête pas l'aide…
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(fake.terminated).toHaveLength(0)
+      // … et un nouveau départ est refusé : l'aide enregistre peut-être encore.
+      await expect(driver.record(UDID, { path: `${path}.2.mp4`, maxSeconds: 60 })).rejects.toThrow(
+        /already in progress/
+      )
+      // Arrêt fini (délai dépassé) : l'inactivité est réarmée, puis l'aide s'arrête.
+      await vi.advanceTimersByTimeAsync(7000 + 1500)
+      expect(fake.terminated.length).toBeGreaterThan(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('appareil oublié pendant le départ : arrêté dès qu’il a démarré, puis l’aide s’arrête', async () => {
     const { driver, fake, path } = make()
     await driver.screenshot(UDID) // aide lancée : `recordStart` part tout de suite

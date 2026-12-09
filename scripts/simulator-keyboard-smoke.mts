@@ -274,7 +274,8 @@ async function main(): Promise<void> {
     try {
       await openField('collage', native)
       const encoded = toMacRoman(TEXT)
-      if ('missing' in encoded) throw new Error(`texte hors MacRoman : ${encoded.missing.join(' ')}`)
+      if ('missing' in encoded)
+        throw new Error(`texte hors MacRoman : ${encoded.missing.join(' ')}`)
       execFileSync('xcrun', ['simctl', 'pbcopy', udid], { input: encoded.bytes })
       await native.paste(udid)
       for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)

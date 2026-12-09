@@ -51,7 +51,6 @@ export function SimulatorTab({
   /** Images dessinées par seconde pendant le direct (`null` sans flux). */
   const [fps, setFps] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // Fin d'un enregistrement vidéo (fiche 342) : bandeau sous la barre.
   const canvas = useRef<HTMLCanvasElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
@@ -281,10 +280,29 @@ export function SimulatorTab({
       {handoff.announce}
     </span>
   )
+  // Fin d'un enregistrement vidéo (fiche 342) : bandeau sous la barre, et aussi quand l'appareil
+  // s'est arrêté entre-temps (la vidéo est là même si le simulateur ne l'est plus, fiche 346).
+  const recordingNotice = state.lastRecording && (
+    <RecordingNotice
+      ended={state.lastRecording}
+      onDismiss={() => {
+        void window.api.simulator
+          .record(conversationId, 'dismiss')
+          .then(refresh, (error: unknown) => setError(ipcErrorText(error)))
+      }}
+      onError={setError}
+    />
+  )
   if (!state.device || !booted) {
     return (
       <>
         {announce}
+        {recordingNotice}
+        {recordingNotice && error && (
+          <div className="browser-error" role="alert" data-testid="simulator-error">
+            {error}
+          </div>
+        )}
         <DeviceStarter
           kind="ios"
           conversationId={conversationId}
@@ -376,17 +394,7 @@ export function SimulatorTab({
             {error}
           </div>
         )}
-        {state.lastRecording && (
-          <RecordingNotice
-            ended={state.lastRecording}
-            onDismiss={() => {
-              void window.api.simulator
-                .record(conversationId, 'dismiss')
-                .then(refresh, (error: unknown) => setError(ipcErrorText(error)))
-            }}
-            onError={setError}
-          />
-        )}
+        {recordingNotice}
         <RotationNotice state={state} />
         {!state.touch && (
           <div className="simulator-hint" data-testid="simulator-engine-hint">

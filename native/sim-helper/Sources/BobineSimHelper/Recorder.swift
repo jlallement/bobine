@@ -20,6 +20,8 @@ final class Recorder: @unchecked Sendable {
   /// et l'heure limite de sortie (SIGTERM) que toute attente de fin de fichier respecte.
   private let flags = NSLock()
   private var recordingNow = false
+  /// Abonnement aux images présentées, le temps d'un enregistrement seulement (fiche 346).
+  private var frameListener: UUID?
   private var exitDeadline: TimeInterval?
   /// Fin non demandée (limite de durée, encodeur en échec) : le résultat, à dire à Bobine.
   var onEnded: (([String: Any]) -> Void)?
@@ -58,7 +60,6 @@ final class Recorder: @unchecked Sendable {
 
   init(screen: Screen) {
     self.screen = screen
-    screen.onEachFrame { [weak self] in self?.presented() }
   }
 
   private func now() -> TimeInterval { ProcessInfo.processInfo.systemUptime }
@@ -120,6 +121,8 @@ final class Recorder: @unchecked Sendable {
         start: now())
       session = current
       flags.withLock { recordingNow = true }
+      screen.resetRecordingLog()
+      frameListener = screen.onEachFrame { [weak self] in self?.presented() }
       // Première image tout de suite, puis un battement par image : la cadence ne dépend pas de
       // l'écran (un écran immobile n'en présente pas d'autre).
       catchUp(current)
@@ -258,6 +261,8 @@ final class Recorder: @unchecked Sendable {
     guard session === current else { return nil }
     session = nil
     flags.withLock { recordingNow = false }
+    if let frameListener { screen.removeFrameListener(frameListener) }
+    frameListener = nil
     current.limit?.cancel()
     current.tick?.cancel()
     // La durée du fichier est celle de l'enregistrement : les images dues jusqu'à l'arrêt.
