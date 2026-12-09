@@ -454,11 +454,16 @@ export async function demarrerAppareilEtats(scheme, { bin, workspace, startTab, 
           'choisi dans « Démarrés » : il devient celui de la conversation, sans redémarrer'
         )
         await focusCheck(name, 'choisi dans « Démarrés » : le focus revient au nom')
+        // Largeur par défaut, sans flux en direct : le niveau de zoom tient à côté du nom entier
+        // (fiche 324) ; avec le flux, il cède la place au nom (fiche 344, suite « simulator »).
         check(
-          await ui.ev(
+          (await ui.ev(
             `!!document.querySelector('[data-testid=simulator-zoom-level]')?.getBoundingClientRect().width`
-          ),
-          'largeur par défaut : le niveau de zoom reste affiché'
+          )) &&
+            (await ui.ev(
+              `(() => { const n = ${name}.querySelector('.simulator-name'); return n.scrollWidth <= n.clientWidth })()`
+            )),
+          'largeur par défaut : le niveau de zoom reste affiché, le nom entier'
         )
         await ui.shot('324-en-marche')
         await proofs(ui, '324-en-marche', { root: '.simulator-bar' })

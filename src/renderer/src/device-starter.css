@@ -479,15 +479,17 @@
 }
 
 /* Panneau étroit (fiche 337, sans repère de moteur depuis la fiche 344) : le nom de l'appareil
-   garde au moins « iPhone 18… » ; la cadence et le niveau de zoom lui cèdent la place (dézoomer,
-   ajuster, « 1:1 » et zoomer restent ; les deux reviennent en panneau large). */
+   garde au moins « iPhone 18… ». Avec le flux en direct (pastille « en direct » et cadence), la
+   barre est pleine : la cadence et le niveau de zoom cèdent la place au nom (dézoomer, ajuster,
+   « 1:1 » et zoomer restent). Sans flux, à la largeur par défaut, le niveau tient à côté du nom
+   entier (mesuré, fiche 346) : il reste, comme le veut la fiche 324. */
 @container (max-width: 460px) {
   .simulator-bar .ds-name {
     min-width: 96px;
   }
 
-  .simulator-bar .simulator-fps,
-  .simulator-bar .device-zoom-level {
+  .simulator-bar:has(.simulator-live, .simulator-fps) .simulator-fps,
+  .simulator-bar:has(.simulator-live, .simulator-fps) .device-zoom-level {
     display: none;
   }
 }
