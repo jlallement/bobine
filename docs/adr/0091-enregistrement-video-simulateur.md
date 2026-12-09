@@ -38,7 +38,12 @@ de réseau, aucun service Mach hors de CoreSimulator, écriture dans son seul do
 - Protocole de l'aide : version 3 (`recordStart`, `recordStop`, message `recordEnded`) ; une aide
   plus ancienne est « trop ancienne » (vérifié à la publication).
 - L'aide peut parler au service d'encodage de macOS et à `trustd` : deux services système d'Apple,
-  sans réseau pour l'aide elle-même.
+  sans réseau pour l'aide elle-même. Cet élargissement vaut **toujours**, que l'utilisateur
+  enregistre ou non : le profil est fixé au lancement de l'aide, et la relancer sous un autre
+  profil au premier ⏺ coûterait le flux et l'état du toucher. Accepté : deux noms de services, ni
+  fichier ni réseau en plus. Le seul dossier en écriture ajouté (`REC`) est `~/Movies/Bobine` ;
+  `BOBINE_RECORDINGS_DIR` ne le remplace que hors app installée, et jamais par `/` ni un dossier de
+  premier niveau.
 - Pas de vidéo sans Xcode 27 (moteur natif indisponible) : suite possible par `simctl`.
 
 ## Alternatives écartées

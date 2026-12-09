@@ -34,6 +34,15 @@ describe('fichier d’un enregistrement (fiche 342)', () => {
   it('dossier : <Vidéos>/Bobine, ou BOBINE_RECORDINGS_DIR s’il est absolu', () => {
     expect(recordingsDir('/Users/u/Movies', {})).toBe('/Users/u/Movies/Bobine')
     expect(recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: '/tmp/v' })).toBe('/tmp/v')
+    // Bac à sable élargi à ce dossier : jamais la racine, un dossier de premier niveau, ni dans
+    // l'app installée.
+    for (const wide of ['/', '/Users', '/tmp/..', '//'])
+      expect(recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: wide })).toBe(
+        '/Users/u/Movies/Bobine'
+      )
+    expect(recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: '/tmp/v' }, true)).toBe(
+      '/Users/u/Movies/Bobine'
+    )
     expect(recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: 'relatif' })).toBe(
       '/Users/u/Movies/Bobine'
     )

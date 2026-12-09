@@ -12,6 +12,9 @@ public enum RecordingPlan {
   public static let minBitRate = 1_000_000
   /// Durée la plus longue d'un enregistrement (5 min), quelle que soit la demande.
   public static let maxSeconds: Double = 300
+  /// Attente au plus de la fin du fichier à l'arrêt (le MP4 est réécrit d'un bloc ; 5 min d'écran :
+  /// quelques centaines de Mo). À la sortie (SIGTERM), 2 s au plus : SIGKILL suit de 3 s.
+  public static let finishSeconds: Double = 10
   /// Intervalle des fragments du MP4 : un fichier interrompu reste lisible jusqu'au dernier.
   public static let fragmentSeconds: Double = 1
 

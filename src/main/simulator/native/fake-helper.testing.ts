@@ -309,8 +309,9 @@ export class FakeHelper {
           data: Buffer.from('JPEG').toString('base64')
         })
       case 'recordStart': {
+        // Refus : comme la vraie aide, rien n'est laissé (un fichier qu'elle a créé est retiré par
+        // elle ; un fichier déjà là n'est pas le sien et reste).
         if (this.recordStartError) {
-          writeFileSync(String(request['path']), '')
           this.write(child, { id: request.id, ok: false, error: this.recordStartError })
           return
         }

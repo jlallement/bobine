@@ -16,6 +16,11 @@ final class Recorder: @unchecked Sendable {
   private let screen: Screen
   private let queue = DispatchQueue(label: "bobine.record", qos: .userInitiated)
   private var session: Session?
+  /// Lus hors de la file : un enregistrement tourne (sinon une image présentée ne coûte rien ici),
+  /// et l'heure limite de sortie (SIGTERM) que toute attente de fin de fichier respecte.
+  private let flags = NSLock()
+  private var recordingNow = false
+  private var exitDeadline: TimeInterval?
   /// Fin non demandée (limite de durée, encodeur en échec) : le résultat, à dire à Bobine.
   var onEnded: (([String: Any]) -> Void)?
 
@@ -114,6 +119,7 @@ final class Recorder: @unchecked Sendable {
         path: path, writer: writer, input: input, adaptor: adaptor, width: size.width, height: size.height,
         start: now())
       session = current
+      flags.withLock { recordingNow = true }
       // Première image tout de suite, puis un battement par image : la cadence ne dépend pas de
       // l'écran (un écran immobile n'en présente pas d'autre).
       catchUp(current)
@@ -144,22 +150,23 @@ final class Recorder: @unchecked Sendable {
   // MARK: - Images
 
   private func presented() {
+    guard flags.withLock({ recordingNow }) else { return }
     queue.async { [weak self] in self?.session?.changed = true }
   }
 
-  /// Ajoute les images dues (sur la file) : l'écran de maintenant s'il a changé, sinon (et pour
-  /// rattraper un retard) l'image précédente. `copyScreen` faux : répétitions seulement (fin).
-  private func catchUp(_ current: Session, at moment: TimeInterval? = nil, copyScreen: Bool = true) {
+  /// Ajoute les images dues (sur la file) : la dernière est l'écran de maintenant s'il a changé ;
+  /// les autres (retard à rattraper) répètent l'image précédente.
+  private func catchUp(_ current: Session) {
     // Un écrivain en échec se dit « pas prêt » : sans ce test, l'échec ne se verrait qu'à l'arrêt.
     if current.writer.status == .failed { return failed(current) }
-    let due = current.timeline.due(at: moment ?? now())
+    let due = current.timeline.due(at: now())
     guard due > 0 else { return }
     for k in 0..<due {
       guard current.input.isReadyForMoreMediaData else {
         current.late += 1
         return
       }
-      let fresh = copyScreen && k == due - 1 && (current.changed || current.lastBuffer == nil)
+      let fresh = k == due - 1 && (current.changed || current.lastBuffer == nil)
       guard let buffer = fresh ? (copy(current) ?? current.lastBuffer) : current.lastBuffer else { return }
       let index = current.timeline.next
       if current.adaptor.append(buffer, withPresentationTime: CMTime(value: index, timescale: current.timeline.fps)) {
@@ -181,6 +188,16 @@ final class Recorder: @unchecked Sendable {
     current.changed = false
     current.copies += 1
     return buffer
+  }
+
+  /// Attend `done` au plus `timeout` secondes, et jamais au-delà de l'heure limite de sortie.
+  private func wait(_ done: DispatchSemaphore, timeout: TimeInterval) -> Bool {
+    let end = now() + timeout
+    while true {
+      if done.wait(timeout: .now() + 0.05) == .success { return true }
+      let limit = min(end, flags.withLock { exitDeadline } ?? end)
+      if now() >= limit { return false }
+    }
   }
 
   /// L'encodeur a échoué en route : le fichier est fini (ce qui est écrit reste lisible) et dit.
@@ -222,6 +239,9 @@ final class Recorder: @unchecked Sendable {
   /// Avant de sortir (stdin fermé, SIGTERM, simulateur arrêté) : le fichier est fini, au plus
   /// `timeout` secondes. Sans effet sans enregistrement.
   func finishBeforeExit(timeout: TimeInterval = 2) {
+    // Un arrêt déjà en cours sur la file (`recordStop`) abrège aussi son attente : SIGKILL suit
+    // SIGTERM de 3 s, la sortie doit venir avant.
+    flags.withLock { exitDeadline = now() + timeout }
     queue.sync {
       guard let current = session else { return }
       _ = finish(current, reason: "exit", timeout: timeout)
@@ -232,19 +252,22 @@ final class Recorder: @unchecked Sendable {
 
   /// Finit `current` (sur la file) : dernière image répétée à l'heure de l'arrêt, puis
   /// `finishWriting`, attendu au plus `timeout` secondes. `nil` si ce n'est plus la session en cours.
-  private func finish(_ current: Session, reason: String, timeout: TimeInterval = 5) -> [String: Any]? {
+  private func finish(
+    _ current: Session, reason: String, timeout: TimeInterval = RecordingPlan.finishSeconds
+  ) -> [String: Any]? {
     guard session === current else { return nil }
     session = nil
+    flags.withLock { recordingNow = false }
     current.limit?.cancel()
     current.tick?.cancel()
     // La durée du fichier est celle de l'enregistrement : les images dues jusqu'à l'arrêt.
-    if current.writer.status == .writing { catchUp(current, copyScreen: true) }
+    if current.writer.status == .writing { catchUp(current) }
     var failure = current.writer.error.map { Recorder.describe($0) }
     if current.writer.status == .writing {
       current.input.markAsFinished()
       let done = DispatchSemaphore(value: 0)
       current.writer.finishWriting { done.signal() }
-      if done.wait(timeout: .now() + timeout) == .timedOut {
+      if !wait(done, timeout: timeout) {
         failure = "the video file was not finished in time"
       } else if current.writer.status != .completed {
         failure = current.writer.error.map { Recorder.describe($0) } ?? "the video file could not be finished"

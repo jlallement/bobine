@@ -26,7 +26,6 @@ import type { PageLayerEvent } from './page-notes'
 import type {
   SimulatorAgentGesture,
   SimulatorDriversView,
-  SimulatorRecordingEnded,
   SimulatorRecordStart,
   SimulatorState
 } from './simulator'
@@ -681,7 +680,8 @@ export interface IpcInvokeContract
   'simulator:stopStream': { args: []; result: undefined }
   /**
    * Enregistrement vidéo (fiche 342) : `start` rend le refus s'il y en a un (raison traduite par
-   * l'onglet) ; `stop` arrête, la fin arrive par `simulator:recordingEnded`.
+   * l'onglet) ; `stop` arrête (la fin arrive dans l'état, `lastRecording`) ; `dismiss` ferme le
+   * bandeau de fin.
    */
   'simulator:record': { args: [id: string, action: string]; result: SimulatorRecordStart }
   /** Ouvre une vidéo enregistrée par Bobine (`open`) ou la montre dans le Finder (`reveal`). */
@@ -763,7 +763,6 @@ export interface IpcEventContract {
   /** Geste réussi de l'agent, montré un instant dans l'onglet Simulateur (fiche 341). */
   'simulator:gesture': SimulatorAgentGesture
   /** Fin d'un enregistrement vidéo, avec son fichier ou l'échec (fiche 342). */
-  'simulator:recordingEnded': SimulatorRecordingEnded
   'android:state': AndroidState
   /** Image H.264 (Annex B) du flux de l'émulateur. */
   'android:frame': { conversationId: string; data: Uint8Array; key: boolean; codec?: string }

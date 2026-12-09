@@ -48,13 +48,6 @@ export interface AndroidController {
   key: (conversationId: string, key: AndroidPanelKey) => Promise<void>
   startStream: (conversationId: string) => Promise<boolean>
   stopStream: () => void
-  /** Enregistrement vidéo (fiche 342) ; absent (hors macOS) : canaux refusés. */
-  record?: {
-    start: (conversationId: string) => Promise<SimulatorRecordStart>
-    stop: (conversationId: string) => Promise<void>
-    /** Ouvre ou montre dans le Finder une vidéo écrite par Bobine ; refuse tout autre chemin. */
-    open: (path: string, how: 'open' | 'reveal') => Promise<void>
-  }
 }
 
 /** Ce que l'IPC demande au simulateur iOS. */
@@ -89,6 +82,8 @@ export interface SimulatorController {
   record?: {
     start: (conversationId: string) => Promise<SimulatorRecordStart>
     stop: (conversationId: string) => Promise<void>
+    /** Ferme le bandeau de fin (la dernière fin est gardée par le main jusque-là). */
+    dismiss: (conversationId: string) => void
     /** Ouvre ou montre dans le Finder une vidéo écrite par Bobine ; refuse tout autre chemin. */
     open: (path: string, how: 'open' | 'reveal') => Promise<void>
   }
@@ -228,6 +223,10 @@ export function deviceHandlers(
     'simulator:record': async (id, action) => {
       if (!simulator.record) throw new Error('Indisponible : simulator:record')
       if (action === 'start') return simulator.record.start(str(id, 'id'))
+      if (action === 'dismiss') {
+        simulator.record.dismiss(str(id, 'id'))
+        return {}
+      }
       if (action !== 'stop') throw new Error('Paramètre invalide : action')
       await simulator.record.stop(str(id, 'id'))
       return {}

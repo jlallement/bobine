@@ -45,11 +45,15 @@ export interface HelperRecording {
   /** `stopped` (demandé), `limit`, `error` (encodeur), `exit` (aide qui sort). */
   reason: string
   durationMs: number
+  /** Images de la vidéo, à cadence fixe de 30/s (répétitions comprises). */
   frames: number
   bytes: number
   width: number
   height: number
-  dropped?: number
+  /** Images copies de l'écran (les autres répètent la précédente). */
+  copies?: number
+  /** Battements où l'encodeur n'était pas prêt, rattrapés par des images répétées. */
+  late?: number
   /** Le fichier n'a pas pu être fini proprement (il peut rester lisible jusqu'au dernier fragment). */
   failure?: string
 }

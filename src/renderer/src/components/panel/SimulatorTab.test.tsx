@@ -11,12 +11,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import i18next from 'i18next'
-import type {
-  SimulatorAgentGesture,
-  SimulatorRecordingEnded,
-  SimulatorRecordStart,
-  SimulatorState
-} from '@shared/simulator'
+import type { SimulatorAgentGesture, SimulatorRecordStart, SimulatorState } from '@shared/simulator'
 import { SimulatorTab } from './SimulatorTab'
 
 const original = window.api
@@ -78,11 +73,14 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
     frame?: (f: { conversationId: string; data: Uint8Array }) => void
     ended?: (e: { conversationId: string; reason: string }) => void
     gesture?: (g: SimulatorAgentGesture) => void
-    recordingEnded?: (e: SimulatorRecordingEnded) => void
+    state?: (s: SimulatorState) => void
   } = {}
   const simulator = {
     getState: vi.fn(async () => options.state ?? STATE),
-    onState: () => () => {},
+    onState: (listener: NonNullable<typeof listeners.state>) => {
+      listeners.state = listener
+      return () => {}
+    },
     onFrame: (listener: NonNullable<typeof listeners.frame>) => {
       listeners.frame = listener
       return () => {}
@@ -93,10 +91,6 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
     },
     onGesture: (listener: NonNullable<typeof listeners.gesture>) => {
       listeners.gesture = listener
-      return () => {}
-    },
-    onRecordingEnded: (listener: NonNullable<typeof listeners.recordingEnded>) => {
-      listeners.recordingEnded = listener
       return () => {}
     },
     record: vi.fn(async (): Promise<SimulatorRecordStart> => ({})),
@@ -127,7 +121,8 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
     frame: () => listeners.frame?.({ conversationId: 'c1', data: new Uint8Array([1, 2, 3]) }),
     end: (reason: string) => act(() => listeners.ended?.({ conversationId: 'c1', reason })),
     agent: (g: SimulatorAgentGesture) => act(() => listeners.gesture?.(g)),
-    recordingEnded: (e: SimulatorRecordingEnded) => act(() => listeners.recordingEnded?.(e))
+    /** Nouvel état poussé par le main (`simulator:state`). */
+    state: (next: SimulatorState) => act(() => listeners.state?.(next))
   }
 }
 
@@ -469,55 +464,71 @@ describe('enregistrement vidéo (fiche 342)', () => {
     }
   })
 
-  it('fin : bandeau « Vidéo enregistrée », Ouvrir et Afficher dans le Finder, Fermer', async () => {
-    const app = main({ state: { ...STATE, driver: 'native', canRecord: true } })
+  const FILE = {
+    path: '/Users/u/Movies/Bobine/Bobine iPhone 17 2026-12-09 10.00.00.mp4',
+    name: 'Bobine iPhone 17 2026-12-09 10.00.00.mp4',
+    ending: 'stopped' as const,
+    durationMs: 12_400,
+    bytes: 4.1 * 1024 ** 2
+  }
+
+  it('fin arrivée onglet fermé : le bandeau est là à l’ouverture (gardé par le main)', async () => {
+    const ended = { conversationId: 'c1', by: 'user' as const, file: FILE }
+    main({ state: { ...STATE, driver: 'native', canRecord: true, lastRecording: ended } })
     show()
-    await screen.findByTestId('simulator-record')
-    const file = {
-      path: '/Users/u/Movies/Bobine/Bobine iPhone 17 2026-12-09 10.00.00.mp4',
-      name: 'Bobine iPhone 17 2026-12-09 10.00.00.mp4',
-      ending: 'stopped' as const,
-      durationMs: 12_400,
-      bytes: 4.1 * 1024 ** 2
-    }
-    // Celle d'une autre conversation ne s'affiche pas.
-    app.recordingEnded({ conversationId: 'c2', by: 'user', file })
-    expect(screen.queryByTestId('simulator-recording-notice')).toBeNull()
-    app.recordingEnded({ conversationId: 'c1', by: 'user', file })
-    const notice = screen.getByTestId('simulator-recording-notice')
+    const notice = await screen.findByTestId('simulator-recording-notice')
     expect(notice.getAttribute('role')).toBe('status')
     expect(notice.textContent).toContain(
       i18next.t('simulator.record.saved', { duration: '0:12', size: '4,1' })
     )
+  })
+
+  it('fin : Ouvrir, Afficher dans le Finder ; Fermer la retire du main', async () => {
+    const base = { ...STATE, driver: 'native' as const, canRecord: true as const }
+    const app = main({ state: base })
+    show()
+    await screen.findByTestId('simulator-record')
+    expect(screen.queryByTestId('simulator-recording-notice')).toBeNull()
+    app.state({ ...base, lastRecording: { conversationId: 'c1', by: 'user', file: FILE } })
     fireEvent.click(screen.getByText(i18next.t('simulator.record.open')))
     fireEvent.click(screen.getByText(i18next.t('simulator.record.reveal')))
     expect(app.simulator.openRecording.mock.calls).toEqual([
-      [file.path, 'open'],
-      [file.path, 'reveal']
+      [FILE.path, 'open'],
+      [FILE.path, 'reveal']
     ])
     fireEvent.click(screen.getByLabelText(i18next.t('simulator.record.dismiss')))
+    expect(app.simulator.record).toHaveBeenCalledWith('c1', 'dismiss')
+    // Le main renvoie l'état sans la fin : le bandeau s'en va.
+    app.state(base)
     expect(screen.queryByTestId('simulator-recording-notice')).toBeNull()
   })
 
   it('fin interrompue : « gardée jusqu’à ≈ » ; perdue : une alerte sans boutons', async () => {
-    const app = main({ state: { ...STATE, driver: 'native', canRecord: true } })
+    const base = { ...STATE, driver: 'native' as const, canRecord: true as const }
+    const app = main({ state: base })
     show()
     await screen.findByTestId('simulator-record')
-    app.recordingEnded({
-      conversationId: 'c1',
-      by: 'agent',
-      file: {
-        path: '/v/a.mp4',
-        name: 'a.mp4',
-        ending: 'interrupted',
-        durationMs: 9000,
-        bytes: 1024 ** 2
+    app.state({
+      ...base,
+      lastRecording: {
+        conversationId: 'c1',
+        by: 'agent',
+        file: {
+          path: '/v/a.mp4',
+          name: 'a.mp4',
+          ending: 'interrupted',
+          durationMs: 9000,
+          bytes: 1024 ** 2
+        }
       }
     })
     expect(screen.getByTestId('simulator-recording-notice').textContent).toContain(
       i18next.t('simulator.record.interrupted', { duration: '0:09', size: '1,0' })
     )
-    app.recordingEnded({ conversationId: 'c1', by: 'agent', error: 'The recording was lost: boom' })
+    app.state({
+      ...base,
+      lastRecording: { conversationId: 'c1', by: 'agent', error: 'The recording was lost: boom' }
+    })
     const notice = screen.getByTestId('simulator-recording-notice')
     expect(notice.getAttribute('role')).toBe('alert')
     expect(notice.textContent).toContain(i18next.t('simulator.record.lost'))

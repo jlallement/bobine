@@ -53,7 +53,6 @@ function main(
     },
     onFrame: () => () => {},
     onGesture: () => () => {},
-    onRecordingEnded: () => () => {},
     onStreamEnded: () => () => {},
     startStream: vi.fn(async () => false),
     stopStream: vi.fn(async () => undefined),
@@ -256,7 +255,6 @@ describe('onglet Android sans appareil (fiche 324)', () => {
       onState: () => () => {},
       onFrame: () => () => {},
       onGesture: () => () => {},
-      onRecordingEnded: () => () => {},
       onStreamEnded: () => () => {},
       startStream: vi.fn(async () => false),
       stopStream: vi.fn(async () => undefined),
@@ -455,7 +453,6 @@ describe('outils Android absents, téléphone qui attend l’accord (fiche 324, 
       onState: () => () => {},
       onFrame: () => () => {},
       onGesture: () => () => {},
-      onRecordingEnded: () => () => {},
       onStreamEnded: () => () => {},
       startStream: vi.fn(async () => false),
       stopStream: vi.fn(async () => undefined),
@@ -693,7 +690,6 @@ describe('onglet Android rouvert (fiche 324, revue 324-onglets)', () => {
       onState: () => () => {},
       onFrame: () => () => {},
       onGesture: () => () => {},
-      onRecordingEnded: () => () => {},
       onStreamEnded: () => () => {}
     }
     window.api = { ...original, android } as unknown as Window['api']

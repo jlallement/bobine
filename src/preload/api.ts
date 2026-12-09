@@ -827,11 +827,10 @@ export function createApi(
       onGesture: (listener: (gesture: IpcEventContract['simulator:gesture']) => void) =>
         subscribe('simulator:gesture', listener),
       /** Enregistrement vidéo (fiche 342). */
-      record: (id: string, action: 'start' | 'stop') => invoke('simulator:record', id, action),
+      record: (id: string, action: 'start' | 'stop' | 'dismiss') =>
+        invoke('simulator:record', id, action),
       openRecording: (path: string, how: 'open' | 'reveal') =>
-        invoke('simulator:openRecording', path, how),
-      onRecordingEnded: (listener: (end: IpcEventContract['simulator:recordingEnded']) => void) =>
-        subscribe('simulator:recordingEnded', listener)
+        invoke('simulator:openRecording', path, how)
     },
     /** Terminaux de la conversation (fiche 034). */
     terminal: {

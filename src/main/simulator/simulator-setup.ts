@@ -15,7 +15,7 @@ import { join } from 'node:path'
 import type { DeviceBootController } from '../device-ipc'
 import { SimulatorBoot } from './simulator-boot'
 import { bootTimeoutFromEnv } from '../device-boot-queue'
-import type { SimulatorDriverChoice, SimulatorRecordingEnded } from '@shared/simulator'
+import type { SimulatorDriverChoice } from '@shared/simulator'
 import { AxeDriver } from './axe-driver'
 import { DriverRegistry, type DriverEntry } from './drivers'
 import { helperLocator, nativeDriverEntry } from './native/native-entry'
@@ -81,9 +81,7 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     // Enregistrement vidéo (fiche 342) : seulement avec le moteur natif, qui écrit dans ce dossier.
     ...(options.native?.recordingsDir
       ? {
-          recordingsDir: () => options.native?.recordingsDir ?? '',
-          emitRecording: (end: SimulatorRecordingEnded) =>
-            options.send('simulator:recordingEnded', end)
+          recordingsDir: () => options.native?.recordingsDir ?? ''
         }
       : {})
   })
@@ -162,7 +160,7 @@ export function nativeHelperOptions(
     tempDir: join(app.getPath('temp'), 'bobine-sim-helper'),
     packaged: app.isPackaged,
     // Vidéos (fiche 342) : `~/Movies/Bobine`, ou `BOBINE_RECORDINGS_DIR` (essais).
-    recordingsDir: recordingsDir(app.getPath('videos'), env)
+    recordingsDir: recordingsDir(app.getPath('videos'), env, app.isPackaged)
   }
 }
 
@@ -171,7 +169,10 @@ export function nativeHelperOptions(
  * par l'onglet) ; seules les vidéos écrites par Bobine s'ouvrent.
  */
 export function recordController(
-  manager: Pick<SimulatorManager, 'startRecording' | 'stopRecording' | 'recordings'>,
+  manager: Pick<
+    SimulatorManager,
+    'startRecording' | 'stopRecording' | 'dismissRecording' | 'recordings'
+  >,
   files: NonNullable<SimulatorSetupOptions['files']>
 ): NonNullable<SimulatorController['record']> {
   return {
@@ -185,10 +186,12 @@ export function recordController(
           : { refused: 'failed', detail: messageOf(error) }
       }
     },
-    // La fin (fichier ou échec) arrive par `simulator:recordingEnded`, à l'onglet comme à l'agent.
+    // La fin (fichier ou échec) arrive dans l'état (`lastRecording`), gardée par le main ; un arrêt
+    // impossible (plus rien en cours) est dit à l'onglet, jamais tu.
     stop: async (id) => {
-      await manager.stopRecording(id).catch(() => undefined)
+      await manager.stopRecording(id, 'user')
     },
+    dismiss: (id) => manager.dismissRecording(id),
     open: async (path, how) => {
       if (!manager.recordings?.owns(path)) throw new Error('Not a recording made by Bobine')
       if (how === 'reveal') return files.reveal(path)

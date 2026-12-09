@@ -54,7 +54,7 @@ export interface SimulatorRecordingFile {
   bytes: number
 }
 
-/** Canal `simulator:recordingEnded` : fin d'un enregistrement, avec son fichier ou l'échec. */
+/** Fin d'un enregistrement, avec son fichier ou l'échec (`SimulatorState.lastRecording`). */
 export interface SimulatorRecordingEnded {
   conversationId: string
   by: 'user' | 'agent'
@@ -100,6 +100,11 @@ export interface SimulatorState {
   canRecord?: true
   /** Enregistrement vidéo en cours sur l'appareil de la conversation. */
   recording?: SimulatorRecordingView
+  /**
+   * Fin du dernier enregistrement de la conversation, gardée par le main jusqu'à ce que l'onglet la
+   * ferme : vue même si l'onglet était fermé ou sur une autre conversation à ce moment-là.
+   */
+  lastRecording?: SimulatorRecordingEnded
 }
 
 /**

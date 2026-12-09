@@ -19,12 +19,14 @@ import {
 
 /** Délai de `recordStart` (ouverture de l'encodeur) et de `recordStop` (fin du fichier, ≤ 5 s). */
 const RECORD_START_TIMEOUT_MS = 10_000
+/** L'aide attend la fin du fichier 10 s au plus (`RecordingPlan.finishSeconds`). */
 const RECORD_STOP_TIMEOUT_MS = 12_000
 
 export const RECORDING_BUSY = 'A recording is already in progress on this simulator.'
 
 interface ActiveRecording {
   udid: string
+  done: Promise<RecordingResult>
   path: string
   helper: HelperProcess
   width: number
@@ -38,6 +40,11 @@ interface ActiveRecording {
 
 export class HelperRecordings {
   private readonly recordings = new Map<string, ActiveRecording>()
+  /**
+   * Départs en cours, réservés avant toute attente : deux départs simultanés (bouton et agent) ne
+   * passent jamais tous les deux, et l'arrêt d'inactivité n'arrête pas l'aide pendant un départ.
+   */
+  private readonly starting = new Map<string, Promise<ActiveRecording | undefined>>()
 
   /** `idle(udid)` : l'enregistrement est fini, l'aide peut de nouveau s'arrêter à l'inactivité. */
   private readonly idle: (udid: string) => void
@@ -46,13 +53,47 @@ export class HelperRecordings {
     this.idle = idle
   }
 
+  /** Un enregistrement tourne ou démarre sur cet appareil. */
   active(udid: string): boolean {
-    return this.recordings.has(udid)
+    return this.recordings.has(udid) || this.starting.has(udid)
   }
 
-  /** Démarre un enregistrement sur l'aide de l'appareil (déjà lancée). */
-  async start(udid: string, helper: HelperProcess, options: RecordingOptions): Promise<Recording> {
-    if (this.recordings.has(udid)) throw new Error(RECORDING_BUSY)
+  /**
+   * Démarre un enregistrement sur l'aide de l'appareil (`helper` la lance au besoin). L'appareil
+   * est réservé avant la première attente. Un départ refusé ne supprime rien ici : l'aide retire
+   * elle-même un fichier qu'elle a créé et n'a pas pu remplir, et jamais un fichier qui n'est pas
+   * le sien (refus « déjà en cours », fichier déjà là).
+   */
+  async start(
+    udid: string,
+    helper: () => Promise<HelperProcess>,
+    options: RecordingOptions
+  ): Promise<Recording> {
+    if (this.active(udid)) throw new Error(RECORDING_BUSY)
+    let release: (active: ActiveRecording | undefined) => void = () => {}
+    this.starting.set(
+      udid,
+      new Promise((done) => {
+        release = done
+      })
+    )
+    let active: ActiveRecording | undefined
+    try {
+      const started = await this.begin(udid, await helper(), options)
+      active = started
+      return { done: started.done, stop: () => void this.stop(started) }
+    } finally {
+      this.starting.delete(udid)
+      release(active)
+      if (!active) this.idle(udid)
+    }
+  }
+
+  private async begin(
+    udid: string,
+    helper: HelperProcess,
+    options: RecordingOptions
+  ): Promise<ActiveRecording> {
     let reply: HelperReplyOk
     try {
       reply = await helper.request(
@@ -61,13 +102,16 @@ export class HelperRecordings {
         RECORD_START_TIMEOUT_MS
       )
     } catch (error) {
-      // Encodeur refusé, aide tombée : un fichier vide a pu être créé (le chemin est neuf). Jamais
-      // pour une requête refusée (`bad-request` : fichier déjà là, qui n'est pas à nous).
-      if (!(error instanceof HelperError && error.code === 'bad-request'))
-        await discard(options.path)
+      // Sans réponse (délai dépassé) : l'aide a peut-être démarré. Elle est priée d'arrêter et de
+      // finir le fichier, qui reste où il est (jamais supprimé à l'aveugle).
+      if (error instanceof HelperError && error.kind === 'timeout' && !helper.gone) {
+        void helper.request('recordStop', {}, RECORD_STOP_TIMEOUT_MS).then(
+          () => log.warn(`Enregistrement démarré sans réponse à temps, arrêté : ${options.path}`),
+          () => {}
+        )
+      }
       throw error
     }
-    if (this.recordings.has(udid)) throw new Error(RECORDING_BUSY)
     let resolve: (result: RecordingResult) => void = () => {}
     let reject: (error: Error) => void = () => {}
     const done = new Promise<RecordingResult>((ok, ko) => {
@@ -76,6 +120,7 @@ export class HelperRecordings {
     })
     const active: ActiveRecording = {
       udid,
+      done,
       path: options.path,
       helper,
       width: typeof reply.width === 'number' ? reply.width : 0,
@@ -88,7 +133,7 @@ export class HelperRecordings {
     this.recordings.set(udid, active)
     // Aide tombée entre sa réponse et maintenant : ce qui a été écrit est examiné.
     if (helper.gone) void this.salvage(active, 'The simulator helper stopped')
-    return { done, stop: () => void this.stop(active) }
+    return active
   }
 
   /** L'aide a fini l'enregistrement d'elle-même (`recordEnded`). */
@@ -112,7 +157,9 @@ export class HelperRecordings {
    */
   finish(udid: string): Promise<void> | undefined {
     const active = this.recordings.get(udid)
-    return active ? this.stop(active) : undefined
+    if (active) return this.stop(active)
+    // Départ en cours : arrêté dès qu'il a démarré.
+    return this.starting.get(udid)?.then((started) => (started ? this.stop(started) : undefined))
   }
 
   /** Arrêt demandé : l'aide finit le fichier ; une aide qui ne répond pas laisse ce qu'elle a écrit. */

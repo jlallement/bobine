@@ -106,7 +106,11 @@ recorder.onEnded = { result in
   emit(message)
 }
 /// Sortie de l'aide : un enregistrement en cours est fini d'abord (fichier lisible jusqu'au bout).
+/// Une seule fois : SIGTERM, fin de l'entrée et arrêt du simulateur peuvent arriver ensemble ; le
+/// verrou pris n'est jamais rendu, un second appel attend la sortie du premier.
+let exitLock = NSLock()
 func exitAfterRecording(_ code: Int32) -> Never {
+  exitLock.lock()
   recorder.finishBeforeExit()
   exit(code)
 }

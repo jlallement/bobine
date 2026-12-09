@@ -52,7 +52,6 @@ function main(state: SimulatorState = RUNNING) {
     },
     onFrame: () => () => {},
     onGesture: () => () => {},
-    onRecordingEnded: () => () => {},
     onStreamEnded: () => () => {},
     startStream: vi.fn(async () => false),
     stopStream: vi.fn(async () => undefined),

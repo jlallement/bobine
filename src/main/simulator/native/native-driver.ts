@@ -39,7 +39,7 @@ import {
   type NativeUnavailable
 } from './helper-path'
 import { HELPER_PROTOCOL, type HelperArgs, type HelperOp, type HelperReplyOk } from './protocol'
-import { HelperRecordings, RECORDING_BUSY } from './native-recording'
+import { HelperRecordings } from './native-recording'
 import { labelRefusal, labelTarget, uiElements, withNote } from './screen-reading'
 
 /** Sans requête ni flux pendant ce temps, l'aide s'arrête (relancée au besoin, ≈ 0,2 s). */
@@ -676,11 +676,11 @@ export class NativeDriver implements SimulatorDriver {
   // MARK: - Enregistrement vidéo (fiche 342, ADR-0091)
 
   async record(udid: string, options: RecordingOptions): Promise<Recording> {
-    const slot = this.slot(udid)
-    if (this.recordings.active(udid)) throw new Error(RECORDING_BUSY)
-    const helper = await this.helper(udid)
-    const recording = await this.recordings.start(udid, helper, options)
-    clearTimeout(slot.idle)
+    // Réservé tout de suite par `recordings.start` (avant d'attendre l'aide) ; l'arrêt
+    // d'inactivité ne vise pas un appareil qui enregistre ou démarre un enregistrement.
+    clearTimeout(this.slot(udid).idle)
+    const recording = await this.recordings.start(udid, () => this.helper(udid), options)
+    clearTimeout(this.slots.get(udid)?.idle)
     return recording
   }
 

@@ -10,7 +10,7 @@ import {
 } from './DeviceStarter'
 import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
 import { SimulatorBarStatus } from './SimulatorBarStatus'
-import { RecordingNotice, SimulatorRecordButton, useRecordingEnded } from './SimulatorRecordButton'
+import { RecordingNotice, SimulatorRecordButton } from './SimulatorRecordButton'
 import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { SimulatorState } from '@shared/simulator'
 import { deviceChassis } from '../../device-chassis'
@@ -51,7 +51,6 @@ export function SimulatorTab({
   const [fps, setFps] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   // Fin d'un enregistrement vidéo (fiche 342) : bandeau sous la barre.
-  const recordingEnded = useRecordingEnded(conversationId)
   const canvas = useRef<HTMLCanvasElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
@@ -370,10 +369,14 @@ export function SimulatorTab({
             {error}
           </div>
         )}
-        {recordingEnded.ended && (
+        {state.lastRecording && (
           <RecordingNotice
-            ended={recordingEnded.ended}
-            onDismiss={recordingEnded.dismiss}
+            ended={state.lastRecording}
+            onDismiss={() => {
+              void window.api.simulator
+                .record(conversationId, 'dismiss')
+                .then(refresh, (error: unknown) => setError(ipcErrorText(error)))
+            }}
             onError={setError}
           />
         )}

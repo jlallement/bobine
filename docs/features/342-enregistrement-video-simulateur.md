@@ -178,5 +178,36 @@ Aucune nouvelle dépendance (AVFoundation, CoreVideo : cadriciels publics de mac
   deux mineurs déjà couverts (nom complet dans l'infobulle du sélecteur ; pastille masquée à la
   largeur par défaut, voulu). Captures : dossier de notes `342-captures/avant` (fiche 341,
   `28g-simulateur-natif`) et `apres` (`28g`, `28g2`, `28g3`).
+- 2026-12-09 : **revue du tech lead** (aff83c40) : 3 majeurs et 6 mineurs corrigés, 4 notés.
+  - M1, deux départs au même instant (bouton et agent) : le second supprimait le fichier du
+    premier. Corrigé :
+    - appareil et conversation réservés avant toute attente (`SimulatorRecordings.start`,
+      `HelperRecordings.start`), chemin promis aussi, ce qui couvre m10 (deux appareils du même
+      nom) ;
+    - Bobine ne supprime plus rien sur un départ refusé : l'aide retire elle-même un fichier
+      qu'elle a créé.
+    - Essais : deux départs simultanés au niveau du gestionnaire, de l'aide et du contrat des
+      moteurs ; chacun rouge sur le code d'avant (mutants).
+  - M2, enregistrement de l'agent arrêté par l'utilisateur : l'agent perdait la vidéo. Corrigé :
+    `stop(…, by)`, la vidéo reste due à l'agent. L'essai rejoue l'ordre réel (utilisateur, puis
+    agent) ; rouge sur le code d'avant.
+  - M3, fin perdue quand l'onglet était fermé ou sur une autre conversation. Corrigé :
+    - la dernière fin est gardée par le main (`SimulatorState.lastRecording`), retirée par
+      « Fermer » (`simulator:record` `dismiss`) ou par un nouveau départ ;
+    - l'évènement `simulator:recordingEnded` est retiré ;
+    - l'arrêt par le bouton n'avale plus ses erreurs.
+  - m1, arrêt d'inactivité pendant un départ : couvert par la réservation, et l'inactivité est
+    coupée avant.
+  - m2, départ sans réponse à temps : `recordStop` est envoyé, rien n'est supprimé.
+  - m3 : `BOBINE_RECORDINGS_DIR` n'est accepté que hors app installée, absolu et d'au moins deux
+    niveaux.
+  - m5 : sortie de l'aide une seule fois.
+  - m6 : SIGTERM abrège toute attente de fin de fichier à 2 s, même un `recordStop` en cours ;
+    l'arrêt normal attend 10 s au plus.
+  - m9 : protocole `copies` / `late` ; commentaires de `catchUp` et `onEachFrame`.
+  - m7 : la coupe d'une surface plus grande est dite une fois au journal.
+  - m8 : une image présentée hors enregistrement ne passe plus par la file.
+  - m4 : élargissement permanent du bac à sable, motivé dans l'ADR.
+  - Écart corrigé au passage : une copie de `record?` traînait dans `AndroidController`.
 - Incident de méthode : pendant la mise au point, un `pkill -f "log stream --style compact"` a
   arrêté mon propre `log stream` ; la consigne l'interdit, ce n'est pas répété.

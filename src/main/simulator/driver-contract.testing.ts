@@ -284,6 +284,25 @@ export function driverContractSuite(
     )
 
     it.skipIf(!capabilities.recording)(
+      'enregistrement : deux départs au même instant, un seul passe',
+      async () => {
+        const h = make()
+        const { record, path } = recordingOf(h)
+        const results = await Promise.allSettled([
+          record(h.udid, { path: path(), maxSeconds: 30 }),
+          record(h.udid, { path: path(), maxSeconds: 30 })
+        ])
+        const started = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+        expect(started).toHaveLength(1)
+        expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+          reason: expect.objectContaining({ message: expect.stringMatching(/already in progress/) })
+        })
+        started[0]?.stop()
+        await expect(started[0]?.done).resolves.toMatchObject({ ending: 'stopped' })
+      }
+    )
+
+    it.skipIf(!capabilities.recording)(
       'enregistrement : oublier l’appareil le finit (jamais d’attente sans fin)',
       async () => {
         const h = make()

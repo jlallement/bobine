@@ -485,7 +485,7 @@ function createTools(
           )
         }
         if (args['action'] === 'stop')
-          return textResult(recordingText(await manager.stopRecording(id)))
+          return textResult(recordingText(await manager.stopRecording(id, 'agent')))
         return textResult('`action`: "start" or "stop".', true)
       },
       ['action']

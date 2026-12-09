@@ -1,7 +1,8 @@
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import type { Recording } from '../driver'
 import type { Run } from '../run'
 import { FakeHelper } from './fake-helper.testing'
 import { NativeDriver, type NativeDriverOptions } from './native-driver'
@@ -104,18 +105,66 @@ describe('moteur natif : enregistrement vidéo (fiche 342)', () => {
     })
   })
 
-  it('démarrage refusé par l’encodeur : le fichier vide créé est supprimé', async () => {
-    const { driver, fake, path } = make()
-    fake.recordStartError = { code: 'record-unavailable', message: 'Cannot Encode' }
-    await expect(driver.record(UDID, { path, maxSeconds: 60 })).rejects.toThrow(/Cannot Encode/)
-    expect(existsSync(path)).toBe(false)
+  it('départ refusé (encodeur, fichier déjà là, déjà en cours) : Bobine ne supprime jamais rien', async () => {
+    for (const code of ['record-unavailable', 'bad-request', 'recording-busy']) {
+      const { driver, fake, path } = make()
+      writeFileSync(path, 'pas à nous')
+      fake.recordStartError = { code, message: `refused: ${code}` }
+      await expect(driver.record(UDID, { path, maxSeconds: 60 })).rejects.toThrow(/refused/)
+      expect(readFileSync(path, 'utf8')).toBe('pas à nous')
+      // L'appareil est libéré : un départ suivant passe.
+      fake.recordStartError = undefined
+      const again = await driver.record(UDID, { path: `${path}.2.mp4`, maxSeconds: 60 })
+      again.stop()
+      await again.done
+    }
   })
 
-  it('démarrage refusé pour un fichier déjà là : jamais supprimé (il n’est pas à nous)', async () => {
+  it('deux départs au même instant (bouton et agent) : un seul passe, le fichier du premier reste', async () => {
     const { driver, fake, path } = make()
-    fake.recordStartError = { code: 'bad-request', message: 'The recording file already exists' }
-    await expect(driver.record(UDID, { path, maxSeconds: 60 })).rejects.toThrow(/already exists/)
+    const [first, second] = await Promise.allSettled([
+      driver.record(UDID, { path, maxSeconds: 60 }),
+      driver.record(UDID, { path: `${path}.2.mp4`, maxSeconds: 60 })
+    ])
+    expect(first.status).toBe('fulfilled')
+    expect(second.status).toBe('rejected')
+    expect(String((second as PromiseRejectedResult).reason)).toMatch(/already in progress/)
+    // Le second n'a rien demandé à l'aide : un seul `recordStart`, rien de supprimé.
+    expect(requests(fake).filter((op) => op === 'recordStart')).toHaveLength(1)
     expect(existsSync(path)).toBe(true)
+    const recording = (first as PromiseFulfilledResult<Recording>).value
+    recording.stop()
+    await expect(recording.done).resolves.toMatchObject({ path, ending: 'stopped', bytes: 4096 })
+  })
+
+  it('départ sans réponse à temps : l’aide est priée d’arrêter, le fichier n’est pas supprimé', async () => {
+    const { driver, fake, path } = make()
+    await driver.screenshot(UDID) // aide lancée avec les vrais minuteurs
+    fake.silentOps.add('recordStart')
+    writeFileSync(path, 'écrit par l’aide')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const start = driver.record(UDID, { path, maxSeconds: 60 })
+      const failed = expect(start).rejects.toThrow()
+      await vi.advanceTimersByTimeAsync(10_500)
+      await failed
+    } finally {
+      vi.useRealTimers()
+    }
+    await vi.waitFor(() => expect(requests(fake)).toContain('recordStop'))
+    expect(readFileSync(path, 'utf8')).toBe('écrit par l’aide')
+  })
+
+  it('appareil oublié pendant le départ : arrêté dès qu’il a démarré, puis l’aide s’arrête', async () => {
+    const { driver, fake, path } = make()
+    await driver.screenshot(UDID) // aide lancée : `recordStart` part tout de suite
+    const starting = driver.record(UDID, { path, maxSeconds: 60 })
+    driver.forget(UDID)
+    const recording = await starting
+    await expect(recording.done).resolves.toMatchObject({ ending: 'stopped' })
+    await vi.waitFor(() => expect(fake.terminated).toHaveLength(1))
+    const ops = requests(fake)
+    expect(ops.indexOf('recordStop')).toBeGreaterThan(ops.indexOf('recordStart'))
   })
 
   it('appareil oublié pendant l’enregistrement : fichier fini d’abord, puis l’aide s’arrête', async () => {

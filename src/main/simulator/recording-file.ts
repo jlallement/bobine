@@ -3,15 +3,27 @@
  * place sur le disque, et ce qu'il reste de lisible dans un MP4 fragmenté interrompu.
  */
 import { open, rm, statfs } from 'node:fs/promises'
-import { join } from 'node:path'
+import { isAbsolute, join, resolve, sep } from 'node:path'
 
 /** Place libre exigée pour démarrer un enregistrement (5 min d'iPhone font ≈ 270 Mo). */
 export const MIN_FREE_BYTES = 1024 ** 3
 
-/** Dossier des vidéos : `BOBINE_RECORDINGS_DIR` (essais), sinon `<Vidéos>/Bobine`. */
-export function recordingsDir(videos: string, env: NodeJS.ProcessEnv = process.env): string {
+/**
+ * Dossier des vidéos : `<Vidéos>/Bobine`. Hors app installée seulement (essais), et seulement un
+ * dossier absolu d'au moins deux niveaux : `BOBINE_RECORDINGS_DIR`. Ce dossier est le seul où le
+ * bac à sable de l'aide écrit (`REC`) : jamais `/`, `/Users` ni un chemin relatif ; jamais dans
+ * l'app installée (comme `BOBINE_SIM_HELPER`).
+ */
+export function recordingsDir(
+  videos: string,
+  env: NodeJS.ProcessEnv = process.env,
+  packaged = false
+): string {
+  const fallback = join(videos, 'Bobine')
   const override = env['BOBINE_RECORDINGS_DIR']
-  return override && override.startsWith('/') ? override : join(videos, 'Bobine')
+  if (packaged || !override || !isAbsolute(override)) return fallback
+  const dir = resolve(override)
+  return dir.split(sep).filter(Boolean).length >= 2 ? dir : fallback
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')

@@ -4,7 +4,7 @@
  * « Arrêter » ; à la fin, un bandeau sous la barre avec « Ouvrir » et « Afficher dans le Finder ».
  * Jamais la couleur seule : la forme (rond, carré) et le texte disent l'état (Jérôme est protanope).
  */
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Square, X } from 'lucide-react'
 import type {
@@ -162,22 +162,11 @@ function RecordingIndicator({
   )
 }
 
-/** Fin du dernier enregistrement de la conversation, écoutée pour le bandeau. */
-export function useRecordingEnded(conversationId: string) {
-  // Gardée avec sa conversation : une autre conversation affichée ne la montre pas.
-  const [ended, setEnded] = useState<SimulatorRecordingEnded | null>(null)
-  useEffect(
-    () =>
-      window.api.simulator.onRecordingEnded((end) => {
-        if (end.conversationId === conversationId) setEnded(end)
-      }),
-    [conversationId]
-  )
-  const dismiss = useCallback(() => setEnded(null), [])
-  return { ended: ended?.conversationId === conversationId ? ended : null, dismiss }
-}
-
-/** Bandeau de fin : la vidéo et ses deux actions, ou l'échec. */
+/**
+ * Bandeau de fin : la vidéo et ses deux actions, ou l'échec. La fin vient de l'état du main
+ * (`lastRecording`) : elle se voit même si l'onglet était fermé quand elle est arrivée ; la fermer
+ * la retire pour de bon.
+ */
 export function RecordingNotice({
   ended,
   onDismiss,

@@ -7,7 +7,6 @@ import type {
   SimDevice,
   SimulatorDriverChoice,
   SimulatorDriversView,
-  SimulatorRecordingEnded,
   SimulatorRecordingFile,
   SimulatorState
 } from '@shared/simulator'
@@ -86,8 +85,6 @@ export interface SimulatorManagerOptions {
   emitDrivers?: (view: SimulatorDriversView) => void
   /** Dossier des vidéos enregistrées (fiche 342) ; absent : pas d'enregistrement. */
   recordingsDir?: () => string
-  /** Fin d'un enregistrement vidéo (onglet), fiche 342. */
-  emitRecording?: (end: SimulatorRecordingEnded) => void
   /** Place libre du disque (essais). */
   freeBytes?: (dir: string) => Promise<number | undefined>
   /** Horloge monotone (essais) ; `performance.now` par défaut (revue 324-onglets-2, m-2). */
@@ -188,7 +185,6 @@ export class SimulatorManager {
     this.recordings = dir
       ? new SimulatorRecordings({
           dir,
-          emitEnded: (end) => options.emitRecording?.(end),
           changed: (id) => this.changed(id),
           ...(options.freeBytes ? { free: options.freeBytes } : {})
         })
@@ -214,18 +210,31 @@ export class SimulatorManager {
   private recordingState(
     conversationId: string,
     engineRecords: boolean
-  ): Pick<SimulatorState, 'canRecord' | 'recording'> {
+  ): Pick<SimulatorState, 'canRecord' | 'recording' | 'lastRecording'> {
     const recording = this.recordings?.view(conversationId)
+    const lastRecording = this.recordings?.lastEnded(conversationId)
     return {
       ...(engineRecords && this.recordings ? { canRecord: true as const } : {}),
-      ...(recording ? { recording } : {})
+      ...(recording ? { recording } : {}),
+      ...(lastRecording ? { lastRecording } : {})
     }
   }
 
-  /** Arrête l'enregistrement de la conversation et rend son fichier. */
-  async stopRecording(conversationId: string): Promise<SimulatorRecordingFile> {
+  /**
+   * Arrête l'enregistrement de la conversation et rend son fichier. `by` : qui demande ; l'agent
+   * reçoit aussi la vidéo de son enregistrement fini sans lui (limite, arrêt par l'utilisateur).
+   */
+  async stopRecording(
+    conversationId: string,
+    by: 'user' | 'agent'
+  ): Promise<SimulatorRecordingFile> {
     if (!this.recordings) throw new Error('No recording in progress on this simulator.')
-    return this.recordings.stop(conversationId)
+    return this.recordings.stop(conversationId, by)
+  }
+
+  /** L'onglet ferme le bandeau de fin du dernier enregistrement. */
+  dismissRecording(conversationId: string): void {
+    this.recordings?.dismiss(conversationId)
   }
 
   /**

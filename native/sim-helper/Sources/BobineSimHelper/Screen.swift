@@ -32,8 +32,12 @@ final class Screen: @unchecked Sendable {
   private var token: UUID?
   /// Appelés à chaque image présentée (flux du panneau, enregistrement), hors du verrou.
   private var frameListeners: [() -> Void] = []
+  /// Surface plus grande que la vidéo déjà dite au journal (une fois).
+  private var croppedLogged = false
 
-  /// Ajoute un abonné aux images présentées (avant `start`).
+  /// Ajoute un abonné aux images présentées. Appelé à chaque image, sur la file des rappels, hors
+  /// du verrou, que l'abonné en ait l'usage ou non : à lui d'écarter vite ce qui ne le concerne pas
+  /// (le flux sans spectateur, l'enregistrement à l'arrêt).
   func onEachFrame(_ listener: @escaping () -> Void) {
     lock.withLock { frameListeners.append(listener) }
   }
@@ -141,6 +145,15 @@ final class Screen: @unchecked Sendable {
     let destinationHeight = CVPixelBufferGetHeight(buffer)
     let rows = min(height, destinationHeight)
     let bytes = min(width, destinationWidth) * 4
+    // Surface plus grande que la vidéo (écran agrandi en route) : coupée à la taille de la vidéo,
+    // dit une fois au journal.
+    if width > destinationWidth || height > destinationHeight {
+      let first = lock.withLock { () -> Bool in
+        defer { croppedLogged = true }
+        return !croppedLogged
+      }
+      if first { log("recording: screen \(width)×\(height) larger than the video \(destinationWidth)×\(destinationHeight), cropped") }
+    }
     // Surface plus petite que la vidéo : le reste est noir (jamais une image d'avant).
     if width < destinationWidth || height < destinationHeight {
       memset(destination, 0, destinationRow * destinationHeight)
