@@ -1,0 +1,135 @@
+# 342 — Enregistrement vidéo du simulateur iOS (moteur natif)
+
+- **Statut** : en cours
+- **Dépend de** : 337 (aide native), 339 (moteur natif par défaut), 075 (planche contact), 341
+- **Agents** : les deux. Le bouton est dans le panneau ; l'outil `ios_record` est un outil de
+  l'app, sans rien de propre à un agent (ADR-0011).
+- **ADR** : [ADR-0091](../adr/0091-enregistrement-video-simulateur.md) (proposé)
+
+## Pourquoi
+
+On ne peut pas filmer le simulateur depuis Bobine : il faut lancer `simctl io recordVideo` à la
+main, ou un outil d'écran. Pour montrer un bug, une animation saccadée ou un parcours à quelqu'un,
+il faut une vraie vidéo, qu'on ouvre et qu'on envoie. L'agent, lui, n'a que la planche contact
+(`ios_filmstrip`), qui exigeait encore AXe. Jérôme a accordé pour la 1.5 un enregistrement vidéo,
+un bouton ⏺ dans le panneau et un outil pour l'agent, avec le moteur natif.
+
+## Décisions
+
+1. **Encodage dans l'aide native** (Swift), par `AVAssetWriter` : H.264 dans un MP4.
+   - L'aide a déjà l'image de l'écran en mémoire (surface du simulateur). Elle la copie dans un
+     tampon de la réserve de l'encodeur (≈ 12 Mo, ≈ 1 ms), puis l'encodeur matériel du Mac
+     travaille. Côté main, il faudrait faire passer chaque image brute par un tube
+     (≈ 90 Mo/s à 30 images/s) ou ré-encoder des JPEG déjà dégradés, sans encodeur H.264 dans
+     Node : refusé.
+   - **Une image par image présentée** par le simulateur, 30 par seconde au plus (cadence
+     variable) : un écran immobile ne coûte rien. Une image est ajoutée au départ, et la
+     dernière est répétée à l'arrêt, pour que la durée du fichier soit celle de l'enregistrement.
+   - **Pleine résolution** de l'appareil, arrondie au pair (exigence du H.264 4:2:0 : une colonne
+     ou une ligne de bord au plus est coupée). Pas de réduction : elle coûterait du CPU (vImage)
+     pour un gain de taille modeste.
+   - **Débit** : 0,08 bit par pixel et par image à 30 images/s, plafonné à 10 Mbit/s (iPhone
+     1179 × 2556 : ≈ 7,2 Mbit/s, ≈ 54 Mo par minute d'écran qui bouge sans arrêt).
+   - **MP4 fragmenté** (un fragment par seconde) : un fichier interrompu reste lisible jusqu'au
+     dernier fragment écrit.
+2. **Où le fichier est écrit** : par l'aide elle-même, directement à sa place finale,
+   `~/Movies/Bobine/` (`app.getPath('videos')`, « Vidéos » dans le Finder, dossier hors des
+   protections TCC). Nom : `Bobine <appareil> <AAAA-MM-JJ HH.MM.SS>.mp4`. `BOBINE_RECORDINGS_DIR`
+   le remplace (essais). Le dossier n'est créé qu'au premier enregistrement.
+   - Pourquoi pas le dossier temporaire puis un déplacement : une aide ou une app qui tombe
+     laisserait le fichier dans un dossier temporaire, introuvable. Écrit à sa place, le fichier
+     interrompu est là où l'utilisateur le cherche.
+3. **Bac à sable** (`sandbox.sb`), trois ajouts, mesurés (prototype du 2026-12-09) :
+   - écriture dans **un** dossier de plus, passé en paramètre `REC` (le dossier des vidéos) ;
+   - `mach-lookup` de `com.apple.coremedia.videoencoder` (le service d'encodage vidéo de macOS) et
+     de `com.apple.trustd.agent`. Sans l'un ou l'autre, `AVAssetWriter` refuse de démarrer
+     (« Cannot Encode : the encoder required for this media cannot be found ») ; avec les deux
+     seuls, l'encodage marche. Trouvés par dichotomie sur les noms permis, puis vérifiés un par un.
+   - Rien d'autre ne change : pas de réseau, pas d'autre service, pas d'autre écriture.
+4. **Durée et taille** : 5 min au plus (bouton et outil) ; l'outil de l'agent s'arrête à 60 s par
+   défaut (`max_seconds`, 1 à 300). À la limite, l'aide finit le fichier d'elle-même. Taille
+   bornée par le débit : ≈ 270 Mo pour 5 min d'iPhone qui bouge sans arrêt, beaucoup moins en
+   pratique (cadence variable). Refus de démarrer s'il reste moins de 1 Go sur le disque.
+5. **Si l'aide tombe pendant l'enregistrement** :
+   - arrêt demandé (SIGTERM du groupe, fermeture de stdin, simulateur arrêté, app quittée) :
+     l'aide finit d'abord le fichier (2 s au plus), puis sort ;
+   - plantage ou SIGKILL : le fichier fragmenté garde tout jusqu'au dernier fragment (≤ 1 s
+     perdue). Le main lit la structure du MP4 (boîtes `moov`, `moof`, `mdat`) : s'il reste au
+     moins un fragment complet, le fichier est gardé et dit « interrompu » ; sinon il est
+     supprimé et l'échec est dit.
+6. **Moteur AXe** : refus clair, pas de repli. Le bouton est grisé, avec une bulle qui dit
+   pourquoi ; l'outil répond « needs the native engine (Xcode 27) » et dit comment le choisir.
+   `simctl io recordVideo` aurait servi de repli, mais c'est un second chemin à tenir pour les
+   seuls Mac sans Xcode 27 : noté en suite possible, pas fait.
+7. **Outil de l'agent : `ios_record`, démarrer / arrêter** (`action: "start" | "stop"`), plutôt
+   qu'un enregistrement autour d'actions (comme `ios_filmstrip`) :
+   - l'agent veut filmer ce qu'aucune action de l'outil ne couvre : un lancement d'app
+     (`ios_launch`), une attente, une compilation, plusieurs appels d'outils ; une version
+     « autour d'actions » serait bornée à la durée d'un appel d'outil ;
+   - c'est le même modèle que le bouton, et un seul enregistrement par appareil : l'utilisateur
+     voit dans le panneau celui de l'agent et peut l'arrêter ;
+   - un oubli de l'agent est borné par `max_seconds` ; `stop` rend alors le fichier déjà fini ;
+   - `ios_filmstrip` garde le cas « voir pendant un geste », en images, sans fichier.
+8. **`ios_filmstrip` avec le moteur natif** : le film passait déjà par le flux du moteur
+   (`driver.video`) ; il marche donc avec le flux natif (30 images/s). Les textes qui disaient
+   « Needs AXe » disent maintenant « needs a video stream (native engine or AXe) » ; un essai le
+   prouve avec l'aide native simulée.
+
+## Critères d'acceptation
+
+- [ ] Barre de l'onglet Simulateur : un bouton ⏺ « Enregistrer une vidéo ». Pendant
+      l'enregistrement, il devient ■ « Arrêter », à côté d'une pastille ronde et d'un compteur
+      « REC 0:12 » (forme + texte, jamais la couleur seule).
+- [ ] À la fin, un bandeau dit « Vidéo enregistrée (12 s, 4,1 Mo) » avec « Ouvrir » et
+      « Afficher dans le Finder » ; interrompue : « Vidéo interrompue, gardée jusqu'à 0:09 ».
+- [ ] Un enregistrement lancé par l'agent se voit dans le panneau (compteur, « par l'agent ») et
+      s'arrête au bouton.
+- [ ] Moteur AXe : bouton grisé avec la raison ; `ios_record` refuse en proposant le natif.
+- [ ] `ios_record start` / `stop` : chemin, durée, taille, images ; erreur claire sans
+      enregistrement en cours, ou en double.
+- [ ] Aide qui tombe : fichier partiel gardé et dit, ou supprimé si vide.
+- [ ] `ios_filmstrip` marche avec le moteur natif (essai unitaire).
+- [ ] Essais : Swift (écrivain, cadence, fin), TS (moteur natif, gestionnaire, outil, lecture
+      MP4), contrat des moteurs, e2e `simulator` clair et sombre (fausse aide).
+- [ ] Essai réel : 10 s pendant une animation et des gestes ; cadence, taille, CPU mesurés.
+
+## Plan
+
+Fichiers touchés :
+
+1. **Aide** (`native/sim-helper/`) :
+   - `Sources/BobineSimHelper/Recorder.swift` (nouveau) : `AVAssetWriter`, image par image
+     présentée, cadence bornée, limite de durée, fin propre ;
+   - `Sources/HelperCore/RecordingPlan.swift` (nouveau) : taille paire, débit, décision « ajouter
+     cette image ou attendre » (logique pure, essayée par `swift test`) ;
+   - `Screen.swift` : plusieurs abonnés aux images présentées, copie de la surface dans un tampon ;
+   - `main.swift` : `recordStart` / `recordStop`, message `recordEnded`, fin propre sur SIGTERM,
+     stdin fermé, simulateur arrêté ; protocole 3 ;
+   - `sandbox.sb` : les trois ajouts ci-dessus.
+2. **Main** :
+   - `driver.ts` : capacité facultative `record` du contrat ;
+   - `native/protocol.ts`, `helper-process.ts` : protocole 3, `recordEnded` ;
+   - `native/native-driver.ts` : `record`, pas d'arrêt pour inactivité pendant l'enregistrement,
+     fin propre à `forget` / `dispose`, aide tombée → fichier partiel ;
+   - `recording.ts` (nouveau) : enregistrements par conversation, nom du fichier, place sur le
+     disque, lecture de la structure MP4 ;
+   - `simulator-manager.ts` : état `recording` dans `SimulatorState`, événement de fin ;
+   - `simulator-tools.ts` : `ios_record` ; textes d'`ios_filmstrip` ;
+   - `simulator-setup.ts`, `index.ts`, `ipc.ts`, preload : canaux `simulator:record`,
+     `simulator:recordingEnded`, ouvrir / afficher dans le Finder ;
+   - `native-driver.ts` (`helperCommand`) : paramètre `REC` du bac à sable.
+3. **Interface** : `SimulatorRecordButton.tsx` (nouveau, bouton, compteur, bandeau de fin),
+   branché dans `SimulatorTab.tsx` ; clés `fr.json` / `en.json`.
+4. **Essais** : `swift test` ; vitest (moteur natif + fausse aide, gestionnaire, outil, MP4) ;
+   e2e `simulator` (fausse aide : bouton, compteur, bandeau ; captures clair et sombre).
+5. **Clôture** : essai réel, relecture UI, `architecture.md`, changelogs, index.
+
+Aucune nouvelle dépendance (AVFoundation, CoreVideo : cadriciels publics de macOS).
+
+## Journal
+
+- 2026-12-09 : prototype hors simulateur (`AVAssetWriter` 886 × 1920, H.264) sous le
+  `sandbox.sb` actuel : refusé (« Cannot Encode »). Dichotomie sur les noms de services : il faut
+  `com.apple.coremedia.videoencoder` **et** `com.apple.trustd.agent` (l'un sans l'autre :
+  refusé). MP4 fragmenté arrêté net (sortie sans `finishWriting`) : 120 images sur 150 lisibles
+  par `ffprobe` (seul le dernier fragment, < 1 s, est perdu).
