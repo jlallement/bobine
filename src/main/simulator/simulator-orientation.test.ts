@@ -230,6 +230,15 @@ describe('SimulatorOrientation (fiche 343)', () => {
     expect(orientation.displaysView('U', duo(true))).toEqual({ lit: 'outer', posture: 'closed' })
   })
 
+  it('rotation non suivie puis appareil revenu droit : plus d’avertissement', () => {
+    const orientation = new SimulatorOrientation()
+    const upright = { width: 402, height: 874, rotation: 0, displays: 1 }
+    orientation.rotated('U', { orientation: 'landscapeLeft', changed: false, screen: upright })
+    expect(orientation.orientationView('U', upright).notFollowed).toBe('landscapeLeft')
+    orientation.rotated('U', { orientation: 'portrait', changed: false, screen: upright })
+    expect(orientation.orientationView('U', upright).notFollowed).toBeUndefined()
+  })
+
   it('appareil à un écran : pas de vue des écrans', () => {
     const orientation = new SimulatorOrientation()
     expect(

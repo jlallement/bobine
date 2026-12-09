@@ -84,7 +84,10 @@ export interface SimulatorController {
   /** Rotation (fiche 343) ; absent : canal refusé. */
   rotate?: (conversationId: string, direction: SimulatorRotation) => Promise<void>
   /** Posture de la charnière (fiche 343, iPhone Duo) ; absent : canal refusé. */
-  posture?: (conversationId: string, posture: SimulatorPosture) => Promise<void>
+  posture?: (
+    conversationId: string,
+    posture: SimulatorPosture
+  ) => Promise<{ lit: 'outer' | 'inner'; changed: boolean }>
   /** Enregistrement vidéo (fiche 342) ; absent (hors macOS) : canaux refusés. */
   record?: {
     start: (conversationId: string) => Promise<SimulatorRecordStart>
@@ -256,8 +259,7 @@ export function deviceHandlers(
     'simulator:posture': async (id, posture) => {
       if (!simulator.posture) throw new Error('Indisponible : simulator:posture')
       if (!isSimulatorPosture(posture)) throw new Error('Paramètre invalide : posture')
-      await simulator.posture(str(id, 'id'), posture)
-      return undefined
+      return simulator.posture(str(id, 'id'), posture)
     },
     'simulator:button': async (id, button) => {
       if (button !== 'home' && button !== 'lock') throw new Error('Paramètre invalide : button')

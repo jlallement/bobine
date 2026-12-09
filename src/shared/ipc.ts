@@ -671,7 +671,10 @@ export interface IpcInvokeContract
   /** Tourne l'appareil d'un quart de tour (fiche 343) : `left`, `right`. Résultat dans l'état. */
   'simulator:rotate': { args: [id: string, direction: string]; result: undefined }
   /** Pose la charnière (fiche 343) : `closed`, `half_open`, `open`. Résultat dans l'état. */
-  'simulator:posture': { args: [id: string, posture: string]; result: undefined }
+  'simulator:posture': {
+    args: [id: string, posture: string]
+    result: { lit: 'outer' | 'inner'; changed: boolean }
+  }
   /**
    * Doigt en direct (fiche 336) : appui, déplacement, relâchement, en points. Refusé si le moteur
    * ne le permet pas (`SimulatorState.liveTouch` absent).
