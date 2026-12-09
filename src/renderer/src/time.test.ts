@@ -1,5 +1,44 @@
-import { describe, expect, it } from 'vitest'
-import { rowDay, turnDuration } from './time'
+import i18next from 'i18next'
+import { afterEach, describe, expect, it } from 'vitest'
+import { fullTime, messageTime, rowDay, turnDuration } from './time'
+
+describe('messageTime, fullTime : formats réutilisés, mêmes textes (fiche 347)', () => {
+  const language = i18next.language
+  afterEach(() => i18next.changeLanguage(language))
+  const now = new Date(2026, 9, 23, 18, 5)
+  const old = (at: number, locale: string) => {
+    const date = new Date(at)
+    const time = date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
+    if (date.toDateString() === now.toDateString()) return time
+    const day = date.toLocaleDateString(locale, {
+      day: 'numeric',
+      month: 'short',
+      ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {})
+    })
+    return `${day}, ${time}`
+  }
+
+  it('aujourd’hui, avant, une autre année : comme `toLocale…String`, en français et en anglais', async () => {
+    const times = [
+      new Date(2026, 9, 23, 0, 1),
+      new Date(2026, 9, 23, 14, 32),
+      new Date(2026, 9, 22, 23, 59),
+      new Date(2025, 9, 12, 9, 7)
+    ].map((d) => d.getTime())
+    for (const [lang, locale] of [
+      ['fr', 'fr-FR'],
+      ['en', 'en-US']
+    ] as const) {
+      await i18next.changeLanguage(lang)
+      for (const at of times) {
+        expect(messageTime(at, now)).toBe(old(at, locale))
+        expect(fullTime(at)).toBe(
+          new Date(at).toLocaleString(locale, { dateStyle: 'full', timeStyle: 'short' })
+        )
+      }
+    }
+  })
+})
 
 describe('rowDay : jour d’une conversation dans la barre latérale (fiche 131)', () => {
   const now = new Date(2026, 9, 23, 9, 0)

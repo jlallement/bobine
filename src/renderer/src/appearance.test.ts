@@ -143,6 +143,45 @@ describe('apparence appliquée à la page (fiches 027, 136, 145)', () => {
   })
 })
 
+// Fiche 347 : les réglages changent à chaque tour (modèle retenu, envois) ; l'apparence n'est
+// reposée que si elle change, sans quoi la classe posée sur `html` restyle tout le document.
+describe('apparence inchangée (fiche 347)', () => {
+  afterEach(() => {
+    vi.resetModules()
+    document.documentElement.removeAttribute('style')
+    document.documentElement.classList.remove('appearance-switching')
+  })
+
+  it('un réglage sans rapport ne repose rien ; un vrai changement, si', async () => {
+    const { applyAppearance, SWITCHING_CLASS } = await import('./appearance')
+    const { DEFAULT_PREFERENCES } = await import('@shared/preferences')
+    const html = document.documentElement
+    applyAppearance({ preferences: { ...DEFAULT_PREFERENCES } })
+    html.classList.remove(SWITCHING_CLASS)
+    const set = vi.spyOn(html.style, 'setProperty')
+    const add = vi.spyOn(html.classList, 'add')
+    applyAppearance({
+      preferences: { ...DEFAULT_PREFERENCES, dockBounce: !DEFAULT_PREFERENCES.dockBounce }
+    })
+    expect(set).not.toHaveBeenCalled()
+    expect(add).not.toHaveBeenCalled()
+    expect(html.classList.contains(SWITCHING_CLASS)).toBe(false)
+    applyAppearance({ preferences: { ...DEFAULT_PREFERENCES, codeFontSize: 15 } })
+    expect(html.style.getPropertyValue('--code-size')).toBe('15px')
+    expect(add).toHaveBeenCalledWith(SWITCHING_CLASS)
+  })
+
+  it('le mode présentation repose la taille du texte, même réglages', async () => {
+    const { applyAppearance, setPresenting } = await import('./appearance')
+    const { DEFAULT_PREFERENCES } = await import('@shared/preferences')
+    applyAppearance({ preferences: { ...DEFAULT_PREFERENCES, conversationFontSize: 15 } })
+    setPresenting(true)
+    expect(document.documentElement.style.getPropertyValue('--conv-size')).not.toBe('15px')
+    setPresenting(false)
+    expect(document.documentElement.style.getPropertyValue('--conv-size')).toBe('15px')
+  })
+})
+
 // Remplace `e2e/suites/touches.mjs` n° 5 : la largeur du fil choisie devient `--column-width`.
 describe('largeur du fil (fiche 027)', () => {
   it('étroite, normale, large : 640, 740, 960 px', async () => {

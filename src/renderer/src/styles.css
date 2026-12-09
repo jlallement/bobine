@@ -536,7 +536,21 @@ html.native-frame .side-panel-head.with-lights {
   animation: none;
 }
 
+/*
+ * Hauteur de la zone de saisie (`useThreadDockInset`), posée sur le volet : **non héritée**
+ * (fiche 347). Elle change au début et à la fin de chaque tour (repère des travaux, bouton
+ * d'arrêt) ; héritée, chaque changement faisait recalculer le style de tout le fil (≈ 185 ms sur
+ * un fil de 5 000 éléments). Seuls la zone qui défile et sa colonne la lisent : elles en héritent
+ * explicitement, et rien en dessous d'elles n'est recalculé.
+ */
+@property --thread-dock-height {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 .main > .scroll {
+  --thread-dock-height: inherit;
   /* Au-dessus du fondu du bas, comme sous celui du haut (fiche 270), et de la zone de saisie qui
      flotte sur le bas du fil (fiche 308). */
   scroll-padding-bottom: calc(var(--thread-dock-height, 0px) + var(--thread-fade) + 8px);
@@ -651,6 +665,7 @@ html.native-frame .side-panel-head.with-lights {
  * pouce descend jusqu'en bas de la fenêtre sans rien sous lui. Fenêtre large : rien ne change.
  */
 .main > .scroll > .column {
+  --thread-dock-height: inherit;
   max-width: min(var(--column-width, 740px), calc(100% - 2 * var(--thread-overlay-bar, 0px)));
   padding-bottom: var(--thread-dock-height, 0px);
 }

@@ -28,5 +28,22 @@ export function numberFormat(options: Intl.NumberFormatOptions = {}): Intl.Numbe
   return format
 }
 
+/**
+ * Formats de dates déjà créés, par langue et options (fiche 347) : `toLocale…String` en crée un à
+ * chaque appel, et l'heure de chaque message se formatait ainsi à chaque rendu du fil.
+ */
+const dateFormats = new Map<string, Intl.DateTimeFormat>()
+
+export function dateFormat(options: Intl.DateTimeFormatOptions = {}): Intl.DateTimeFormat {
+  const locale = currentLocale()
+  const key = `${locale} ${JSON.stringify(options)}`
+  let format = dateFormats.get(key)
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options)
+    dateFormats.set(key, format)
+  }
+  return format
+}
+
 /** Nombre entier au format de la langue : « 20 000 », « 20,000 » (fiche 192). */
 export const countText = (n: number): string => numberFormat().format(n)

@@ -1,23 +1,31 @@
 import i18next from 'i18next'
-import { currentLocale } from '@shared/i18n/format'
+import { currentLocale, dateFormat } from '@shared/i18n/format'
 import { durationParts } from '@shared/turn-duration'
+
+// Formats de l'heure d'un message (fiche 347 : créés une fois par langue, `dateFormat`).
+const TIME: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
+const DAY: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' }
+const DAY_YEAR: Intl.DateTimeFormatOptions = { ...DAY, year: 'numeric' }
+const FULL: Intl.DateTimeFormatOptions = { dateStyle: 'full', timeStyle: 'short' }
+
+/** Même jour du calendrier local. */
+const sameDay = (a: Date, b: Date) =>
+  a.getDate() === b.getDate() &&
+  a.getMonth() === b.getMonth() &&
+  a.getFullYear() === b.getFullYear()
 
 /** Heure d'un message : « 14:32 » aujourd'hui, « 12 oct., 14:32 » avant, l'année si elle diffère. */
 export function messageTime(at: number, now = new Date()): string {
   const date = new Date(at)
-  const time = date.toLocaleTimeString(currentLocale(), { hour: '2-digit', minute: '2-digit' })
-  if (date.toDateString() === now.toDateString()) return time
-  const day = date.toLocaleDateString(currentLocale(), {
-    day: 'numeric',
-    month: 'short',
-    ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {})
-  })
+  const time = dateFormat(TIME).format(date)
+  if (sameDay(date, now)) return time
+  const day = dateFormat(date.getFullYear() !== now.getFullYear() ? DAY_YEAR : DAY).format(date)
   return `${day}, ${time}`
 }
 
 /** Date et heure complètes, pour l'infobulle. */
 export function fullTime(at: number): string {
-  return new Date(at).toLocaleString(currentLocale(), { dateStyle: 'full', timeStyle: 'short' })
+  return dateFormat(FULL).format(new Date(at))
 }
 
 /**

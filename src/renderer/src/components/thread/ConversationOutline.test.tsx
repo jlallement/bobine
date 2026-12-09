@@ -1,4 +1,4 @@
-import { fireEvent, render } from '@testing-library/react'
+import { act, fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { TranscriptItem } from '@shared/transcript'
 import { ConversationOutline } from './ConversationOutline'
@@ -153,4 +153,50 @@ it('clic sur un message pas encore rendu : le fil le rend (onGo), qui lâche lui
   )
   fireEvent.click(getAllByTestId('outline-item')[0] as HTMLElement)
   expect(calls).toEqual(['go 1'])
+})
+
+it('défilement : relevé une fois par image, dans l’image même (fiche 347)', () => {
+  const frames: FrameRequestCallback[] = []
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb))
+  vi.stubGlobal('cancelAnimationFrame', () => undefined)
+  tops = { 1: -900, 2: -300, 3: 400 }
+  const scroller = thread(1000)
+  const { container } = render(
+    <ConversationOutline items={items} scroller={{ current: scroller }} />
+  )
+  expect(currentBar(container)).toBe(1)
+  const scan = vi.spyOn(scroller, 'querySelectorAll')
+  // Trois défilements dans la même image : le troisième message passe le premier tiers.
+  tops = { 1: -1300, 2: -700, 3: 100 }
+  for (let i = 0; i < 3; i++) fireEvent.scroll(scroller)
+  expect(scan).not.toHaveBeenCalled()
+  expect(frames).toHaveLength(1)
+  act(() => frames.shift()?.(0))
+  expect(scan).toHaveBeenCalledTimes(1)
+  expect(currentBar(container)).toBe(2)
+  // Image suivante : un nouveau défilement est relevé de nouveau.
+  fireEvent.scroll(scroller)
+  expect(frames).toHaveLength(1)
+})
+
+it('tout en bas : le dernier message, trouvé depuis la fin, sans parcourir tout le fil (fiche 347)', () => {
+  tops = { 1: -1300, 2: -700, 3: 100 }
+  const scroller = thread(1400)
+  // Une demande à des rôles, dans une carte, après le dernier message : c'est elle, la dernière.
+  const card = document.createElement('div')
+  const request = document.createElement('div')
+  request.dataset['testid'] = 'role-request'
+  request.dataset['itemId'] = '4'
+  card.append(request, document.createElement('p'))
+  scroller.querySelector('.column')?.append(card, document.createElement('div'))
+  const scan = vi.spyOn(scroller, 'querySelectorAll')
+  const withRequest: TranscriptItem[] = [
+    ...items,
+    { kind: 'role-request', id: 4, text: 'Relis', roles: [] } as unknown as TranscriptItem
+  ]
+  const { container } = render(
+    <ConversationOutline items={withRequest} scroller={{ current: scroller }} />
+  )
+  expect(scan).not.toHaveBeenCalled()
+  expect(currentBar(container)).toBe(3)
 })
