@@ -10,6 +10,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### Fixes
 
+- **Settings › Diagnostics readable without colours**: each check now has its own shape (a check mark when all is well, a triangle to look at, a cross for an error, a dashed circle when optional), and “needs a look” or “error” is written next to its name. Before, only colour (green, amber, red) told the levels apart, which was not enough for everyone.
 - **Round table, required model**: when the computer was very busy, a participant whose agent kept a different model than the one asked for could pass as having the right one. Bobine now reads the agent’s answer before deciding, and refuses that participant, saying why.
 
 ## 1.5.0-beta.7 — December 9, 2026

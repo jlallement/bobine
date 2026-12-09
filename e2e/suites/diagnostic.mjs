@@ -139,6 +139,30 @@ export async function diagnosticSuite(scheme) {
       [`--inspect=${MAIN_PORT}`]
     )
 
+    // Un agent qui refuse la session (connexion demandée) : la ligne est « en erreur », avec sa
+    // forme (croix) et son mot, distincte de « à regarder » sans les couleurs (fiche 346).
+    await withApp(
+      scheme,
+      async (ui) => {
+        await ui.waitFor(`!!${ui.$('open-settings')}`) // l'agent attend une connexion : jamais « prêt »
+        await ui.click(ui.$('open-settings'))
+        await ui.click(ui.$('settings-diagnostics'))
+        await done(ui)
+        const auth = await ui.ev(
+          `(() => { const r = ${row('agent:mock', 'auth')}; if (!r) return 'absente'; const w = r.querySelector('[data-testid=diag-level]'); return r.dataset.level + ' | ' + (w ? w.innerText : '') })()`
+        )
+        check(
+          auth === `error | ${L('diagnostics.level.error')}`,
+          `connexion refusée : ligne « en erreur », en toutes lettres (${auth})`
+        )
+        await ui.ev(`${row('agent:mock', 'auth')}.scrollIntoView({ block: 'center' })`)
+        await ui.shot('k0c-diagnostic-en-erreur')
+      },
+      undefined,
+      'bob-auth-requise',
+      env
+    )
+
     await quitDuringCheck(scheme, env)
 
     // Journal réglable (fiche 080) : Normal, Détaillé, Trace, à chaud ; agents.log ; Trace non

@@ -10,6 +10,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Corrections
 
+- **Réglages › Diagnostic lisible sans les couleurs** : chaque vérification a désormais sa forme (coche si tout va bien, triangle à regarder, croix en erreur, cercle pointillé si facultatif), et « à regarder » ou « en erreur » est écrit à côté de son nom. Avant, seule la couleur (vert, ambre, rouge) distinguait les niveaux, ce qui ne suffisait pas à tout le monde.
 - **Tour de table, modèle imposé** : quand l’ordinateur était très occupé, un participant dont l’agent avait gardé un autre modèle que celui demandé pouvait passer pour avoir le bon modèle. Bobine lit désormais la réponse de l’agent avant de conclure, et refuse ce participant en le disant.
 
 ## 1.5.0-beta.7 — 9 décembre 2026
