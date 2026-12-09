@@ -167,6 +167,68 @@ describe('disposition de l’appareil', () => {
     ).toMatchObject({ unknown: expect.stringContaining('several hardware layouts') })
   })
 
+  it('émojis en cours, deux claviers matériels de la même disposition : le clavier d’avant n’est pas noté, refus (346)', () => {
+    expect(
+      resolveLayout({
+        expanded: true,
+        languages: ['en-US'],
+        lastUsed: 'emoji@sw=Emoji',
+        keyboards: ['en_US@sw=QWERTY;hw=Automatic', 'emoji@sw=Emoji', 'en_AU@sw=QWERTY;hw=U.S.']
+      })
+    ).toEqual({
+      unknown:
+        'the emoji@sw=Emoji keyboard is in use and the hardware layout of the previous keyboard is not recorded'
+    })
+  })
+
+  it('émojis notés à côté du mode en cours (KeyboardsCurrentAndNext, KeyboardLastChosen) : pas un désaccord (346)', () => {
+    const base = {
+      expanded: true,
+      languages: ['fr-FR'],
+      lastUsed: 'fr_FR@sw=AZERTY;hw=Automatic',
+      keyboards: ['fr_FR@sw=AZERTY;hw=Automatic', 'emoji@sw=Emoji']
+    }
+    expect(resolveLayout({ ...base, currentAndNext: 'emoji@sw=Emoji' })).toMatchObject({
+      name: 'French'
+    })
+    expect(resolveLayout({ ...base, lastChosen: 'dictation' })).toMatchObject({ name: 'French' })
+  })
+
+  it('« AZERTY » de la liste et « AZERTY-French » noté par iOS : le même clavier ; un autre mode, non (346)', () => {
+    const base = {
+      expanded: true,
+      languages: ['fr-FR'],
+      keyboards: ['fr_FR@sw=AZERTY;hw=Automatic']
+    }
+    // iOS note le clavier logiciel sous un autre nom à l'affichage : mêmes touches.
+    expect(
+      resolveLayout({
+        ...base,
+        lastUsed: 'fr_FR@sw=AZERTY-French;hw=Automatic',
+        currentAndNext: 'fr_FR@sw=AZERTY-French;hw=Automatic'
+      })
+    ).toMatchObject({ name: 'French', from: 'keyboard' })
+    expect(
+      resolveLayout({
+        ...base,
+        lastUsed: 'fr_FR@sw=AZERTY;hw=Automatic',
+        lastChosen: 'fr_FR@sw=AZERTY-French;hw=Automatic'
+      })
+    ).toMatchObject({ name: 'French' })
+    // Même langue, autre disposition matérielle notée : désaccord, refus.
+    expect(
+      resolveLayout({
+        ...base,
+        lastUsed: 'fr_FR@sw=AZERTY;hw=Automatic',
+        currentAndNext: 'fr_FR@sw=AZERTY;hw=U.S.'
+      })
+    ).toMatchObject({ unknown: expect.stringContaining('disagree') })
+    // Autre mode (fr_BE ≠ fr_FR) : pas le même clavier de la liste.
+    expect(resolveLayout({ ...base, lastUsed: 'fr_BE@sw=AZERTY;hw=Automatic' })).toMatchObject({
+      unknown: expect.stringContaining('not in its keyboard list')
+    })
+  })
+
   it('région inconnue ou absente : disposition de la langue ; de_AT a la sienne', () => {
     expect(defaultFor('de_AT')).toBe('German')
     expect(defaultFor('fr_LU')).toBe('French')
