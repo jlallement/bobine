@@ -175,9 +175,13 @@ exit 0
           'appui tenu : appui long en direct'
         )
         // Molette vers le bas sur l'écran : un balayage court vers le haut, à l'endroit du pointeur.
+        after = since()
         await ui.wheel({ x: video.x, y: video.y }, 0, 240)
-        await sleep(600)
-        await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 20000)
+        // Attente bornée de ce que l'aide a reçu (5 s au plus), pas une pause fixe.
+        for (let i = 0; i < 50 && !/^swipe$/m.test(after()); i++) await sleep(100)
+        check(/^swipe$/m.test(after()), 'molette : un balayage court par l’aide')
+        // Le flux de l'aide ne s'arrête pas de lui-même (l'ancien faux AXe, si) : toujours en direct.
+        await ui.waitFor(`!${ui.$('simulator-video')}.classList.contains('hidden')`, 20000)
         // Souris hors de l'écran : pas de point de contact dessiné (fiche 341) sur cette capture.
         await ui.hover({ x: 5, y: 5 })
         await ui.waitFor(`!${ui.$('gesture-hover')}`)

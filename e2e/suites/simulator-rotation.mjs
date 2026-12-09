@@ -210,7 +210,8 @@ exit 0
       rmSync(duoData, { recursive: true, force: true })
     }
 
-    // Mac sans Xcode 27 (fiche 344) : pas de moteur, boutons grisés, la raison reliée.
+    // Mac sans Xcode 27 (fiche 344) : pas de moteur ; comme l'accueil et le verrouillage, les
+    // boutons de rotation ne sont pas proposés, la raison est sous la barre.
     const noEngineData = mkdtempSync(join(tmpdir(), 'bob-e2e-rot-sans-moteur-'))
     try {
       await withApp(
@@ -219,19 +220,18 @@ exit 0
           await ui.ready()
           await ui.send('Teste l’app iOS')
           await ui.ready()
-          await ui.waitFor(
-            `!!${ui.$('simulator-rotate-left')} && !!${ui.$('simulator-engine-hint')}`
-          )
-          const left = ui.$('simulator-rotate-left')
+          await ui.waitFor(`!!${ui.$('simulator-engine-hint')}`)
           check(
-            (await ui.ev(`${left}.getAttribute('aria-disabled')`)) === 'true' &&
-              (await ui.ev(
-                `document.getElementById(${left}.getAttribute('aria-describedby'))?.textContent`
-              )) === L('simulator.rotation.blocked.noEngine'),
-            'sans Xcode 27 : rotation grisée, la raison reliée au bouton'
+            (await ui.ev(`${ui.$('simulator-engine-hint')}.innerText.trim()`)) ===
+              L('simulator.engineProblem.needsXcode27'),
+            'sans Xcode 27 : la raison sous la barre'
           )
-          await ui.ev(`${left}.focus()`)
-          await ui.waitFor(`!!document.querySelector('[role="tooltip"]')`)
+          check(
+            !(await ui.ev(`!!${ui.$('simulator-rotate-left')}`)) &&
+              !(await ui.ev(`!!document.querySelector('[data-testid^="simulator-posture-"]')`)),
+            'sans Xcode 27 : ni rotation ni posture proposées'
+          )
+          await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 20000)
           await ui.shot('28r7-rotation-sans-moteur')
         },
         noEngineData,

@@ -1,6 +1,6 @@
 # 344 — Retrait d'AXe : le moteur natif, seul moteur du simulateur iOS
 
-- **Statut** : en cours
+- **Statut** : fait (relecture du tech lead)
 - **Dépend de** : 336, 337, 339, 340, 341, 342, 343 ; ADR-0093 (remplace l'ADR-0089 et les parties
   AXe des ADR 0087 et 0090)
 - **Agents** : les deux (le simulateur est un outil de l'app, rien de propre à un agent)
@@ -15,23 +15,23 @@ Jérôme a décidé le 2026-12-09, pour la rc.1 de la 1.5, de retirer AXe compl�
 
 ## Critères d'acceptation
 
-- [ ] Le moteur natif est le seul moteur. Plus de réglage « Moteur du simulateur iOS », plus de
+- [x] Le moteur natif est le seul moteur. Plus de réglage « Moteur du simulateur iOS », plus de
       canal `simulator:drivers` ni `simulator:driversChanged`.
-- [ ] Sans Xcode 27, sans aide, ou si l'aide ne démarre pas : un message clair et traduit dans le
+- [x] Sans Xcode 27, sans aide, ou si l'aide ne démarre pas : un message clair et traduit dans le
       panneau, et un message en anglais pour l'agent, qui disent quoi faire (choisir Xcode 27,
       réinstaller Bobine, relancer). Aucun repli silencieux, aucune erreur avalée.
-- [ ] Un `simulatorDriver` déjà enregistré (`auto`, `axe`, `native`, ou une valeur inconnue) est
+- [x] Un `simulatorDriver` déjà enregistré (`auto`, `axe`, `native`, ou une valeur inconnue) est
       ignoré sans plantage, puis effacé de `settings.json` à la prochaine écriture. Testé.
-- [ ] Lecture, toucher par libellé, clavier, doigt en direct, vidéo, rotation et Duo inchangés. Les
+- [x] Lecture, toucher par libellé, clavier, doigt en direct, vidéo, rotation et Duo inchangés. Les
       branches « AXe refuse » et le repli de lecture par AXe (fiche 340) sont supprimés.
-- [ ] Le binaire d'AXe n'est plus livré ni téléchargé : `scripts/fetch-axe`, l'archive de
+- [x] Le binaire d'AXe n'est plus livré ni téléchargé : `scripts/fetch-axe`, l'archive de
       `vendor/archives/`, `extraResources` d'`electron-builder.yml`, `predev`/`prepreview`,
       `pnpm package` ; `pnpm package --dry-run` le montre. Avis de licence régénérés.
-- [ ] Diagnostic : la ligne « AXe » devient « Moteur du simulateur » (aide présente, Xcode 27).
-- [ ] Essais : unitaires sans AXe ni faux AXe ; e2e `simulateur` et `simulateur-rotation` sur la
+- [x] Diagnostic : la ligne « AXe » devient « Moteur du simulateur » (aide présente, Xcode 27).
+- [x] Essais : unitaires sans AXe ni faux AXe ; e2e `simulateur` et `simulateur-rotation` sur la
       fausse aide native ; e2e de l'app packagée sans AXe ; `pnpm simulator-smoke` sur le seul
       moteur natif. Captures avant/après relues (Réglages, panneau sans Xcode 27).
-- [ ] Docs : README, installation, guide (fr, en), `architecture.md`, `acp.md`, `mock-agent.md`,
+- [x] Docs : README, installation, guide (fr, en), `architecture.md`, `acp.md`, `mock-agent.md`,
       `traduction.md`, AGENTS.md ; CHANGELOG fr et en.
 
 ## Inventaire (2026-12-09)
@@ -82,3 +82,39 @@ revues une à une).
 ## Journal
 
 - 2026-12-09 : fiche et inventaire.
+- 2026-12-09 : retrait fait (commit `872de24f`). Écarts et choix :
+  - **Moteur unique** `engine.ts` (`SimulatorEngine`) : créé au premier usage ; créé indisponible,
+    il est recréé dès que sa disponibilité (relue au plus toutes les 10 s) change, l'ancien arrêté ;
+    créé disponible, il le reste et ses pannes passent par ses erreurs. Essais dédiés.
+  - **Textes** : panneau traduit (`simulator.engineProblem.{missing,needsXcode27,tooOld,unusable}`,
+    `simulator.noEngine` en dernier recours), agent en anglais (`problemForAgent`), chacun dit quoi
+    faire et ce qui marche encore (captures, lancement, liens, compilations par simctl).
+    Accessibilité qui ne démarre pas : refus qui propose `ios_screenshot` et les touchers par x/y,
+    avec une ligne au journal (plus de repli de lecture).
+  - **Contrat** : `record`, `rotate`, `posture` deviennent obligatoires ; `id`, `VideoOptions`,
+    la cause de `VideoSink.end` et `problemText(installHint)` disparaissent. `canRotate` /
+    `canRecord` veulent dire « moteur utilisable ». `DriverStartError` reste (refus « l'aide n'a
+    pas démarré » du moteur natif).
+  - **Réglage retiré** : `settings.ts` tient une liste `RETIRED` (`simulatorDriver`) : la valeur
+    n'est ni lue ni gardée dans `extra`, donc effacée à la prochaine écriture (essai sur `auto`,
+    `axe`, `native`, inconnue, nombre, `null`).
+  - **Diagnostic** : ligne « Moteur du simulateur » (version et chemin, sinon avertissement avec le
+    texte du moteur) ; une vérification qui lève devient un avertissement, jamais une exception.
+  - **Essais de bout en bout** : `simulateur` passe tout entière sur la fausse aide (fonds unis
+    `simulateur-noir.jpg` / `simulateur-clair.jpg` pour les captures du pointeur, fond alterné pour
+    la planche contact) ; nouvelles captures `28h-simulateur-sans-xcode-27` et
+    `28i-simulateur-moteur-inutilisable` (remplacent `28f`/`28i` des Réglages du moteur) ;
+    `simulateur-rotation` : `28r7-rotation-sans-moteur` remplace `28r7-rotation-axe`.
+    `BOBINE_CORESIMULATOR_VERSION` (développement seulement, ignorée dans l'app installée comme
+    `BOBINE_SIM_HELPER`) montre le panneau d'un Mac sans Xcode 27. `packaged.mjs` vérifie que
+    `Contents/Resources/axe` n'existe plus.
+  - **Essais réels** : `pnpm simulator-smoke` n'a plus que la passe du moteur, et prend
+    `--udid <simulateur déjà démarré>` (rien n'y est créé ni supprimé).
+    `simulator-describe-smoke.mts` : lectures natives seules (la parité avec AXe a été établie
+    fiche 340). `simulator-keyboard-smoke.mts` : sans AXe ; la bascule à chaud (⌃Espace) n'y est
+    plus, faute de touche Contrôle dans le moteur natif.
+  - **Retiré aussi** : `ProcessRegistry.note` / `noteDetached` (seul le `hid-broker` d'AXe s'en
+    servait) ; la mention « bêta » de l'aide dans les avis de licence.
+  - Fichiers d'essai hors AXe touchés (pour la session 345) : `settings.test.ts`, `ipc.test.ts`,
+    `device-ipc.test.ts`, `preferences.test.ts`, `package-win.test.ts`, `system-texts.test.ts`,
+    `Diagnostics.test.tsx`, `electron-floor.test.ts` (commentaire), `boot-tools.test.ts`.
