@@ -37,7 +37,8 @@ const MAC_ONLY = new Set([
   'install.scope.everyone.title', // selfInstall
   'install.scope.everyone.denied', // selfInstall
   'sessionTab.folderRefusal.privacy', // rendue par le main sous macOS seulement (fiche 290)
-  'deviceStart.tools.notSelectedText' // simulator : onglet iOS, Xcode pas choisi (fiche 324)
+  'deviceStart.tools.notSelectedText', // simulator : onglet iOS, Xcode pas choisi (fiche 324)
+  'simulator.record.reveal' // simulator : vidéo du simulateur iOS, Mac seulement (fiche 342)
 ])
 // Polices du Mac comprises (fiche 145, D9) : « sinon SF Mono » était faux sous Linux et Windows.
 const MAC_WORDS =

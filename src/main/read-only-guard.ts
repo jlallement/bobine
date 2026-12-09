@@ -202,6 +202,10 @@ export const READ_ONLY_SAFE = [
   'simulator:drivers',
   'simulator:startStream',
   'simulator:stopStream',
+  // Enregistrer une vidéo (fiche 342) : le fichier va dans ~/Movies/Bobine, jamais dans le profil ;
+  // ouvrir ou montrer n'accepte que les fichiers produits par Bobine.
+  'simulator:record',
+  'simulator:openRecording',
   'android:getState',
   'android:screenshot',
   'android:tap',

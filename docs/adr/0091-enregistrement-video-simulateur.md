@@ -14,7 +14,9 @@ de réseau, aucun service Mach hors de CoreSimulator, écriture dans son seul do
 ## Décision
 
 1. **L'aide encode** : `AVAssetWriter`, H.264 dans un MP4 **fragmenté** (un fragment par
-   seconde), pleine résolution arrondie au pair, une image par image présentée (30/s au plus),
+   seconde), pleine résolution arrondie au pair, cadence fixe de 30 images/s (l'écran copié s'il
+   a changé, sinon l'image précédente répétée : un MP4 fragmenté refuse des durées d'image
+   inégales, AVFoundation -11800 / -16341, mesuré le 2026-12-09),
    0,08 bit par pixel et par image à 30 images/s, plafonné à 10 Mbit/s. Pas d'encodage dans le
    main : il faudrait y faire passer les images brutes (≈ 90 Mo/s) ou ré-encoder des JPEG.
 2. **L'aide écrit le fichier à sa place finale** (`~/Movies/Bobine/`), jamais dans un dossier

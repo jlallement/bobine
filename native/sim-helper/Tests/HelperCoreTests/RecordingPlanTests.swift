@@ -31,41 +31,25 @@ final class RecordingPlanTests: XCTestCase {
   }
 
   /// Images présentées à 60 par seconde : une ajoutée sur deux au plus, et jamais deux prévues.
-  func testCadenceKeepsAtMostThirtyPerSecond() {
-    var cadence = FrameCadence()
-    XCTAssertEqual(cadence.presented(at: 0), .append)
-    cadence.appended(at: 0)
-    guard case let .schedule(after) = cadence.presented(at: 1.0 / 60) else {
-      return XCTFail("une image trop tôt doit être prévue pour la fin de l'intervalle")
-    }
-    XCTAssertEqual(after, 1.0 / 60, accuracy: 1e-9)
-    // Pendant l'attente, les suivantes ne prévoient rien de plus (la prévue prendra la dernière).
-    XCTAssertEqual(cadence.presented(at: 1.5 / 60), .alreadyScheduled)
-    cadence.appended(at: 1.0 / 30)
-    // Une image après plus d'un intervalle part tout de suite.
-    XCTAssertEqual(cadence.presented(at: 0.1), .append)
+  func testTimelineIsDueOneFramePerThirtieth() {
+    var timeline = FrameTimeline(start: 100)
+    XCTAssertEqual(timeline.due(at: 100), 1, "première image tout de suite")
+    XCTAssertEqual(timeline.appended(), 0)
+    XCTAssertEqual(timeline.due(at: 100.02), 0, "rien avant 1/30 s")
+    XCTAssertEqual(timeline.due(at: 100.034), 1)
+    XCTAssertEqual(timeline.appended(), 1)
+    XCTAssertEqual(timeline.due(at: 99), 0, "horloge en arrière : rien")
   }
 
-  /// Un ajout prévu raté (encodeur pas prêt) libère la prévision : la suivante se prévoit.
-  func testSkippedAppendFreesTheSchedule() {
-    var cadence = FrameCadence()
-    cadence.appended(at: 0)
-    _ = cadence.presented(at: 0.01)
-    cadence.skipped()
-    XCTAssertNotEqual(cadence.presented(at: 0.02), .alreadyScheduled)
-  }
-
-  /// Instants strictement croissants : une image à moins d'une milliseconde de la précédente (ou
-  /// avant elle) est écartée, jamais donnée à l'encodeur.
-  func testPresentationTimesStrictlyIncrease() {
-    var clock = PresentationClock(start: 100)
-    XCTAssertEqual(clock.time(at: 100), 0)
-    XCTAssertNil(clock.time(at: 100.0005))
-    XCTAssertEqual(clock.time(at: 100.5)!, 0.5, accuracy: 1e-9)
-    XCTAssertNil(clock.time(at: 100.2))
-    XCTAssertEqual(clock.last!, 0.5, accuracy: 1e-9)
-    // Avant le départ : ramené à 0, donc écarté s'il y a déjà une image.
-    var early = PresentationClock(start: 10)
-    XCTAssertEqual(early.time(at: 9), 0)
+  func testTimelineCatchesUpWithoutSkippingIndexes() {
+    var timeline = FrameTimeline(start: 0)
+    _ = timeline.appended()
+    // Encodeur en retard d'une demi-seconde : 15 images dues, ajoutées une à une, indices suivis.
+    XCTAssertEqual(timeline.due(at: 0.5), 15)
+    var indexes: [Int64] = []
+    for _ in 0..<15 { indexes.append(timeline.appended()) }
+    XCTAssertEqual(indexes, Array(1...15))
+    XCTAssertEqual(timeline.due(at: 0.5), 0)
+    XCTAssertEqual(timeline.durationMs, 533)
   }
 }

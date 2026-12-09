@@ -1,10 +1,10 @@
 // Enregistrement vidéo de l'écran (fiche 342, ADR-0091) : la partie sans encodeur ni simulateur,
-// essayée par `swift test` — taille de la vidéo, débit, cadence des images et bornes de durée.
+// essayée par `swift test` — taille de la vidéo, débit, cadence fixe des images et bornes de durée.
 // Code de Bobine.
 import Foundation
 
 public enum RecordingPlan {
-  /// Images par seconde au plus : une image par image présentée, jamais plus souvent.
+  /// Images par seconde de la vidéo (cadence fixe, voir `FrameTimeline`).
   public static let maxFPS: Double = 30
   /// Bits par pixel et par image, à `maxFPS` (écran d'iPhone qui bouge sans arrêt : ≈ 7 Mbit/s).
   public static let bitsPerPixel: Double = 0.08
@@ -37,61 +37,35 @@ public enum RecordingPlan {
   }
 }
 
-/// Cadence des images : une image présentée est ajoutée tout de suite si la précédente date d'au
-/// moins un intervalle ; sinon, une seule image est prévue pour la fin de l'intervalle (elle
-/// prendra l'écran de ce moment-là, le plus récent). Jamais d'empilement.
-public struct FrameCadence {
-  public enum Decision: Equatable {
-    /// Ajouter l'image maintenant.
-    case append
-    /// Prévoir un ajout dans ce nombre de secondes.
-    case schedule(after: TimeInterval)
-    /// Un ajout est déjà prévu : rien à faire.
-    case alreadyScheduled
-  }
-
-  public let interval: TimeInterval
-  private var lastAppend: TimeInterval?
-  private var scheduled = false
-
-  public init(fps: Double = RecordingPlan.maxFPS) {
-    interval = 1 / fps
-  }
-
-  /// Une image vient d'être présentée à `now` (horloge monotone).
-  public mutating func presented(at now: TimeInterval) -> Decision {
-    if scheduled { return .alreadyScheduled }
-    guard let last = lastAppend, now - last < interval else { return .append }
-    scheduled = true
-    return .schedule(after: last + interval - now)
-  }
-
-  /// Une image a été ajoutée à `now` (tout de suite, ou à l'heure prévue).
-  public mutating func appended(at now: TimeInterval) {
-    lastAppend = now
-    scheduled = false
-  }
-
-  /// L'ajout prévu n'a pas eu lieu (encodeur pas prêt…) : on peut en prévoir un autre.
-  public mutating func skipped() {
-    scheduled = false
-  }
-}
-
-/// Instant d'une image dans la vidéo : secondes depuis le départ, strictement croissant (une image
-/// qui ne l'est pas est écartée : l'encodeur refuserait tout le fichier).
-public struct PresentationClock {
+/// Cadence fixe de la vidéo : l'image n est à n/30 s, sans trou ni écart. Un MP4 fragmenté
+/// n'accepte qu'une durée d'image constante : avec des instants libres (une image par image
+/// présentée), l'écrivain échoue au bout de quelques secondes (AVFoundation -11800, cause -16341,
+/// mesuré le 2026-12-09 sur Xcode 27.2). Un écran immobile répète donc l'image précédente (sans
+/// copie), et un retard se rattrape par des images répétées, jamais par un saut d'index.
+public struct FrameTimeline {
+  public let fps: Int32
   public let start: TimeInterval
-  private(set) public var last: TimeInterval?
+  /// Index de la prochaine image à ajouter.
+  public private(set) var next: Int64 = 0
 
-  public init(start: TimeInterval) { self.start = start }
-
-  /// Secondes depuis le départ pour une image prise à `now`, ou `nil` si elle n'avance pas d'au
-  /// moins une milliseconde sur la précédente.
-  public mutating func time(at now: TimeInterval) -> TimeInterval? {
-    let t = max(now - start, 0)
-    if let last, t < last + 0.001 { return nil }
-    last = t
-    return t
+  public init(start: TimeInterval, fps: Int32 = Int32(RecordingPlan.maxFPS)) {
+    self.start = start
+    self.fps = fps
   }
+
+  /// Nombre d'images dues à `now` : de `next` jusqu'à l'image de cet instant comprise.
+  public func due(at now: TimeInterval) -> Int64 {
+    let elapsed = max(now - start, 0)
+    let current = Int64((elapsed * Double(fps)).rounded(.down))
+    return max(current + 1 - next, 0)
+  }
+
+  /// Une image vient d'être ajoutée : rend son index.
+  public mutating func appended() -> Int64 {
+    defer { next += 1 }
+    return next
+  }
+
+  /// Durée de la vidéo en millisecondes, d'après les images ajoutées.
+  public var durationMs: Int { Int(next * 1000 / Int64(fps)) }
 }

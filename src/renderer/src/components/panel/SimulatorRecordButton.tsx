@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Circle, Square, X } from 'lucide-react'
+import { Square, X } from 'lucide-react'
 import type {
   SimulatorRecordingEnded,
   SimulatorRecordingView,
@@ -90,7 +90,7 @@ export function SimulatorRecordButton({
     <Tip label={label}>
       <button
         type="button"
-        className="icon-button simulator-record"
+        className="icon-button small simulator-record"
         aria-label={label}
         aria-disabled={unavailable || pending ? 'true' : undefined}
         onClick={() => {
@@ -98,7 +98,12 @@ export function SimulatorRecordButton({
         }}
         data-testid="simulator-record"
       >
-        <Circle size={14} className="simulator-record-dot" aria-hidden="true" />
+        {/* Glyphe d'enregistrement : anneau et disque plein (la forme dit « bouton », pas la
+            couleur seule, à côté de la pastille d'état du moteur). */}
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.75" fill="none" stroke="currentColor" strokeWidth="1.5" />
+          <circle cx="8" cy="8" r="3.75" className="simulator-record-dot" />
+        </svg>
       </button>
     </Tip>
   )

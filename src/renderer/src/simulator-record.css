@@ -2,7 +2,10 @@
    couleur seule (protanopie) : ⏺ rond pour démarrer, « REC » + durée + ■ « Arrêter » pendant. */
 
 .simulator-record .simulator-record-dot {
-  color: var(--err);
+  fill: var(--err);
+}
+
+.simulator-record[aria-disabled='true'] .simulator-record-dot {
   fill: currentColor;
 }
 
@@ -11,11 +14,13 @@
   align-items: center;
   flex-shrink: 0;
   gap: 6px;
+  box-sizing: border-box;
+  height: 26px;
   margin-right: 4px;
-  padding: 2px 2px 2px 8px;
+  padding: 0 2px 0 8px;
   font-size: 12px;
   white-space: nowrap;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-pill);
 }
 
@@ -28,18 +33,18 @@
   color: var(--err);
 }
 
-/* Pastille ronde qui bat doucement : elle tourne (le mouvement le dit aussi, pas seulement le rouge). */
+/* Pastille ronde qui bat doucement (le mouvement le dit aussi, pas seulement le rouge). */
 .simulator-rec-dot {
   width: 8px;
   height: 8px;
-  border-radius: 50%;
+  border-radius: var(--radius-pill);
   background: currentColor;
   animation: simulator-rec-pulse 1.6s ease-in-out infinite;
 }
 
 @keyframes simulator-rec-pulse {
   50% {
-    opacity: 0.35;
+    opacity: 0.6;
   }
 }
 
@@ -62,7 +67,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 9px;
+  height: 20px;
+  padding: 0 8px;
   font-size: 12px;
   color: var(--text);
   background: var(--surface-3);
@@ -78,20 +84,34 @@
   cursor: default;
 }
 
-/* Barre étroite : « Agent » puis le texte « Arrêter » cèdent la place (■ et la durée restent). */
+/* Barre étroite pendant l'enregistrement : le nom de l'appareil garde au moins 96 px (« iPhone 18… »)
+   et cède en dernier. Partent d'abord le niveau de zoom, « 1:1 », « Agent », le moteur et sa
+   pastille « en direct » (enregistrer suppose le moteur natif ; ils reviennent à l'arrêt), puis le
+   texte « Arrêter » et la pastille de « REC » (« REC », la durée et ■ restent : forme et texte). */
 @container (max-width: 340px) {
-  .simulator-bar .simulator-rec-by {
+  .simulator-bar .simulator-rec-by,
+  .simulator-bar:has(.simulator-recording) .simulator-engine,
+  .simulator-bar:has(.simulator-recording) .simulator-live,
+  .simulator-bar:has(.simulator-recording) .device-zoom-level,
+  .simulator-bar:has(.simulator-recording) .device-zoom button:has(.device-zoom-actual) {
     display: none;
+  }
+
+  .simulator-bar:has(.simulator-recording) .ds-name {
+    min-width: 96px;
   }
 }
 
 @container (max-width: 300px) {
-  .simulator-bar .simulator-rec-stop span {
+  .simulator-bar .simulator-rec-stop span,
+  .simulator-bar .simulator-rec-dot {
     display: none;
   }
 
   .simulator-bar .simulator-rec-stop {
-    padding: 4px 6px;
+    width: 20px;
+    padding: 0;
+    justify-content: center;
   }
 }
 
@@ -107,6 +127,7 @@
   color: var(--text);
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
+  container: simulator-rec-notice / inline-size;
 }
 
 .simulator-rec-notice.failed {
@@ -117,6 +138,14 @@
   flex: 1;
   min-width: 0;
   text-wrap: balance;
+}
+
+/* Panneau étroit : le texte prend toute la première ligne, les actions passent dessous (jamais un
+   texte coincé sur quatre lignes ni sous un bouton). */
+@container simulator-rec-notice (max-width: 420px) {
+  .simulator-rec-notice-text {
+    flex-basis: 100%;
+  }
 }
 
 .simulator-rec-action {

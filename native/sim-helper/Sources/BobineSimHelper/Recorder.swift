@@ -1,6 +1,7 @@
 // Enregistrement vidéo de l'écran (fiche 342, ADR-0091) : H.264 dans un MP4 fragmenté, écrit par
-// `AVAssetWriter` (encodeur matériel du Mac), une image par image présentée, 30 par seconde au
-// plus. Tout passe par une seule file (`queue`) : l'écrivain n'est jamais touché ailleurs.
+// `AVAssetWriter` (encodeur matériel du Mac), à cadence fixe de 30 images/s (`FrameTimeline`) :
+// l'écran n'est copié que s'il a changé, sinon l'image précédente est répétée. Tout passe par une
+// seule file (`queue`) : l'écrivain n'est jamais touché ailleurs.
 import AVFoundation
 import CoreVideo
 import Foundation
@@ -25,14 +26,16 @@ final class Recorder: @unchecked Sendable {
     let adaptor: AVAssetWriterInputPixelBufferAdaptor
     let width: Int
     let height: Int
-    var clock: PresentationClock
-    var cadence = FrameCadence()
+    var timeline: FrameTimeline
     var lastBuffer: CVPixelBuffer?
-    var frames = 0
-    var dropped = 0
+    /// L'écran a changé depuis la dernière copie (toujours vrai sans rappels d'images).
+    var changed = true
+    /// Images copies de l'écran (les autres répètent la précédente).
+    var copies = 0
+    /// Battements où l'encodeur n'était pas prêt (rattrapés ensuite par des images répétées).
+    var late = 0
     var limit: DispatchSourceTimer?
-    /// Sans rappels d'images : sondage à la cadence de l'enregistrement.
-    var poll: DispatchSourceTimer?
+    var tick: DispatchSourceTimer?
 
     init(
       path: String, writer: AVAssetWriter, input: AVAssetWriterInput,
@@ -44,7 +47,7 @@ final class Recorder: @unchecked Sendable {
       self.adaptor = adaptor
       self.width = width
       self.height = height
-      clock = PresentationClock(start: start)
+      timeline = FrameTimeline(start: start)
     }
   }
 
@@ -104,15 +107,26 @@ final class Recorder: @unchecked Sendable {
         try? FileManager.default.removeItem(at: url)
         throw RecordError(
           code: "record-unavailable",
-          description: "The video encoder did not start: \(writer.error?.localizedDescription ?? "unknown error")")
+          description: "The video encoder did not start: \(Recorder.describe(writer.error))")
       }
       writer.startSession(atSourceTime: .zero)
       let current = Session(
         path: path, writer: writer, input: input, adaptor: adaptor, width: size.width, height: size.height,
         start: now())
       session = current
-      // Première image tout de suite : un écran immobile n'en présente pas d'autre.
-      append(current)
+      // Première image tout de suite, puis un battement par image : la cadence ne dépend pas de
+      // l'écran (un écran immobile n'en présente pas d'autre).
+      catchUp(current)
+      let tick = DispatchSource.makeTimerSource(queue: queue)
+      tick.schedule(deadline: .now() + 1 / RecordingPlan.maxFPS, repeating: 1 / RecordingPlan.maxFPS, leeway: .milliseconds(2))
+      let polling = !screen.callbacksActive
+      tick.setEventHandler { [weak self] in
+        guard let self, self.session === current else { return }
+        if polling { current.changed = true }
+        self.catchUp(current)
+      }
+      tick.resume()
+      current.tick = tick
       let seconds = RecordingPlan.duration(requested: maxSeconds)
       let limit = DispatchSource.makeTimerSource(queue: queue)
       limit.schedule(deadline: .now() + seconds)
@@ -122,13 +136,6 @@ final class Recorder: @unchecked Sendable {
       }
       limit.resume()
       current.limit = limit
-      if !screen.callbacksActive {
-        let poll = DispatchSource.makeTimerSource(queue: queue)
-        poll.schedule(deadline: .now(), repeating: 1 / RecordingPlan.maxFPS)
-        poll.setEventHandler { [weak self] in self?.presentedOnQueue() }
-        poll.resume()
-        current.poll = poll
-      }
       log("recording \(size.width)×\(size.height) to \(path), at most \(Int(seconds)) s")
       return ["width": size.width, "height": size.height, "maxSeconds": seconds]
     }
@@ -137,57 +144,64 @@ final class Recorder: @unchecked Sendable {
   // MARK: - Images
 
   private func presented() {
-    queue.async { [weak self] in self?.presentedOnQueue() }
+    queue.async { [weak self] in self?.session?.changed = true }
   }
 
-  private func presentedOnQueue() {
-    guard let current = session else { return }
-    switch current.cadence.presented(at: now()) {
-    case .append:
-      append(current)
-    case let .schedule(after):
-      queue.asyncAfter(deadline: .now() + after) { [weak self] in
-        guard let self, self.session === current else { return }
-        self.append(current)
+  /// Ajoute les images dues (sur la file) : l'écran de maintenant s'il a changé, sinon (et pour
+  /// rattraper un retard) l'image précédente. `copyScreen` faux : répétitions seulement (fin).
+  private func catchUp(_ current: Session, at moment: TimeInterval? = nil, copyScreen: Bool = true) {
+    // Un écrivain en échec se dit « pas prêt » : sans ce test, l'échec ne se verrait qu'à l'arrêt.
+    if current.writer.status == .failed { return failed(current) }
+    let due = current.timeline.due(at: moment ?? now())
+    guard due > 0 else { return }
+    for k in 0..<due {
+      guard current.input.isReadyForMoreMediaData else {
+        current.late += 1
+        return
       }
-    case .alreadyScheduled:
-      break
+      let fresh = copyScreen && k == due - 1 && (current.changed || current.lastBuffer == nil)
+      guard let buffer = fresh ? (copy(current) ?? current.lastBuffer) : current.lastBuffer else { return }
+      let index = current.timeline.next
+      if current.adaptor.append(buffer, withPresentationTime: CMTime(value: index, timescale: current.timeline.fps)) {
+        _ = current.timeline.appended()
+        current.lastBuffer = buffer
+      } else {
+        if current.writer.status == .failed { failed(current) }
+        return
+      }
     }
   }
 
-  /// Ajoute l'écran de maintenant (sur la file).
-  private func append(_ current: Session) {
-    let at = now()
-    guard current.input.isReadyForMoreMediaData, let pool = current.adaptor.pixelBufferPool else {
-      current.dropped += 1
-      current.cadence.skipped()
-      return
-    }
+  /// Copie l'écran dans un tampon neuf de l'encodeur ; `nil` si l'écran est illisible.
+  private func copy(_ current: Session) -> CVPixelBuffer? {
+    guard let pool = current.adaptor.pixelBufferPool else { return nil }
     var made: CVPixelBuffer?
     CVPixelBufferPoolCreatePixelBuffer(nil, pool, &made)
-    guard let buffer = made, (try? screen.copy(into: buffer)) != nil else {
-      current.dropped += 1
-      current.cadence.skipped()
-      return
-    }
-    write(current, buffer, at: at)
+    guard let buffer = made, (try? screen.copy(into: buffer)) != nil else { return nil }
+    current.changed = false
+    current.copies += 1
+    return buffer
   }
 
-  private func write(_ current: Session, _ buffer: CVPixelBuffer, at: TimeInterval) {
-    current.cadence.appended(at: at)
-    guard let seconds = current.clock.time(at: at) else { return }
-    if current.adaptor.append(buffer, withPresentationTime: CMTime(seconds: seconds, preferredTimescale: 600)) {
-      current.frames += 1
-      current.lastBuffer = buffer
-    } else if current.writer.status == .failed {
-      log("video encoder failed: \(current.writer.error?.localizedDescription ?? "?")")
-      if var result = finish(current, reason: "error") {
-        result["message"] = "The video encoder failed: \(current.writer.error?.localizedDescription ?? "unknown error")"
-        onEnded?(result)
-      }
-    } else {
-      current.dropped += 1
+  /// L'encodeur a échoué en route : le fichier est fini (ce qui est écrit reste lisible) et dit.
+  private func failed(_ current: Session) {
+    let cause = Recorder.describe(current.writer.error)
+    log("video encoder failed: \(cause)")
+    if var result = finish(current, reason: "error") {
+      result["message"] = "The video encoder failed: \(cause)"
+      onEnded?(result)
     }
+  }
+
+  /// Une erreur d'AVFoundation avec son domaine, son code et sa cause : le texte seul (« The
+  /// operation could not be completed ») ne dit rien.
+  static func describe(_ error: Error?) -> String {
+    guard let error = error as NSError? else { return "unknown error" }
+    var text = "\(error.localizedDescription) (\(error.domain) \(error.code))"
+    if let under = error.userInfo[NSUnderlyingErrorKey] as? NSError {
+      text += ", cause: \(under.domain) \(under.code)"
+    }
+    return text
   }
 
   // MARK: - Fin
@@ -222,17 +236,10 @@ final class Recorder: @unchecked Sendable {
     guard session === current else { return nil }
     session = nil
     current.limit?.cancel()
-    current.poll?.cancel()
-    let end = now()
-    // La durée du fichier est celle de l'enregistrement, même si l'écran n'a plus bougé.
-    if current.writer.status == .writing, let last = current.lastBuffer, current.input.isReadyForMoreMediaData,
-      let seconds = current.clock.time(at: end)
-    {
-      if current.adaptor.append(last, withPresentationTime: CMTime(seconds: seconds, preferredTimescale: 600)) {
-        current.frames += 1
-      }
-    }
-    var failure = current.writer.error?.localizedDescription
+    current.tick?.cancel()
+    // La durée du fichier est celle de l'enregistrement : les images dues jusqu'à l'arrêt.
+    if current.writer.status == .writing { catchUp(current, copyScreen: true) }
+    var failure = current.writer.error.map { Recorder.describe($0) }
     if current.writer.status == .writing {
       current.input.markAsFinished()
       let done = DispatchSemaphore(value: 0)
@@ -240,17 +247,17 @@ final class Recorder: @unchecked Sendable {
       if done.wait(timeout: .now() + timeout) == .timedOut {
         failure = "the video file was not finished in time"
       } else if current.writer.status != .completed {
-        failure = current.writer.error?.localizedDescription ?? "the video file could not be finished"
+        failure = current.writer.error.map { Recorder.describe($0) } ?? "the video file could not be finished"
       }
     }
     let bytes = (try? FileManager.default.attributesOfItem(atPath: current.path)[.size] as? NSNumber)?.intValue ?? 0
     var result: [String: Any] = [
-      "path": current.path, "reason": reason, "durationMs": Int(((current.clock.last ?? 0) * 1000).rounded()),
-      "frames": current.frames, "dropped": current.dropped, "bytes": bytes,
+      "path": current.path, "reason": reason, "durationMs": current.timeline.durationMs,
+      "frames": Int(current.timeline.next), "copies": current.copies, "late": current.late, "bytes": bytes,
       "width": current.width, "height": current.height,
     ]
     if let failure { result["failure"] = failure }
-    log("recording ended (\(reason)): \(current.frames) frames, \(bytes) bytes\(failure.map { ", \($0)" } ?? "")")
+    log("recording ended (\(reason)): \(current.timeline.next) frames (\(current.copies) copies, \(current.late) late), \(bytes) bytes\(failure.map { ", \($0)" } ?? "")")
     return result
   }
 }

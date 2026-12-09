@@ -405,14 +405,12 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
 })
 
 describe('enregistrement vidéo (fiche 342)', () => {
-  const T = (key: string, options?: Record<string, unknown>) => i18next.t(key, options)
-
   it('moteur AXe : ⏺ grisé avec la raison, un clic ne démarre rien', async () => {
     const app = main()
     show()
     const button = await screen.findByTestId('simulator-record')
     expect(button.getAttribute('aria-disabled')).toBe('true')
-    expect(button.getAttribute('aria-label')).toBe(T('simulator.record.needsNative'))
+    expect(button.getAttribute('aria-label')).toBe(i18next.t('simulator.record.needsNative'))
     fireEvent.click(button)
     expect(app.simulator.record).not.toHaveBeenCalled()
   })
@@ -426,11 +424,11 @@ describe('enregistrement vidéo (fiche 342)', () => {
     show()
     const button = await screen.findByTestId('simulator-record')
     expect(button.getAttribute('aria-disabled')).toBeNull()
-    expect(button.getAttribute('aria-label')).toBe(T('simulator.record.start'))
+    expect(button.getAttribute('aria-label')).toBe(i18next.t('simulator.record.start'))
     fireEvent.click(button)
     expect(app.simulator.record).toHaveBeenCalledWith('c1', 'start')
     expect((await screen.findByTestId('simulator-error')).textContent).toBe(
-      T('simulator.record.refused.disk')
+      i18next.t('simulator.record.refused.disk')
     )
   })
 
@@ -452,18 +450,18 @@ describe('enregistrement vidéo (fiche 342)', () => {
       expect(screen.queryByTestId('simulator-record')).toBeNull()
       expect(screen.getByTestId('simulator-recording-time').textContent).toBe('1:05')
       expect(screen.getByTestId('simulator-recording-agent').textContent).toBe(
-        T('simulator.record.agent')
+        i18next.t('simulator.record.agent')
       )
       expect(screen.getByTestId('simulator-recording').textContent).toContain(
-        T('simulator.record.rec')
+        i18next.t('simulator.record.rec')
       )
       act(() => void vi.advanceTimersByTime(2000))
       expect(screen.getByTestId('simulator-recording-time').textContent).toBe('1:07')
       const stop = screen.getByTestId('simulator-record-stop')
       expect(stop.getAttribute('aria-label')).toBe(
-        T('simulator.record.stopLabel', { time: '1:07' })
+        i18next.t('simulator.record.stopLabel', { time: '1:07' })
       )
-      expect(stop.textContent).toBe(T('simulator.record.stop'))
+      expect(stop.textContent).toBe(i18next.t('simulator.record.stop'))
       fireEvent.click(stop)
       expect(app.simulator.record).toHaveBeenCalledWith('c1', 'stop')
     } finally {
@@ -489,15 +487,15 @@ describe('enregistrement vidéo (fiche 342)', () => {
     const notice = screen.getByTestId('simulator-recording-notice')
     expect(notice.getAttribute('role')).toBe('status')
     expect(notice.textContent).toContain(
-      T('simulator.record.saved', { duration: '0:12', size: '4,1' })
+      i18next.t('simulator.record.saved', { duration: '0:12', size: '4,1' })
     )
-    fireEvent.click(screen.getByText(T('simulator.record.open')))
-    fireEvent.click(screen.getByText(T('simulator.record.reveal')))
+    fireEvent.click(screen.getByText(i18next.t('simulator.record.open')))
+    fireEvent.click(screen.getByText(i18next.t('simulator.record.reveal')))
     expect(app.simulator.openRecording.mock.calls).toEqual([
       [file.path, 'open'],
       [file.path, 'reveal']
     ])
-    fireEvent.click(screen.getByLabelText(T('simulator.record.dismiss')))
+    fireEvent.click(screen.getByLabelText(i18next.t('simulator.record.dismiss')))
     expect(screen.queryByTestId('simulator-recording-notice')).toBeNull()
   })
 
@@ -517,12 +515,12 @@ describe('enregistrement vidéo (fiche 342)', () => {
       }
     })
     expect(screen.getByTestId('simulator-recording-notice').textContent).toContain(
-      T('simulator.record.interrupted', { duration: '0:09', size: '1,0' })
+      i18next.t('simulator.record.interrupted', { duration: '0:09', size: '1,0' })
     )
     app.recordingEnded({ conversationId: 'c1', by: 'agent', error: 'The recording was lost: boom' })
     const notice = screen.getByTestId('simulator-recording-notice')
     expect(notice.getAttribute('role')).toBe('alert')
-    expect(notice.textContent).toContain(T('simulator.record.lost'))
-    expect(screen.queryByText(T('simulator.record.open'))).toBeNull()
+    expect(notice.textContent).toContain(i18next.t('simulator.record.lost'))
+    expect(screen.queryByText(i18next.t('simulator.record.open'))).toBeNull()
   })
 })

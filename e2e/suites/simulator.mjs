@@ -633,16 +633,23 @@ exit 0
             ),
             'enregistrement : ⏺ dans la barre, actif avec le moteur natif'
           )
+          const barHeight = `document.querySelector('.simulator-bar').getBoundingClientRect().height`
+          const idleHeight = await ui.ev(barHeight)
           after = since()
           await ui.click(record)
           await ui.waitFor(`!!${ui.$('simulator-recording')}`)
           check(/^recordStart$/m.test(after()), 'enregistrement : démarré par l’aide native')
           await ui.waitFor(`${ui.$('simulator-recording-time')}.textContent === '0:01'`, 5000)
+          // Panneau étroit (largeur par défaut) : le texte « Arrêter » cède la place, ■ garde son nom.
           const recordingBar = await ui.ev(`${ui.$('simulator-recording')}.innerText`)
+          const stopLabel = await ui.ev(
+            `${ui.$('simulator-record-stop')}.getAttribute('aria-label')`
+          )
           check(
             recordingBar.includes(L('simulator.record.rec')) &&
-              recordingBar.includes(L('simulator.record.stop')),
-            `enregistrement : « REC », la durée et « Arrêter » se lisent (${recordingBar.replace(/\s+/g, ' ')})`
+              /\d:\d\d/.test(recordingBar) &&
+              stopLabel === L('simulator.record.stopLabel', { time: '0:01' }),
+            `enregistrement : « REC », la durée et ■ nommé « ${stopLabel} » (${recordingBar.replace(/\s+/g, ' ')})`
           )
           check(
             await ui.ev(
@@ -650,7 +657,13 @@ exit 0
             ),
             'enregistrement, panneau étroit : le repère tient dans la barre'
           )
-          await ui.shot('28h-enregistrement-en-cours')
+          const recordingHeight = await ui.ev(barHeight)
+          const nameWidth = await ui.ev(`${ui.$('device-name')}.getBoundingClientRect().width`)
+          check(
+            recordingHeight === idleHeight && nameWidth >= 96,
+            `enregistrement : barre de même hauteur (${idleHeight} → ${recordingHeight} px), nom de l’appareil gardé (${Math.round(nameWidth)} px)`
+          )
+          await ui.shot('28g2-enregistrement-en-cours')
           after = since()
           await ui.click(ui.$('simulator-record-stop'))
           await ui.waitFor(`!!${ui.$('simulator-recording-notice')}`)
@@ -668,8 +681,21 @@ exit 0
               /^Bobine .+ \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.mp4$/.test(saved[0] ?? ''),
             `enregistrement : un fichier daté dans le dossier des vidéos (${saved.join(', ')})`
           )
-          check(!!(await ui.ev(`!!${ui.$('simulator-record')}`)), 'enregistrement : ⏺ revient')
-          await ui.shot('28i-video-enregistree')
+          // L'état du panneau arrive après le bandeau : attendre, sans pause fixe.
+          const back = `!!${ui.$('simulator-record')} && !${ui.$('simulator-recording')} && ${ui.$('simulator-engine')}?.offsetParent != null`
+          const returned = await ui
+            .waitFor(back, 5000)
+            .then(() => true)
+            .catch(() => false)
+          check(
+            returned,
+            `enregistrement : ⏺ et le nom du moteur reviennent (${await ui.ev(`document.querySelector('.simulator-bar')?.innerText.replace(/\\s+/g, ' ')`)})`
+          )
+          check(
+            (await ui.ev(barHeight)) === idleHeight,
+            'enregistrement : la barre garde sa hauteur après l’arrêt'
+          )
+          await ui.shot('28g3-video-enregistree')
         },
         nativeData,
         'simulateur',

@@ -1,6 +1,6 @@
 # 342 — Enregistrement vidéo du simulateur iOS (moteur natif)
 
-- **Statut** : en cours
+- **Statut** : fait (ADR-0091 proposé)
 - **Dépend de** : 337 (aide native), 339 (moteur natif par défaut), 075 (planche contact), 341
 - **Agents** : les deux. Le bouton est dans le panneau ; l'outil `ios_record` est un outil de
   l'app, sans rien de propre à un agent (ADR-0011).
@@ -22,9 +22,14 @@ un bouton ⏺ dans le panneau et un outil pour l'agent, avec le moteur natif.
      travaille. Côté main, il faudrait faire passer chaque image brute par un tube
      (≈ 90 Mo/s à 30 images/s) ou ré-encoder des JPEG déjà dégradés, sans encodeur H.264 dans
      Node : refusé.
-   - **Une image par image présentée** par le simulateur, 30 par seconde au plus (cadence
-     variable) : un écran immobile ne coûte rien. Une image est ajoutée au départ, et la
-     dernière est répétée à l'arrêt, pour que la durée du fichier soit celle de l'enregistrement.
+   - **Cadence fixe de 30 images/s** (écart au plan, essai réel du 2026-12-09) : l'écran n'est
+     copié que s'il a changé depuis l'image précédente ; sinon l'image précédente est répétée,
+     sans copie (un écran immobile ne coûte presque rien, H.264 code une image identique en
+     quelques octets). Un retard de l'encodeur se rattrape par des images répétées, jamais par un
+     saut. Le plan disait « une image par image présentée, cadence variable » : avec des durées
+     d'image inégales, l'écrivain d'un MP4 **fragmenté** échoue au bout de 2 à 3 s
+     (AVFoundation -11800, cause -16341), sandbox ou non ; sans fragments, la cadence variable
+     passe. Garder les fragments (fichier lisible après une panne) impose la cadence fixe.
    - **Pleine résolution** de l'appareil, arrondie au pair (exigence du H.264 4:2:0 : une colonne
      ou une ligne de bord au plus est coupée). Pas de réduction : elle coûterait du CPU (vImage)
      pour un gain de taille modeste.
@@ -49,7 +54,7 @@ un bouton ⏺ dans le panneau et un outil pour l'agent, avec le moteur natif.
 4. **Durée et taille** : 5 min au plus (bouton et outil) ; l'outil de l'agent s'arrête à 60 s par
    défaut (`max_seconds`, 1 à 300). À la limite, l'aide finit le fichier d'elle-même. Taille
    bornée par le débit : ≈ 270 Mo pour 5 min d'iPhone qui bouge sans arrêt, beaucoup moins en
-   pratique (cadence variable). Refus de démarrer s'il reste moins de 1 Go sur le disque.
+   pratique (écran immobile : images répétées, presque gratuites). Refus de démarrer s'il reste moins de 1 Go sur le disque.
 5. **Si l'aide tombe pendant l'enregistrement** :
    - arrêt demandé (SIGTERM du groupe, fermeture de stdin, simulateur arrêté, app quittée) :
      l'aide finit d'abord le fichier (2 s au plus), puis sort ;
@@ -77,31 +82,33 @@ un bouton ⏺ dans le panneau et un outil pour l'agent, avec le moteur natif.
 
 ## Critères d'acceptation
 
-- [ ] Barre de l'onglet Simulateur : un bouton ⏺ « Enregistrer une vidéo ». Pendant
+- [x] Barre de l'onglet Simulateur : un bouton ⏺ « Enregistrer une vidéo ». Pendant
       l'enregistrement, il devient ■ « Arrêter », à côté d'une pastille ronde et d'un compteur
-      « REC 0:12 » (forme + texte, jamais la couleur seule).
-- [ ] À la fin, un bandeau dit « Vidéo enregistrée (12 s, 4,1 Mo) » avec « Ouvrir » et
+      « REC 0:12 » (forme + texte, jamais la couleur seule). Panneau étroit (largeur par défaut) :
+      ■ seul, nommé « Arrêter l'enregistrement (0:12) » ; niveau de zoom, « 1:1 », « Agent » et
+      « Natif » cèdent la place pendant l'enregistrement.
+- [x] À la fin, un bandeau dit « Vidéo enregistrée (12 s, 4,1 Mo) » avec « Ouvrir » et
       « Afficher dans le Finder » ; interrompue : « Vidéo interrompue, gardée jusqu'à 0:09 ».
-- [ ] Un enregistrement lancé par l'agent se voit dans le panneau (compteur, « par l'agent ») et
+- [x] Un enregistrement lancé par l'agent se voit dans le panneau (compteur, « par l'agent ») et
       s'arrête au bouton.
-- [ ] Moteur AXe : bouton grisé avec la raison ; `ios_record` refuse en proposant le natif.
-- [ ] `ios_record start` / `stop` : chemin, durée, taille, images ; erreur claire sans
+- [x] Moteur AXe : bouton grisé avec la raison ; `ios_record` refuse en proposant le natif.
+- [x] `ios_record start` / `stop` : chemin, durée, taille, images ; erreur claire sans
       enregistrement en cours, ou en double.
-- [ ] Aide qui tombe : fichier partiel gardé et dit, ou supprimé si vide.
-- [ ] `ios_filmstrip` marche avec le moteur natif (essai unitaire).
-- [ ] Essais : Swift (écrivain, cadence, fin), TS (moteur natif, gestionnaire, outil, lecture
+- [x] Aide qui tombe : fichier partiel gardé et dit, ou supprimé si vide.
+- [x] `ios_filmstrip` marche avec le moteur natif (essai unitaire).
+- [x] Essais : Swift (écrivain, cadence, fin), TS (moteur natif, gestionnaire, outil, lecture
       MP4), contrat des moteurs, e2e `simulator` clair et sombre (fausse aide).
-- [ ] Essai réel : 10 s pendant une animation et des gestes ; cadence, taille, CPU mesurés.
+- [x] Essai réel : 10 s pendant une animation et des gestes ; cadence, taille, CPU mesurés.
 
 ## Plan
 
 Fichiers touchés :
 
 1. **Aide** (`native/sim-helper/`) :
-   - `Sources/BobineSimHelper/Recorder.swift` (nouveau) : `AVAssetWriter`, image par image
-     présentée, cadence bornée, limite de durée, fin propre ;
-   - `Sources/HelperCore/RecordingPlan.swift` (nouveau) : taille paire, débit, décision « ajouter
-     cette image ou attendre » (logique pure, essayée par `swift test`) ;
+   - `Sources/BobineSimHelper/Recorder.swift` (nouveau) : `AVAssetWriter`, cadence fixe
+     (battement à 30 Hz, copie si l'écran a changé), limite de durée, fin propre ;
+   - `Sources/HelperCore/RecordingPlan.swift` (nouveau) : taille paire, débit, images dues
+     (`FrameTimeline`, logique pure, essayée par `swift test`) ;
    - `Screen.swift` : plusieurs abonnés aux images présentées, copie de la surface dans un tampon ;
    - `main.swift` : `recordStart` / `recordStop`, message `recordEnded`, fin propre sur SIGTERM,
      stdin fermé, simulateur arrêté ; protocole 3 ;
@@ -133,3 +140,43 @@ Aucune nouvelle dépendance (AVFoundation, CoreVideo : cadriciels publics de mac
   `com.apple.coremedia.videoencoder` **et** `com.apple.trustd.agent` (l'un sans l'autre :
   refusé). MP4 fragmenté arrêté net (sortie sans `finishWriting`) : 120 images sur 150 lisibles
   par `ffprobe` (seul le dernier fragment, < 1 s, est perdu).
+- 2026-12-09 : livré (48425aa0 puis ce lot). Gardes de `verify` : canaux `simulator:record` et
+  `simulator:openRecording` classés sûrs en lecture seule (le fichier va dans `~/Movies`, jamais
+  dans le profil), « Afficher dans le Finder » rangé dans les textes Mac seulement (le simulateur
+  iOS n'existe que sur Mac), pastille en `--radius-pill`. E2e : `pnpm e2e --changed --base
+  origin/1.5` (258 passages, clair et sombre) : rouges seulement `simulator` (mes deux contrôles)
+  et `perf` (« streaming : aucune tâche > 400 ms », vert seul, rouge sous charge en parallèle :
+  sans lien avec ce lot). `simulator` : en barre étroite, l'indicateur débordait d'un bouton ;
+  pendant l'enregistrement, niveau de zoom, « 1:1 » et nom du moteur cèdent la place (le nom
+  revient à l'arrêt, contrôlé). Bandeau de fin : texte sur toute la première ligne en panneau
+  étroit (il se coinçait sur quatre lignes sous « Ouvrir »). Captures renommées `28g2-`, `28g3-`
+  (`28h-`, `28i-` étaient pris).
+- 2026-12-09 : **essai réel** (iPhone 18 Pro déjà démarré, iOS 27.2, Xcode 27.2, sous le verrou
+  e2e, aide sous `sandbox-exec`, 10 s de balayages entre pages d'accueil et Spotlight). Premier
+  passage **rouge** : l'écrivain échouait au bout de 2 à 3 s (63 images gardées, 446 « perdues »
+  sans le dire). Cause trouvée hors simulateur (`swiftc`, images synthétiques) : MP4 fragmenté +
+  durées d'image inégales → AVFoundation -11800, cause -16341 ; ni la taille (1206 × 2622 passe),
+  ni le bac à sable (même échec sans), ni l'échelle de temps. Correctif : cadence fixe de 30
+  images/s (`FrameTimeline`), écran copié s'il a changé, sinon image précédente répétée ; un
+  écrivain en échec est vu au battement suivant (`recordEnded` « error » aussitôt, plus d'images
+  comptées perdues en silence) et l'erreur dit son domaine, son code et sa cause. Mesures après
+  correctif, deux passages : 305 et 308 images, **30 images/s exactement** (`ffprobe`), 10,17 et
+  10,27 s, 191 et 192 copies de l'écran, 0 retard ; **5,1 et 5,2 Mo** (≈ 4 Mbit/s,
+  H.264 1206 × 2622) ; **CPU** de l'aide 7,0 % et 5,1 % en moyenne (pic 17,7 % et 16 %),
+  service d'encodage 1,2 % en moyenne (pic 14 %), échantillons `ps` toutes les 250 ms. Image à
+  4,5 s extraite par `ffmpeg` : Spotlight ouvert par le geste, nette. Aucun autre simulateur
+  touché ; écran d'accueil remis à la fin.
+- 2026-12-09 : **relecture UI indépendante** (sous-agent, captures avant/après clair et sombre) :
+  5 majeurs et 2 mineurs, tous corrigés. Barre qui grandissait de 6 px avec ⏺ et sautait à chaque
+  départ/arrêt : ⏺ prend la classe des boutons de zoom (26 px), pastille « REC » de 26 px
+  (e2e : hauteur de barre égale au repos, pendant et après). Fond de survol de ⏺ trop grand :
+  même cause. Nom de l'appareil coupé à « iPhon… » : au moins 96 px pendant l'enregistrement.
+  Point gris « en direct » resté seul à côté de la pastille : masqué avec « Natif ». ⏺ en simple
+  disque, indiscernable en protanopie du point d'état : anneau + disque plein. Pulsation trop
+  pâle : 60 % au plus bas ; en barre étroite, la pastille de « REC » cède (« REC », durée et ■
+  disent l'état). Bordure trop marquée : `--border`. Seconde passe : « prêt à montrer » ; restent
+  deux mineurs déjà couverts (nom complet dans l'infobulle du sélecteur ; pastille masquée à la
+  largeur par défaut, voulu). Captures : dossier de notes `342-captures/avant` (fiche 341,
+  `28g-simulateur-natif`) et `apres` (`28g`, `28g2`, `28g3`).
+- Incident de méthode : pendant la mise au point, un `pkill -f "log stream --style compact"` a
+  arrêté mon propre `log stream` ; la consigne l'interdit, ce n'est pas répété.
