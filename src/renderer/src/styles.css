@@ -10106,24 +10106,33 @@ select.settings-input:disabled {
   font-weight: 500;
 }
 .diag-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-pill);
   flex-shrink: 0;
-  background: var(--border-strong);
+  color: var(--muted);
 }
 .diag-dot.ok {
-  background: var(--ok);
+  color: var(--ok);
 }
 .diag-dot.warning {
-  background: var(--warn);
+  color: var(--warn);
 }
 .diag-dot.error {
-  background: var(--err);
+  color: var(--err);
 }
-.diag-dot.optional {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--border-strong);
+/* Niveau en toutes lettres (fiche 346) : le texte dit le niveau, la couleur n'est qu'un appui. */
+.diag-level {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+.diag-level.warning {
+  color: var(--warn);
+}
+.diag-level.error {
+  color: var(--err);
 }
 .diag-dot-spin {
   flex-shrink: 0;
@@ -10139,7 +10148,7 @@ select.settings-input:disabled {
 }
 .diag-check > .diag-dot,
 .diag-check > .diag-dot-spin {
-  margin-top: 6px;
+  margin-top: 3px;
 }
 .diag-check-body {
   flex: 1;

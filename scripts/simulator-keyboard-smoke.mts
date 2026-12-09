@@ -12,6 +12,7 @@
  * 1. appareil **neuf**, liste des claviers jamais réglée : la disposition de la langue du Mac ;
  * 2. pour chaque mode de `--dispositions` : réglé comme mode en cours (ses seuls réglages),
  *    appareil redémarré ;
+ * à chaque étape, le même texte est aussi **collé** (⌘V, fiche 346) ;
  * La bascule à chaud (⌃Espace au clavier matériel) n'est plus essayée ici : elle passait par AXe,
  * retiré (fiche 344) ; la relecture de la disposition avant chaque saisie reste couverte par les
  * tests de `keyboard-layout.ts`.
@@ -138,6 +139,7 @@ async function main(): Promise<void> {
   const { findHelper } = await import('../src/main/simulator/native/helper-path.ts')
   const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
   const { NativeDriver } = await import('../src/main/simulator/native/native-driver.ts')
+  const { toMacRoman } = await import('../src/main/simulator/simctl.ts')
   const { DEFAULT_HW_LAYOUTS, helperKeymap, KeyboardLayouts } =
     await import('../src/main/simulator/keyboard-layout.ts')
 
@@ -264,6 +266,25 @@ async function main(): Promise<void> {
       check(false, 'échec', String(error).split('\n')[0])
     }
   }
+  /**
+   * Collage (⌘V) dans le même champ, par le vrai chemin de Bobine (`simctl pbcopy` en MacRoman puis
+   * `paste` de l'aide) : il doit marcher quelle que soit la disposition (fiche 346, A1).
+   */
+  const pasteAndCheck = async (step: string) => {
+    try {
+      await openField('collage', native)
+      const encoded = toMacRoman(TEXT)
+      if ('missing' in encoded) throw new Error(`texte hors MacRoman : ${encoded.missing.join(' ')}`)
+      execFileSync('xcrun', ['simctl', 'pbcopy', udid], { input: encoded.bytes })
+      await native.paste(udid)
+      for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)
+      const shot = join(CAPTURES, `346-colle-${step}.png`)
+      execFileSync('xcrun', ['simctl', 'io', udid, 'screenshot', shot], { stdio: 'ignore' })
+      check(page.value() === TEXT, `collé « ${page.value()} »`, shot)
+    } catch (error) {
+      check(false, 'échec du collage', String(error).split('\n')[0])
+    }
+  }
   const layoutName = (mode: string) => {
     const name = DEFAULT_HW_LAYOUTS[mode]
     if (!name) throw new Error(`pas de disposition connue pour ${mode}`)
@@ -295,6 +316,7 @@ async function main(): Promise<void> {
     if (!language) throw new Error('appareil neuf sans langue')
     saveExports('neuf-demarrage')
     await typeAndCheck(`neuf-${language}`, layoutName(language.replace('-', '_')))
+    await pasteAndCheck(`neuf-${language}`)
     // Après le premier affichage du clavier : ce qu'iOS a noté de lui-même (contre-relecture, M1).
     saveExports('neuf-apres-clavier')
     console.log(`  après le premier clavier : ${keyboardKeys()}`)
@@ -306,6 +328,7 @@ async function main(): Promise<void> {
       setKeyboards([input])
       reboot()
       await typeAndCheck(mode, layoutName(mode))
+      await pasteAndCheck(mode)
     }
   } finally {
     native.dispose()
