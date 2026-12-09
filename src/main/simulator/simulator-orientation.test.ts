@@ -472,6 +472,17 @@ describe('refus et notifications pendant une rotation (fiche 346)', () => {
     await vi.waitFor(() => expect(states.some((s) => s.conversationId === 'c1')).toBe(true))
     expect(states.some((s) => s.conversationId === 'c2')).toBe(false)
   })
+  it('oubliée pendant la lecture de son état : rien n’est remémorisé pour elle (346)', async () => {
+    const { manager, helper, states } = setup()
+    await manager.state('c1')
+    const reading = manager.state('c2')
+    manager.forgetConversation('c2')
+    await reading
+    states.length = 0
+    helper.changeScreen({ rotation: 90 })
+    await vi.waitFor(() => expect(states.some((s) => s.conversationId === 'c1')).toBe(true))
+    expect(states.some((s) => s.conversationId === 'c2')).toBe(false)
+  })
 })
 
 describe('écran principal illisible (relecture 343, m3)', () => {

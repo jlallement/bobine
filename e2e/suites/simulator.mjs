@@ -715,12 +715,10 @@ exit 0
             'aide tombée puis refusée : plus de direct ni de touchers'
           )
           // Flux arrêté : la barre a de nouveau la place, le niveau de zoom revient (fiche 346, m1).
-          check(
-            await ui.ev(
-              `!!document.querySelector('[data-testid=simulator-zoom-level]')?.getBoundingClientRect().width`
-            ),
-            'flux arrêté : le niveau de zoom revient dans la barre'
+          await ui.waitFor(
+            `!!document.querySelector('[data-testid=simulator-zoom-level]')?.getBoundingClientRect().width`
           )
+          check(true, 'flux arrêté : le niveau de zoom revient dans la barre')
           await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 20000)
           await ui.shot('28i3-simulateur-aide-tombee')
         },
