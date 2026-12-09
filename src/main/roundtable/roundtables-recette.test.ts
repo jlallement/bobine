@@ -637,9 +637,13 @@ describe('contre-revue : réplique envoyée au repos (N7)', () => {
     await env.waitFor(() => summaryOf(env, childId)?.status === 'busy', 'participant occupé')
     env.roundtables.rebuttal(mother, env.rt(mother).roundtableId)
     // Pas en file d'attente : la réplique attend son repos (l'empreinte se prendra avant l'envoi).
-    // Absence d'une file : aucun évènement à attendre, une courte pause laisse partir un envoi.
-    // eslint-disable-next-line no-restricted-syntax -- vérifier qu'aucun message n'est mis en file
-    await new Promise((resolve) => setTimeout(resolve, 300))
+    // L'autre participant, au repos, a reçu la sienne : l'empreinte est prise et les deux places
+    // sont passées par la même décision (envoyer ou attendre). Un envoi en file se verrait déjà.
+    const other = env.rt(mother).seats.find((s) => s.letter !== letter)?.letter
+    await env.waitFor(
+      () => env.rt(mother).seats.find((s) => s.letter === other)?.rebuttal?.state === 'working',
+      'réplique de l’autre participant envoyée'
+    )
     expect(env.manager.view(childId).snapshot?.queued ?? []).toHaveLength(0)
     expect(env.rt(mother).seats.find((s) => s.letter === letter)?.rebuttal?.state).toBe('waiting')
     rmSync(lock)

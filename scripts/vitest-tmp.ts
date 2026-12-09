@@ -18,5 +18,17 @@ export default function setup(): () => void {
     process.env['TMP'] = long
     process.env['TMPDIR'] = long
   } else process.env['TMPDIR'] = dir
+  // Cache de compilation de Node pour les processus que lancent les essais (fiche 345) : l'agent
+  // factice est en TypeScript, et chaque lancement le retranspilait (près de la moitié de ses
+  // 0,4 s de processeur au démarrage). Une centaine d'essais en lancent plusieurs ; sur une
+  // machine chargée, ce travail répété suffisait à faire passer un essai au-delà de son délai.
+  // Hors du dossier du passage : un agent arrêté l'écrit encore en sortant, après la fin de
+  // vitest. Une entrée par contenu de fichier (Node) : rien de périmé d'un passage à l'autre.
+  process.env['NODE_COMPILE_CACHE'] ??= join(
+    process.cwd(),
+    'node_modules',
+    '.cache',
+    'node-compile-cache'
+  )
   return () => rmSync(dir, { recursive: true, force: true })
 }
