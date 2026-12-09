@@ -299,7 +299,12 @@ describe.skipIf(!POSIX_MODES)('Python dédié qui ignore SIGTERM', () => {
     const sleeper = join(dir, 'sleep.pid')
     // Il ignore SIGTERM et dormirait 30 s ; son `sleep` note son pid, pour être arrêté à la fin
     // (sinon il survit au shell tué).
-    writeFileSync(py, `#!/bin/sh\ntrap "" TERM\nsleep 30 &\necho $! > '${sleeper}'\nwait\n`)
+    // Le pid est écrit à côté puis renommé : le fichier n'existe qu'une fois complet (sinon,
+    // vide sous la charge, `Number('')` donnait 0, et `kill(0)` visait tout le groupe).
+    writeFileSync(
+      py,
+      `#!/bin/sh\ntrap "" TERM\nsleep 30 &\necho $! > '${sleeper}.tmp'\nmv '${sleeper}.tmp' '${sleeper}'\nwait\n`
+    )
     chmodSync(py, 0o755)
     // La main est rendue au délai de 300 ms, exactement : horloge simulée (le minuteur naît dans
     // l'appel), pas de borne en temps écoulé, qui s'étire sous la charge (chasse 1.4, fiche 326).
@@ -321,6 +326,7 @@ describe.skipIf(!POSIX_MODES)('Python dédié qui ignore SIGTERM', () => {
       if (existsSync(sleeper)) {
         // Petit-enfant de l'essai (son faux Python l'a lancé), orphelin une fois ce dernier tué.
         const pid = Number(readFileSync(sleeper, 'utf8'))
+        if (!Number.isInteger(pid) || pid <= 1) throw new Error(`pid du sleep illisible : ${pid}`)
         allowKill(pid)
         process.kill(pid, 'SIGKILL')
       }
