@@ -6,6 +6,7 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ### New
 
+- **iOS Simulator rotation and iPhone Duo**: with the native engine, two buttons in the Simulator panel’s control pill turn the device a quarter turn, left or right; the panel’s phone lies down with the picture, and taps stay under your pointer. If the app in front does not rotate, the phone stays upright and a banner says so. On an iPhone Duo, the lit screen now shows (it used to stay black), and three buttons under the pill choose the posture (Closed, Half open, Open), with the lit screen spelled out. The agent can do the same (`ios_rotate`, `ios_posture`). While a video is recording, or with AXe, these buttons are greyed out and say why.
 - **iOS Simulator video**: with the native engine, the ⏺ button in the Simulator panel bar records the simulator screen as a video (MP4), up to 5 minutes long. While it records, the bar shows “REC” and the time elapsed, with a ■ button to stop. When it ends, Bobine offers to open the video or show it in the Finder. Videos are saved in your Movies folder, under “Bobine”. The agent can record too (`ios_record`: it starts, then stops and gets the file’s path; “Agent” then shows next to “REC”). If the simulator stops midway, the video is kept up to the interruption. With AXe the button is greyed out, and its tooltip says the native engine is needed.
 
 ## 1.5.0-beta.5 — December 8, 2026

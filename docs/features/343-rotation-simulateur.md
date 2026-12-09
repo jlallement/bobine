@@ -1,6 +1,6 @@
 # 343 — Rotation du simulateur iOS et iPhone Duo (moteur natif)
 
-- **Statut** : en cours
+- **Statut** : fait (à relire par le tech lead)
 - **Dépend de** : 337 (aide native), 339 (moteur natif par défaut), 340 (lecture native de l'écran),
   341 (gestes montrés), 342 (enregistrement)
 - **Agents** : les deux. Les boutons sont dans le panneau ; `ios_rotate` et `ios_posture` sont des
@@ -145,29 +145,29 @@ laissé « non vérifié ».
 
 ## Critères d'acceptation
 
-- [ ] **Panneau** : deux boutons « Tourner à gauche » et « Tourner à droite » ; l'image, le cadre
+- [x] **Panneau** : deux boutons « Tourner à gauche » et « Tourner à droite » ; l'image, le cadre
       de l'appareil et les touches passent en paysage. Un toucher au centre d'un bouton en
       paysage le touche (essai réel).
-- [ ] **Agent** : `ios_rotate` tourne l'appareil. `ios_describe` et `ios_tap` par libellé sont
+- [x] **Agent** : `ios_rotate` tourne l'appareil. `ios_describe` et `ios_tap` par libellé sont
       justes en paysage (essai réel : Safari, « Précédent »).
-- [ ] Une app qui refuse de tourner est signalée en clair, sans erreur, au panneau et à l'agent.
+- [x] Une app qui refuse de tourner est signalée en clair, sans erreur, au panneau et à l'agent.
 - [ ] Une rotation faite dans Simulator.app est suivie par l'image et les touches.
-- [ ] **iPhone Duo** : l'écran allumé est affiché au démarrage, fermé comme ouvert (le bogue de
+- [x] **iPhone Duo** : l'écran allumé est affiché au démarrage, fermé comme ouvert (le bogue de
       l'écran noir est corrigé). Les postures Fermé, Entrouvert et Ouvert marchent depuis le
       panneau et par `ios_posture`. Les touches visent l'écran allumé (essai réel).
-- [ ] L'écran allumé et la posture se lisent **en texte et par la forme**, jamais par la couleur
+- [x] L'écran allumé et la posture se lisent **en texte et par la forme**, jamais par la couleur
       seule (protanopie).
 - [ ] **Enregistrement** : rotation et posture refusées pendant un enregistrement. Une rotation
       décidée par l'app donne une vidéo lisible, l'image entière avec des bandes.
-- [ ] **AXe** : boutons grisés avec la raison, outils qui refusent en proposant le natif. Le
+- [x] **AXe** : boutons grisés avec la raison, outils qui refusent en proposant le natif. Le
       toucher d'AXe en paysage est vérifié et le résultat écrit ici.
-- [ ] Aucune régression sur un iPhone droit : ni appel en plus ni conversion (tests unitaires et
+- [x] Aucune régression sur un iPhone droit : ni appel en plus ni conversion (tests unitaires et
       e2e existantes vertes).
-- [ ] Conversion des points et choix de la rotation couverts par `swift test` : 0/90/180/270,
+- [x] Conversion des points et choix de la rotation couverts par `swift test` : 0/90/180/270,
       bords, deux écrans.
-- [ ] Testé contre la fausse aide (scénarios : rotation suivie, app qui refuse, Duo fermé puis
+- [x] Testé contre la fausse aide (scénarios : rotation suivie, app qui refuse, Duo fermé puis
       ouvert, refus pendant un enregistrement, AXe) ; e2e en clair et en sombre.
-- [ ] Textes de l'interface en fr et en en ; CHANGELOG fr et en.
+- [x] Textes de l'interface en fr et en en ; CHANGELOG fr et en.
 
 ## Plan
 
@@ -226,6 +226,36 @@ laissé « non vérifié ».
 Aucune nouvelle dépendance.
 
 ## Journal
+
+- **2026-12-09** (fin) : panneau selon la maquette validée (`SimulatorOrientationControls.tsx` :
+  boutons de la pastille, posture en boutons segmentés, ligne « Écran allumé », bandeau
+  d'information ; châssis couché ; `simulator:posture` rend l'écran allumé pour dire un échec).
+  Écarts à la maquette : au clavier, les flèches déplacent le focus dans le groupe de postures et
+  Espace ou Entrée choisit (un changement prend plusieurs secondes, jamais au simple passage) ;
+  pendant le changement, une roue remplace l'icône du choix et la ligne dit « Changement
+  d'écran… » ; le bandeau est une bande pleine largeur sous la barre, comme les autres du panneau.
+  Relecture UI indépendante : flèches de rotation inversées par rapport à leur nom (défaut venu
+  de la maquette, corrigé aussi dans la maquette) et anneau de focus atténué sur un bouton grisé
+  (l'icône seule s'atténue désormais dans la pastille) corrigés. Le bandeau qui descend un peu le
+  téléphone est accepté. Suite e2e `simulator-rotation` (iPhone, Duo, AXe ; clair et sombre),
+  images d'essai dessinées pour l'occasion (`simulateur-paysage.jpg`, `simulateur-duo-*.jpg`).
+  **Essai réel** sous le verrou, sur deux simulateurs déjà démarrés (iPhone 17 Pro et iPhone Duo,
+  iOS 27, Xcode 27.2), par l'aide de la branche :
+  - iPhone tourné à gauche (interface 270°, 874 × 402) : `describe` puis toucher par libellé
+    « Onglets » de Safari, juste (vue des onglets ouverte, `settled` vrai en 176 ms ensuite) ;
+  - **AXe 2.0.4** sur le même iPhone tourné : `axe tap --label Onglets` touche (780, 32), le bon
+    point, et l'écran change ; son arbre est dans le repère de l'interface (874 × 402). Les
+    touches d'AXe suivent donc un appareil tourné ; rien à dire dans le panneau ;
+  - Duo fermé : toucher par libellé « Plus tard » sur l'écran extérieur, juste (`settled` vrai) ;
+    Duo ouvert : « Nouvel onglet » sur l'écran intérieur, juste.
+  Pas vérifiés à l'essai réel : une rotation faite dans Simulator.app (seulement par la fausse aide
+  qui envoie `screen`), et une vidéo enregistrée pendant qu'une app tourne d'elle-même (le dessin
+  ajusté avec bandes est couvert par le code, pas par un essai) ; ces deux critères restent ouverts.
+
+- **2026-12-09** : maquette validée par Jérôme (par le tech lead) : **variante A**, boutons
+  segmentés Fermé / Entrouvert / Ouvert sous la pastille, avec la ligne « Écran allumé ». Quand
+  l'app refuse de tourner, le comportement maquetté est gardé : le téléphone reste debout et un
+  bandeau d'information le dit.
 
 - **2026-12-09** (suite) : aide en protocole 4 (rotation, posture, message `screen`) vérifiée en
   direct sur iPhone et Duo, et sous `sandbox-exec` (bac à sable inchangé). Écarts au plan :
