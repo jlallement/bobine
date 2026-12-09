@@ -139,7 +139,7 @@ describe('diagnostic — l’app et son environnement (fiche 061)', () => {
     // Moteur sans Xcode 27 (fiche 344) : avertissement, avec la marche à suivre du moteur.
     expect(check(groups, 'ios', 'simulatorEngine')).toMatchObject({
       level: 'warning',
-      detail: expect.stringContaining('touchers, lecture de l’écran et vidéo indisponibles'),
+      detail: 'indisponible',
       fix: 'texte du moteur : unavailable needsXcode27'
     })
     expect(check(groups, 'android', 'sdk')?.level).toBe('optional')

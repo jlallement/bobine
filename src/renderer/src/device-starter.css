@@ -477,3 +477,17 @@
   line-height: 1.5;
   text-wrap: balance;
 }
+
+/* Panneau étroit (fiche 337, sans repère de moteur depuis la fiche 344) : le nom de l'appareil
+   garde au moins « iPhone 18… » ; la cadence et le niveau de zoom lui cèdent la place (dézoomer,
+   ajuster, « 1:1 » et zoomer restent ; les deux reviennent en panneau large). */
+@container (max-width: 460px) {
+  .simulator-bar .ds-name {
+    min-width: 96px;
+  }
+
+  .simulator-bar .simulator-fps,
+  .simulator-bar .device-zoom-level {
+    display: none;
+  }
+}

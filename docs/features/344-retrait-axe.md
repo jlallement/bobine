@@ -118,3 +118,20 @@ revues une à une).
   - Fichiers d'essai hors AXe touchés (pour la session 345) : `settings.test.ts`, `ipc.test.ts`,
     `device-ipc.test.ts`, `preferences.test.ts`, `package-win.test.ts`, `system-texts.test.ts`,
     `Diagnostics.test.tsx`, `electron-floor.test.ts` (commentaire), `boot-tools.test.ts`.
+- 2026-12-09 : relecture indépendante des captures (2 passes) et essais.
+  - **Barre en panneau étroit** : la règle de la fiche 337 tenait à `.simulator-engine` ; sans
+    elle, le nom tombait à « iP… ». Règle rétablie pour toute barre (≤ 460 px : nom ≥ 96 px, la
+    cadence et le niveau de zoom cèdent, « 1:1 » reste) ; en enregistrement (≤ 340 px), la cadence
+    cède aussi. Essai e2e : le nom tient en entier.
+  - **Diagnostic** : ligne « Moteur du simulateur » vérifiée et capturée (`k0b-…`) ; détail
+    raccourci (« indisponible »), le texte du moteur dit le reste.
+  - e2e : molette vérifiée par le balayage reçu par l'aide ; capture `28` sans trace de molette.
+  - **Essai réel** (`pnpm simulator-smoke --udid`, iPhone 18 Pro déjà démarré, sous verrou) :
+    14/15. Échec : **collage ⌘V** sur ce simulateur (clavier français AZERTY) — champ focalisé,
+    presse-papiers du simulateur juste (« Zoé ça »), rien collé. Code du collage inchangé ici
+    (aide Swift et `NativeDriver.paste`) ; la fiche 339 l'avait vu passer sur des simulateurs
+    neufs (clavier US). Préexistant, à suivre à part. Saisie longue par `typeKeys` : texte reçu en
+    AZERTY sans Maj (`&é »’…`), attendu pour un clavier français (l'app passe par la table du
+    clavier, fiche 338).
+  - Suite e2e complète (`--changed` = tout) : échecs hors simulateur sous charge (`perf` dark,
+    `degrade-haut`, `demarrer-appareil-onglets`), verts rejoués seuls dans les deux thèmes.

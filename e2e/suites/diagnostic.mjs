@@ -62,6 +62,17 @@ export async function diagnosticSuite(scheme) {
           'PATH du shell de connexion lu'
         )
         await ui.shot('k0-diagnostic')
+        // Moteur du simulateur (fiche 344) : une ligne du groupe iOS sur Mac, avec un état en mots.
+        if (process.platform === 'darwin') {
+          const engine = await rowState(ui, 'ios', 'simulatorEngine')
+          check(
+            /^(ok|warning) \| /.test(engine) &&
+              engine.includes(Lpart('diagnostics.check.simulatorEngine')),
+            `moteur du simulateur : une ligne lisible (${engine})`
+          )
+          await ui.ev(`${row('ios', 'simulatorEngine')}.scrollIntoView({ block: 'center' })`)
+          await ui.shot('k0b-diagnostic-moteur-simulateur')
+        }
         const journalMain = await mainProcess()
         await journalMain.evaluate(
           `(globalThis.__revealed = [], require('electron').shell.showItemInFolder = (p) => { globalThis.__revealed.push(p) }, true)`

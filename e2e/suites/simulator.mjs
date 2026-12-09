@@ -115,8 +115,15 @@ exit 0
           /^describe$/m.test(helperCalls()),
           'la taille de l’écran est lue par l’aide (lecture native, fiche 340)'
         )
-        // Débit affiché dans la barre pendant le direct (la version du moteur en infobulle).
-        await ui.waitFor(`/^\\d+ fps$/.test(${ui.$('simulator-fps')}?.innerText ?? '')`, 5000)
+        // Débit calculé pendant le direct (la version du moteur en infobulle) ; en panneau étroit il
+        // cède sa place au nom de l'appareil, qui reste lisible (« iPhone factice » en entier).
+        await ui.waitFor(`/^\\d+ fps$/.test(${ui.$('simulator-fps')}?.textContent ?? '')`, 5000)
+        check(
+          await ui.ev(
+            `(() => { const n = document.querySelector('.simulator-bar .ds-name'); return !!n && n.scrollWidth <= n.clientWidth + 1 })()`
+          ),
+          'panneau étroit : le nom de l’appareil tient en entier dans la barre'
+        )
         await ui.shot('28b-simulateur-direct')
         // « Joindre au message » (fiche 066) : l'image arrive dans la zone de saisie, puis retirée.
         await ui.click(ui.$('simulator-attach'))
@@ -185,6 +192,8 @@ exit 0
         // Souris hors de l'écran : pas de point de contact dessiné (fiche 341) sur cette capture.
         await ui.hover({ x: 5, y: 5 })
         await ui.waitFor(`!${ui.$('gesture-hover')}`)
+        // Ni trace de la molette (elle s'efface d'elle-même) sur cette capture.
+        await ui.waitFor(`!${ui.$('gesture-wheel')}`)
         await ui.shot('28-simulateur')
 
         // Zoom (fiche 084) : « ajuster » au départ, taille réelle (1 point de l'appareil = 1 point),

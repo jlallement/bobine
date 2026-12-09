@@ -2028,7 +2028,7 @@
       "noSimulatorFix": "Install an iOS runtime in Xcode (Settings › Components), then create a simulator (Window › Devices and Simulators).",
       "simulatorsFix": "Open Xcode once (it finishes installing its components), then run the diagnostics again.",
       "simulatorEngine": "Simulator engine (touch input, reading, video)",
-      "simulatorEngineUnusable": "not working: touch input, screen reading and video unavailable",
+      "simulatorEngineUnusable": "unavailable",
       "androidSdk": "Android SDK",
       "androidSdkMissing": "not found",
       "androidSdkMissingFix": "Only for Android apps: install Android Studio (the app finds its SDK even outside the PATH).",

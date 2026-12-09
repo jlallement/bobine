@@ -2081,7 +2081,7 @@ export type FrResources = {
       readonly noSimulatorFix: 'Installez un runtime iOS dans Xcode (Réglages › Components), puis créez un simulateur (Window › Devices and Simulators).'
       readonly simulatorsFix: 'Ouvrez Xcode une fois (il finit d’installer ses composants), puis relancez le diagnostic.'
       readonly simulatorEngine: 'Moteur du simulateur (touchers, lecture, vidéo)'
-      readonly simulatorEngineUnusable: 'ne sert pas : touchers, lecture de l’écran et vidéo indisponibles'
+      readonly simulatorEngineUnusable: 'indisponible'
       readonly androidSdk: 'SDK Android'
       readonly androidSdkMissing: 'pas trouvé'
       readonly androidSdkMissingFix: 'Seulement pour les apps Android : installez Android Studio (l’app trouve son SDK même hors du PATH).'
