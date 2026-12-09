@@ -353,7 +353,7 @@ jobs:
           hdiutil attach -readonly -nobrowse -mountpoint "$smoke_mount" "dist/Bobine-$version-arm64.dmg"
           helper="$smoke_mount/Bobine.app/Contents/Resources/sim-helper"
           helper_tmp="$(mktemp -d "$RUNNER_TEMP/bobine-sim-helper.XXXXXX")"
-          out="$(sandbox-exec -f "$helper/sandbox.sb" -D TMP="$helper_tmp" "$helper/bobine-sim-helper" --version)"
+          out="$(sandbox-exec -f "$helper/sandbox.sb" -D TMP="$helper_tmp" -D REC="$helper_tmp" "$helper/bobine-sim-helper" --version)"
           echo "$out"
           # Protocole attendu : celui des sources (src/main/simulator/native/protocol.ts), pas un nombre en dur.
           expected="$(sed -nE 's/^export const HELPER_PROTOCOL = ([0-9]+)$/\1/p' src/main/simulator/native/protocol.ts)"
