@@ -132,8 +132,8 @@ describe('modèle strict, main occupé à la fin de l’attente (fiche 345)', ()
         // qu'une fois la mise à jour dans le tuyau et l'attente du modèle strict échue.
         const end = Date.now() + SETTLE_MS + 10
         setImmediate(() => {
-          // eslint-disable-next-line no-empty -- attente active voulue : elle tient la boucle
-          while (!existsSync(marker) || Date.now() < end) {}
+          // Attente active voulue : elle tient la boucle d'évènements.
+          while (!existsSync(marker) || Date.now() < end) continue
         })
       } else if (line === 'update') control.currentValue = 'a'
     })
