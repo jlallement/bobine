@@ -1,6 +1,7 @@
 # 343 — Rotation du simulateur iOS et iPhone Duo (moteur natif)
 
-- **Statut** : fait (à relire par le tech lead)
+- **Statut** : fait, 2 critères à vérifier en réel (rotation faite dans Simulator.app ; vidéo
+  enregistrée pendant qu'une app tourne d'elle-même)
 - **Dépend de** : 337 (aide native), 339 (moteur natif par défaut), 340 (lecture native de l'écran),
   341 (gestes montrés), 342 (enregistrement)
 - **Agents** : les deux. Les boutons sont dans le panneau ; `ios_rotate` et `ios_posture` sont des
@@ -226,6 +227,42 @@ laissé « non vérifié ».
 Aucune nouvelle dépendance.
 
 ## Journal
+
+- **2026-12-09** (relecture tech lead) : 4 majeurs et des mineurs corrigés.
+  - **Sens réel** (M4) : à gauche → `landscapeLeft`, interface à **270°** ; à droite →
+    `landscapeRight`, 90°. Les deux fausses aides disaient l'inverse ; alignées, et le bouton
+    d'accueil couché passe du bon côté (270° : à droite, le bas de l'appareil y va ; 90° : à
+    gauche). Vérifié en réel sur un **iPhone SE (3e génération)**, iOS 27.2, avec Photos, Plans et
+    Notes (l'écran d'accueil et Safari du SE restent en portrait).
+  - **Une rotation ou une posture à la fois** (M2) : une autre demandée pendant ce temps est
+    refusée (« déjà en cours »), jamais mise en file, dans le main et dans l'aide. L'état publie
+    `turning` : le panneau grise rotation et posture, même quand c'est l'agent ou une autre
+    conversation qui tourne ; la posture visée vient de cet état, plus d'un état local (m9).
+    `rotate` et `posture` passent en `stalls: false` : une limite dépassée n'arrête plus l'aide.
+  - **Lecture périmée** (M1) : une époque d'écran par appareil, avancée au début et à la fin d'une
+    rotation ou d'une posture et à chaque écran changé de lui-même. Une lecture commencée avant et
+    finie après ne garde ni références ni taille (« écran changé pendant la lecture, rappelez
+    ios_describe ») ; la mesure de l'écran non plus.
+  - **Courses** (M3) : pendant une rotation ou une posture, les touchers (`tap`, `swipe`, doigt du
+    panneau) et le démarrage d'un enregistrement sont refusés, dans le main et dans l'aide (un seul
+    verrou pour « en cours » et « enregistrement qui démarre ») ; une rotation est refusée tant
+    qu'un doigt est posé (vérifié en réel : `touching`). L'aide vérifie le doigt sur la file des
+    gestes, après les gestes déjà en file.
+  - Mineurs : vue de l'écran relue et annoncée sous un seul verrou (m1) ; échecs de relecture des
+    écrans et orientation illisible dits une fois au journal (m2) ; écran principal illisible au
+    démarrage : « Écran allumé : inconnu », aucune posture cochée (m3) ; refus du main dits dans
+    la langue de l'interface (`SIMULATOR_TURN_REFUSED:<raison>`), boutons grisés aussi pendant
+    l'enregistrement d'une autre conversation (m5) ; après un repli automatique sur AXe, la raison
+    dit que le natif n'a pas démarré (m6) ; commentaire de `testClockwiseCorners` corrigé (m10).
+  - `simulator-manager.ts` gardé sous 800 lignes : vue du moteur et registre par défaut sortis dans
+    `simulator-engines.ts`, garde et époque dans `SimulatorOrientation`. L'exception de taille de
+    `SimulatorTab.tsx` (fonction pas encore découpée, fiche 089) grossit de quelques lignes
+    (châssis couché, bouton d'accueil sur le côté) : découpage laissé à une fiche à part.
+  - **À noter, non traité** : un `displayinfo` par capture sur un appareil à plusieurs écrans (coût
+    à mesurer, m4) ; `screenChanged` ne prévient que les conversations dont l'appareil est
+    mémorisé (m7) ; images perdues possibles en enregistrant en paysage, à mesurer (m8). Observé
+    en réel : la toute première rotation juste après le démarrage d'un simulateur peut dépasser la
+    limite de 3 s du service d'orientation (l'appareil tourne quand même) ; la suivante répond.
 
 - **2026-12-09** (fin) : panneau selon la maquette validée (`SimulatorOrientationControls.tsx` :
   boutons de la pastille, posture en boutons segmentés, ligne « Écran allumé », bandeau
