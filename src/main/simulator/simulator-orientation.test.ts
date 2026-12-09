@@ -279,11 +279,18 @@ describe('courses entre rotation, lecture, gestes et enregistrement (relecture 3
   it('lecture commencée avant une rotation, finie après : ni références ni taille du portrait', async () => {
     const { manager, helper } = setup()
     helper.uiScreen = OK_SCREEN
-    helper.describeMs = 80
-    const reading = manager.describe('c1', 10_000)
+    helper.holdDescribes()
+    // Issue relevée dès la création : un rejet arrivé pendant la rotation n'est jamais « non géré ».
+    const settled = manager.describe('c1', 10_000).then(
+      () => undefined,
+      (error: unknown) => error
+    )
     await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'describe')).toBe(true))
     await manager.rotate('c1', 'left')
-    await expect(reading).rejects.toThrow(SCREEN_CHANGED_WHILE_READING)
+    helper.releaseDescribes()
+    const error = await settled
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toBe(SCREEN_CHANGED_WHILE_READING)
     expect(() => manager.pointOf('c1', 'ref_1')).toThrow(/ios_describe again/)
     // La taille retenue reste celle de l'écran couché, pas celle de la lecture périmée.
     expect((await manager.state('c1')).screen).toEqual({ width: 874, height: 402 })
