@@ -1,6 +1,6 @@
 // Pont Objective-C vers CoreSimulator (fiche 337). Les sélecteurs et la façon de trouver l'écran
 // principal (port IO dont l'état a la classe d'affichage 0, surface `framebufferSurface`, rappels
-// « SimScreen ») ont été relevés dans idb (Meta, MIT, voir IDB_REVISION) ; ce code est réécrit.
+// « SimScreen », propriétés `screenProperties`) ont été relevés dans idb (Meta, MIT, voir IDB_REVISION) ; ce code est réécrit.
 #import "CSimBridge.h"
 
 #import <dlfcn.h>
@@ -25,7 +25,7 @@ static id BSSendObject(id target, SEL selector) {
 
 @implementation BSDevice {
   id _device;
-  id _mainScreen;
+  NSArray<BSScreen *> *_screens;
 }
 
 + (nullable NSString *)coreSimulatorVersion {
@@ -137,12 +137,15 @@ static id BSSendObject(id target, SEL selector) {
   }
 }
 
-/// Descripteur de l'écran principal : le premier port IO dont l'état a la classe d'affichage 0.
-- (nullable id)mainScreen:(NSError **)error {
-  if (_mainScreen != nil) return _mainScreen;
+/// Écrans de l'appareil (fiche 343) : les ports IO dont l'état a la classe d'affichage 0 et qui ont
+/// une surface, dans l'ordre des ports ; sans aucun, le premier port à surface (comme avant). Un
+/// iPhone en a un ; l'iPhone Duo deux (extérieur `LCD`, intérieur `LCD-1`).
+- (nullable NSArray<BSScreen *> *)screensWithError:(NSError **)error {
+  if (_screens != nil) return _screens;
   @try {
     id io = BSSendObject(_device, NSSelectorFromString(@"io"));
     NSArray *ports = io ? BSSendObject(io, NSSelectorFromString(@"ioPorts")) : nil;
+    NSMutableArray<BSScreen *> *main = [NSMutableArray array];
     id fallback = nil;
     for (id port in ports) {
       id descriptor = BSSendObject(port, NSSelectorFromString(@"descriptor"));
@@ -156,71 +159,21 @@ static id BSSendObject(id target, SEL selector) {
       unsigned short displayClass =
           ((unsigned short (*)(id, SEL))objc_msgSend)(state, NSSelectorFromString(@"displayClass"));
       if (displayClass == 0) {
-        _mainScreen = descriptor;
-        return descriptor;
+        [main addObject:[[BSScreen alloc] initWithDescriptor:descriptor]];
+      } else if (fallback == nil) {
+        fallback = descriptor;
       }
-      if (fallback == nil) fallback = descriptor;
     }
-    if (fallback != nil) {
-      _mainScreen = fallback;
-      return fallback;
+    if (main.count == 0 && fallback != nil) [main addObject:[[BSScreen alloc] initWithDescriptor:fallback]];
+    if (main.count == 0) {
+      if (error) *error = BSError(@"The simulator has no display port");
+      return nil;
     }
-    if (error) *error = BSError(@"The simulator has no display port");
-    return nil;
+    _screens = [main copy];
+    return _screens;
   } @catch (NSException *exception) {
     if (error) *error = BSExceptionError(exception);
     return nil;
-  }
-}
-
-- (nullable IOSurfaceRef)copyMainSurfaceWithError:(NSError **)error {
-  id screen = [self mainScreen:error];
-  if (screen == nil) return NULL;
-  @try {
-    id surface = BSSendObject(screen, NSSelectorFromString(@"framebufferSurface"));
-    if (surface == nil) surface = BSSendObject(screen, NSSelectorFromString(@"ioSurface"));
-    if (surface == nil) {
-      if (error) *error = BSError(@"The display has no surface yet");
-      return NULL;
-    }
-    return (IOSurfaceRef)CFRetain((__bridge CFTypeRef)surface);
-  } @catch (NSException *exception) {
-    if (error) *error = BSExceptionError(exception);
-    return NULL;
-  }
-}
-
-- (nullable NSUUID *)startFramesOnQueue:(dispatch_queue_t)queue
-                                  frame:(void (^)(void))frame
-                                surface:(void (^)(IOSurfaceRef _Nullable))surface
-                                  error:(NSError **)error {
-  id screen = [self mainScreen:error];
-  if (screen == nil) return nil;
-  NSUUID *token = [NSUUID UUID];
-  SEL selector = NSSelectorFromString(
-      @"registerScreenCallbacksWithUUID:callbackQueue:frameCallback:surfacesChangedCallback:"
-      @"propertiesChangedCallback:");
-  @try {
-    void (^surfaces)(id, id) = ^(id framebuffer, id masked) {
-      surface((__bridge IOSurfaceRef)framebuffer);
-    };
-    void (^properties)(id) = ^(id value) {
-    };
-    ((void (*)(id, SEL, id, id, id, id, id))objc_msgSend)(screen, selector, token, queue, frame, surfaces,
-                                                          properties);
-    return token;
-  } @catch (NSException *exception) {
-    if (error) *error = BSExceptionError(exception);
-    return nil;
-  }
-}
-
-- (void)stopFrames:(NSUUID *)token {
-  if (_mainScreen == nil) return;
-  @try {
-    ((void (*)(id, SEL, id))objc_msgSend)(_mainScreen,
-                                          NSSelectorFromString(@"unregisterScreenCallbacksWithUUID:"), token);
-  } @catch (NSException *exception) {
   }
 }
 
@@ -250,6 +203,116 @@ static id BSSendObject(id target, SEL selector) {
   } @catch (NSException *exception) {
     if (error) *error = BSExceptionError(exception);
     return NO;
+  }
+}
+
+@end
+
+// MARK: - Écran
+
+@implementation BSScreen {
+  id _descriptor;
+}
+
+- (instancetype)initWithDescriptor:(id)descriptor {
+  if ((self = [super init])) _descriptor = descriptor;
+  return self;
+}
+
+/// Propriétés de l'écran (proxy ROCK, relu à chaque appel : c'est un instantané).
+- (nullable id)properties {
+  @try {
+    if (![_descriptor respondsToSelector:NSSelectorFromString(@"screenProperties")]) return nil;
+    return BSSendObject(_descriptor, NSSelectorFromString(@"screenProperties"));
+  } @catch (NSException *exception) {
+    return nil;
+  }
+}
+
+- (NSString *)stringProperty:(NSString *)name {
+  id properties = [self properties];
+  @try {
+    if (properties == nil || ![properties respondsToSelector:NSSelectorFromString(name)]) return @"";
+    id value = BSSendObject(properties, NSSelectorFromString(name));
+    return [value isKindOfClass:[NSString class]] ? value : @"";
+  } @catch (NSException *exception) {
+    return @"";
+  }
+}
+
+- (long long)integerProperty:(NSString *)name {
+  id properties = [self properties];
+  @try {
+    if (properties == nil || ![properties respondsToSelector:NSSelectorFromString(name)]) return -1;
+    return ((long long (*)(id, SEL))objc_msgSend)(properties, NSSelectorFromString(name));
+  } @catch (NSException *exception) {
+    return -1;
+  }
+}
+
+- (NSString *)name {
+  return [self stringProperty:@"name"];
+}
+
+- (NSString *)uniqueId {
+  return [self stringProperty:@"uniqueId"];
+}
+
+- (long long)screenID {
+  return [self integerProperty:@"screenID"];
+}
+
+- (long long)uiOrientation {
+  return [self integerProperty:@"uiOrientation"];
+}
+
+- (nullable IOSurfaceRef)copySurfaceWithError:(NSError **)error {
+  @try {
+    id surface = BSSendObject(_descriptor, NSSelectorFromString(@"framebufferSurface"));
+    if (surface == nil && [_descriptor respondsToSelector:NSSelectorFromString(@"ioSurface")]) {
+      surface = BSSendObject(_descriptor, NSSelectorFromString(@"ioSurface"));
+    }
+    if (surface == nil) {
+      if (error) *error = BSError(@"The display has no surface yet");
+      return NULL;
+    }
+    return (IOSurfaceRef)CFRetain((__bridge CFTypeRef)surface);
+  } @catch (NSException *exception) {
+    if (error) *error = BSExceptionError(exception);
+    return NULL;
+  }
+}
+
+- (nullable NSUUID *)startCallbacksOnQueue:(dispatch_queue_t)queue
+                                     frame:(void (^)(void))frame
+                                   surface:(void (^)(IOSurfaceRef _Nullable))surface
+                                properties:(void (^)(void))properties
+                                     error:(NSError **)error {
+  NSUUID *token = [NSUUID UUID];
+  SEL selector = NSSelectorFromString(
+      @"registerScreenCallbacksWithUUID:callbackQueue:frameCallback:surfacesChangedCallback:"
+      @"propertiesChangedCallback:");
+  @try {
+    void (^surfaces)(id, id) = ^(id framebuffer, id masked) {
+      surface((__bridge IOSurfaceRef)framebuffer);
+    };
+    void (^changed)(id) = ^(id value) {
+      properties();
+    };
+    ((void (*)(id, SEL, id, id, id, id, id))objc_msgSend)(_descriptor, selector, token, queue, frame, surfaces,
+                                                          changed);
+    return token;
+  } @catch (NSException *exception) {
+    if (error) *error = BSExceptionError(exception);
+    return nil;
+  }
+}
+
+- (void)stopCallbacks:(NSUUID *)token {
+  @try {
+    ((void (*)(id, SEL, id))objc_msgSend)(_descriptor,
+                                          NSSelectorFromString(@"unregisterScreenCallbacksWithUUID:"), token);
+  } @catch (NSException *exception) {
   }
 }
 

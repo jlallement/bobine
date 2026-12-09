@@ -6,8 +6,8 @@ import Foundation
 import HelperCore
 import IdbSubset
 
-let protocolVersion = 3
-let helperVersion = "0.3.0"
+let protocolVersion = 4
+let helperVersion = "0.4.0"
 
 func log(_ message: String) {
   FileHandle.standardError.write(Data("[sim-helper] \(message)\n".utf8))
@@ -96,6 +96,12 @@ guard device.state == 3 else {
   exit(69)
 }
 let screen = Screen(device: device)
+do {
+  try screen.loadScreens()
+} catch {
+  emit(["type": "fatal", "code": "no-display", "message": "The simulator \(udid) has no readable display: \(error.localizedDescription)"])
+  exit(69)
+}
 if ProcessInfo.processInfo.environment["BOBINE_SIM_NO_FRAMES"] == nil { screen.start() }
 let stream = FrameStream(screen: screen)
 // Enregistrement vidéo (fiche 342) : une fin non demandée (limite, encodeur) est dite à Bobine.
@@ -123,12 +129,27 @@ terminationSource.setEventHandler {
 }
 terminationSource.resume()
 let touch = Touch(device: device, screen: screen)
-let pixels = device.screenPixels
-let scale = Double(device.screenScale)
-// Lecture de l'écran (fiche 340) : la racine lue doit couvrir l'écran annoncé par `hello`.
-let screenReader = ScreenReader(
-  device: device,
-  screen: scale > 0 ? ScreenSize(width: Double(pixels.width) / scale, height: Double(pixels.height) / scale) : nil)
+// Rotation, écrans et charnière (fiche 343).
+let control = DeviceControl(device: device, udid: udid)
+let displays = DisplayFollower(screen: screen, control: control, touch: touch)
+if displays.multiScreen {
+  // Écran allumé avant `hello` (le Duo fermé n'affiche que l'écran extérieur).
+  do { try displays.follow() } catch { log("displays: lit screen unknown at start: \(error)") }
+  screen.onDisplaysMayHaveChanged = { displays.followSoon() }
+}
+// Lecture de l'écran (fiche 340) : la racine lue doit couvrir l'écran affiché.
+let screenReader = ScreenReader(device: device) {
+  let view = screen.view()
+  return view.width > 0 ? ScreenSize(width: view.width, height: view.height) : nil
+}
+// Chaque changement de vue (rotation, écran allumé) est dit à Bobine, après `hello`.
+let helloSent = LockedBox(false)
+screen.onViewChange { view in
+  guard helloSent.value else { return }
+  var message = view.message
+  message["type"] = "screen"
+  emit(message)
+}
 
 let stateQueue = DispatchQueue(label: "bobine.state")
 device.onStateChange(on: stateQueue) { state in
@@ -138,17 +159,48 @@ device.onStateChange(on: stateQueue) { state in
   }
 }
 
+var helloScreen = screen.view().message
+helloScreen["scale"] = screen.scale
+helloScreen["displays"] = screen.screenCount
 emit([
   "type": "hello", "protocol": protocolVersion, "helper": helperVersion,
   "coreSimulator": coreSimulatorVersion, "hid": "dtuhid", "frames": screen.callbacksActive,
-  "screen": ["width": pixels.width / CGFloat(scale), "height": pixels.height / CGFloat(scale), "scale": scale],
+  "screen": helloScreen,
 ])
+helloSent.value = true
 
 // MARK: - Requêtes
 
 /// Gestes : dans l'ordre d'arrivée, sur une file à part (une capture ne les attend pas).
 let gestureQueue = DispatchQueue(label: "bobine.gestures", qos: .userInteractive)
 let captureQueue = DispatchQueue(label: "bobine.capture", qos: .userInteractive, attributes: .concurrent)
+/// Rotation et posture : une à la fois, à part des gestes.
+let controlQueue = DispatchQueue(label: "bobine.control", qos: .userInitiated)
+
+/// Attente bornée du changement de l'interface après une rotation : ≈ 20 à 70 ms d'habitude, plus de
+/// 2 s relevé une fois juste après le démarrage de l'aide (2026-12-09).
+let rotationTimeout: TimeInterval = 2.5
+
+/// Tourne l'appareil, puis attend que l'interface suive, au plus `rotationTimeout` : une app qui
+/// refuse de tourner n'est pas une erreur, `changed` le dit.
+func rotate(_ direction: String) throws -> [String: Any] {
+  let before = screen.view()
+  var sequence = screen.viewSequence
+  let orientation = try control.rotate(direction)
+  let deadline = ProcessInfo.processInfo.systemUptime + rotationTimeout
+  while screen.view().rotation == before.rotation, screen.waitForView(after: sequence, until: deadline) {
+    sequence = screen.viewSequence
+  }
+  let after = screen.view()
+  let changed = after.rotation != before.rotation
+  // L'interface a changé : iOS anime encore la rotation ≈ 0,5 s ; la main revient au repos de
+  // l'écran (au plus 1,5 s), pour qu'une capture ou une lecture qui suit le voie tourné.
+  let settled = changed ? screen.waitForQuiet(quiet: 0.2, timeout: 1.5) : (quiet: true, waited: 0)
+  return [
+    "orientation": orientation, "changed": changed, "settled": settled.quiet,
+    "settleMs": (settled.waited * 1000).rounded(), "screen": after.message,
+  ]
+}
 
 func number(_ request: [String: Any], _ key: String) -> Double? {
   (request[key] as? NSNumber)?.doubleValue
@@ -215,6 +267,8 @@ func handle(_ request: [String: Any]) {
   case "screenshot":
     captureQueue.async {
       do {
+        // Duo : la charnière a pu bouger hors de Bobine (aucun rappel ne le dit) : écran allumé relu.
+        if displays.multiScreen { try? displays.follow() }
         let format = (request["format"] as? String) ?? "jpeg"
         let data = try screen.encoded(format: format, quality: number(request, "quality") ?? 0.8)
         reply(id, ["format": format, "data": data.base64EncodedString()])
@@ -232,6 +286,7 @@ func handle(_ request: [String: Any]) {
     // Lecture de l'écran (fiche 340) : file à part, une lecture à la fois.
     screenReader.queue.async {
       do {
+        if displays.multiScreen { try? displays.follow() }
         let read = try screenReader.describe()
         reply(id, ["elements": read.elements, "truncated": read.truncated])
       } catch let error as AccessibilityReadError {
@@ -269,6 +324,33 @@ func handle(_ request: [String: Any]) {
         fail(id, code: error.code, error.description)
       } catch {
         fail(id, code: "internal", "\(error)")
+      }
+    }
+  case "rotate":
+    guard let direction = request["direction"] as? String, direction == "left" || direction == "right" else {
+      return fail(id, code: "bad-request", "direction: left or right")
+    }
+    // L'enregistrement garde sa taille : Bobine refuse déjà, l'aide aussi (fiche 343).
+    if recorder.recording { return fail(id, code: "recording", "cannot rotate while recording") }
+    controlQueue.async {
+      do {
+        reply(id, try rotate(direction))
+      } catch {
+        fail(id, code: "control-unavailable", "rotation failed (simulator orientation service): \(error)")
+      }
+    }
+  case "posture":
+    guard let name = request["posture"] as? String, let posture = Posture(rawValue: name) else {
+      return fail(id, code: "bad-request", "posture: closed, half_open or open")
+    }
+    if recorder.recording { return fail(id, code: "recording", "cannot change the posture while recording") }
+    controlQueue.async {
+      do {
+        reply(id, try displays.posture(posture))
+      } catch let error as PostureError {
+        fail(id, code: error.code, error.description)
+      } catch {
+        fail(id, code: "control-unavailable", "posture change failed (simulator hinge or display service): \(error)")
       }
     }
   case "videoStop":
@@ -312,6 +394,12 @@ reader.start()
 // Connexion tactile ouverte d'avance (le premier geste ne la paie pas).
 gestureQueue.async {
   do { try touch.prepare() } catch { log("touch service not ready yet: \(error)") }
+}
+// Charnière : connexion ouverte d'avance (son service naît avec elle).
+if displays.multiScreen {
+  controlQueue.async {
+    do { try control.prepareHinge() } catch { log("hinge not ready yet: \(error)") }
+  }
 }
 // Lecture de l'écran préparée d'avance : cadriciel chargé, accessibilité de l'appareil mise en route.
 screenReader.queue.async {

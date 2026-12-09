@@ -1,5 +1,6 @@
 // Gestes, clavier et boutons par le service tactile `dtuhidd`, un seul doigt. Coordonnées en
-// points de l'appareil, normalisées sur l'écran (points × échelle / pixels, comme idb). Toutes les
+// points de l'interface, ramenées au panneau non tourné puis normalisées sur l'écran (comme idb ;
+// rotation et écran du Duo : fiche 343). Toutes les
 // méthodes sont appelées sur la file des gestes : l'ordre d'appel est celui d'envoi.
 //
 // Fin d'un geste : la barrière XPC dit que `dtuhidd` l'a lu, pas que l'écran a changé. Le geste
@@ -23,8 +24,11 @@ final class Touch: @unchecked Sendable {
   private var connection: DTUHIDConnection?
   private var contactDown = false
   private var contactInterruptions = 0
-  private let pixels: CGSize
   private let scale: Double
+  /// Cible tactile de l'écran affiché (fiche 343) : 0 sur un appareil à un écran (le défaut du
+  /// service), le numéro du service tactile de l'écran sur l'iPhone Duo.
+  private let targetLock = NSLock()
+  private var target: UInt64 = 0
   var settleTimeout: TimeInterval = 0.1
   /// Durée d'appui d'une touche : en deçà de 20 ms, des touches se perdent (mesuré, fiche 337).
   var keyHold: TimeInterval = Double(ProcessInfo.processInfo.environment["BOBINE_KEY_HOLD_MS"] ?? "20").map { $0 / 1000 } ?? 0
@@ -39,8 +43,12 @@ final class Touch: @unchecked Sendable {
   init(device: BSDevice, screen: Screen) {
     self.device = device
     self.screen = screen
-    pixels = device.screenPixels
-    scale = Double(device.screenScale)
+    scale = screen.scale
+  }
+
+  /// Écran visé par les touches suivantes (appelé quand l'écran affiché change).
+  func setTarget(_ value: UInt64) {
+    targetLock.withLock { target = value }
   }
 
   func prepare() throws {
@@ -56,16 +64,22 @@ final class Touch: @unchecked Sendable {
     return fresh
   }
 
+  /// Point en points de l'interface (ce que voient Bobine et l'agent) → point normalisé du panneau
+  /// non tourné, que lit le numériseur (fiche 343).
   private func normalized(_ point: CGPoint) -> DigitizerPoint {
-    DigitizerPoint(
-      x: min(max(point.x * scale / pixels.width, 0), 1),
-      y: min(max(point.y * scale / pixels.height, 0), 1))
+    let panel = screen.panelGeometry()
+    guard scale > 0 else { return DigitizerPoint(x: 0, y: 0) }
+    let interface = panel.rotation.interfaceSize(panelWidth: panel.width / scale, panelHeight: panel.height / scale)
+    let p = panel.rotation.normalizedPanelPoint(
+      x: Double(point.x), y: Double(point.y), interfaceWidth: interface.width, interfaceHeight: interface.height)
+    return DigitizerPoint(x: p.x, y: p.y)
   }
 
   private func send(_ type: DigitizerEventType, _ point: CGPoint) throws {
     try ready().send(
       messageType: "IndigoDigitizerEvent",
-      payload: IndigoDigitizerEvent(pointOne: normalized(point), eventType: type))
+      payload: IndigoDigitizerEvent(
+        pointOne: normalized(point), eventType: type, target: targetLock.withLock { target }))
   }
 
   private func key(_ usage: UInt64, _ state: HIDButtonState) throws {

@@ -8,6 +8,27 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// Un écran de l'appareil (fiche 343) : surface, rappels, propriétés relues à chaque appel.
+@interface BSScreen : NSObject
+- (instancetype)init NS_UNAVAILABLE;
+- (instancetype)initWithDescriptor:(id)descriptor;
+/// `LCD`, `LCD-1`… ; vide si illisible.
+@property(nonatomic, readonly) NSString *name;
+/// Identifiant stable de l'écran (celui de `displayinfo` et des services tactiles) ; vide si illisible.
+@property(nonatomic, readonly) NSString *uniqueId;
+/// Numéro de l'écran ; -1 si illisible.
+@property(nonatomic, readonly) long long screenID;
+/// Orientation de l'interface (1 droit, 3 90°, 2 180°, 4 270°) ; -1 si illisible.
+@property(nonatomic, readonly) long long uiOrientation;
+- (nullable IOSurfaceRef)copySurfaceWithError:(NSError **)error CF_RETURNS_RETAINED;
+- (nullable NSUUID *)startCallbacksOnQueue:(dispatch_queue_t)queue
+                                     frame:(void (^)(void))frame
+                                   surface:(void (^)(IOSurfaceRef _Nullable))surface
+                                properties:(void (^)(void))properties
+                                     error:(NSError **)error;
+- (void)stopCallbacks:(NSUUID *)token;
+@end
+
 @interface BSDevice : NSObject
 
 /// Charge CoreSimulator (une fois) et ouvre l'appareil `udid` de l'ensemble par défaut.
@@ -28,16 +49,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Port Mach d'un service de l'appareil (espace de noms de l'appareil) ; MACH_PORT_NULL en cas d'échec.
 - (mach_port_t)lookupService:(NSString *)service error:(NSError **)error;
 
-/// Surface de l'écran principal, telle que le simulateur la tient à jour (lecture directe).
-- (nullable IOSurfaceRef)copyMainSurfaceWithError:(NSError **)error CF_RETURNS_RETAINED;
-
-/// Appelle `frame` à chaque image présentée et `surface` à chaque changement de surface, sur `queue`.
-/// Rend un jeton à passer à `stopFrames:`, ou nil en cas d'échec.
-- (nullable NSUUID *)startFramesOnQueue:(dispatch_queue_t)queue
-                                  frame:(void (^)(void))frame
-                                surface:(void (^)(IOSurfaceRef _Nullable))surface
-                                  error:(NSError **)error;
-- (void)stopFrames:(NSUUID *)token;
+/// Écrans d'affichage de l'appareil (classe 0), dans l'ordre des ports ; au moins un.
+- (nullable NSArray<BSScreen *> *)screensWithError:(NSError **)error;
 
 /// Appelle `handler` quand l'appareil change d'état (arrêt…), sur `queue`.
 - (void)onStateChangeOnQueue:(dispatch_queue_t)queue handler:(void (^)(unsigned long long state))handler;

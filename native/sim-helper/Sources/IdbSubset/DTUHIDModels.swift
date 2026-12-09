@@ -5,7 +5,8 @@
  * LICENSE file in the root directory of this source tree.
  *
  * Taken from facebook/idb (see IDB_REVISION); modified for Bobine: subset (envelope, digitizer,
- * buttons, keyboard, universal HID keyboard), `package` visibility, keyboard product name.
+ * buttons, keyboard, universal HID keyboard and service list, vendor-defined event), `package`
+ * visibility, keyboard product name.
  */
 
 import Foundation
@@ -100,6 +101,25 @@ package struct IndigoButtonEvent: Encodable {
   }
 }
 
+/**
+ The `dtuhidd` `IndigoVendorDefinedEvent` payload, sent to the vendor-defined service: a HID
+ `usagePage` / `usage` pair identifying the control and an opaque `data` report the guest's
+ virtual-machine provider decodes (the hinge slider and orientation picker controls).
+ */
+package struct IndigoVendorDefinedEvent: Encodable {
+  let usagePage: UInt16
+  let usage: UInt16
+  let version: UInt32
+  let data: Data
+
+  package init(usagePage: UInt16, usage: UInt16, version: UInt32, data: Data) {
+    self.usagePage = usagePage
+    self.usage = usage
+    self.version = version
+    self.data = data
+  }
+}
+
 // MARK: - Universal HID service
 
 /**
@@ -123,10 +143,13 @@ package enum UniversalHIDRequest: Encodable {
   case createService(UniversalHIDServiceDescriptor)
   /// Sends one UniversalHID report to the service with `serviceID`.
   case send(report: Data, serviceID: UInt64)
+  /// Lists the guest's HID services (touchscreens with their `displayUUID`, keyboards…).
+  case connectedServices
 
   private enum CodingKeys: String, CodingKey {
     case createService
     case send
+    case connectedServices
   }
 
   private enum ArgumentKeys: String, CodingKey {
@@ -144,6 +167,8 @@ package enum UniversalHIDRequest: Encodable {
       var arguments = container.nestedContainer(keyedBy: ArgumentKeys.self, forKey: .send)
       try arguments.encode(report, forKey: .first)
       try arguments.encode(serviceID, forKey: .second)
+    case .connectedServices:
+      _ = container.nestedContainer(keyedBy: ArgumentKeys.self, forKey: .connectedServices)
     }
   }
 }
