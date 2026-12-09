@@ -12,14 +12,15 @@ const MESSAGE =
   '[data-testid=user-message], [data-testid=role-request], [data-testid=roundtable-bubble]'
 
 /**
- * Dernier message de `root` dans l'ordre du document, cherché depuis la fin : seuls les derniers
- * enfants sont parcourus (le dernier message est près du bas), pas tout le fil.
+ * Dernier message de la colonne du fil dans l'ordre du document, cherché depuis la fin : ses
+ * enfants sont parcourus du dernier au premier, et la recherche s'arrête au premier qui en
+ * contient un (le dernier message est près du bas), sans parcourir tout le fil.
  */
-function lastMessage(root: Element): HTMLElement | null {
-  for (let child = root.lastElementChild; child; child = child.previousElementSibling) {
+function lastMessage(column: Element): HTMLElement | null {
+  for (let child = column.lastElementChild; child; child = child.previousElementSibling) {
     // Dans l'ordre du document, ses descendants viennent après lui.
-    const inner = lastMessage(child)
-    if (inner) return inner
+    const inner = child.querySelectorAll<HTMLElement>(MESSAGE)
+    if (inner.length > 0) return inner[inner.length - 1] ?? null
     if (child instanceof HTMLElement && child.matches(MESSAGE)) return child
   }
   return null
@@ -87,12 +88,11 @@ export function ConversationOutline({
       // Tout en bas d'un fil qui défile : le dernier message (ci-dessous), trouvé depuis la fin
       // (fiche 347) : pendant une réponse, le fil est en bas à chaque morceau, et parcourir tout un
       // long fil pour lui coûtait plusieurs ms par image.
+      // Sans aucun message rendu : le premier du fil, comme le relevé complet, sans le refaire.
       if (atBottom(el)) {
-        const last = lastMessage(el)
-        if (last) {
-          setCurrent(Number(last.dataset['itemId']))
-          return
-        }
+        const last = lastMessage(column ?? el)
+        setCurrent(last ? Number(last.dataset['itemId']) : firstId)
+        return
       }
       // Le message lu : le dernier dont le haut a passé le premier tiers de la zone visible.
       const line = el.getBoundingClientRect().top + visible / 3

@@ -200,3 +200,28 @@ it('tout en bas : le dernier message, trouvé depuis la fin, sans parcourir tout
   expect(scan).not.toHaveBeenCalled()
   expect(currentBar(container)).toBe(3)
 })
+
+it('tout en bas : la recherche s’arrête au dernier enfant qui contient un message (fiche 347)', () => {
+  tops = { 1: -1300, 2: -700, 3: 100 }
+  const scroller = thread(1400)
+  const children = [...(scroller.querySelector('.column')?.children ?? [])]
+  const earlier = children.slice(0, -1).map((child) => vi.spyOn(child, 'querySelectorAll'))
+  const { container } = render(
+    <ConversationOutline items={items} scroller={{ current: scroller }} />
+  )
+  expect(currentBar(container)).toBe(2)
+  for (const spy of earlier) expect(spy).not.toHaveBeenCalled()
+})
+
+it('tout en bas sans aucun message rendu : le premier du fil, sans relevé complet (fiche 347)', () => {
+  tops = {}
+  const scroller = thread(1400)
+  for (const node of [...scroller.querySelectorAll('[data-testid=user-message]')]) node.remove()
+  scroller.querySelector('.column')?.append(document.createElement('div'))
+  const scan = vi.spyOn(scroller, 'querySelectorAll')
+  const { container } = render(
+    <ConversationOutline items={items} scroller={{ current: scroller }} />
+  )
+  expect(scan).not.toHaveBeenCalled()
+  expect(currentBar(container)).toBe(0)
+})

@@ -6,6 +6,14 @@
 import { describe, expect, it } from 'vitest'
 import styles from './styles.css?raw'
 
+/** Toutes les feuilles du renderer, pour ce qui ne doit être nulle part ailleurs (fiche 347). */
+const sheets = import.meta.glob(['./**/*.css'], {
+  query: '?raw',
+  import: 'default',
+  eager: true
+}) as Record<string, string>
+const allStyles = Object.values(sheets).join('\n')
+
 function rule(selector: string): CSSStyleDeclaration {
   const style = document.createElement('style')
   style.textContent = styles
@@ -35,15 +43,20 @@ describe('zone de saisie au-dessus du fil (chasse 1.3)', () => {
   })
 
   it('sa hauteur n’est pas héritée par tout le fil : seules la zone et sa colonne la lisent (fiche 347)', () => {
-    const property = /@property --thread-dock-height \{([^}]*)\}/.exec(styles)?.[1] ?? ''
+    expect(Object.keys(sheets).length).toBeGreaterThan(10)
+    // Déclarée une seule fois, dans toutes les feuilles du renderer.
+    expect(allStyles.match(/@property --thread-dock-height\b/g)).toHaveLength(1)
+    const property = /@property --thread-dock-height \{([^}]*)\}/.exec(allStyles)?.[1] ?? ''
     expect(property).toMatch(/inherits:\s*false/)
     expect(property).toMatch(/initial-value:\s*0px/)
     expect(rule('.main > .scroll').getPropertyValue('--thread-dock-height')).toBe('inherit')
     expect(rule('.main > .scroll > .column').getPropertyValue('--thread-dock-height')).toBe(
       'inherit'
     )
-    // Personne d'autre ne la lit : un nouvel usage devrait en hériter lui aussi.
-    expect(styles.match(/var\(--thread-dock-height/g)).toHaveLength(2)
+    // Personne d'autre ne la lit, dans aucune feuille : un nouvel usage devrait en hériter lui aussi.
+    expect(allStyles.match(/var\(--thread-dock-height/g)).toHaveLength(2)
+    // Ni ne la pose ailleurs que le volet (style en ligne) et ses deux lecteurs.
+    expect(allStyles.match(/--thread-dock-height\s*:/g)).toHaveLength(2)
   })
 
   it('un élément amené à l’écran (focus, sommaire, recherche) s’arrête au-dessus d’elle', () => {

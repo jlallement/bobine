@@ -1,5 +1,5 @@
 import { useLayoutEffect } from 'react'
-import { setIfChanged } from './useThreadDockInset'
+import { setIfChanged } from './css-vars'
 
 /**
  * Largeur de la barre de défilement du fil, posée sur son volet (`--thread-scrollbar`, fiche 294).

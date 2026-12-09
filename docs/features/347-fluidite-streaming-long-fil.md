@@ -103,7 +103,8 @@ Le premier passage profilé, profileur actif, n'est pas compté.
 
 ## Budget
 
-Proposé, **non appliqué** (décision du tech lead) : `streamTaskMs` de 400 à **300 ms**. Le pire
+Proposé, **non appliqué** : `streamTaskMs` de 400 à **300 ms**. Décision du tech lead (relecture
+du 2026-12-09) : 400 ms pour la rc.1, 300 ms à rediscuter après la finale. Le pire
 mesuré après est 165 ms en temps réel ; le temps processeur s'étire aussi sous forte charge (fiche
 345), d'où une marge de 1,8 fois. Plus serré (250 ms) attraperait mieux une rechute, au risque de
 rougir sous charge : à mesurer sous charge avant.
@@ -137,3 +138,25 @@ rougir sous charge : à mesurer sous charge avant.
   `demarrer-appareil-onglets` vertes ; `demarrer-appareil` reste rouge (« largeur par défaut : le
   niveau de zoom reste affiché »), **aussi rouge sur `origin/1.5` sans cette fiche** (worktree
   témoin, même commande) : défaut d'avant, hors de cette fiche, signalé au tech lead.
+
+### 2026-12-09 (suites de la relecture, branche `fix/347-suites`)
+
+- **Jour après minuit** : l'heure mémoïsée ne se refaisait plus au changement de jour (un message
+  d'hier restait « 23:50 » sans date). `useToday` : jour du calendrier local, une seule minuterie
+  pour la fenêtre jusqu'au minuit suivant, relu aussi au retour au premier plan (veille) ;
+  `MessageTime` y est abonné. Essai à horloge simulée, rouge sans l'abonnement.
+- **Fuseau horaire** : un formateur `Intl` garde le fuseau de sa création ; le fuseau du système
+  fait partie de la clé du cache (relu au plus une fois par tâche : le lire crée un formateur).
+  Essai qui change `TZ`, rouge sans le fuseau dans la clé.
+- **Sommaire** : le dernier message est cherché parmi les enfants de la colonne, du dernier au
+  premier, avec `querySelectorAll` / `matches` natifs, arrêt au premier trouvé ; sans aucun
+  message rendu, le premier du fil, sans relevé complet (essai rouge avant).
+- **Essais CSS** : la propriété `--thread-dock-height` vérifiée dans toutes les feuilles du
+  renderer (déclarée une fois, deux lecteurs, deux héritages) ; les sujets universels implicites
+  (`+ :not(…)`, `~ :hover`, `+ ::before`) refusés aussi, sans faux positif sur l'existant
+  (attributs `~=`, `:is(h1, …)`, `:nth-child(2n+1)` reconnus).
+- `setIfChanged` dans `css-vars.ts` ; commentaire de `useThreadDockInset` corrigé (la réécriture à
+  valeur égale n'était pas mesurée ; c'est la propriété non héritée qui borne le restyle).
+- `./scripts/verify` vert. E2e sous le verrou (`pnpm build && pnpm e2e --changed --base origin/1.5` :
+  `format.ts` partagé, donc toute la suite, 5 jobs) : 149/150 ; seul `demarrer-appareil` light
+  rouge (« le niveau de zoom reste affiché »), le défaut déjà rouge sur `origin/1.5` noté plus haut.

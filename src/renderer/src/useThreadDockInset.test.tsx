@@ -1,12 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { useRef } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  DOCK_HEIGHT_VAR,
-  setIfChanged,
-  threadBottomInset,
-  useThreadDockInset
-} from './useThreadDockInset'
+import { DOCK_HEIGHT_VAR, threadBottomInset, useThreadDockInset } from './useThreadDockInset'
 
 /** ResizeObserver factice : on déclenche son rappel à la main, et on sait ce qu'il observe. */
 let notify: () => void = () => {}
@@ -119,18 +114,5 @@ describe('bas du fil caché par la zone de saisie', () => {
     }
     expect(threadBottomInset(null)).toBe(0)
     expect(threadBottomInset(document.createElement('div'))).toBe(0)
-  })
-})
-
-describe('setIfChanged (fiche 347)', () => {
-  it('même valeur : le style en ligne n’est pas réécrit (tout le fil restylé sinon)', () => {
-    const pane = document.createElement('div')
-    const write = vi.spyOn(pane.style, 'setProperty')
-    setIfChanged(pane, DOCK_HEIGHT_VAR, '120px')
-    setIfChanged(pane, DOCK_HEIGHT_VAR, '120px')
-    expect(write).toHaveBeenCalledTimes(1)
-    setIfChanged(pane, DOCK_HEIGHT_VAR, '140px')
-    expect(write).toHaveBeenCalledTimes(2)
-    expect(pane.style.getPropertyValue(DOCK_HEIGHT_VAR)).toBe('140px')
   })
 })
