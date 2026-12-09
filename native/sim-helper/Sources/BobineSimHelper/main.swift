@@ -13,6 +13,14 @@ func log(_ message: String) {
   FileHandle.standardError.write(Data("[sim-helper] \(message)\n".utf8))
 }
 
+/// Journal une seule fois par `key` (échec qui se répète à chaque capture ou relecture, m2).
+let loggedOnce = LockedBox(Set<String>())
+func logOnce(_ key: String, _ message: String) {
+  var first = false
+  loggedOnce.update { first = $0.insert(key).inserted }
+  if first { log("\(message) (said once)") }
+}
+
 // MARK: - Sortie
 
 let outputLock = NSLock()
@@ -177,6 +185,68 @@ let captureQueue = DispatchQueue(label: "bobine.capture", qos: .userInteractive,
 /// Rotation et posture : une à la fois, à part des gestes.
 let controlQueue = DispatchQueue(label: "bobine.control", qos: .userInitiated)
 
+/// Rotation ou posture en cours, et enregistrement qui démarre (fiche 343, relecture M2-M3) : vérifiés
+/// et posés ensemble sous un seul verrou, à l'arrivée de la requête (dans l'ordre reçu). Une rotation
+/// ne se met jamais en file derrière une autre : elle est refusée ; un enregistrement ne démarre pas
+/// pendant qu'elle tourne, ni elle pendant qu'il démarre ou tourne.
+final class TurnGate: @unchecked Sendable {
+  private let lock = NSLock()
+  private var turning = false
+  private var recordStarting = false
+
+  /// Réserve pour une rotation ou une posture ; rend le code du refus, sinon `nil`.
+  func beginTurn() -> String? {
+    lock.withLock {
+      if turning { return "turning" }
+      if recordStarting || recorder.recording { return "recording" }
+      turning = true
+      return nil
+    }
+  }
+
+  func endTurn() { lock.withLock { turning = false } }
+
+  /// Réserve pour démarrer un enregistrement ; `false` pendant une rotation ou une posture.
+  func beginRecord() -> Bool {
+    lock.withLock {
+      if turning { return false }
+      recordStarting = true
+      return true
+    }
+  }
+
+  func endRecordStart() { lock.withLock { recordStarting = false } }
+
+  var isTurning: Bool { lock.withLock { turning } }
+}
+let gate = TurnGate()
+
+/// Gestes dont les points dépendent du sens de l'écran : refusés pendant une rotation ou une posture.
+let pointedOps: Set<String> = ["tap", "swipe", "touchDown", "touchMove"]
+
+/// Rotation ou posture, une fois l'appareil réservé : refusée si un doigt est posé (les gestes déjà
+/// en file passent d'abord) ; la réservation est rendue à la fin, réussie ou non.
+func turn(_ id: Any?, failure: String, _ act: @escaping () throws -> [String: Any]) {
+  if let refused = gate.beginTurn() {
+    return fail(id, code: refused, refused == "turning"
+      ? "a rotation or posture change is already in progress"
+      : "cannot rotate or change the posture while recording")
+  }
+  controlQueue.async {
+    defer { gate.endTurn() }
+    if gestureQueue.sync(execute: { touch.hasContact }) {
+      return fail(id, code: "touching", "a finger is down on the screen: lift it first")
+    }
+    do {
+      reply(id, try act())
+    } catch let error as PostureError {
+      fail(id, code: error.code, error.description)
+    } catch {
+      fail(id, code: "control-unavailable", "\(failure): \(error)")
+    }
+  }
+}
+
 /// Attente bornée du changement de l'interface après une rotation : ≈ 20 à 70 ms d'habitude, plus de
 /// 2 s relevé une fois juste après le démarrage de l'aide (2026-12-09).
 let rotationTimeout: TimeInterval = 2.5
@@ -268,7 +338,7 @@ func handle(_ request: [String: Any]) {
     captureQueue.async {
       do {
         // Duo : la charnière a pu bouger hors de Bobine (aucun rappel ne le dit) : écran allumé relu.
-        if displays.multiScreen { try? displays.follow() }
+        displays.followOrLog("screenshot")
         let format = (request["format"] as? String) ?? "jpeg"
         let data = try screen.encoded(format: format, quality: number(request, "quality") ?? 0.8)
         reply(id, ["format": format, "data": data.base64EncodedString()])
@@ -286,7 +356,7 @@ func handle(_ request: [String: Any]) {
     // Lecture de l'écran (fiche 340) : file à part, une lecture à la fois.
     screenReader.queue.async {
       do {
-        if displays.multiScreen { try? displays.follow() }
+        displays.followOrLog("describe")
         let read = try screenReader.describe()
         reply(id, ["elements": read.elements, "truncated": read.truncated])
       } catch let error as AccessibilityReadError {
@@ -307,7 +377,12 @@ func handle(_ request: [String: Any]) {
     guard let path = request["path"] as? String, path.hasPrefix("/"), path.hasSuffix(".mp4") else {
       return fail(id, code: "bad-request", "missing or invalid path (absolute, .mp4)")
     }
+    // Pendant une rotation ou une posture, la vidéo prendrait la taille de l'ancien écran (M3).
+    guard gate.beginRecord() else {
+      return fail(id, code: "turning", "cannot start recording while the screen turns (rotation or posture)")
+    }
     captureQueue.async {
+      defer { gate.endRecordStart() }
       do {
         reply(id, try recorder.start(path: path, maxSeconds: number(request, "maxSeconds")))
       } catch let error as RecordError {
@@ -331,32 +406,21 @@ func handle(_ request: [String: Any]) {
       return fail(id, code: "bad-request", "direction: left or right")
     }
     // L'enregistrement garde sa taille : Bobine refuse déjà, l'aide aussi (fiche 343).
-    if recorder.recording { return fail(id, code: "recording", "cannot rotate while recording") }
-    controlQueue.async {
-      do {
-        reply(id, try rotate(direction))
-      } catch {
-        fail(id, code: "control-unavailable", "rotation failed (simulator orientation service): \(error)")
-      }
-    }
+    turn(id, failure: "rotation failed (simulator orientation service)") { try rotate(direction) }
   case "posture":
     guard let name = request["posture"] as? String, let posture = Posture(rawValue: name) else {
       return fail(id, code: "bad-request", "posture: closed, half_open or open")
     }
-    if recorder.recording { return fail(id, code: "recording", "cannot change the posture while recording") }
-    controlQueue.async {
-      do {
-        reply(id, try displays.posture(posture))
-      } catch let error as PostureError {
-        fail(id, code: error.code, error.description)
-      } catch {
-        fail(id, code: "control-unavailable", "posture change failed (simulator hinge or display service): \(error)")
-      }
+    turn(id, failure: "posture change failed (simulator hinge or display service)") {
+      try displays.posture(posture)
     }
   case "videoStop":
     stream.stop(id: (request["stream"] as? NSNumber)?.intValue)
     reply(id)
   case _ where gestureOps.contains(op):
+    if pointedOps.contains(op), gate.isTurning {
+      return fail(id, code: "turning", "the screen is turning (rotation or posture): try again once it is done")
+    }
     gestureQueue.async {
       do {
         reply(id, try gesture(op, request))

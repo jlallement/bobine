@@ -150,6 +150,9 @@ final class Touch: @unchecked Sendable {
     contactDown = false
   }
 
+  /// Un doigt est-il posé (toucher du panneau en cours) ? Lu sur la file des gestes.
+  var hasContact: Bool { contactDown }
+
   /// Texte au clavier américain (sans table de disposition).
   func type(_ text: String) throws -> Settled {
     let strokes = try text.map { c -> KeyStroke in

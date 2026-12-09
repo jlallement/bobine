@@ -66,6 +66,13 @@ final class DisplayFollower: @unchecked Sendable {
     }
   }
 
+  /// Relit l'écran allumé avant une capture ou une lecture (appareil à plusieurs écrans) ; un échec
+  /// garde l'écran affiché et se dit une fois au journal par type d'échec (relecture 343, m2).
+  func followOrLog(_ context: String) {
+    guard multiScreen else { return }
+    do { try follow() } catch { logOnce("follow-\(context)-\(type(of: error))", "displays: lit screen not re-read before \(context): \(error)") }
+  }
+
   /// Relecture plus tard, sans empilement (rappels de propriétés en rafale).
   func followSoon() {
     let start = pendingLock.withLock { () -> Bool in

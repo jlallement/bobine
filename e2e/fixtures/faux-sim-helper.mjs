@@ -154,7 +154,8 @@ createInterface({ input: process.stdin })
         // L'écran intérieur ouvert du Duo reste comme il est dans la fausse aide.
         const changed = follows && !(duo && device.lit === 'inner')
         if (changed) {
-          device.rotation = (device.rotation + step * 90) % 360
+          // Contrat relevé à l'essai réel (2026-12-09) : à gauche → interface à 270°.
+          device.rotation = (device.rotation + 360 - step * 90) % 360
           out({ type: 'screen', ...view() })
         }
         return out({

@@ -22,7 +22,8 @@ final class OrientationTests: XCTestCase {
   }
 
   /// Tourner l'image de 90° horaire met le coin haut-gauche du panneau en haut à droite de
-  /// l'interface : le point (L−1, 0) de l'interface vise (0, 0)… à un près, ici sans arrondi.
+  /// l'interface : le point (L, 0) de l'interface (bord droit, en haut) vise (0, 0) du panneau.
+  /// Les points sont continus : pas de « − 1 » comme pour des indices de pixels.
   func testClockwiseCorners() {
     let r = Rotation.clockwise
     // Interface 874 × 402 ; panneau 402 × 874.

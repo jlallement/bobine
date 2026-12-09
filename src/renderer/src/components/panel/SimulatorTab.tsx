@@ -510,13 +510,14 @@ export function SimulatorTab({
 }
 
 /**
- * Bouton d'accueil d'un appareil couché (fiche 343) : sur le côté, au milieu. Interface tournée de
- * 90° (appareil tourné à gauche) : à droite ; de 270° : à gauche.
+ * Bouton d'accueil d'un appareil couché (fiche 343) : sur le côté, au milieu. Appareil tourné à
+ * gauche (`landscapeLeft`, interface à 270°, relevé à l'essai réel) : le bas de l'appareil, donc le
+ * bouton, passe à droite ; tourné à droite (90°) : à gauche.
  */
-function homeSide(rotation: number | undefined, gap: number) {
+export function homeSide(rotation: number | undefined, gap: number) {
   return {
     top: '50%',
     transform: 'translateY(-50%)',
-    ...(rotation === 270 ? { left: gap } : { right: gap })
+    ...(rotation === 90 ? { left: gap } : { right: gap })
   }
 }

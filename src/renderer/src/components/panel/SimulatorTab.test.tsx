@@ -12,7 +12,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import i18next from 'i18next'
 import type { SimulatorAgentGesture, SimulatorRecordStart, SimulatorState } from '@shared/simulator'
-import { SimulatorTab } from './SimulatorTab'
+import { SimulatorTab, homeSide } from './SimulatorTab'
 
 const original = window.api
 /** Place de la zone de l'écran : de quoi faire tenir l'appareil à 50 % environ. */
@@ -312,6 +312,15 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
     expect(screen.getByTestId('simulator-zoom-fit').getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByTestId('simulator-zoom-level').textContent).toMatch(/^\d+\s%$/)
     expect(screen.getByTestId('simulator-stage').classList.contains('zoomed')).toBe(false)
+  })
+
+  it('bouton d’accueil couché (fiche 343) : à droite à gauche-270°, à gauche à droite-90°', () => {
+    // Relevé à l'essai réel : tourné à gauche, l'interface est à 270° et le bas de l'appareil
+    // (son bouton) passe à droite.
+    expect(homeSide(270, 8)).toMatchObject({ right: 8 })
+    expect(homeSide(270, 8)).not.toHaveProperty('left')
+    expect(homeSide(90, 8)).toMatchObject({ left: 8 })
+    expect(homeSide(90, 8)).not.toHaveProperty('right')
   })
 
   it('écran couché (fiche 343) : châssis en paysage, plus large que haut', async () => {

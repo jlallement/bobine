@@ -115,6 +115,12 @@ export class FakeHelper {
   private rotation = 0
   /** Écran allumé du Duo. */
   lit: 'outer' | 'inner' = 'outer'
+  /** Durée d'une rotation ou d'une posture (ms) : pour faire se croiser les demandes. */
+  turnMs = 0
+  /** Rotation ou posture en cours (refus `turning`, comme la vraie aide). */
+  private turning = false
+  /** Doigt posé (entre `touchDown` et `touchUp`) : rotation et posture refusées (`touching`). */
+  private fingerDown = false
 
   /** Écran montré, comme l'aide le décrit (fiche 343). */
   view(): Record<string, unknown> {
@@ -298,13 +304,41 @@ export class FakeHelper {
   }
 
   /** `rotate` (fiche 343) : refusé pendant un enregistrement, comme la vraie aide. */
+  /** Refus de la vraie aide avant une rotation ou une posture ; `true` si refusée. */
+  private turnRefused(child: FakeChild, request: Request): boolean {
+    const code = this.turning
+      ? 'turning'
+      : this.recording
+        ? 'recording'
+        : this.fingerDown
+          ? 'touching'
+          : undefined
+    if (code) this.refuse(child, request.id, code, `fake: ${request.op} refused (${code})`)
+    return code !== undefined
+  }
+
+  /** Réponse d'une rotation ou d'une posture, après `turnMs` (l'écran change à la fin). */
+  private turnDone(child: FakeChild, finish: () => void): void {
+    this.turning = true
+    const done = () => {
+      this.turning = false
+      finish()
+    }
+    if (this.turnMs > 0) setTimeout(done, this.turnMs)
+    else done()
+  }
+
   private rotate(child: FakeChild, request: Request): void {
-    if (this.recording)
-      return this.refuse(child, request.id, 'recording', 'fake: rotation refused while recording')
+    if (this.turnRefused(child, request)) return
+    this.turnDone(child, () => this.rotated(child, request))
+  }
+
+  private rotated(child: FakeChild, request: Request): void {
     const step = request['direction'] === 'left' ? 1 : 3
     this.orientation = (this.orientation + step) % 4
     const changed = this.appRotates
-    if (changed) this.changeScreen({ rotation: (this.rotation + step * 90) % 360 })
+    // Contrat relevé à l'essai réel (2026-12-09) : à gauche → landscapeLeft, interface à 270°.
+    if (changed) this.changeScreen({ rotation: (this.rotation + 360 - step * 90) % 360 })
     this.reply(child, request.id, {
       orientation: ORIENTATIONS[this.orientation],
       changed,
@@ -318,6 +352,11 @@ export class FakeHelper {
   private posture(child: FakeChild, request: Request): void {
     if (this.device !== 'duo')
       return this.refuse(child, request.id, 'no-hinge', 'fake: this device has no hinge')
+    if (this.turnRefused(child, request)) return
+    this.turnDone(child, () => this.postured(child, request))
+  }
+
+  private postured(child: FakeChild, request: Request): void {
     const posture = String(request['posture'])
     const wanted = posture === 'closed' ? 'outer' : posture === 'open' ? 'inner' : this.lit
     const changed = wanted !== this.lit
@@ -347,12 +386,14 @@ export class FakeHelper {
           return
         }
         this.touches.push(`down ${at}`)
+        this.fingerDown = true
         return this.reply(child, request.id)
       case 'touchMove':
         this.touches.push(`move ${at}`)
         return this.reply(child, request.id)
       case 'touchUp':
         this.touches.push(`up ${at}`)
+        this.fingerDown = false
         return this.reply(child, request.id)
       case 'typeKeys':
         if (typeof request['keys'] === 'string') this.keys.push(...request['keys'].split(' '))

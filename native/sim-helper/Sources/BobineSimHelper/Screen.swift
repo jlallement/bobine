@@ -62,6 +62,8 @@ final class Screen: @unchecked Sendable {
   private let viewSignal = NSCondition()
   private var viewSeq: UInt64 = 0
   private var lastView: ScreenView?
+  /// Sérialise `refreshRotation` (jamais pris sous `lock`, ni par un abonné).
+  private let refreshLock = NSLock()
   /// Images présentées (rappel « frame » du simulateur), que l'attente d'un changement surveille.
   private let frames = FrameSignal()
   private let callbackQueue = DispatchQueue(label: "bobine.screen.callbacks", qos: .userInteractive)
@@ -182,9 +184,16 @@ final class Screen: @unchecked Sendable {
   /// changé. Une valeur illisible ou inconnue laisse la rotation telle quelle.
   @discardableResult
   private func refreshRotation(force: Bool = false) -> ScreenView? {
+    // Une relecture à la fois, de la lecture à l'annonce : deux appels croisés ne peuvent pas
+    // annoncer l'ancienne vue après la nouvelle (relecture 343, m1).
+    refreshLock.lock()
+    defer { refreshLock.unlock() }
     let current = lock.withLock { screens.indices.contains(currentIndex) ? screens[currentIndex] : nil }
     guard let current else { return nil }
-    let read = Rotation(uiOrientation: Int(current.uiOrientation))
+    let value = Int(current.uiOrientation)
+    let read = Rotation(uiOrientation: value)
+    // Orientation illisible (-1, 0…) : la dernière connue est gardée, et c'est dit une fois.
+    if read == nil { logOnce("uiOrientation-\(value)", "screen: unreadable interface orientation \(value), last one kept") }
     lock.withLock { if let read { rotation = read } }
     let view = makeView()
     let notify: Bool = lock.withLock {
