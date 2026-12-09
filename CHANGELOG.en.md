@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- **Round table, required model**: when the computer was very busy, a participant whose agent kept a different model than the one asked for could pass as having the right one. Bobine now reads the agent’s answer before deciding, and refuses that participant, saying why.
+
 ## 1.5.0-beta.7 — December 9, 2026
 
 ### New

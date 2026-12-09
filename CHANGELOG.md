@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Tour de table, modèle imposé** : quand l’ordinateur était très occupé, un participant dont l’agent avait gardé un autre modèle que celui demandé pouvait passer pour avoir le bon modèle. Bobine lit désormais la réponse de l’agent avant de conclure, et refuse ce participant en le disant.
+
 ## 1.5.0-beta.7 — 9 décembre 2026
 
 ### Nouveau

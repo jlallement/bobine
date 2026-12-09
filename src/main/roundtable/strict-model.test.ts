@@ -1,3 +1,8 @@
+import { spawn } from 'node:child_process'
+import { existsSync, mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createInterface } from 'node:readline'
 import { describe, expect, it, vi } from 'vitest'
 import type { SessionControl } from '@shared/agent'
 import { applyModelStrict, StrictModelError } from './strict-model'
@@ -80,5 +85,79 @@ describe('modèle strict (fiche 285, décision C4)', () => {
     expect(await reasonOf(applyModelStrict(noSetting, 'c', model('b'), 0))).toBe(
       'model-not-applied'
     )
+  })
+})
+
+describe('modèle strict, main occupé à la fin de l’attente (fiche 345)', () => {
+  const SETTLE_MS = 50
+
+  /**
+   * Agent dans un vrai processus, comme en vrai : à « set », il répond la valeur demandée, puis
+   * 5 ms plus tard une mise à jour rend l'ancienne (O5, `--modele-retombe`), et pose un témoin une
+   * fois la mise à jour écrite dans le tuyau.
+   */
+  function fallbackAgent() {
+    const marker = join(mkdtempSync(join(tmpdir(), 'strict-')), 'update-ecrite')
+    const child = spawn(
+      process.execPath,
+      [
+        '-e',
+        `require('node:readline').createInterface({ input: process.stdin }).on('line', () => {
+          process.stdout.write('response\\n')
+          setTimeout(() => {
+            process.stdout.write('update\\n', () => require('node:fs').writeFileSync(process.argv[1], ''))
+          }, 5)
+        })`,
+        marker
+      ],
+      { stdio: ['pipe', 'pipe', 'inherit'] }
+    )
+    const control: SessionControl = {
+      id: 'model',
+      name: 'Model',
+      category: 'model',
+      type: 'select',
+      currentValue: 'a',
+      options: [
+        { value: 'a', name: 'A' },
+        { value: 'b', name: 'B' }
+      ]
+    }
+    let answered: (() => void) | undefined
+    createInterface({ input: child.stdout }).on('line', (line) => {
+      if (line === 'response') {
+        control.currentValue = 'b'
+        answered?.()
+        // Le main, occupé ailleurs juste après la réponse (machine chargée) : il ne rend la main
+        // qu'une fois la mise à jour dans le tuyau et l'attente du modèle strict échue.
+        const end = Date.now() + SETTLE_MS + 10
+        setImmediate(() => {
+          // eslint-disable-next-line no-empty -- attente active voulue : elle tient la boucle
+          while (!existsSync(marker) || Date.now() < end) {}
+        })
+      } else if (line === 'update') control.currentValue = 'a'
+    })
+    const host = {
+      view: () => ({ snapshot: { controls: [control] } }) as never,
+      setControl: (async () =>
+        new Promise<void>((resolve) => {
+          answered = resolve
+          child.stdin.write('set\n')
+        })) as never
+    }
+    return { host, stop: () => child.kill() }
+  }
+
+  it('une mise à jour déjà arrivée quand l’attente finit est lue avant de juger', async () => {
+    const agent = fallbackAgent()
+    try {
+      expect(
+        await reasonOf(
+          applyModelStrict(agent.host, 'c', { controlId: 'model', value: 'b' }, SETTLE_MS)
+        )
+      ).toBe('model-not-applied')
+    } finally {
+      agent.stop()
+    }
   })
 })
