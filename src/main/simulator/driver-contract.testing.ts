@@ -139,10 +139,16 @@ export function driverContractSuite(
       h.driver.forget(h.udid)
       h.driver.touchMove(h.udid, { x: 4, y: 4 })
       await h.driver.touchUp(h.udid, { x: 4, y: 4 })
-      await new Promise((r) => setTimeout(r, 30))
-      expect(h.touches().at(-1)).toBe('up 3,9')
-      expect(h.touches().filter((t) => t.startsWith('up'))).toHaveLength(1)
-      expect(h.touches().some((t) => t === 'move 4,4' || t === 'up 4,4')).toBe(false)
+      // Un geste neuf passe derrière tout ce que le moteur avait en file : quand il est fini, tout
+      // ce qui précède est arrivé (sans pause d'une durée supposée suffisante).
+      await h.driver.touchDown(h.udid, { x: 7, y: 7 })
+      await h.driver.touchUp(h.udid, { x: 7, y: 7 })
+      const touches = h.touches()
+      expect(touches.slice(-2)).toEqual(['down 7,7', 'up 7,7'])
+      const before = touches.slice(0, -2)
+      expect(before.at(-1)).toBe('up 3,9')
+      expect(before.filter((t) => t.startsWith('up'))).toHaveLength(1)
+      expect(touches.some((t) => t === 'move 4,4' || t === 'up 4,4')).toBe(false)
     })
 
     it('frappes traduites (fiche 338) : envoyées dans l’ordre, modificateurs compris', async () => {
