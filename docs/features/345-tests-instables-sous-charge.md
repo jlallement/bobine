@@ -21,8 +21,8 @@ arbitraire.
   avant le correctif.
 - [x] `perf` : choix de la mesure décidé et justifié (ci-dessous), aucun seuil relevé.
 - [x] Fenêtre de 60 ms des essais de rotation (343) remplacée par une rotation tenue.
-- [ ] `./scripts/verify` vert trois fois de suite sous charge, suite e2e complète verte sous le
-  verrou : voir le journal (résultats et réserves).
+- [x] `./scripts/verify` vert trois fois de suite sous charge, suite e2e complète verte sous le
+  verrou (journal).
 
 ## Plan
 
@@ -92,5 +92,8 @@ langage sur le fil de 5 000 éléments :
   dans cette branche) : à décider.
 - Les journaux `perf` de la fiche 344 à 13:59 (rouges de durée) ont coïncidé avec mes premiers
   essais de charge.
-- Vérifications : voir le rapport au tech lead (`verify` sous charge, suite e2e complète sous le
-  verrou).
+- `./scripts/verify` sous charge (20 processus de charge en plus des autres sessions) : vert trois
+  fois de suite, charge de 57 à 150 (tests 174 à 242 s). Les passages précédents avaient les tests
+  verts mais un avertissement d'ESLint (directive inutile), corrigé.
+- Suite e2e complète sous le verrou (`pnpm build && pnpm e2e --if-needed`, 5 jobs, charge de 98 au
+  départ) : 260/260 en 20 min 22 s, `perf`, `git` et `certificats` (clair et sombre) compris.
