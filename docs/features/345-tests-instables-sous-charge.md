@@ -1,0 +1,96 @@
+# 345 — Tests instables sous forte charge
+
+- **Statut** : fait (relecture du tech lead)
+- **Dépend de** : 326 (fiabilité des essais), 285 (tour de table, modèle strict), 317 (attente du
+  coût), 327 (liste git), 343 (rotation du simulateur)
+- **Agents** : sans objet (essais) ; un correctif du main sert les deux agents (modèle strict)
+
+## Pourquoi
+
+Avant la rc.1 de la 1.5, plusieurs essais rougissaient seulement quand la machine était chargée
+(charge de 20 à 40, autres sessions en parallèle), et passaient seuls. Jérôme veut une CI et une
+suite e2e fiables pour la finale. Règles : corriger à la cause, un rouge honnête plutôt qu'un vert
+truqué ; jamais de seuil ni de délai relevé, de nouvelle tentative, d'essai sauté ou de pause
+arbitraire.
+
+## Critères d'acceptation
+
+- [x] Chaque essai signalé : échec reproduit sous contention (ou cause mesurée), cause trouvée,
+  corrigé à la cause, vert sous la même contention.
+- [x] Une vraie course du produit (modèle strict du tour de table) corrigée, avec un essai rouge
+  avant le correctif.
+- [x] `perf` : choix de la mesure décidé et justifié (ci-dessous), aucun seuil relevé.
+- [x] Fenêtre de 60 ms des essais de rotation (343) remplacée par une rotation tenue.
+- [ ] `./scripts/verify` vert trois fois de suite sous charge, suite e2e complète verte sous le
+  verrou : voir le journal (résultats et réserves).
+
+## Plan
+
+Outils de contention (hors dépôt) : processus qui brûlent du processeur (`charge.sh N s`, qui
+s'arrêtent seuls), écritures disque massives (FSEvents), et un préchargement node
+(`NODE_OPTIONS=--require contention.cjs`) qui sature la file de libuv (`crypto.pbkdf2`) et bloque
+la boucle d'évènements par moments. Un worktree détaché de `origin/1.5` sert d'« avant ».
+
+Fichiers : les six essais vitest signalés, `strict-model.ts` (+ essai), `agent.mts` de l'agent
+factice, `fake-helper.testing.ts` et `simulator-orientation.test.ts`, `e2e/lib.mjs` (trace de
+Chromium), `e2e/app-tasks.mjs` (nouveau), `e2e/suites/perf.mjs`, `e2e/git-liste.mjs`,
+`e2e/catalog.mjs`. Aucune nouvelle dépendance.
+
+## Causes et correctifs
+
+| Essai | Cause | Correctif | Preuve |
+|---|---|---|---|
+| `read-only-watch` « second message pendant le tour » | `settle()` attendait 20 ms ; la vérification de fin de tour lit le disque (`stat`, `readFile` : file de libuv) | attendre la vérification elle-même (`watch.settled(id)`) | file de libuv saturée : `[]` reçu au lieu de `['f','m']` (2 essais rouges, le message observé) ; vert après |
+| `simulator-boot` « nouvelle tentative … 4999,5 ms » (et « le main la retente seul ») | minuteries simulées avancées dès la capture **lancée** ; l'échec (donc la nouvelle tentative programmée) n'arrive qu'après des E/S réelles | attendre l'échec retenu (`screenUnreadable` émis) avant d'avancer les minuteries | même contention : « expected 1 to be 2 », 2 rouges ; 29/29 verts après |
+| `agent-host-cost-wait` (délai de 22 s) | fenêtres de temps : étapes de l'agent à 300 ms pour garder le tour ouvert, coût écrit à +2 s pour garder la lecture en cours, et un second tour complet attendu : 12 s sur 20 à vide | tour tenu par `--verrou-fin-de-tour` jusqu'aux messages mis en file, coût tenu par `--cout-bob-verrou` jusqu'à la lecture vue (et jusqu'après « Envoyer maintenant ») | 12 s → 0,8 s et 6,9 s → 2,1 s ; une première version a montré une seconde fenêtre (file partie seule, « Message en attente introuvable ») ; 6/6 verts sous contention ensuite ; charge 50 : 11,7 s avant, 1,9 s après |
+| `bob-costs` « vrai dossier » | latence de FSEvents (`fseventsd`, commun à la machine) : mise en route mesurée jusqu'à 5,7 s et livraison ≈ 1 s sous écritures disque massives, sans borne ; deux attentes de 10 s dans un délai de 15 s | ce qui dépend de Bobine est prouvé sans délai : veille posée par la vraie API sur le bon dossier et fermée, fichiers réellement écrits par SQLite pour un coût (base créée comprise) qui passent le filtre, un autre nom non | durées 1,9 à 5,7 s sous 24 écrivains + charge ; l'essai ne dépend plus de `fseventsd` |
+| `roundtables-limits` « retombé en silence » | **vraie course du produit** : `applyModelStrict` attendait 250 ms puis relisait le modèle ; Node exécute un minuteur échu **avant** de lire un tuyau déjà rempli (vérifié sous Node 26) : un main occupé plus de 250 ms relisait la valeur d'avant le `config_option_update` pourtant arrivé, et un modèle retombé passait pour appliqué ; côté agent factice, la mise à jour partait par un minuteur de 5 ms séparé | `strict-model.ts` : la fin de l'attente passe par `setImmediate` (après la lecture des entrées en attente) ; l'agent factice écrit la mise à jour dans la foulée de la réponse (`setImmediate`, comme OpenCode, O5 : 1 à 2 ms après) | nouvel essai avec un vrai processus agent et un main occupé jusqu'à l'arrivée de la mise à jour : « applied » au lieu de « model-not-applied », 3/3 rouges, 3/3 verts après |
+| `worktrees` « création depuis un sous-dossier… » (15 s) | un seul essai lançait 186 processus git (vérifications de perte à chaque état et deux fois par suppression ; `git submodule status` ≈ 0,4 à 0,5 s à lui seul, même sans sous-module) : 13,1 s à charge 50 | un parcours par essai, chacun son dépôt : création, état, refus de suppression, suppression, seconde création | à charge 62 à 70 : 0,7 / 1,9 / 3,6 / 3,0 / 4,2 s |
+| 343 « deux rotations croisées » (fenêtre de `turnMs = 60`) | les refus « pendant une rotation » ne tenaient que si l'essai agissait dans les 60 ms | `holdTurns()` / `releaseTurns()` de la fausse aide : la rotation reste en cours jusqu'à ce que l'essai la libère | `turnMs = 1` sur l'ancien : 4 essais rouges ; 23/23 verts avec la rotation tenue |
+| e2e `git` light « 497 fichiers, rendu en 135 images » (> 120) | les images (`requestAnimationFrame`) étaient comptées depuis le clic : elles comptaient l'attente de `git status` dans le main (≈ 60 images par seconde d'attente), qui s'étire avec la charge | jugé en temps processeur de l'app (fil de la page et main), bornes converties à 60 images/s (120 → 2 000 ms, 30 → 500, 60 → 1 000) ; les images restent écrites | trace du tech lead ; vert à charge ≈ 40 |
+| e2e `certificats` light (délai sur `certificate-warning`, dernière étape) | non reproduit : 2 passages verts à charge 30 à 44 | rien changé sans preuve | — |
+| e2e `perf` dark « streaming : aucune tâche > 400 ms » | voir ci-dessous | mesure en temps processeur, message qui dit la surcharge | voir ci-dessous |
+
+## `perf` : décision
+
+La suite tourne déjà **seule** parmi les essais (`alone` du catalogue, fiche 145) : ce qui l'étire,
+ce sont les autres travaux de la machine (sessions en parallèle), que le lanceur ne peut pas
+écarter. Constat, mesuré avec une trace de Chromium pendant le streaming du bloc de code sans
+langage sur le fil de 5 000 éléments :
+
+- à la fiche 193, ce streaming donnait 1 à 3 tâches longues, **max 82 à 144 ms** ; aujourd'hui, à
+  vide, une dizaine de tâches de **220 à 330 ms** (avant et après cette fiche) : le seuil de 400 ms
+  n'a plus que 20 à 40 % de marge. Profil : un effet de mise en page de `useThreadScroll`
+  (`holdFloor` / `contentHeight`, fiche 313) qui force une mise en page à chaque morceau, et le
+  formatage des heures (`MessageTime`, `toLocale…String` à chaque rendu) ; le reste est style et
+  mise en page natifs. C'est une **régression de fluidité du produit**, hors du périmètre de cette
+  fiche : proposée en suite.
+- choix : les budgets jugent le **temps processeur** des tâches (`tdur` de la trace), plus leur
+  durée réelle : un rendu ou un calcul sans borne coûte du processeur, l'attente du processeur
+  n'en est pas. Mêmes seuils. Les ouvertures et le sommaire jugent le processeur dépensé par l'app
+  (fil de la page et main) entre le clic et l'affichage. Les durées réelles restent écrites à côté.
+- limite mesurée honnêtement : sur ce Mac, le temps processeur s'étire aussi sous forte charge
+  (cœurs d'efficacité, pression mémoire : 460 à 883 ms à charge 40, contre 549 à 950 ms réels).
+  Un budget dépassé sur une machine surchargée (charge sur 1 min au-delà du nombre de cœurs) **le
+  dit dans son message** et reste un échec : mesure à refaire seule, au calme. Rien n'est relâché.
+- la trace est rendue d'un bloc à la fin (`ReturnAsStream`) : envoyée en continu, elle ajoutait
+  elle-même une tâche de 450 à 600 ms.
+
+## Journal
+
+### 2026-12-09
+
+- Contention : la suite vitest complète à charge 40 à 70 (processus de charge seuls) était verte ;
+  les échecs viennent de la file de libuv, de la boucle d'évènements, de `fseventsd` et du lancement
+  de processus, reproduits un à un (tableau).
+- `NO_FIXED_TEST_PAUSE` (ESLint) ne voit que les pauses de 100 ms et plus : le `setTimeout(…, 20)`
+  de `read-only-watch` lui échappait. Pas élargi ici (beaucoup d'essais à reprendre) : à décider.
+- `simulator-boot` : seules deux lignes d'attente changent ; rien ne touche AXe (fiche 344 en
+  parallèle).
+- Sous-modules : `git submodule status` coûte ≈ 0,4 s à chaque état et deux fois par suppression,
+  même sans aucun sous-module. Pas touché (zone « zéro perte git », sans essai des sous-modules
+  dans cette branche) : à décider.
+- Les journaux `perf` de la fiche 344 à 13:59 (rouges de durée) ont coïncidé avec mes premiers
+  essais de charge.
+- Vérifications : voir le rapport au tech lead (`verify` sous charge, suite e2e complète sous le
+  verrou).
