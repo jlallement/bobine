@@ -1,0 +1,965 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rotation et iPhone Duo</title>
+    <!--
+  Fiche 343 — maquette statique (aucun code de l'app) : contrôles de rotation et de posture du
+  panneau Simulateur. Deux variantes pour la posture du Duo (A : boutons segmentés sous la pastille,
+  B : menu dans la pastille), et les états : paysage, app qui ne tourne pas, AXe, enregistrement.
+  Paramètres d'adresse pour les captures : ?theme=dark&vision=protan|gris&only=A|B|E
+-->
+    <style>
+      :root {
+        --bg: #faf9f5;
+        --surface: #ffffff;
+        --surface-2: #f0eee6;
+        --border: #e3e0d6;
+        --border-strong: #8f8b81;
+        --text: #2b2a26;
+        --muted: #6d6b64;
+        --disabled: #9a978e;
+        --phone-bg: #ffffff;
+        --phone-text: #111111;
+        --phone-muted: #6b6b70;
+        --chassis: #1c1c1e;
+        --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        --bg: #262624;
+        --surface: #30302e;
+        --surface-2: #383835;
+        --border: #3e3d39;
+        --border-strong: #7d7b74;
+        --text: #f0eee6;
+        --muted: #a6a39a;
+        --disabled: #7a7871;
+        --phone-bg: #000000;
+        --phone-text: #f5f5f7;
+        --phone-muted: #98989f;
+        --chassis: #0a0a0a;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 14px/1.5 var(--font);
+      }
+      main {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 24px 16px 64px;
+      }
+      main.protan {
+        filter: url(#protan);
+      }
+      main.gris {
+        filter: grayscale(1);
+      }
+      h1 {
+        font-size: 22px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 18px;
+        margin: 0 0 4px;
+      }
+      h3 {
+        font-size: 13px;
+        margin: 0 0 8px;
+        color: var(--muted);
+        font-weight: 600;
+      }
+      p {
+        margin: 0 0 8px;
+        max-width: 80ch;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        align-items: center;
+        margin: 12px 0 20px;
+      }
+      .seg-tools {
+        display: inline-flex;
+        border: 1px solid var(--border-strong);
+        border-radius: 999px;
+      }
+      .seg-tools button {
+        font: inherit;
+        border: 0;
+        background: transparent;
+        color: var(--text);
+        padding: 4px 12px;
+        cursor: pointer;
+        border-radius: 999px;
+      }
+      .seg-tools button[aria-pressed='true'] {
+        background: var(--text);
+        color: var(--bg);
+        font-weight: 600;
+      }
+      section.variant {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 20px;
+        margin: 0 0 24px;
+      }
+      .tag {
+        display: inline-block;
+        font-size: 12px;
+        font-weight: 600;
+        border-radius: 999px;
+        padding: 0 8px;
+        margin-left: 8px;
+        vertical-align: 2px;
+        background: var(--text);
+        color: var(--bg);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+        gap: 24px 16px;
+        margin-top: 12px;
+      }
+      .cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+      }
+      .cell h3 {
+        align-self: stretch;
+      }
+      .cell p {
+        font-size: 12px;
+        color: var(--muted);
+        align-self: stretch;
+      }
+
+      /* Téléphone du panneau (simplifié). */
+      .device {
+        background: var(--chassis);
+        border-radius: 34px;
+        padding: 10px;
+      }
+      .display {
+        background: var(--phone-bg);
+        color: var(--phone-text);
+        border-radius: 26px;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        font-size: 13px;
+        position: relative;
+      }
+      .display .title {
+        font-weight: 700;
+        font-size: 17px;
+      }
+      .display .sub {
+        color: var(--phone-muted);
+        font-size: 12px;
+      }
+      .display .btn-app {
+        background: #0a84ff;
+        color: #fff;
+        border-radius: 999px;
+        padding: 3px 14px;
+        font-size: 12px;
+      }
+      .portrait .display {
+        width: 190px;
+        height: 400px;
+      }
+      .landscape .display {
+        width: 400px;
+        height: 190px;
+      }
+      .duo-closed .display {
+        width: 190px;
+        height: 276px;
+      }
+      .duo-open .display {
+        width: 340px;
+        height: 239px;
+      }
+      .display .tilted {
+        transform: rotate(90deg);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Pastille des commandes (DeviceControls). */
+      .controls {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+        padding: 4px 8px;
+        border-radius: 999px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+      }
+      .icon-button {
+        width: 32px;
+        height: 32px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--text);
+        display: inline-grid;
+        place-items: center;
+        cursor: pointer;
+        position: relative;
+      }
+      .icon-button:hover {
+        background: var(--surface-2);
+      }
+      .icon-button[aria-disabled='true'] {
+        color: var(--disabled);
+        cursor: default;
+      }
+      .icon-button[aria-disabled='true']:hover {
+        background: transparent;
+      }
+      .sep {
+        width: 1px;
+        height: 18px;
+        background: var(--border-strong);
+        margin: 0 6px;
+      }
+      svg.i {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* Infobulle montrée en permanence dans la maquette. */
+      .tip {
+        position: absolute;
+        bottom: calc(100% + 8px);
+        left: 50%;
+        transform: translateX(-50%);
+        white-space: nowrap;
+        background: var(--text);
+        color: var(--bg);
+        font-size: 12px;
+        padding: 3px 8px;
+        border-radius: 6px;
+        pointer-events: none;
+      }
+      .tip.wrap {
+        white-space: normal;
+        width: 230px;
+        text-align: left;
+      }
+
+      /* Variante A : posture en boutons segmentés. */
+      .posture {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+      }
+      .posture-seg {
+        display: inline-flex;
+        padding: 3px;
+        gap: 2px;
+        border-radius: 10px;
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+      }
+      .posture-seg button {
+        font: inherit;
+        font-size: 12px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--text);
+        border-radius: 7px;
+        padding: 3px 10px 3px 8px;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        cursor: pointer;
+      }
+      .posture-seg button[aria-checked='true'] {
+        background: var(--surface);
+        border-color: var(--border-strong);
+        font-weight: 600;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+      }
+      .posture-seg button[aria-disabled='true'] {
+        color: var(--disabled);
+      }
+      .posture-seg button[aria-checked='true'][aria-disabled='true'] {
+        color: var(--text);
+      }
+      .statusbar {
+        font-size: 12px;
+        display: inline-flex;
+        gap: 8px;
+        align-items: center;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 4px 10px;
+        background: var(--surface);
+      }
+      .statusbar .live {
+        font-weight: 700;
+        border: 1px solid var(--border-strong);
+        border-radius: 4px;
+        padding: 0 4px;
+        font-size: 11px;
+      }
+      .lit {
+        font-size: 12px;
+        color: var(--muted);
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .lit b {
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      /* Variante B : posture en menu. */
+      .menu-btn {
+        font: inherit;
+        font-size: 12px;
+        height: 32px;
+        border: 0;
+        background: transparent;
+        color: var(--text);
+        border-radius: 8px;
+        padding: 0 8px;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        cursor: pointer;
+      }
+      .menu-btn:hover {
+        background: var(--surface-2);
+      }
+      .menu {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 4px;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        min-width: 230px;
+        font-size: 13px;
+      }
+      .menu .head {
+        padding: 4px 10px 6px;
+        color: var(--muted);
+        font-size: 12px;
+        border-bottom: 1px solid var(--border);
+        margin-bottom: 4px;
+      }
+      .menu .item {
+        display: grid;
+        grid-template-columns: 16px 20px 1fr;
+        gap: 6px;
+        align-items: center;
+        padding: 5px 10px;
+        border-radius: 6px;
+      }
+      .menu .item:hover {
+        background: var(--surface-2);
+      }
+      .menu .item[aria-checked='true'] {
+        font-weight: 600;
+      }
+
+      /* Bandeau d'information du panneau (simulator-hint). */
+      .hint {
+        font-size: 12px;
+        color: var(--text);
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 6px 10px;
+        display: flex;
+        gap: 8px;
+        align-items: flex-start;
+        max-width: 400px;
+      }
+      .hint svg {
+        flex: none;
+        margin-top: 2px;
+      }
+      .rec {
+        font-size: 12px;
+        font-weight: 700;
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 2px 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute">
+      <filter id="protan">
+        <feColorMatrix
+          type="matrix"
+          values="0.152286 1.052583 -0.204868 0 0  0.114503 0.786281 0.107216 0 0  -0.003882 -0.048116 1.051998 0 0  0 0 0 1 0"
+        />
+      </filter>
+      <symbol id="ccw" viewBox="0 0 24 24">
+        <rect x="10" y="8" width="9" height="13" rx="1.5" />
+        <path d="M3 12V8a4 4 0 0 1 4-4h6" />
+        <path d="m10 1 3 3-3 3" />
+      </symbol>
+      <symbol id="cw" viewBox="0 0 24 24">
+        <rect x="5" y="8" width="9" height="13" rx="1.5" />
+        <path d="M21 12V8a4 4 0 0 0-4-4h-6" />
+        <path d="m14 1-3 3 3 3" />
+      </symbol>
+      <symbol id="home" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /></symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="10" rx="2" />
+        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      </symbol>
+      <symbol id="attach" viewBox="0 0 24 24">
+        <rect x="3" y="5" width="16" height="14" rx="2" />
+        <circle cx="9" cy="10" r="1.5" />
+        <path d="m19 15-4-4-8 8" />
+        <path d="M20 2v6M17 5h6" />
+      </symbol>
+      <symbol id="info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 16v-4M12 8h.01" />
+      </symbol>
+      <symbol id="chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+      <!-- Postures : un rectangle (fermé), deux en V (entrouvert), deux côte à côte (ouvert). -->
+      <symbol id="p-closed" viewBox="0 0 24 24">
+        <rect x="8" y="3" width="8" height="18" rx="2" />
+      </symbol>
+      <symbol id="p-half" viewBox="0 0 24 24">
+        <path d="M11 5 3 7.5v11L11 21Z" />
+        <path d="M13 5l8 2.5v11L13 21Z" />
+      </symbol>
+      <symbol id="p-open" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="16" rx="2" />
+        <path d="M12 4v16" stroke-dasharray="2 2" />
+      </symbol>
+    </svg>
+    <main id="main">
+      <h1>Fiche 343 — Rotation du simulateur et iPhone Duo</h1>
+      <p class="muted">
+        Maquette statique. Le reste du panneau (barre, zoom, enregistrement) ne change pas. Les deux
+        nouveaux boutons de rotation entrent dans la pastille sous le téléphone, entre le verrou et
+        le joindre-une-capture. La posture n'apparaît que pour un appareil à charnière (iPhone Duo).
+      </p>
+      <div class="bar">
+        <span class="seg-tools" role="group" aria-label="Thème">
+          <button data-theme-btn="light" aria-pressed="true">Clair</button>
+          <button data-theme-btn="dark" aria-pressed="false">Sombre</button>
+        </span>
+        <span class="seg-tools" role="group" aria-label="Vision">
+          <button data-vision="normal" aria-pressed="true">Vision normale</button>
+          <button data-vision="protan" aria-pressed="false">Protanopie</button>
+          <button data-vision="gris" aria-pressed="false">Luminance seule</button>
+        </span>
+      </div>
+
+      <!-- Commun : rotation -->
+      <section class="variant" data-only="E">
+        <h2>Rotation (commune aux deux variantes)</h2>
+        <p>
+          Deux boutons icône, « Tourner à gauche » et « Tourner à droite » (infobulle et nom
+          accessible). Le téléphone du panneau se couche avec l'image ; les touches restent sous le
+          doigt.
+        </p>
+        <div class="grid">
+          <div class="cell">
+            <h3>1 · iPhone droit, pastille avec rotation</h3>
+            <div class="device portrait">
+              <div class="display">
+                <span class="title">Pastilles</span><span class="sub">3 pastilles</span
+                ><span class="btn-app">Ajouter</span>
+              </div>
+            </div>
+            <div class="controls">
+              <button class="icon-button" aria-label="Accueil">
+                <svg class="i"><use href="#home" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Verrouiller">
+                <svg class="i"><use href="#lock" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Tourner à gauche">
+                <svg class="i"><use href="#ccw" /></svg><span class="tip">Tourner à gauche</span>
+              </button>
+              <button class="icon-button" aria-label="Tourner à droite">
+                <svg class="i"><use href="#cw" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Joindre une capture">
+                <svg class="i"><use href="#attach" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="cell">
+            <h3>2 · Après « Tourner à gauche » : paysage</h3>
+            <div class="device landscape">
+              <div class="display">
+                <span class="title">Pastilles</span><span class="sub">3 pastilles</span
+                ><span class="btn-app">Ajouter</span>
+              </div>
+            </div>
+            <div class="controls">
+              <button class="icon-button" aria-label="Accueil">
+                <svg class="i"><use href="#home" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Verrouiller">
+                <svg class="i"><use href="#lock" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Tourner à gauche">
+                <svg class="i"><use href="#ccw" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Tourner à droite">
+                <svg class="i"><use href="#cw" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Joindre une capture">
+                <svg class="i"><use href="#attach" /></svg>
+              </button>
+            </div>
+            <span class="statusbar"
+              ><span class="live">EN DIRECT</span><span>Natif</span
+              ><span>874 × 402 · paysage</span></span
+            >
+            <p>
+              Barre d'état du panneau (extrait) : l'orientation s'écrit en mot à côté de la taille,
+              comme aujourd'hui.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>3 · L'app au premier plan ne tourne pas</h3>
+            <div class="device portrait">
+              <div class="display">
+                <span class="title">Accueil</span><span class="sub">reste en portrait</span>
+              </div>
+            </div>
+            <div class="hint" role="status">
+              <svg class="i"><use href="#info" /></svg
+              ><span>Cette app reste en portrait ; l'appareil, lui, est en paysage.</span>
+            </div>
+            <p>
+              Choix tranché : le panneau montre ce que montre l'écran, donc le téléphone reste
+              debout tant que l'app ne tourne pas (comme Simulator.app avec l'accueil). Le bandeau,
+              une information et pas une erreur, dit pourquoi ; il disparaît dès que l'app tourne ou
+              que l'appareil revient droit. Même texte à l'agent.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>4 · Pendant un enregistrement</h3>
+            <span class="rec">■ REC 0:07</span>
+            <div class="controls" style="margin-top: 44px">
+              <button class="icon-button" aria-label="Accueil">
+                <svg class="i"><use href="#home" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Verrouiller">
+                <svg class="i"><use href="#lock" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button
+                class="icon-button"
+                aria-disabled="true"
+                aria-label="Tourner à gauche"
+                aria-describedby="why-rec"
+              >
+                <svg class="i"><use href="#ccw" /></svg
+                ><span class="tip wrap" id="why-rec" role="tooltip"
+                  >Impossible de tourner pendant un enregistrement : arrêtez-le d'abord.</span
+                >
+              </button>
+              <button
+                class="icon-button"
+                aria-disabled="true"
+                aria-label="Tourner à droite"
+                aria-describedby="why-rec"
+              >
+                <svg class="i"><use href="#cw" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Joindre une capture">
+                <svg class="i"><use href="#attach" /></svg>
+              </button>
+            </div>
+            <p>
+              Boutons grisés mais toujours focalisables (aria-disabled) ; la raison est reliée par
+              aria-describedby et l'infobulle s'affiche au survol comme au focus clavier.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>5 · Moteur AXe</h3>
+            <div class="controls" style="margin-top: 60px">
+              <button class="icon-button" aria-label="Accueil">
+                <svg class="i"><use href="#home" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Verrouiller">
+                <svg class="i"><use href="#lock" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button
+                class="icon-button"
+                aria-disabled="true"
+                aria-label="Tourner à gauche"
+                aria-describedby="why-axe"
+              >
+                <svg class="i"><use href="#ccw" /></svg
+                ><span class="tip wrap" id="why-axe" role="tooltip"
+                  >La rotation demande le moteur natif : choisissez « Natif » dans Réglages ›
+                  Simulateur.</span
+                >
+              </button>
+              <button class="icon-button" aria-disabled="true" aria-label="Tourner à droite">
+                <svg class="i"><use href="#cw" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Joindre une capture">
+                <svg class="i"><use href="#attach" /></svg>
+              </button>
+            </div>
+            <p>
+              Même règle que l'enregistrement (fiche 342) : grisé, la raison en infobulle, pas de
+              repli.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Variante A -->
+      <section class="variant" data-only="A">
+        <h2>Variante A — Posture en boutons segmentés <span class="tag">recommandée</span></h2>
+        <p>
+          Sous la pastille, pour un Duo seulement : trois choix toujours visibles, avec une icône et
+          un mot. Le choix en cours se lit par le gras, le cadre et l'ombre (pas par une teinte).
+          Dessous, l'écran allumé en texte : c'est le fait observé, la posture est l'intention.
+          Clavier : un seul arrêt de tabulation sur le groupe, flèches pour changer (tabindex
+          itinérant).
+        </p>
+        <div class="grid">
+          <div class="cell">
+            <h3>A1 · Duo fermé : écran extérieur</h3>
+            <div class="device duo-closed">
+              <div class="display">
+                <span class="title">Météo</span><span class="sub">écran extérieur</span>
+              </div>
+            </div>
+            <div class="controls">
+              <button class="icon-button" aria-label="Accueil">
+                <svg class="i"><use href="#home" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Verrouiller">
+                <svg class="i"><use href="#lock" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Tourner à gauche">
+                <svg class="i"><use href="#ccw" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Tourner à droite">
+                <svg class="i"><use href="#cw" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Joindre une capture">
+                <svg class="i"><use href="#attach" /></svg>
+              </button>
+            </div>
+            <div class="posture">
+              <div class="posture-seg" role="radiogroup" aria-label="Posture">
+                <button role="radio" aria-checked="true">
+                  <svg class="i"><use href="#p-closed" /></svg>Fermé
+                </button>
+                <button role="radio" aria-checked="false">
+                  <svg class="i"><use href="#p-half" /></svg>Entrouvert
+                </button>
+                <button role="radio" aria-checked="false">
+                  <svg class="i"><use href="#p-open" /></svg>Ouvert
+                </button>
+              </div>
+              <span class="lit">Écran allumé : <b>extérieur</b></span>
+            </div>
+          </div>
+          <div class="cell">
+            <h3>A2 · Pendant le changement (2 à 3 s)</h3>
+            <div class="device duo-closed">
+              <div class="display">
+                <span class="title">Météo</span><span class="sub">écran extérieur</span>
+              </div>
+            </div>
+            <div class="posture" style="margin-top: 50px">
+              <div class="posture-seg" role="radiogroup" aria-label="Posture" aria-busy="true">
+                <button role="radio" aria-checked="false" aria-disabled="true">
+                  <svg class="i"><use href="#p-closed" /></svg>Fermé
+                </button>
+                <button role="radio" aria-checked="false" aria-disabled="true">
+                  <svg class="i"><use href="#p-half" /></svg>Entrouvert
+                </button>
+                <button role="radio" aria-checked="true" aria-disabled="true">
+                  <svg class="i"><use href="#p-open" /></svg>Ouvert
+                </button>
+              </div>
+              <span class="lit">Ouverture… l'écran allumé change</span>
+            </div>
+            <p>
+              Choix déjà marqué, les trois bloqués jusqu'à la réponse (5 s au plus) ; puis A3, ou
+              une erreur dans le bandeau.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>A3 · Duo ouvert : écran intérieur</h3>
+            <div class="device duo-open">
+              <div class="display">
+                <span class="title">Météo</span><span class="sub">écran intérieur</span>
+              </div>
+            </div>
+            <div class="posture">
+              <div class="posture-seg" role="radiogroup" aria-label="Posture">
+                <button role="radio" aria-checked="false">
+                  <svg class="i"><use href="#p-closed" /></svg>Fermé
+                </button>
+                <button role="radio" aria-checked="false">
+                  <svg class="i"><use href="#p-half" /></svg>Entrouvert
+                </button>
+                <button role="radio" aria-checked="true">
+                  <svg class="i"><use href="#p-open" /></svg>Ouvert
+                </button>
+              </div>
+              <span class="lit">Écran allumé : <b>intérieur</b></span>
+            </div>
+            <p>
+              Ouvert, l'écran intérieur est plus large que haut (951 × 669). La pastille avec la
+              rotation reste au-dessus (non redessinée ici).
+            </p>
+          </div>
+
+          <div class="cell">
+            <h3>A4 · Entrouvert au repos</h3>
+            <div class="device duo-open">
+              <div class="display">
+                <span class="title">Météo</span><span class="sub">écran intérieur</span>
+              </div>
+            </div>
+            <div class="posture">
+              <div class="posture-seg" role="radiogroup" aria-label="Posture">
+                <button role="radio" aria-checked="false" tabindex="-1">
+                  <svg class="i"><use href="#p-closed" /></svg>Fermé
+                </button>
+                <button role="radio" aria-checked="true" tabindex="0">
+                  <svg class="i"><use href="#p-half" /></svg>Entrouvert
+                </button>
+                <button role="radio" aria-checked="false" tabindex="-1">
+                  <svg class="i"><use href="#p-open" /></svg>Ouvert
+                </button>
+              </div>
+              <span class="lit">Écran allumé : <b>intérieur</b> (choisi par iOS)</span>
+            </div>
+          </div>
+          <div class="cell">
+            <h3>A5 · Duo ouvert, tourné d'un quart</h3>
+            <div class="device" style="padding: 10px">
+              <div class="display" style="width: 239px; height: 340px">
+                <span class="title">Météo</span><span class="sub">écran intérieur, tourné</span>
+              </div>
+            </div>
+            <div class="posture">
+              <div class="posture-seg" role="radiogroup" aria-label="Posture">
+                <button role="radio" aria-checked="false">
+                  <svg class="i"><use href="#p-closed" /></svg>Fermé
+                </button>
+                <button role="radio" aria-checked="false">
+                  <svg class="i"><use href="#p-half" /></svg>Entrouvert
+                </button>
+                <button role="radio" aria-checked="true">
+                  <svg class="i"><use href="#p-open" /></svg>Ouvert
+                </button>
+              </div>
+              <span class="lit">Écran allumé : <b>intérieur</b></span>
+            </div>
+            <p>
+              La rotation et la posture se combinent ; changer de posture garde l'orientation de
+              l'appareil.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>A6 · Échec du changement</h3>
+            <div class="hint" role="alert" style="margin-top: 8px">
+              <svg class="i"><use href="#info" /></svg
+              ><span>Le Duo n'a pas changé d'écran en 5 secondes. La posture reste « Fermé ».</span>
+            </div>
+            <div class="posture">
+              <div class="posture-seg" role="radiogroup" aria-label="Posture">
+                <button role="radio" aria-checked="true">
+                  <svg class="i"><use href="#p-closed" /></svg>Fermé
+                </button>
+                <button role="radio" aria-checked="false">
+                  <svg class="i"><use href="#p-half" /></svg>Entrouvert
+                </button>
+                <button role="radio" aria-checked="false">
+                  <svg class="i"><use href="#p-open" /></svg>Ouvert
+                </button>
+              </div>
+              <span class="lit">Écran allumé : <b>extérieur</b></span>
+            </div>
+            <p>
+              Le choix revient à la posture précédente ; l'erreur va dans le bandeau d'erreur
+              habituel du panneau.
+            </p>
+          </div>
+          <div class="cell">
+            <h3>A7 · Enregistrement en cours, ou moteur AXe</h3>
+            <div class="posture" style="margin-top: 40px">
+              <div
+                class="posture-seg"
+                role="radiogroup"
+                aria-label="Posture"
+                aria-describedby="why-posture"
+              >
+                <button role="radio" aria-checked="true" aria-disabled="true">
+                  <svg class="i"><use href="#p-closed" /></svg>Fermé
+                </button>
+                <button role="radio" aria-checked="false" aria-disabled="true">
+                  <svg class="i"><use href="#p-half" /></svg>Entrouvert
+                </button>
+                <button role="radio" aria-checked="false" aria-disabled="true">
+                  <svg class="i"><use href="#p-open" /></svg>Ouvert
+                </button>
+              </div>
+              <span class="lit" id="why-posture"
+                >Arrêtez l'enregistrement pour changer de posture.</span
+              >
+            </div>
+            <p>
+              Comme la rotation : grisé, la raison écrite. Avec AXe, la ligne dit « La posture
+              demande le moteur natif : choisissez « Natif » dans Réglages › Simulateur. »
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Variante B -->
+      <section class="variant" data-only="B">
+        <h2>Variante B — Posture en menu dans la pastille</h2>
+        <p>
+          Un seul bouton de plus dans la pastille : l'icône de la posture et son nom, avec une
+          flèche. Le menu montre l'écran allumé en tête et les trois postures cochées. Plus compact,
+          mais la posture et l'écran allumé ne se voient qu'en ouvrant le menu.
+        </p>
+        <div class="grid">
+          <div class="cell">
+            <h3>B1 · Duo fermé, menu replié</h3>
+            <div class="device duo-closed">
+              <div class="display">
+                <span class="title">Météo</span><span class="sub">écran extérieur</span>
+              </div>
+            </div>
+            <div class="controls">
+              <button class="icon-button" aria-label="Accueil">
+                <svg class="i"><use href="#home" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Verrouiller">
+                <svg class="i"><use href="#lock" /></svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Tourner à gauche">
+                <svg class="i"><use href="#ccw" /></svg>
+              </button>
+              <button class="icon-button" aria-label="Tourner à droite">
+                <svg class="i"><use href="#cw" /></svg>
+              </button>
+              <button class="menu-btn" aria-haspopup="menu" aria-label="Posture : Fermé">
+                <svg class="i"><use href="#p-closed" /></svg>Fermé<svg
+                  class="i"
+                  style="width: 12px"
+                >
+                  <use href="#chev" />
+                </svg>
+              </button>
+              <span class="sep"></span>
+              <button class="icon-button" aria-label="Joindre une capture">
+                <svg class="i"><use href="#attach" /></svg>
+              </button>
+            </div>
+          </div>
+          <div class="cell">
+            <h3>B2 · Menu ouvert</h3>
+            <div class="menu" role="menu">
+              <div class="head">Écran allumé : extérieur</div>
+              <div class="item" role="menuitemradio" aria-checked="true">
+                <svg class="i"><use href="#check" /></svg
+                ><svg class="i"><use href="#p-closed" /></svg>Fermé
+              </div>
+              <div class="item" role="menuitemradio" aria-checked="false">
+                <span></span><svg class="i"><use href="#p-half" /></svg>Entrouvert
+              </div>
+              <div class="item" role="menuitemradio" aria-checked="false">
+                <span></span><svg class="i"><use href="#p-open" /></svg>Ouvert
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <script>
+      const root = document.documentElement
+      const main = document.getElementById('main')
+      const params = new URLSearchParams(location.search)
+      function setTheme(t) {
+        root.dataset.theme = t
+        document
+          .querySelectorAll('[data-theme-btn]')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === t)))
+      }
+      function setVision(v) {
+        main.className = v === 'normal' ? '' : v
+        document
+          .querySelectorAll('[data-vision]')
+          .forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vision === v)))
+      }
+      document
+        .querySelectorAll('[data-theme-btn]')
+        .forEach((b) => b.addEventListener('click', () => setTheme(b.dataset.themeBtn)))
+      document
+        .querySelectorAll('[data-vision]')
+        .forEach((b) => b.addEventListener('click', () => setVision(b.dataset.vision)))
+      setTheme(params.get('theme') === 'dark' ? 'dark' : 'light')
+      setVision(params.get('vision') || 'normal')
+      const only = params.get('only')
+      if (only)
+        document.querySelectorAll('section.variant').forEach((s) => {
+          if (s.dataset.only !== only) s.remove()
+        })
+    </script>
+  </body>
+</html>
