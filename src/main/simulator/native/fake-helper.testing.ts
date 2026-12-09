@@ -89,6 +89,12 @@ export class FakeHelper {
    */
   describeMs = 0
   private describeBusyUntil = 0
+  /**
+   * Lectures tenues (fiche 345) : elles ne répondent qu'à `releaseDescribes()`. Les essais font
+   * finir une lecture après une rotation sans dépendre de la vitesse de la machine (avant : une
+   * durée de 80 ms, que la charge pouvait faire passer avant ou après la rotation).
+   */
+  private heldDescribes: (() => void)[] | undefined
   /** Touchers brefs reçus (`tap x,y`), dans l'ordre. */
   readonly taps: string[] = []
   /** Opérations auxquelles l'aide ne répond jamais. */
@@ -332,6 +338,18 @@ export class FakeHelper {
     else done()
   }
 
+  /** Les lectures qui suivent restent en cours jusqu'à `releaseDescribes()`. */
+  holdDescribes(): void {
+    this.heldDescribes ??= []
+  }
+
+  /** Répond aux lectures tenues, avec l'écran d'alors ; les suivantes répondent tout de suite. */
+  releaseDescribes(): void {
+    const held = this.heldDescribes ?? []
+    this.heldDescribes = undefined
+    for (const answer of held) answer()
+  }
+
   /** Les rotations et postures qui suivent restent en cours jusqu'à `releaseTurns()`. */
   holdTurns(): void {
     this.heldTurns ??= []
@@ -417,6 +435,15 @@ export class FakeHelper {
       case 'describe': {
         if (this.describeError) {
           this.write(child, { id: request.id, ok: false, error: this.describeError })
+          return
+        }
+        if (this.heldDescribes) {
+          this.heldDescribes.push(() =>
+            this.reply(child, request.id, {
+              elements: this.uiScreen,
+              truncated: this.describeTruncated
+            })
+          )
           return
         }
         const start = Math.max(Date.now(), this.describeBusyUntil)
