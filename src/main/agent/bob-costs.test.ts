@@ -167,11 +167,14 @@ describe('veille de la base de Bob (CI Windows du 2026-11-18)', () => {
   // Vrai dossier, sans attendre la livraison du système (fiche 345). Sous macOS, `fs.watch` passe
   // par FSEvents (démon `fseventsd`, commun à toute la machine) : sous écritures disque massives
   // (essais en parallèle), sa mise en route et sa livraison ont été mesurées de 2 à 6 s, sans borne,
-  // et l'essai qui les attendait rougissait sans défaut de Bobine. Ce qui dépend de Bobine se prouve
-  // sans délai : la veille est posée sur le bon dossier avec la vraie API, et les fichiers qu'écrit
-  // vraiment SQLite pour un coût, base créée comprise, passent le filtre ; un autre nom, non. La
-  // veille n'est qu'un raccourci (relectures en fin de tour et à heure fixe, `SessionCost`).
-  it('vrai dossier : veille posée par la vraie API, les fichiers écrits par SQLite pour un coût signalés, base créée comprise', () => {
+  // et l'essai qui les attendait rougissait sans défaut de Bobine. Cet essai prouve ce qui dépend de
+  // Bobine : la veille posée sur le bon dossier par la vraie API, puis fermée, et le filtre sur les
+  // noms qu'écrit vraiment SQLite pour un coût (base créée comprise). Il ne prouve PAS que le
+  // système signale une écriture : plus aucun essai automatique ne l'éprouve (couverture perdue,
+  // fiche 345). Une écriture manquée par la veille reste lue par les relectures à 1,5 s et 5 s
+  // après la fin du tour (`LATE_READS_MS`, `session-cost.ts`) ; la veille ne sert qu'aux
+  // écritures plus tardives.
+  it('vrai dossier : veille posée sur le dossier de la base par la vraie API et fermée ; les noms écrits par SQLite pour un coût passent le filtre, un autre non (livraison du système non éprouvée)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bob-veille-'))
     const db = join(dir, 'bob.db')
     const opened: string[] = []

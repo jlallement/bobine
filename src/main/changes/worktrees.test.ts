@@ -82,7 +82,7 @@ describe('worktrees', () => {
     return { root, worktrees, info }
   }
 
-  it('suppression : modifications non commitées refusées, annoncées ou non (jamais `--force`)', async () => {
+  it('suppression : modifications non commitées refusées, annoncées ou non (jamais `--force`), puis acceptée une fois le fichier retiré', async () => {
     const { worktrees, info } = await modified(true)
     // Refus sans les avoir annoncées ; vues, git refuse encore (jamais `--force`, fiche 329).
     await expect(worktrees.remove(info)).rejects.toThrow()
@@ -91,6 +91,10 @@ describe('worktrees', () => {
     ).rejects.toThrow()
     expect(existsSync(join(info.workspace, 'nouveau.txt'))).toBe(true)
     expect(existsSync(info.path)).toBe(true)
+    // Le fichier retiré, la suppression passe : les refus ne laissent rien de bloquant.
+    rmSync(join(info.workspace, 'nouveau.txt'))
+    await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
+    expect(existsSync(info.path)).toBe(false)
   })
 
   it('suppression sans modification : le dossier part, la branche non fusionnée reste (`branch -d`)', async () => {

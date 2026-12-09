@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdtempSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -91,22 +91,26 @@ describe('modèle strict (fiche 285, décision C4)', () => {
 describe('modèle strict, main occupé à la fin de l’attente (fiche 345)', () => {
   const SETTLE_MS = 50
 
+  /** Borne de l'attente active : au-delà, l'essai échoue au lieu de geler la boucle. */
+  const BUSY_LIMIT_MS = 10_000
+
   /**
-   * Agent dans un vrai processus, comme en vrai : à « set », il répond la valeur demandée, puis
-   * 5 ms plus tard une mise à jour rend l'ancienne (O5, `--modele-retombe`), et pose un témoin une
-   * fois la mise à jour écrite dans le tuyau.
+   * Agent dans un vrai processus, comme en vrai : à « set », il répond la valeur demandée ; la
+   * mise à jour qui rend l'ancienne (O5, `--modele-retombe`) ne part qu'à l'accusé de réception du
+   * main, donc après la lecture de la réponse : deux lectures séparées, jamais une seule. Un témoin
+   * est posé une fois la mise à jour écrite dans le tuyau.
    */
   function fallbackAgent() {
-    const marker = join(mkdtempSync(join(tmpdir(), 'strict-')), 'update-ecrite')
+    const dir = mkdtempSync(join(tmpdir(), 'strict-'))
+    const marker = join(dir, 'update-ecrite')
     const child = spawn(
       process.execPath,
       [
         '-e',
-        `require('node:readline').createInterface({ input: process.stdin }).on('line', () => {
-          process.stdout.write('response\\n')
-          setTimeout(() => {
+        `require('node:readline').createInterface({ input: process.stdin }).on('line', (line) => {
+          if (line === 'set') process.stdout.write('response\\n')
+          else if (line === 'ack')
             process.stdout.write('update\\n', () => require('node:fs').writeFileSync(process.argv[1], ''))
-          }, 5)
         })`,
         marker
       ],
@@ -124,18 +128,30 @@ describe('modèle strict, main occupé à la fin de l’attente (fiche 345)', ()
       ]
     }
     let answered: (() => void) | undefined
+    let stuck = false
+    let updateRead = false
     createInterface({ input: child.stdout }).on('line', (line) => {
       if (line === 'response') {
         control.currentValue = 'b'
         answered?.()
+        child.stdin.write('ack\n')
         // Le main, occupé ailleurs juste après la réponse (machine chargée) : il ne rend la main
         // qu'une fois la mise à jour dans le tuyau et l'attente du modèle strict échue.
         const end = Date.now() + SETTLE_MS + 10
+        const limit = Date.now() + BUSY_LIMIT_MS
         setImmediate(() => {
-          // Attente active voulue : elle tient la boucle d'évènements.
-          while (!existsSync(marker) || Date.now() < end) continue
+          // Attente active voulue : elle tient la boucle d'évènements, bornée.
+          while (!existsSync(marker) || Date.now() < end) {
+            if (Date.now() > limit) {
+              stuck = true
+              break
+            }
+          }
         })
-      } else if (line === 'update') control.currentValue = 'a'
+      } else if (line === 'update') {
+        updateRead = true
+        control.currentValue = 'a'
+      }
     })
     const host = {
       view: () => ({ snapshot: { controls: [control] } }) as never,
@@ -145,7 +161,15 @@ describe('modèle strict, main occupé à la fin de l’attente (fiche 345)', ()
           child.stdin.write('set\n')
         })) as never
     }
-    return { host, stop: () => child.kill() }
+    return {
+      host,
+      stuck: () => stuck,
+      updateRead: () => updateRead,
+      stop: () => {
+        child.kill()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
   }
 
   it('une mise à jour déjà arrivée quand l’attente finit est lue avant de juger', async () => {
@@ -156,6 +180,8 @@ describe('modèle strict, main occupé à la fin de l’attente (fiche 345)', ()
           applyModelStrict(agent.host, 'c', { controlId: 'model', value: 'b' }, SETTLE_MS)
         )
       ).toBe('model-not-applied')
+      expect(agent.updateRead()).toBe(true)
+      expect(agent.stuck()).toBe(false)
     } finally {
       agent.stop()
     }
