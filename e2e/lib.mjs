@@ -478,6 +478,10 @@ export async function withApp(
     await new Promise((r) => (ws.onopen = r))
     let id = 0
     const pending = new Map()
+    /** Arrêt de la trace de Chromium en cours (`ui.trace`), s'il y en a une. */
+    let openTrace
+    /** Écouteurs des évènements du protocole (trace de Chromium, `ui.trace`). */
+    const cdpListeners = new Set()
     const dialogs = []
     // Console du renderer (fiche 106) : les 200 dernières lignes accompagnent une capture d'échec.
     const consoleLines = []
@@ -499,6 +503,7 @@ export async function withApp(
       )
     ws.onmessage = (m) => {
       const d = JSON.parse(m.data)
+      for (const listen of cdpListeners) listen(d)
       if (d.method === 'Page.javascriptDialogOpening') {
         dialogs.push(d.params.message)
         void cdp('Page.handleJavaScriptDialog', { accept: true })
@@ -988,6 +993,59 @@ export async function withApp(
         await waitFor(`window.__e2eWheels.count > ${seen}`)
       },
       type: (text) => cdp('Input.insertText', { text }),
+      /**
+       * Trace de Chromium à partir de maintenant, pour ces catégories ; la fonction rendue l'arrête
+       * et rend ses évènements (`perf.mjs`, fiche 345 : temps processeur de chaque tâche).
+       */
+      trace: async (categories) => {
+        // Une trace laissée en marche par une étape qui a levé avant de l'arrêter est close ici :
+        // Chromium n'en accepte qu'une, et elle ne doit jamais courir sous la mesure suivante.
+        if (openTrace) await openTrace().catch(() => {})
+        let complete
+        const finished = new Promise((resolve) => (complete = resolve))
+        const listen = (d) => {
+          if (d.method === 'Tracing.tracingComplete') complete(d.params.stream)
+        }
+        cdpListeners.add(listen)
+        // Rendue d'un bloc à la fin (`ReturnAsStream`) : rien n'est envoyé pendant la mesure, qui
+        // ne paie pas son propre transport (en continu, une tâche de plus de 400 ms apparaissait).
+        try {
+          await cdp('Tracing.start', {
+            traceConfig: { includedCategories: categories },
+            transferMode: 'ReturnAsStream'
+          })
+        } catch (error) {
+          cdpListeners.delete(listen)
+          throw error
+        }
+        let stopped
+        const stop = () => {
+          stopped ??= (async () => {
+            openTrace = undefined
+            let handle
+            try {
+              await cdp('Tracing.end')
+              handle = await within(finished, 60_000, 'trace de Chromium : fin jamais signalée')
+              let data = ''
+              for (;;) {
+                const chunk = (await cdp('IO.read', { handle })).result
+                data += chunk.base64Encoded
+                  ? Buffer.from(chunk.data, 'base64').toString()
+                  : chunk.data
+                if (chunk.eof) break
+              }
+              const parsed = JSON.parse(data)
+              return Array.isArray(parsed) ? parsed : parsed.traceEvents
+            } finally {
+              cdpListeners.delete(listen)
+              if (handle) await cdp('IO.close', { handle }).catch(() => {})
+            }
+          })()
+          return stopped
+        }
+        openTrace = stop
+        return stop
+      },
       /** Temps cumulés du renderer (`Performance.getMetrics`), en millisecondes, par nom. */
       metrics: async () => {
         await cdp('Performance.enable')

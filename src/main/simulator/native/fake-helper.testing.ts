@@ -115,8 +115,12 @@ export class FakeHelper {
   private rotation = 0
   /** Écran allumé du Duo. */
   lit: 'outer' | 'inner' = 'outer'
-  /** Durée d'une rotation ou d'une posture (ms) : pour faire se croiser les demandes. */
-  turnMs = 0
+  /**
+   * Rotations et postures tenues (fiche 345) : elles ne finissent qu'à `releaseTurns()`. Les essais
+   * font se croiser les demandes sans dépendre de la vitesse de la machine (avant : une durée de
+   * 60 ms, que la charge pouvait faire passer avant la seconde demande).
+   */
+  private heldTurns: (() => void)[] | undefined
   /** Rotation ou posture en cours (refus `turning`, comme la vraie aide). */
   private turning = false
   /** Doigt posé (entre `touchDown` et `touchUp`) : rotation et posture refusées (`touching`). */
@@ -317,15 +321,27 @@ export class FakeHelper {
     return code !== undefined
   }
 
-  /** Réponse d'une rotation ou d'une posture, après `turnMs` (l'écran change à la fin). */
+  /** Réponse d'une rotation ou d'une posture, tout de suite ou tenue (l'écran change à la fin). */
   private turnDone(child: FakeChild, finish: () => void): void {
     this.turning = true
     const done = () => {
       this.turning = false
       finish()
     }
-    if (this.turnMs > 0) setTimeout(done, this.turnMs)
+    if (this.heldTurns) this.heldTurns.push(done)
     else done()
+  }
+
+  /** Les rotations et postures qui suivent restent en cours jusqu'à `releaseTurns()`. */
+  holdTurns(): void {
+    this.heldTurns ??= []
+  }
+
+  /** Finit les rotations et postures tenues ; les suivantes finissent tout de suite. */
+  releaseTurns(): void {
+    const held = this.heldTurns ?? []
+    this.heldTurns = undefined
+    for (const done of held) done()
   }
 
   private rotate(child: FakeChild, request: Request): void {

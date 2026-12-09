@@ -684,9 +684,11 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
         })
       }
       if (params.configId === 'model' && options.fallbackModels?.includes(value as string)) {
-        // La réponse dit le modèle demandé ; l'état réel (l'ancien) arrive juste après.
+        // La réponse dit le modèle demandé ; l'état réel (l'ancien) arrive juste après : écrit
+        // dans la foulée de la réponse (OpenCode, lot 0, O5 : 1 à 2 ms après), pas après un délai
+        // qu'une machine chargée étirerait au-delà de l'attente du modèle strict (fiche 345).
         const claimed = { ...session, model: value as string }
-        setTimeout(() => {
+        setImmediate(() => {
           void client
             .notify(methods.client.session.update, {
               sessionId: session.sessionId,
@@ -699,7 +701,7 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
               }
             })
             .catch(() => {})
-        }, 5)
+        })
         return {
           configOptions: sayAll(
             configOptions(claimed, options.showcase, claimed.models ?? scenarioModels),

@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, watch, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, watch, writeFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   readBobSpend,
   readBobSubagents,
@@ -164,42 +164,57 @@ describe('veille de la base de Bob (CI Windows du 2026-11-18)', () => {
     expect(fake.watcher.closed).toBe(true)
   })
 
-  it('vrai dossier : une écriture du coût par l’agent factice est signalée, base créée comprise', async () => {
+  // Vrai dossier, sans attendre la livraison du système (fiche 345). Sous macOS, `fs.watch` passe
+  // par FSEvents (démon `fseventsd`, commun à toute la machine) : sous écritures disque massives
+  // (essais en parallèle), sa mise en route et sa livraison ont été mesurées de 2 à 6 s, sans borne,
+  // et l'essai qui les attendait rougissait sans défaut de Bobine. Cet essai prouve ce qui dépend de
+  // Bobine : la veille posée sur le bon dossier par la vraie API, puis fermée, et le filtre sur les
+  // noms qu'écrit vraiment SQLite pour un coût (base créée comprise). Il ne prouve PAS que le
+  // système signale une écriture : plus aucun essai automatique ne l'éprouve (couverture perdue,
+  // fiche 345). Une écriture manquée par la veille reste lue par les relectures à 1,5 s et 5 s
+  // après la fin du tour (`LATE_READS_MS`, `session-cost.ts`) ; la veille ne sert qu'aux
+  // écritures plus tardives.
+  it('vrai dossier : veille posée sur le dossier de la base par la vraie API et fermée ; les noms écrits par SQLite pour un coût passent le filtre, un autre non (livraison du système non éprouvée)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bob-veille-'))
     const db = join(dir, 'bob.db')
-    const seen: string[] = []
+    const opened: string[] = []
+    let closed = 0
+    let listener: ((event: string, file: string | Buffer | null) => void) | undefined
     let changes = 0
     const stop = watchBobDb(
       db,
       () => changes++,
-      (folder, options, listener) =>
-        watch(folder, options, (event, file) => {
-          seen.push(String(file))
-          listener(event, file)
+      (folder, options, l) => {
+        opened.push(folder)
+        listener = l
+        const real = watch(folder, options, () => {})
+        const close = real.close.bind(real)
+        return Object.assign(real, {
+          close: () => {
+            closed++
+            close()
+          }
         })
+      }
     )
     try {
-      // Veille armée d'abord. Sous macOS, `fs.watch` ouvre son flux FSEvents en différé (libuv, sur
-      // son fil CoreFoundation) : une écriture faite avant est perdue pour de bon, et l'essai
-      // attendait jusqu'à son délai (15 s, suite complète en cours, 2026-11-21). Un fichier témoin,
-      // hors de la base, est écrit jusqu'à être vu : la veille est alors en place, sans supposer de
-      // délai. L'écriture vérifiée, elle, n'a lieu qu'une fois.
-      let probes = 0
-      await vi.waitFor(
-        () => {
-          writeFileSync(join(dir, 'temoin'), String(probes++))
-          expect(seen).toContain('temoin')
-        },
-        { timeout: 10_000, interval: 50 }
-      )
-      const before = changes
+      expect(opened).toEqual([dir])
+      expect(readdirSync(dir)).toEqual([])
       writeBobTaskCost(db, 'mock-1', 0.0125)
-      await vi.waitFor(() => expect(changes).toBeGreaterThan(before), { timeout: 10_000 })
-      expect(seen.some((file) => file.startsWith('bob.db'))).toBe(true)
+      const written = readdirSync(dir)
+      // Base créée à cette écriture ; le WAL et la mémoire partagée de SQLite, s'ils restent.
+      expect(written).toContain('bob.db')
+      for (const name of written) expect(name).toMatch(/^bob\.db(-wal|-shm|-journal)?$/)
+      for (const name of written) listener?.('rename', name)
+      expect(changes).toBe(written.length)
+      writeFileSync(join(dir, 'temoin'), 'x')
+      listener?.('rename', 'temoin')
+      expect(changes).toBe(written.length)
       expect(readBobTaskCost('mock-1', db)?.amount).toBe(0.0125)
     } finally {
       stop()
     }
+    expect(closed).toBe(1)
   })
 
   it('dossier absent : rien à guetter, sans erreur', () => {

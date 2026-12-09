@@ -43,7 +43,11 @@ describe('worktrees', () => {
     expect(worktreeName(new Date(2026, 9, 12, 21, 5), 'a3f9')).toBe('20261012-2105-a3f9')
   })
 
-  it('création depuis un sous-dossier, exclusion locale, état, suppression', async () => {
+  // Un parcours par essai (fiche 345) : ensemble, création, états, refus et recréation lançaient
+  // 186 processus git dans un seul essai (vérifications de perte de la fiche 316 à chaque état et à
+  // chaque suppression), et le délai de 15 s tombait sous forte charge. Chacun part de son dépôt.
+
+  it('création depuis un sous-dossier : même sous-dossier, exclusion locale, dépôt principal intact', async () => {
     const root = repo()
     const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
     expect(await worktrees.canCreate(join(root, 'app'))).toBe(true)
@@ -54,26 +58,56 @@ describe('worktrees', () => {
     // Le dépôt principal ne voit ni le worktree ni de fichier modifié.
     expect(git(root, 'status', '--porcelain')).toBe('')
     expect(readFileSync(join(root, '.git', 'info', 'exclude'), 'utf8')).toContain('/.worktrees/')
+  })
 
+  it('état : fichiers modifiés et commits d’avance comptés', async () => {
+    const root = repo()
+    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const info = await worktrees.create(join(root, 'app'))
     expect(await worktrees.status(info)).toMatchObject({ dirty: 0, ahead: 0 })
     writeFileSync(join(info.workspace, 'README.md'), 'deux\n')
     git(info.path, 'commit', '-q', '-am', 'modif')
     writeFileSync(join(info.workspace, 'nouveau.txt'), 'x\n')
     expect(await worktrees.status(info)).toMatchObject({ dirty: 1, ahead: 1 })
+  })
 
-    // Modifications non commitées : refus sans les avoir annoncées ; vues, git refuse encore (jamais
-    // `--force`, fiche 329). Une fois le fichier retiré, le dossier part ; le commit « modif », non
-    // fusionné, garde sa branche (`branch -d`).
+  /** Worktree avec un commit non fusionné (« modif ») et, au choix, un fichier non commité. */
+  async function modified(withNewFile: boolean) {
+    const root = repo()
+    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    const info = await worktrees.create(join(root, 'app'))
+    writeFileSync(join(info.workspace, 'README.md'), 'deux\n')
+    git(info.path, 'commit', '-q', '-am', 'modif')
+    if (withNewFile) writeFileSync(join(info.workspace, 'nouveau.txt'), 'x\n')
+    return { root, worktrees, info }
+  }
+
+  it('suppression : modifications non commitées refusées, annoncées ou non (jamais `--force`), puis acceptée une fois le fichier retiré', async () => {
+    const { worktrees, info } = await modified(true)
+    // Refus sans les avoir annoncées ; vues, git refuse encore (jamais `--force`, fiche 329).
     await expect(worktrees.remove(info)).rejects.toThrow()
     await expect(
       worktrees.remove(info, { seen: (await worktrees.status(info)).print })
     ).rejects.toThrow()
     expect(existsSync(join(info.workspace, 'nouveau.txt'))).toBe(true)
+    expect(existsSync(info.path)).toBe(true)
+    // Le fichier retiré, la suppression passe : les refus ne laissent rien de bloquant.
     rmSync(join(info.workspace, 'nouveau.txt'))
     await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
     expect(existsSync(info.path)).toBe(false)
+  })
+
+  it('suppression sans modification : le dossier part, la branche non fusionnée reste (`branch -d`)', async () => {
+    const { root, worktrees, info } = await modified(false)
+    await worktrees.remove(info, { seen: (await worktrees.status(info)).print })
+    expect(existsSync(info.path)).toBe(false)
     expect(git(root, 'branch', '--list', info.branch)).not.toBe('')
-    // Une seconde fois : exclusion déjà là, pas de doublon.
+  })
+
+  it('seconde création : exclusion déjà là, pas de doublon', async () => {
+    const root = repo()
+    const worktrees = new Worktrees(gitCommand, 'git', { held: () => [] })
+    await worktrees.remove(await worktrees.create(root))
     await worktrees.remove(await worktrees.create(root))
     expect(
       readFileSync(join(root, '.git', 'info', 'exclude'), 'utf8').match(/\/\.worktrees\//g)

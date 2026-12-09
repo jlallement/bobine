@@ -41,7 +41,15 @@ export class StrictModelError extends Error {
   }
 }
 
-const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+/**
+ * Attente de `ms`, puis un tour de boucle pour lire les entrées des tuyaux déjà prêtes à ce moment
+ * (fiche 345). Node passe les minuteurs échus avant de lire les tuyaux : un main occupé plus
+ * longtemps que l'attente (machine chargée) relisait la valeur avant un `config_option_update`
+ * pourtant déjà arrivé, et un modèle retombé passait pour appliqué. Limite qui reste : une mise à
+ * jour que l'agent envoie après `STRICT_SETTLE_MS` n'est pas attendue.
+ */
+const delay = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(() => setImmediate(resolve), ms))
 
 /**
  * Le réglage de modèle de la session : de catégorie `model` (un `controlId` venu du renderer ne

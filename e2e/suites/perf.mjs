@@ -2,6 +2,16 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { MAIN_PORT, check, M, mainProcess, sleep, withApp } from '../lib.mjs'
+import {
+  cpuBudget,
+  longTasks,
+  max,
+  noSyncBlock,
+  observeLongTasks,
+  said,
+  wallBudget,
+  watchTasks
+} from '../app-tasks.mjs'
 import { bigDiffItems, bigOutputItems, longThreadItems, seedProfile } from '../perf-fixtures.mjs'
 
 /**
@@ -9,16 +19,23 @@ import { bigDiffItems, bigOutputItems, longThreadItems, seedProfile } from '../p
  * streaming d'un bloc de code sans langage sur ce fil. Chaque mesure est imprimée ; les seuils
  * gardent une large marge (machine partagée, suites en parallèle) : ils attrapent un retour au
  * calcul ou au rendu sans borne (secondes), pas une variation de quelques millisecondes.
+ *
+ * Chaque budget est tenu deux fois, au même seuil (fiche 345, `app-tasks.mjs`) : en durée réelle
+ * (ce que l'utilisateur attend, attente du main comprise ; la suite tourne seule, et une machine
+ * surchargée par d'autres travaux donne un rouge « non mesuré »), et en temps processeur de l'app
+ * (un rendu ou un calcul sans borne, lisible même sous charge) ; plus le garde-fou de blocage
+ * synchrone du main.
  */
+
 const LONG_TURNS = 1250
 const BUDGET = {
   /** Ouverture d'une conversation à gros diff (replié) : le diff n'est pas calculé (avant : 2,8 s). */
   openBigDiffMs: 1500,
-  /** Tâche la plus longue en dépliant un diff de 20 000 lignes (calcul borné ; avant : > 60 s). */
+  /** Tâche la plus longue en dépliant un diff de 20 000 lignes (avant : > 60 s). */
   expandBigDiffTaskMs: 2000,
   /** Ouverture du fil de 5 000 éléments, jusqu'à sa dernière réponse (avant : 2,2 s). */
   openLongMs: 1500,
-  /** Tâche la plus longue à cette ouverture (avant : 2 s d'un seul tenant). */
+  /** Tâche la plus longue à cette ouverture (avant : 2 s d’un seul tenant). */
   openLongTaskMs: 1000,
   /** Nœuds du document, ce fil ouvert : seule la fin est rendue (avant : 380 000). */
   openLongNodes: 50_000,
@@ -60,14 +77,6 @@ export async function perfSuite(scheme) {
   }
 }
 
-/** Observe les tâches longues à partir de maintenant ; `longTasks()` les rend (ms, arrondies). */
-const observeLongTasks = (ui) =>
-  ui.ev(
-    `(() => { window.__perfLong = []; window.__perfObs?.disconnect(); window.__perfObs = new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__perfLong.push(Math.round(e.duration)) }); window.__perfObs.observe({ type: 'longtask' }); return true })()`
-  )
-const longTasks = (ui) => ui.ev(`window.__perfLong.slice()`)
-const max = (list) => Math.max(0, ...list)
-
 /** Ouvre la conversation dont le titre contient `title` ; rend le temps jusqu'à `shown`. */
 async function open(ui, title, shown) {
   const start = Date.now()
@@ -78,6 +87,17 @@ async function open(ui, title, shown) {
   return Date.now() - start
 }
 
+/**
+ * `open`, mesuré jusqu'à `settleMs` après `shown` (les tâches qui suivent l'affichage comptent) :
+ * durée réelle (`ms`, pour le journal) et tâches de l'app (`watchTasks`).
+ */
+async function openMeasured(ui, title, shown, settleMs) {
+  const tasks = await watchTasks(ui)
+  const ms = await open(ui, title, shown)
+  await sleep(settleMs)
+  return { ms, ...(await tasks()) }
+}
+
 const lastReply = (text) =>
   `!!document.querySelector('[data-testid=thread]') && ([...document.querySelectorAll('.msg-agent')].at(-1)?.textContent ?? '').includes(${JSON.stringify(text)})`
 
@@ -86,15 +106,22 @@ async function measure(ui) {
 
   // Gros diff d'agent : ouvert replié, il n'est pas calculé ; déplié, le calcul est borné.
   for (const lines of [5000, 20000]) {
-    await observeLongTasks(ui)
-    const ms = await open(ui, `Perf gros diff ${lines}`, lastReply(`${lines}`))
-    await sleep(500)
-    const openLong = await longTasks(ui)
+    const opened = await openMeasured(ui, `Perf gros diff ${lines}`, lastReply(`${lines}`), 500)
     console.log(
-      `    gros diff ${lines} lignes : ouverture ${ms} ms, tâches longues ${JSON.stringify(openLong)}`
+      `    gros diff ${lines} lignes : ouverture ${opened.ms} ms (processeur ${opened.spent} ms), tâches ${said(opened)}`
     )
-    check(ms < BUDGET.openBigDiffMs, `gros diff ${lines} : ouverture < ${BUDGET.openBigDiffMs} ms`)
-    await observeLongTasks(ui)
+    wallBudget(
+      opened.ms < BUDGET.openBigDiffMs,
+      `gros diff ${lines} : ouverture < ${BUDGET.openBigDiffMs} ms`,
+      opened
+    )
+    cpuBudget(
+      opened.spent < BUDGET.openBigDiffMs,
+      `gros diff ${lines} : ouverture < ${BUDGET.openBigDiffMs} ms de processeur`,
+      opened
+    )
+    noSyncBlock(opened, BUDGET.openBigDiffMs, `gros diff ${lines} : ouverture`)
+    const expandTasks = await watchTasks(ui)
     const t0 = Date.now()
     await ui.ev(
       `(() => { const d = document.querySelector('[data-testid=thread] details.tool'); d.open = true; return true })()`
@@ -105,28 +132,32 @@ async function measure(ui) {
     )
     const expand = Date.now() - t0
     await sleep(300)
-    const expandLong = await longTasks(ui)
-    console.log(
-      `    gros diff ${lines} lignes : dépliage ${expand} ms, tâches longues ${JSON.stringify(expandLong)}`
+    const expandLong = await expandTasks()
+    console.log(`    gros diff ${lines} lignes : dépliage ${expand} ms, tâches ${said(expandLong)}`)
+    wallBudget(
+      max(expandLong.wall) < BUDGET.expandBigDiffTaskMs,
+      `gros diff ${lines} : dépliage sans tâche > ${BUDGET.expandBigDiffTaskMs} ms`,
+      expandLong
     )
-    check(
-      max(expandLong) < BUDGET.expandBigDiffTaskMs,
-      `gros diff ${lines} : dépliage sans tâche > ${BUDGET.expandBigDiffTaskMs} ms`
+    cpuBudget(
+      max(expandLong.cpu) < BUDGET.expandBigDiffTaskMs,
+      `gros diff ${lines} : dépliage sans tâche > ${BUDGET.expandBigDiffTaskMs} ms de processeur`,
+      expandLong
     )
+    noSyncBlock(expandLong, BUDGET.expandBigDiffTaskMs, `gros diff ${lines} : dépliage`)
   }
 
   await showAll(ui)
 
   // Long fil : ouverture, puis défilement vers le haut.
-  await observeLongTasks(ui)
   const before = await ui.metrics()
-  const openMs = await open(
+  const openLong = await openMeasured(
     ui,
     `Perf fil de ${LONG_TURNS * 4}`,
-    lastReply(`Réponse ${LONG_TURNS - 1}`)
+    lastReply(`Réponse ${LONG_TURNS - 1}`),
+    1000
   )
-  await sleep(1000)
-  const openLong = await longTasks(ui)
+  const openMs = openLong.ms
   const nodes = await ui.ev(`document.getElementsByTagName('*').length`)
   const heap = await ui.ev(`Math.round(performance.memory.usedJSHeapSize / 1048576)`)
   const after = await ui.metrics()
@@ -135,13 +166,26 @@ async function measure(ui) {
     `    (script ${spent('ScriptDuration')} ms, style ${spent('RecalcStyleDuration')} ms, mise en page ${spent('LayoutDuration')} ms)`
   )
   console.log(
-    `    fil de ${LONG_TURNS * 4} éléments : ouverture ${openMs} ms, tâches longues ${JSON.stringify(openLong.slice(0, 12))}, ${nodes} nœuds, tas ${heap} Mo`
+    `    fil de ${LONG_TURNS * 4} éléments : ouverture ${openMs} ms (processeur ${openLong.spent} ms), tâches ${said(openLong)}, ${nodes} nœuds, tas ${heap} Mo`
   )
-  check(openMs < BUDGET.openLongMs, `long fil : ouverture < ${BUDGET.openLongMs} ms`)
-  check(
-    max(openLong) < BUDGET.openLongTaskMs && nodes < BUDGET.openLongNodes,
-    `long fil : aucune tâche > ${BUDGET.openLongTaskMs} ms, moins de ${BUDGET.openLongNodes} nœuds`
+  wallBudget(openMs < BUDGET.openLongMs, `long fil : ouverture < ${BUDGET.openLongMs} ms`, openLong)
+  cpuBudget(
+    openLong.spent < BUDGET.openLongMs,
+    `long fil : ouverture < ${BUDGET.openLongMs} ms de processeur`,
+    openLong
   )
+  check(nodes < BUDGET.openLongNodes, `long fil : moins de ${BUDGET.openLongNodes} nœuds`)
+  wallBudget(
+    max(openLong.wall) < BUDGET.openLongTaskMs,
+    `long fil : aucune tâche > ${BUDGET.openLongTaskMs} ms`,
+    openLong
+  )
+  cpuBudget(
+    max(openLong.cpu) < BUDGET.openLongTaskMs,
+    `long fil : aucune tâche > ${BUDGET.openLongTaskMs} ms de processeur`,
+    openLong
+  )
+  noSyncBlock(openLong, BUDGET.openLongMs, 'long fil : ouverture')
   // Fil envoyé par le main au renderer (copie structurée), à part du rendu.
   const ipc = await ui.ev(
     `(async () => { const { activeId } = await window.api.conversations.get(); const t = performance.now(); const view = await window.api.conversations.view(activeId); return [Math.round(performance.now() - t), view.transcript.items.length, Math.round(JSON.stringify(view.transcript).length / 1024)] })()`
@@ -150,20 +194,27 @@ async function measure(ui) {
   await longThreadWindow(ui)
 
   // Streaming d'un bloc de code de 200 lignes sans langage, au bout de ce fil.
-  await observeLongTasks(ui)
+  const streamTasks = await watchTasks(ui)
   const streamStart = Date.now()
   await ui.send('/scenario code-sans-langage')
   await ui.ready()
   await ui.waitFor(lastReply(M('Le module est prêt.')), 60_000)
   const streamMs = Date.now() - streamStart
-  const streamLong = await longTasks(ui)
+  const streamLong = await streamTasks()
   console.log(
-    `    bloc de code sans langage (40 morceaux) : ${streamMs} ms, tâches longues ${JSON.stringify(streamLong.slice(0, 20))}`
+    `    bloc de code sans langage (40 morceaux) : ${streamMs} ms, tâches ${said(streamLong)}`
   )
-  check(
-    max(streamLong) < BUDGET.streamTaskMs,
-    `streaming : aucune tâche > ${BUDGET.streamTaskMs} ms`
+  wallBudget(
+    max(streamLong.wall) < BUDGET.streamTaskMs,
+    `streaming : aucune tâche > ${BUDGET.streamTaskMs} ms`,
+    streamLong
   )
+  cpuBudget(
+    max(streamLong.cpu) < BUDGET.streamTaskMs,
+    `streaming : aucune tâche > ${BUDGET.streamTaskMs} ms de processeur`,
+    streamLong
+  )
+  noSyncBlock(streamLong, BUDGET.streamTaskMs, 'streaming')
 }
 
 const THREAD = `document.querySelector('[data-testid=thread]')`
@@ -232,6 +283,7 @@ async function longThreadWindow(ui) {
   await ui.waitFor(
     `document.querySelector('[data-testid=outline-item]')?.getBoundingClientRect().width > 0`
   )
+  const revealTasks = await watchTasks(ui)
   const revealStart = Date.now()
   await ui.click(`document.querySelectorAll('[data-testid=outline-item]')[0]`)
   await ui.waitFor(
@@ -239,10 +291,20 @@ async function longThreadWindow(ui) {
     60_000
   )
   const revealMs = Date.now() - revealStart
-  console.log(`    sommaire vers le premier message (une tranche autour de lui) : ${revealMs} ms`)
-  check(
+  const reveal = await revealTasks()
+  console.log(
+    `    sommaire vers le premier message (une tranche autour de lui) : ${revealMs} ms (processeur ${reveal.spent} ms), tâches ${said(reveal)}`
+  )
+  wallBudget(
     revealMs < BUDGET.revealFirstMs,
-    `sommaire : premier message rendu et amené à l’écran en < ${BUDGET.revealFirstMs} ms`
+    `sommaire : premier message rendu et amené à l’écran en < ${BUDGET.revealFirstMs} ms`,
+    reveal
+  )
+  noSyncBlock(reveal, BUDGET.revealFirstMs, 'sommaire')
+  cpuBudget(
+    reveal.spent < BUDGET.revealFirstMs,
+    `sommaire : premier message rendu et amené à l’écran en < ${BUDGET.revealFirstMs} ms de processeur`,
+    reveal
   )
   await ui.click(ui.$('scroll-to-bottom'))
   await ui.waitFor(
@@ -275,6 +337,7 @@ const stopGapProbe = (ui) =>
  */
 async function showAll(ui) {
   const thread = `document.querySelector('[data-testid=thread]')`
+  const diffTasks = await watchTasks(ui)
   await startGapProbe(ui)
   const t0 = Date.now()
   await ui.ev(
@@ -287,6 +350,7 @@ async function showAll(ui) {
     60_000
   )
   const diffGap = await stopGapProbe(ui)
+  const diffLong = await diffTasks()
   const table = `${thread}.querySelector('details.tool[open] .diff-table')`
   const rendered = await ui.ev(`${thread}.querySelectorAll('tr.diff-del').length`)
   check(rendered < 5000, `diff entier : ${rendered} lignes rendues sur 20 000 (rendu par fenêtre)`)
@@ -301,12 +365,19 @@ async function showAll(ui) {
   )
   check(true, 'diff entier : la dernière ligne retirée rendue une fois atteinte')
   console.log(
-    `    « Afficher tout » 19 800 lignes retirées : ${Date.now() - t0} ms, plus long arrêt ${diffGap} ms`
+    `    « Afficher tout » 19 800 lignes retirées : ${Date.now() - t0} ms, plus long arrêt ${diffGap} ms, tâches ${said(diffLong)}`
   )
-  check(
+  wallBudget(
     diffGap < BUDGET.showAllGapMs,
-    `diff : « Afficher tout » sans arrêt > ${BUDGET.showAllGapMs} ms`
+    `diff : « Afficher tout » sans arrêt > ${BUDGET.showAllGapMs} ms`,
+    diffLong
   )
+  cpuBudget(
+    max(diffLong.cpu) < BUDGET.showAllGapMs,
+    `diff : « Afficher tout » sans tâche > ${BUDGET.showAllGapMs} ms de processeur`,
+    diffLong
+  )
+  noSyncBlock(diffLong, BUDGET.showAllGapMs, 'diff : « Afficher tout »')
 
   await open(ui, 'Perf sortie 40000', lastReply('40000'))
   await ui.ev(`(() => { ${thread}.querySelector('details.tool').open = true; return true })()`)
@@ -315,21 +386,31 @@ async function showAll(ui) {
     `(() => { const pre = ${thread}.querySelector('pre.tool-output'); return pre.scrollHeight - pre.scrollTop - pre.clientHeight < 2 && pre.textContent.trimEnd().endsWith('ligne 40000 ' + '.'.repeat(40)) })()`
   )
   check(bottom, 'sortie longue : ouverte en bas, sur la dernière ligne')
+  const outputTasks = await watchTasks(ui)
   await startGapProbe(ui)
   const t1 = Date.now()
   await ui.ev(`${thread}.querySelector('[data-testid=cap-show-all]').click()`)
   await ui.waitFor(`!${thread}.querySelector('[data-testid=output-cap]')`, 60_000)
   const outputGap = await stopGapProbe(ui)
+  const outputLong = await outputTasks()
   const complete = await ui.ev(
     `${thread}.querySelector('pre.tool-output').textContent.startsWith('ligne 1 ')`
   )
   console.log(
-    `    « Afficher tout » 40 000 lignes : ${Date.now() - t1} ms, plus long arrêt ${outputGap} ms`
+    `    « Afficher tout » 40 000 lignes : ${Date.now() - t1} ms, plus long arrêt ${outputGap} ms, tâches ${said(outputLong)}`
   )
-  check(
-    complete && outputGap < BUDGET.showAllGapMs,
-    `sortie : 40 000 lignes affichées sans arrêt > ${BUDGET.showAllGapMs} ms`
+  check(complete, 'sortie : 40 000 lignes affichées')
+  wallBudget(
+    outputGap < BUDGET.showAllGapMs,
+    `sortie : 40 000 lignes affichées sans arrêt > ${BUDGET.showAllGapMs} ms`,
+    outputLong
   )
+  cpuBudget(
+    max(outputLong.cpu) < BUDGET.showAllGapMs,
+    `sortie : 40 000 lignes affichées sans tâche > ${BUDGET.showAllGapMs} ms de processeur`,
+    outputLong
+  )
+  noSyncBlock(outputLong, BUDGET.showAllGapMs, 'sortie : « Afficher tout »')
 
   // Recherche dans le fil : un mot du seul début masqué d'une sortie est trouvé (relecture 192).
   await open(ui, 'Perf gros diff 5000', lastReply('5000'))

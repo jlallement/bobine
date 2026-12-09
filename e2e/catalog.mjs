@@ -1029,13 +1029,17 @@ export const SUITES = [
     file: 'git.mjs',
     run: 'gitSuite',
     themes: BOTH,
+    // Liste à 497 fichiers jugée aussi en durée réelle (`git-liste.mjs`, fiche 345) : seule.
+    alone: true,
     sources: [
       `${C}sidebar/ConversationTitle.tsx`,
       `${C}sidebar/ConversationMenu.tsx`,
       `${C}composer/ComposerBar.tsx`,
       `${C}panel/ChangesTab.tsx`,
       ...PANEL,
-      ...GIT
+      ...GIT,
+      'e2e/git-liste.mjs',
+      'e2e/app-tasks.mjs'
     ]
   },
   {
@@ -2184,7 +2188,8 @@ export const SUITES = [
       'src/shared/changes.ts',
       'src/main/conversations/',
       'src/mock-agent/scenarios-limites.mts',
-      'e2e/perf-fixtures.mjs'
+      'e2e/perf-fixtures.mjs',
+      'e2e/app-tasks.mjs'
     ]
   },
   {

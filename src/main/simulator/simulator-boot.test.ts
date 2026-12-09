@@ -498,11 +498,18 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
       const devices: DeviceList = structuredClone(DEVICES)
       setState(devices, 'PRO', 'Booted')
       const clock = { t: 0 }
-      const { manager, calls } = setup({ devices, screenshotFails: true, monotonic: clock })
+      const { manager, calls, emitted } = setup({
+        devices,
+        screenshotFails: true,
+        monotonic: clock
+      })
       manager.select('c1', 'PRO')
       const captures = () => calls.filter((c) => c.includes('simctl io')).length
       await manager.state('c1')
-      await vi.waitFor(() => expect(captures()).toBe(1))
+      // L'échec retenu (onglet prévenu), donc la nouvelle tentative programmée, avant d'avancer les
+      // minuteurs : la capture lancée ne suffit pas, l'échec arrive après des E/S réelles (fiche 345).
+      await vi.waitFor(() => expect(emitted.at(-1)?.screenUnreadable).toBe(true))
+      expect(captures()).toBe(1)
       clock.t += 5000
       await vi.advanceTimersByTimeAsync(5000)
       await vi.waitFor(() => expect(captures()).toBe(2))
@@ -557,11 +564,18 @@ describe.skipIf(!MACOS_FEATURES)('démarrer un simulateur depuis le panneau (fic
       const devices: DeviceList = structuredClone(DEVICES)
       setState(devices, 'PRO', 'Booted')
       const clock = { t: 0 }
-      const { manager, calls } = setup({ devices, screenshotFails: true, monotonic: clock })
+      const { manager, calls, emitted } = setup({
+        devices,
+        screenshotFails: true,
+        monotonic: clock
+      })
       manager.select('c1', 'PRO')
       const captures = () => calls.filter((c) => c.includes('simctl io')).length
       await manager.state('c1')
-      await vi.waitFor(() => expect(captures()).toBe(1))
+      // L'échec retenu (onglet prévenu), donc la nouvelle tentative programmée, avant d'avancer les
+      // minuteurs : la capture lancée ne suffit pas, l'échec arrive après des E/S réelles (fiche 345).
+      await vi.waitFor(() => expect(emitted.at(-1)?.screenUnreadable).toBe(true))
+      expect(captures()).toBe(1)
       // Le minuteur de 5 s part alors que l'horloge monotone n'a avancé que de 4999,5 ms.
       clock.t += 4999.5
       await vi.advanceTimersByTimeAsync(5000)
