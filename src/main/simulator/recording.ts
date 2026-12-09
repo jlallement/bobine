@@ -94,7 +94,7 @@ export class SimulatorRecordings {
   }
 
   /** Un enregistrement tourne ou démarre-t-il sur cet appareil (toutes conversations) ? */
-  private busy(udid: string): boolean {
+  busy(udid: string): boolean {
     return (
       [...this.running.values()].some((running) => running.udid === udid) ||
       [...this.starting.values()].includes(udid)

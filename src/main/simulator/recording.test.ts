@@ -321,7 +321,7 @@ describe('ios_filmstrip avec le moteur natif (fiche 342)', () => {
       platform: 'darwin',
       run: async () => ({
         code: 0,
-        stdout: Buffer.from('{"helper":"0.3.0","protocol":3}\n'),
+        stdout: Buffer.from('{"helper":"0.4.0","protocol":4}\n'),
         stderr: ''
       }),
       tempDir: '/tmp/bobine-sim-helper-test',

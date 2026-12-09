@@ -6,6 +6,8 @@
 import type {
   SimDevice,
   SimulatorDriverChoice,
+  SimulatorPosture,
+  SimulatorRotation,
   SimulatorDriversView,
   SimulatorRecordingFile,
   SimulatorState
@@ -16,8 +18,11 @@ import { AxeDriver } from './axe-driver'
 import {
   DriverStartError,
   type DriverCheck,
+  type DriverScreen,
   type EncodeBgra,
   type HardwareButton,
+  type PostureResult,
+  type RotationResult,
   type SimulatorDriver,
   type VideoHandle
 } from './driver'
@@ -31,6 +36,7 @@ import { messageOf } from '@shared/errors'
 import { FrameKeeper } from './stream-capture'
 import { delay } from '../delay'
 import { SimulatorRecordings } from './recording'
+import { BUSY_RECORDING, SimulatorOrientation, unsupported } from './simulator-orientation'
 
 export type { EncodeBgra } from './driver'
 
@@ -173,6 +179,8 @@ export class SimulatorManager {
   private readonly keyboard: KeyboardLayouts
   /** Enregistrements vidéo, par conversation (fiche 342). */
   readonly recordings: SimulatorRecordings | undefined
+  /** Rotation et posture retenues entre deux états (fiche 343). */
+  private readonly orientation = new SimulatorOrientation()
 
   constructor(options: SimulatorManagerOptions) {
     this.options = options
@@ -246,8 +254,10 @@ export class SimulatorManager {
     const previous = this.active
     if (previous && previous !== driver) {
       if (this.stream?.driver === previous) this.stopStream(true)
+      previous.onScreenChange?.(undefined)
       previous.dispose()
     }
+    if (previous !== driver) driver.onScreenChange?.((udid) => this.screenChanged(udid))
     this.active = driver
     return driver
   }
@@ -392,7 +402,73 @@ export class SimulatorManager {
    */
   forget(udid: string): void {
     this.unremember(udid)
+    this.orientation.forget(udid)
     this.active?.forget(udid)
+  }
+
+  // MARK: - Rotation et posture (fiche 343)
+
+  /** Tourne l'appareil de la conversation d'un quart de tour ; refusé pendant un enregistrement. */
+  rotate(conversationId: string, direction: SimulatorRotation): Promise<RotationResult> {
+    return this.turn(conversationId, 'rotate', (d, udid) =>
+      this.orientation.rotate(d, udid, direction)
+    )
+  }
+
+  /** Pose la charnière de l'appareil (iPhone Duo) ; refusé pendant un enregistrement. */
+  setPosture(conversationId: string, posture: SimulatorPosture): Promise<PostureResult> {
+    return this.turn(conversationId, 'posture', (d, udid) =>
+      this.orientation.posture(d, udid, posture)
+    )
+  }
+
+  private async turn<T extends { screen: { width: number; height: number } }>(
+    conversationId: string,
+    capability: 'rotate' | 'posture',
+    act: (driver: SimulatorDriver, udid: string) => Promise<T>
+  ): Promise<T> {
+    if (this.recordings?.view(conversationId)) throw new Error(BUSY_RECORDING)
+    // Moteur sans cette capacité (AXe) : refus clair, avant tout démarrage ou attente.
+    if ((await this.driverCheck()).ok && !this.driver()[capability])
+      throw new Error(unsupported(capability))
+    const result = await this.onDevice(conversationId, async (driver, udid) => {
+      if (this.recordings?.busy(udid)) throw new Error(BUSY_RECORDING)
+      try {
+        const done = await act(driver, udid)
+        this.screens.set(udid, { width: done.screen.width, height: done.screen.height })
+        return done
+      } finally {
+        this.lastGesture.set(udid, this.monotonic())
+        this.refsOf(udid)
+      }
+    })
+    this.changed(conversationId)
+    return result
+  }
+
+  /**
+   * L'écran montré a changé (fiche 343) : sa taille vient du moteur, les références de la dernière
+   * lecture ne valent plus, et les conversations de cet appareil reçoivent leur état.
+   */
+  private screenChanged(udid: string): void {
+    if (!this.shownScreen(this.active, udid)) this.screens.delete(udid)
+    this.orientation.screenChanged(udid)
+    this.lastGesture.set(udid, this.monotonic())
+    for (const id of this.refsOf(udid)) this.changed(id)
+  }
+
+  /** Écran montré, déjà connu du moteur (natif) : sa taille, qui suit la rotation, est retenue. */
+  private shownScreen(driver: SimulatorDriver | undefined, udid: string): DriverScreen | undefined {
+    const view = driver?.screenView?.(udid)
+    if (view) this.screens.set(udid, { width: view.width, height: view.height })
+    return view
+  }
+
+  /** Conversations de cet appareil ; leurs références de lecture sont oubliées (écran changé). */
+  private refsOf(udid: string): string[] {
+    const ids = [...this.booted].filter(([, known]) => known.device.udid === udid).map(([id]) => id)
+    for (const id of ids) this.refs.delete(id)
+    return ids
   }
 
   select(conversationId: string, udid: string): void {
@@ -662,11 +738,12 @@ export class SimulatorManager {
     // L'état n'attend jamais la mesure de l'écran (AXe jusqu'à 30 s, capture 15 s sur un simulateur
     // qui ne dessine pas encore, démarré dans Xcode par exemple) : la taille connue, sinon `null`, et
     // une mesure en arrière-plan qui prévient l'onglet une fois faite (revue 324-onglets, M2).
-    const screen =
-      device?.state === 'Booted' && !bootingHere
-        ? (this.screens.get(device.udid) ?? this.measureLater(device.udid, conversationId))
-        : null
+    const live = device?.state === 'Booted' && !bootingHere
     const driver = this.driver()
+    const view = live ? this.shownScreen(driver, device.udid) : undefined
+    const screen = live
+      ? (this.screens.get(device.udid) ?? this.measureLater(device.udid, conversationId))
+      : null
     const check = await this.driverCheck()
     const version = check.version
     // Premier appui du doigt en direct plus rapide : l'écran actif est lu d'avance.
@@ -684,12 +761,9 @@ export class SimulatorManager {
       touch: check.ok,
       ...(check.ok && driver.liveTouch ? { liveTouch: true as const } : {}),
       ...this.recordingState(conversationId, check.ok && !!driver.record),
+      ...this.orientation.state(device?.udid, view, check.ok && !!driver.rotate),
       driver: driver.id,
-      axe: {
-        ...(version ? { version } : {}),
-        ...(error ? { error } : {}),
-        ...(driver.path ? { path: driver.path } : {})
-      }
+      axe: engineView(driver, version, error)
     }
   }
 
@@ -989,6 +1063,15 @@ export class SimulatorManager {
     }
     this.screens.set(udid, screen)
     return screen
+  }
+}
+
+/** Le moteur en service pour l'onglet : version, problème, chemin de son programme. */
+function engineView(driver: SimulatorDriver, version?: string, error?: string) {
+  return {
+    ...(version ? { version } : {}),
+    ...(error ? { error } : {}),
+    ...(driver.path ? { path: driver.path } : {})
   }
 }
 

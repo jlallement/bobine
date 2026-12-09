@@ -11,7 +11,12 @@ import type { HardwareButton } from './axe'
 import type { Run } from './run'
 import type { SimulatorManager } from './simulator-manager'
 import type { SimulatorBoot } from './simulator-boot'
-import type { SimulatorAgentGesture } from '@shared/simulator'
+import {
+  SIMULATOR_POSTURES,
+  isSimulatorPosture,
+  type SimulatorAgentGesture
+} from '@shared/simulator'
+import { postureText, rotationText } from './simulator-orientation'
 import { withinBudget } from '../device-boot-queue'
 import { deviceFilmstripTool } from '../filmstrip/device-tool'
 import type { ImageCodec } from '../filmstrip/sheet'
@@ -459,6 +464,31 @@ function createTools(
         return textResult(`Opened ${args['url']}.`)
       },
       ['url']
+    ),
+    // Rotation et posture (fiche 343) : moteur natif seulement ; refusées pendant un enregistrement.
+    tool(
+      'ios_rotate',
+      'Rotate the simulator a quarter turn, like turning the device in your hand: "left" (counterclockwise) or "right" (clockwise). Returns the device orientation and whether the app in the foreground rotated (apps may support only some orientations). Coordinates of ios_tap, ios_swipe and ios_screenshot then follow the rotated screen; call ios_describe again before tapping by reference. Needs the native simulator engine (Xcode 27).',
+      { direction: { type: 'string', enum: ['left', 'right'] } },
+      async (args) => {
+        const direction = args['direction']
+        if (direction !== 'left' && direction !== 'right')
+          return textResult('`direction`: "left" or "right".', true)
+        return textResult(rotationText(await manager.rotate(id, direction)))
+      },
+      ['direction']
+    ),
+    tool(
+      'ios_posture',
+      'Set the hinge of a foldable simulator (iPhone Duo): "closed" shows the outer (cover) screen, "open" the inner (large) screen, "half_open" lets iOS choose. Screenshots, taps and ios_describe then use the lit screen. Refused on a device without a hinge. Can take up to about 20 s while the device switches screens. Needs the native simulator engine (Xcode 27).',
+      { state: { type: 'string', enum: [...SIMULATOR_POSTURES] } },
+      async (args) => {
+        const state = args['state']
+        if (!isSimulatorPosture(state))
+          return textResult(`\`state\`: ${SIMULATOR_POSTURES.join(', ')}.`, true)
+        return textResult(postureText(await manager.setPosture(id, state)))
+      },
+      ['state']
     ),
     // Enregistrement vidéo (fiche 342) : démarrer, puis arrêter pour avoir le fichier. Le même que
     // le bouton du panneau (un seul par appareil, visible et arrêtable par l'utilisateur).

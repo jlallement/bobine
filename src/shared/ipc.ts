@@ -668,6 +668,10 @@ export interface IpcInvokeContract
     result: undefined
   }
   'simulator:button': { args: [id: string, button: string]; result: undefined }
+  /** Tourne l'appareil d'un quart de tour (fiche 343) : `left`, `right`. Résultat dans l'état. */
+  'simulator:rotate': { args: [id: string, direction: string]; result: undefined }
+  /** Pose la charnière (fiche 343) : `closed`, `half_open`, `open`. Résultat dans l'état. */
+  'simulator:posture': { args: [id: string, posture: string]; result: undefined }
   /**
    * Doigt en direct (fiche 336) : appui, déplacement, relâchement, en points. Refusé si le moteur
    * ne le permet pas (`SimulatorState.liveTouch` absent).
@@ -1020,6 +1024,8 @@ export const IPC_CHANNELS = [
   'simulator:tap',
   'simulator:swipe',
   'simulator:button',
+  'simulator:rotate',
+  'simulator:posture',
   'simulator:touch',
   'simulator:drivers',
   'simulator:startStream',

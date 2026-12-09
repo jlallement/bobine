@@ -51,6 +51,9 @@ export const HELPER_REFUSALS = {
   }
 } as const
 
+/** Orientations de l'appareil, dans l'ordre d'un quart de tour à gauche (fiche 343). */
+const ORIENTATIONS = ['portrait', 'landscapeLeft', 'portraitUpsideDown', 'landscapeRight']
+
 export class FakeHelper {
   /** Gestes du doigt reçus par l'appareil (`down x,y`, `move x,y`, `up x,y`), toutes aides confondues. */
   readonly touches: string[] = []
@@ -101,6 +104,40 @@ export class FakeHelper {
   recordingFile: 'fragments' | 'nothing' = 'fragments'
   /** `recordStart` refusé par l'aide, avec ce code. */
   recordStartError: { code: string; message: string } | undefined
+
+  /** Appareil simulé (fiche 343) : un iPhone (un écran) ou un iPhone Duo (deux écrans). */
+  device: 'iphone' | 'duo' = 'iphone'
+  /** L'app au premier plan suit la rotation de l'appareil (sinon : l'interface reste droite). */
+  appRotates = true
+  /** Orientation de l'appareil : index dans `ORIENTATIONS` (gauche : +1). */
+  private orientation = 0
+  /** Rotation de l'interface montrée. */
+  private rotation = 0
+  /** Écran allumé du Duo. */
+  lit: 'outer' | 'inner' = 'outer'
+
+  /** Écran montré, comme l'aide le décrit (fiche 343). */
+  view(): Record<string, unknown> {
+    const swap = this.rotation % 180 !== 0
+    const [width, height] =
+      this.device === 'iphone' ? [402, 874] : this.lit === 'outer' ? [466, 678] : [669, 951]
+    return {
+      width: swap ? height : width,
+      height: swap ? width : height,
+      rotation: this.rotation,
+      display: this.device === 'duo' && this.lit === 'inner' ? 'LCD-1' : 'LCD',
+      displayIndex: this.device === 'duo' && this.lit === 'outer' ? 1 : 0,
+      ...(this.device === 'duo' ? { primary: this.lit === 'outer' } : {})
+    }
+  }
+
+  /** L'écran change de lui-même (app qui tourne, charnière bougée ailleurs) : message `screen`. */
+  changeScreen(change: { rotation?: number; lit?: 'outer' | 'inner' }): void {
+    if (change.rotation !== undefined) this.rotation = change.rotation
+    if (change.lit) this.lit = change.lit
+    const child = this.current
+    if (child) this.write(child, { type: 'screen', ...this.view() })
+  }
 
   /** L'aide finit d'elle-même l'enregistrement en cours (limite, encodeur en échec). */
   endRecording(reason: 'limit' | 'error', durationMs = 60_000): void {
@@ -160,7 +197,7 @@ export class FakeHelper {
         coreSimulator: '1174.21',
         hid: 'dtuhid',
         frames: true,
-        screen: { width: 402, height: 874, scale: 3 }
+        screen: { ...this.view(), scale: 3, displays: this.device === 'duo' ? 2 : 1 }
       })
     })
     return { child: child as unknown as ChildProcess, command: ['fake-sim-helper', '--udid', udid] }
@@ -256,6 +293,44 @@ export class FakeHelper {
     }
   }
 
+  private refuse(child: FakeChild, id: number, code: string, message: string): void {
+    this.write(child, { id, ok: false, error: { code, message } })
+  }
+
+  /** `rotate` (fiche 343) : refusé pendant un enregistrement, comme la vraie aide. */
+  private rotate(child: FakeChild, request: Request): void {
+    if (this.recording)
+      return this.refuse(child, request.id, 'recording', 'fake: rotation refused while recording')
+    const step = request['direction'] === 'left' ? 1 : 3
+    this.orientation = (this.orientation + step) % 4
+    const changed = this.appRotates
+    if (changed) this.changeScreen({ rotation: (this.rotation + step * 90) % 360 })
+    this.reply(child, request.id, {
+      orientation: ORIENTATIONS[this.orientation],
+      changed,
+      settled: true,
+      settleMs: 0,
+      screen: this.view()
+    })
+  }
+
+  /** `posture` (fiche 343) : refusé sans charnière ; fermé → extérieur, ouvert → intérieur. */
+  private posture(child: FakeChild, request: Request): void {
+    if (this.device !== 'duo')
+      return this.refuse(child, request.id, 'no-hinge', 'fake: this device has no hinge')
+    const posture = String(request['posture'])
+    const wanted = posture === 'closed' ? 'outer' : posture === 'open' ? 'inner' : this.lit
+    const changed = wanted !== this.lit
+    if (changed) this.changeScreen({ lit: wanted, rotation: 0 })
+    this.reply(child, request.id, {
+      posture,
+      changed,
+      waited: changed,
+      lit: wanted === 'outer' ? 'LCD' : 'LCD-1',
+      screen: this.view()
+    })
+  }
+
   private handle(child: FakeChild, request: Request): void {
     this.requests.push(request)
     if (this.silentOps.has(request.op)) return
@@ -349,6 +424,10 @@ export class FakeHelper {
         writeFileSync(recording.path, fakeMp4({ finishedMs: 2500 }))
         return this.reply(child, request.id, this.recorded(recording.path, 'stopped', 2500))
       }
+      case 'rotate':
+        return this.rotate(child, request)
+      case 'posture':
+        return this.posture(child, request)
       case 'unknown':
         this.write(child, {
           id: request.id,

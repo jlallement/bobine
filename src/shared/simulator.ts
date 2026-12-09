@@ -70,6 +70,39 @@ export interface SimulatorRecordStart {
   detail?: string
 }
 
+/** Postures de la charnière d'un appareil pliable (fiche 343) : fermé, entrouvert, ouvert. */
+export const SIMULATOR_POSTURES = ['closed', 'half_open', 'open'] as const
+export type SimulatorPosture = (typeof SIMULATOR_POSTURES)[number]
+
+export function isSimulatorPosture(value: unknown): value is SimulatorPosture {
+  return SIMULATOR_POSTURES.includes(value as SimulatorPosture)
+}
+
+/** Sens d'un quart de tour (fiche 343) : vers la gauche (anti-horaire) ou la droite. */
+export type SimulatorRotation = 'left' | 'right'
+
+/** Orientation de l'écran de l'appareil (fiche 343). */
+export interface SimulatorOrientationView {
+  /** Rotation de l'interface montrée : 0, 90, 180, 270. */
+  rotation: number
+  /**
+   * Dernière rotation demandée depuis Bobine sans que l'interface tourne (l'app au premier plan ne
+   * suit pas) : l'orientation de l'appareil, en anglais (`landscapeLeft`…).
+   */
+  notFollowed?: string
+}
+
+/** Écrans d'un appareil pliable (fiche 343, iPhone Duo). */
+export interface SimulatorDisplaysView {
+  /** Écran allumé, montré dans le panneau. */
+  lit: 'outer' | 'inner'
+  /**
+   * Posture choisie dans Bobine ; sinon déduite de l'écran allumé (extérieur : fermé, intérieur :
+   * ouvert). L'angle n'est pas relu.
+   */
+  posture: SimulatorPosture
+}
+
 /** Appareil de la conversation et ce qu'on sait faire dessus. */
 export interface SimulatorState {
   conversationId: string
@@ -105,6 +138,12 @@ export interface SimulatorState {
    * ferme : vue même si l'onglet était fermé ou sur une autre conversation à ce moment-là.
    */
   lastRecording?: SimulatorRecordingEnded
+  /** Le moteur sait tourner l'appareil (fiche 343 : le moteur natif). */
+  canRotate?: true
+  /** Orientation de l'écran, quand le moteur la connaît (fiche 343). */
+  orientation?: SimulatorOrientationView
+  /** Appareil pliable (iPhone Duo) : écran allumé et posture, fiche 343. */
+  displays?: SimulatorDisplaysView
 }
 
 /**

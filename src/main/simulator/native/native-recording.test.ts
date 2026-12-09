@@ -11,7 +11,7 @@ import { NativeDriver, type NativeDriverOptions } from './native-driver'
 
 const UDID = 'FAUX-342'
 const versionRun: Run = () =>
-  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.3.0","protocol":3}\n'), stderr: '' })
+  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.4.0","protocol":4}\n'), stderr: '' })
 
 function make(options: Partial<NativeDriverOptions> = {}) {
   const fake = new FakeHelper()

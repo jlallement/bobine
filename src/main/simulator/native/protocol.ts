@@ -3,10 +3,32 @@
  * stdin : requêtes `{"id":1,"op":"tap",...}` ; stdout : `hello` (ou `fatal`), puis réponses par
  * identifiant et images du flux ; stderr : journal de l'aide. Version 2 : lecture de l'écran
  * (`describe`, fiche 340). Version 3 : enregistrement vidéo (`recordStart`, `recordStop`, message
- * `recordEnded`, fiche 342).
+ * `recordEnded`, fiche 342). Version 4 : rotation et posture (`rotate`, `posture`, message
+ * `screen`, écran courant dans `hello`, fiche 343).
  */
 
-export const HELPER_PROTOCOL = 3
+export const HELPER_PROTOCOL = 4
+
+/**
+ * Écran montré par l'aide (fiche 343) : taille en points dans le sens de l'interface (celle des
+ * touchers), rotation de l'interface, écran (iPhone Duo : extérieur `primary`, intérieur sinon).
+ */
+export interface HelperScreenView {
+  width: number
+  height: number
+  /** Rotation de l'interface, en degrés : 0, 90, 180, 270. */
+  rotation?: number
+  /** Nom de l'écran chez CoreSimulator (`LCD`, `LCD-1`). */
+  display?: string
+  displayIndex?: number
+  /** Écran principal (sur un iPhone Duo : l'écran extérieur). */
+  primary?: boolean
+}
+
+/** L'écran montré a changé (rotation de l'interface, écran allumé du Duo), fiche 343. */
+export interface HelperScreen extends HelperScreenView {
+  type: 'screen'
+}
 
 /** Premier message de l'aide quand elle est prête. */
 export interface HelperHello {
@@ -17,8 +39,8 @@ export interface HelperHello {
   hid: string
   /** Rappels d'images présentées branchés (sinon : sondage). */
   frames: boolean
-  /** Taille de l'écran en points, et son échelle. */
-  screen: { width: number; height: number; scale: number }
+  /** Écran montré, son échelle, et le nombre d'écrans de l'appareil (2 : iPhone Duo). */
+  screen: HelperScreenView & { scale: number; displays?: number }
 }
 
 /** L'aide ne peut pas servir cet appareil ; elle sort aussitôt après. */
@@ -86,6 +108,17 @@ export interface HelperReplyOk {
   width?: unknown
   height?: unknown
   failure?: unknown
+  /** `rotate` : orientation de l'appareil (`portrait`, `landscapeLeft`…), fiche 343. */
+  orientation?: unknown
+  /** `rotate` : l'interface a tourné ; `posture` : l'écran allumé a changé. */
+  changed?: unknown
+  /** `rotate`, `posture` : l'écran montré après coup (champs de `HelperScreenView`). */
+  screen?: unknown
+  /** `posture` : la posture demandée, et l'écran allumé (nom). */
+  posture?: unknown
+  lit?: unknown
+  /** `posture` : l'aide a attendu le changement d'écran (il n'était pas déjà en place). */
+  waited?: unknown
 }
 
 export interface HelperReplyError {
@@ -96,7 +129,7 @@ export interface HelperReplyError {
 
 export type HelperReply = HelperReplyOk | HelperReplyError
 export type HelperMessage =
-  HelperHello | HelperFatal | HelperFrame | HelperRecordEnded | HelperReply
+  HelperHello | HelperFatal | HelperFrame | HelperRecordEnded | HelperScreen | HelperReply
 
 export type HelperOp =
   | 'ping'
@@ -115,6 +148,8 @@ export type HelperOp =
   | 'paste'
   | 'button'
   | 'forget'
+  | 'rotate'
+  | 'posture'
 
 export type HelperArgs = Record<string, string | number | boolean>
 
@@ -156,6 +191,8 @@ export function parseHelperLine(line: string): HelperMessage | undefined {
         : undefined
     case 'recordEnded':
       return recordingOf(value) ? (value as unknown as HelperRecordEnded) : undefined
+    case 'screen':
+      return screenViewOf(value) ? (value as unknown as HelperScreen) : undefined
     case undefined:
       break
     default:
@@ -186,4 +223,27 @@ export function recordingOf(value: unknown): HelperRecording | undefined {
     return undefined
   if (value['failure'] !== undefined && typeof value['failure'] !== 'string') return undefined
   return value as unknown as HelperRecording
+}
+
+const ROTATIONS = [0, 90, 180, 270]
+
+/** Un écran tel que l'aide le décrit (fiche 343) ; `undefined` s'il n'en a pas la forme. */
+export function screenViewOf(value: unknown): HelperScreenView | undefined {
+  if (!isObject(value)) return undefined
+  const { width, height, rotation, display, displayIndex, primary } = value
+  if (typeof width !== 'number' || typeof height !== 'number') return undefined
+  if (!(width > 0) || !(height > 0) || !Number.isFinite(width) || !Number.isFinite(height))
+    return undefined
+  if (rotation !== undefined && !ROTATIONS.includes(rotation as number)) return undefined
+  if (display !== undefined && typeof display !== 'string') return undefined
+  if (displayIndex !== undefined && typeof displayIndex !== 'number') return undefined
+  if (primary !== undefined && typeof primary !== 'boolean') return undefined
+  return {
+    width,
+    height,
+    ...(rotation !== undefined ? { rotation: rotation as number } : {}),
+    ...(display !== undefined ? { display } : {}),
+    ...(displayIndex !== undefined ? { displayIndex } : {}),
+    ...(primary !== undefined ? { primary } : {})
+  }
 }

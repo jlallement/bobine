@@ -1,0 +1,254 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { ToolContext } from '../mcp/tools'
+import type { SimulatorDriverId, SimulatorState } from '@shared/simulator'
+import { DriverRegistry } from './drivers'
+import { FakeDriver } from './fake-driver'
+import { FakeHelper } from './native/fake-helper.testing'
+import { NativeDriver } from './native/native-driver'
+import { NO_HINGE } from './native/native-display'
+import { parseHelperLine } from './native/protocol'
+import type { Run } from './run'
+import { SimulatorManager } from './simulator-manager'
+import {
+  BUSY_RECORDING,
+  NO_POSTURE,
+  NO_ROTATION,
+  SimulatorOrientation
+} from './simulator-orientation'
+import { simulatorToolsModule } from './simulator-tools'
+import { XcodeBuilds } from './xcode'
+
+/** Rotation et posture de la charnière, par l'outil, le gestionnaire et l'aide (fiche 343). */
+
+const booted = JSON.stringify({
+  devices: {
+    'com.apple.CoreSimulator.SimRuntime.iOS-27-0': [
+      { udid: 'FAUX-1', name: 'iPhone 17 Pro', state: 'Booted', isAvailable: true }
+    ]
+  }
+})
+const run: Run = async (_file, args) => ({
+  code: 0,
+  stdout: Buffer.from(args.includes('list') ? booted : ''),
+  stderr: ''
+})
+
+const drivers: NativeDriver[] = []
+afterEach(() => {
+  for (const driver of drivers.splice(0)) driver.dispose()
+})
+
+function setup(options: { engine?: SimulatorDriverId; device?: 'iphone' | 'duo' } = {}) {
+  const helper = new FakeHelper()
+  helper.device = options.device ?? 'iphone'
+  const native = new NativeDriver({
+    helper: { binary: '/vendor/sim-helper/bobine-sim-helper', sandbox: undefined },
+    coreSimulator: '1174.21',
+    platform: 'darwin',
+    run: async () => ({
+      code: 0,
+      stdout: Buffer.from('{"helper":"0.4.0","protocol":4}\n'),
+      stderr: ''
+    }),
+    tempDir: '/tmp/bobine-sim-helper-test',
+    spawn: helper.spawn,
+    terminate: helper.terminate
+  })
+  drivers.push(native)
+  const axe = new FakeDriver('axe', '/vendor/axe')
+  const registry = new DriverRegistry()
+  registry.register({ id: 'axe', availability: () => ({ available: true }), create: () => axe })
+  registry.register({
+    id: 'native',
+    availability: () => ({ available: true }),
+    create: () => native
+  })
+  const dir = join(mkdtempSync(join(tmpdir(), 'bobine-343-')), 'Bobine')
+  const states: SimulatorState[] = []
+  const manager = new SimulatorManager({
+    run,
+    axeBinary: undefined,
+    drivers: registry,
+    driverChoice: () => options.engine ?? 'native',
+    resize: () => ({ data: '', width: 1, height: 1, sourceWidth: 1, sourceHeight: 1 }),
+    emitState: (state) => states.push(state),
+    recordingsDir: () => dir,
+    freeBytes: async () => 50 * 1024 ** 3
+  })
+  const context = { conversationId: 'c1', workspace: '/tmp/demo' } as unknown as ToolContext
+  const tools = simulatorToolsModule({
+    manager,
+    builds: new XcodeBuilds(join(dir, 'cache')),
+    run
+  }).tools(context)
+  const call = async (name: string, args: Record<string, unknown> = {}) => {
+    const tool = tools.find((t) => t.definition.name === name)
+    if (!tool) throw new Error(`outil absent : ${name}`)
+    const result = await tool.call(args)
+    return {
+      error: result.isError === true,
+      text: result.content.flatMap((c) => (c.type === 'text' ? [c.text] : [])).join('\n')
+    }
+  }
+  return { manager, helper, states, call }
+}
+
+describe('ios_rotate (fiche 343)', () => {
+  it('tourne à gauche : l’aide reçoit la demande, l’état suit l’écran couché', async () => {
+    const { manager, helper, call } = setup()
+    const { text } = await call('ios_rotate', { direction: 'left' })
+    expect(helper.requests.find((r) => r.op === 'rotate')).toMatchObject({ direction: 'left' })
+    expect(text).toContain('landscapeLeft')
+    expect(text).toContain('874×402')
+    expect(text).toContain('call ios_describe again')
+    const state = await manager.state('c1')
+    expect(state.screen).toEqual({ width: 874, height: 402 })
+    expect(state.canRotate).toBe(true)
+    expect(state.orientation).toEqual({ rotation: 90 })
+  })
+
+  it('l’app ne suit pas : dit sans erreur, l’état le garde, l’écran reste droit', async () => {
+    const { manager, helper, call } = setup()
+    helper.appRotates = false
+    const { text, error } = await call('ios_rotate', { direction: 'right' })
+    expect(error).toBe(false)
+    expect(text).toContain('did not rotate')
+    const state = await manager.state('c1')
+    expect(state.screen).toEqual({ width: 402, height: 874 })
+    expect(state.orientation).toEqual({ rotation: 0, notFollowed: 'landscapeRight' })
+    // Une rotation que l'app suit efface l'avertissement.
+    helper.appRotates = true
+    await call('ios_rotate', { direction: 'left' })
+    expect((await manager.state('c1')).orientation?.notFollowed).toBeUndefined()
+  })
+
+  it('l’app tourne d’elle-même : l’onglet est prévenu, les références ne valent plus', async () => {
+    const { manager, helper, states } = setup()
+    helper.uiScreen = [
+      {
+        type: 'Application',
+        role: 'AXApplication',
+        frame: { x: 0, y: 0, width: 402, height: 874 },
+        children: [
+          {
+            type: 'Button',
+            role: 'AXButton',
+            AXLabel: 'OK',
+            frame: { x: 10, y: 10, width: 80, height: 40 }
+          }
+        ]
+      }
+    ]
+    await manager.describe('c1', 10_000)
+    expect(manager.pointOf('c1', 'ref_1')).toBeDefined()
+    states.length = 0
+    helper.changeScreen({ rotation: 270 })
+    await vi.waitFor(() => expect(states.at(-1)?.screen).toEqual({ width: 874, height: 402 }))
+    expect(states.at(-1)?.orientation).toEqual({ rotation: 270 })
+    expect(() => manager.pointOf('c1', 'ref_1')).toThrow(/ios_describe again/)
+  })
+
+  it('direction inconnue : erreur qui dit les deux possibles, rien n’est envoyé', async () => {
+    const { helper, call } = setup()
+    const { text, error } = await call('ios_rotate', { direction: 'up' })
+    expect(error).toBe(true)
+    expect(text).toContain('"left" or "right"')
+    expect(helper.requests.some((r) => r.op === 'rotate')).toBe(false)
+  })
+
+  it('pendant un enregistrement : refus clair, l’aide ne reçoit rien', async () => {
+    const { manager, helper, call } = setup()
+    await manager.startRecording('c1', 'user', 60)
+    await expect(manager.rotate('c1', 'left')).rejects.toThrow(BUSY_RECORDING)
+    await expect(call('ios_posture', { state: 'open' })).rejects.toThrow(BUSY_RECORDING)
+    expect(helper.requests.some((r) => r.op === 'rotate' || r.op === 'posture')).toBe(false)
+  })
+
+  it('moteur AXe : refus qui propose le moteur natif, pas de bouton', async () => {
+    const { manager, call } = setup({ engine: 'axe' })
+    await expect(call('ios_rotate', { direction: 'left' })).rejects.toThrow(NO_ROTATION)
+    await expect(call('ios_posture', { state: 'closed' })).rejects.toThrow(NO_POSTURE)
+    const state = await manager.state('c1')
+    expect(state.canRotate).toBeUndefined()
+    expect(state.orientation).toBeUndefined()
+    expect(state.displays).toBeUndefined()
+  })
+})
+
+describe('ios_posture (fiche 343)', () => {
+  it('iPhone Duo : écran extérieur au départ, posture déduite « fermé »', async () => {
+    const { manager, call } = setup({ device: 'duo' })
+    // Une lecture lance l'aide, qui dit ses deux écrans.
+    await call('ios_describe')
+    const state = await manager.state('c1')
+    expect(state.displays).toEqual({ lit: 'outer', posture: 'closed' })
+    expect(state.screen).toEqual({ width: 466, height: 678 })
+  })
+
+  it('ouvrir : l’écran intérieur est montré, l’agent reçoit sa taille', async () => {
+    const { manager, helper, call } = setup({ device: 'duo' })
+    const { text } = await call('ios_posture', { state: 'open' })
+    expect(helper.requests.find((r) => r.op === 'posture')).toMatchObject({ posture: 'open' })
+    expect(text).toContain('inner (large) screen')
+    expect(text).toContain('669×951')
+    expect(text).toContain('The lit screen changed')
+    const state = await manager.state('c1')
+    expect(state.displays).toEqual({ lit: 'inner', posture: 'open' })
+    expect(state.screen).toEqual({ width: 669, height: 951 })
+  })
+
+  it('entrouvert : iOS choisit, la posture choisie est gardée', async () => {
+    const { manager, call } = setup({ device: 'duo' })
+    const { text } = await call('ios_posture', { state: 'half_open' })
+    expect(text).toContain('The lit screen did not change')
+    expect((await manager.state('c1')).displays).toEqual({ lit: 'outer', posture: 'half_open' })
+  })
+
+  it('iPhone sans charnière : refus clair', async () => {
+    const { call } = setup()
+    await expect(call('ios_posture', { state: 'open' })).rejects.toThrow(NO_HINGE)
+  })
+
+  it('posture inconnue : erreur qui dit les trois possibles', async () => {
+    const { call } = setup({ device: 'duo' })
+    const { text, error } = await call('ios_posture', { state: 'flat' })
+    expect(error).toBe(true)
+    expect(text).toContain('closed, half_open, open')
+  })
+})
+
+describe('SimulatorOrientation (fiche 343)', () => {
+  const duo = (primary: boolean) => ({ width: 1, height: 1, rotation: 0, displays: 2, primary })
+
+  it('charnière bougée ailleurs : l’écran allumé l’emporte sur la posture choisie', () => {
+    const orientation = new SimulatorOrientation()
+    orientation.postured('U', { posture: 'closed', changed: true, lit: 'outer', screen: duo(true) })
+    expect(orientation.displaysView('U', duo(false))).toEqual({ lit: 'inner', posture: 'open' })
+    expect(orientation.displaysView('U', duo(true))).toEqual({ lit: 'outer', posture: 'closed' })
+  })
+
+  it('appareil à un écran : pas de vue des écrans', () => {
+    const orientation = new SimulatorOrientation()
+    expect(
+      orientation.displaysView('U', { width: 1, height: 1, rotation: 0, displays: 1 })
+    ).toBeUndefined()
+  })
+})
+
+describe('protocole 4 : message screen (fiche 343)', () => {
+  it('lu s’il a la forme attendue, refusé sinon', () => {
+    expect(
+      parseHelperLine('{"type":"screen","width":874,"height":402,"rotation":90,"display":"LCD"}')
+    ).toMatchObject({ type: 'screen', width: 874, rotation: 90 })
+    expect(parseHelperLine('{"type":"screen","width":874,"height":402,"rotation":45}')).toBe(
+      undefined
+    )
+    expect(parseHelperLine('{"type":"screen","width":0,"height":402}')).toBe(undefined)
+    expect(parseHelperLine('{"type":"screen","width":874,"height":402,"primary":"yes"}')).toBe(
+      undefined
+    )
+  })
+})
