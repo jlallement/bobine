@@ -6,6 +6,8 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ### Amélioré
 
+- **Plus fluide pendant les longues réponses** : sur une très longue conversation, l’affichage d’une réponse qui s’écrit saccade moins (les pauses les plus longues passent d’environ 240 à 150 ms).
+
 - **Un seul moteur pour le simulateur iOS** : le moteur natif fait désormais tout (touchers, lecture de l’écran, clavier, vidéo, rotation, iPhone Duo) ; AXe n’est plus livré avec Bobine, et le réglage « Moteur du simulateur iOS » disparaît (un choix déjà fait est simplement oublié). Il demande Xcode 27 : sans lui, ou si le moteur ne répond pas, le panneau Simulateur dit pourquoi et quoi faire (installer Xcode 27, réinstaller ou relancer Bobine), et l’agent le sait aussi ; les captures, le lancement de l’app et les compilations marchent toujours. Réglages › Diagnostic a une ligne « Moteur du simulateur » à la place de celle d’AXe.
 
 ### Corrections
