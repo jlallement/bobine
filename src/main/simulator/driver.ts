@@ -1,7 +1,8 @@
 /**
- * Contrat d'un moteur du simulateur iOS (fiche 336) : tout ce que `SimulatorManager` demande à
- * l'outil qui touche l'appareil, lit son écran et filme son image. AXe 2.0.4 (`axe-driver.ts`) est
- * le moteur par défaut ; le moteur natif (fiche 337) implémente le même contrat.
+ * Contrat du moteur du simulateur iOS (fiche 336) : tout ce que `SimulatorManager` demande à
+ * l'outil qui touche l'appareil, lit son écran et filme son image. Le moteur natif (fiche 337,
+ * `native/native-driver.ts`) est le seul depuis la fiche 344 (ADR-0093) ; le faux moteur des essais
+ * (`fake-driver.ts`) implémente le même contrat.
  *
  * Règles communes à toutes les méthodes :
  * - `udid` est celui d'un appareil **démarré** : le gestionnaire le vérifie avant d'appeler.
@@ -15,10 +16,9 @@
  * - Les processus lancés par un moteur sont dans leur propre groupe et notés au registre des
  *   processus (`trackChild`, fiche 138) : jamais de SIGKILL au pid seul.
  */
-import type { SimulatorDriverId, SimulatorPosture, SimulatorTurnRefusal } from '@shared/simulator'
+import type { SimulatorPosture, SimulatorTurnRefusal } from '@shared/simulator'
 
 export type Point = { x: number; y: number }
-export type Size = { width: number; height: number }
 
 export interface Frame {
   x: number
@@ -28,13 +28,12 @@ export interface Frame {
 }
 
 /**
- * Type d'un élément qui n'est pas à l'écran mais une note pour l'agent (arbre tronqué, écran lu par
- * AXe en repli…) : montré par `formatScreen` comme une note, jamais comme un élément à toucher.
+ * Type d'un élément qui n'est pas à l'écran mais une note pour l'agent (arbre tronqué…) : montré par `formatScreen` comme une note, jamais comme un élément à toucher.
  */
 export const SCREEN_NOTE = 'BobineNote'
 
 /**
- * Élément de l'écran lu par l'accessibilité d'iOS, de la forme de `axe describe-ui` (champs utiles).
+ * Élément de l'écran lu par l'accessibilité d'iOS (champs utiles ; forme héritée d'AXe, fiche 340).
  * Le premier élément racine a pour cadre l'écran entier (sa taille en points).
  */
 export interface UiElement {
@@ -125,15 +124,11 @@ export type DriverCheck =
       detail?: string
     }
 
-/** Image BGRA brute (largeur × hauteur × 4 octets) → JPEG (Electron `nativeImage`, injecté). */
+/**
+ * Image BGRA brute (largeur × hauteur × 4 octets) → JPEG (Electron `nativeImage`, injecté) : employé
+ * par le flux de l'émulateur Android (fiche 032) ; le moteur du simulateur iOS rend du JPEG.
+ */
 export type EncodeBgra = (bgra: Buffer, width: number, height: number) => Buffer
-
-export interface VideoOptions {
-  /** Taille de l'écran en pixels, si connue (sinon le moteur choisit son format). */
-  pixels: Size | null
-  /** Encodeur JPEG ; sans lui, un moteur qui ne sait rendre que du brut n'a pas de flux. */
-  encodeBgra?: EncodeBgra
-}
 
 /** Où le flux envoie ses images, et sa fin. */
 export interface VideoSink {
@@ -141,16 +136,15 @@ export interface VideoSink {
   frame: (jpeg: Buffer) => void
   /**
    * Fin du flux, appelée **une fois** au plus, jamais après `stop()` : appareil arrêté, programme
-   * tombé… `reason` est montré à l'utilisateur ; `cause`, l'erreur d'origine s'il y en a une (une
-   * `DriverStartError` : le moteur n'a pas pu démarrer, fiche 339).
+   * tombé… `reason` est montré à l'utilisateur.
    */
-  end: (reason: string, cause?: unknown) => void
+  end: (reason: string) => void
 }
 
 /**
  * Le moteur n'a pas pu démarrer pour cet appareil (programme absent, qui refuse, ne se présente pas
- * ou tombe sans arrêt) : **rien n'a été envoyé à l'appareil**. En mode « Automatique » (fiche 339),
- * le gestionnaire bascule alors sur AXe et peut refaire le geste sans risque de le doubler.
+ * ou tombe sans arrêt) : **rien n'a été envoyé à l'appareil**. Une saisie en plusieurs requêtes
+ * le distingue d'un arrêt en cours de route (une partie tapée), qu'elle dit autrement.
  */
 export class DriverStartError extends Error {
   constructor(message: string, options?: { cause?: unknown }) {
@@ -207,7 +201,6 @@ export interface VideoHandle {
 }
 
 export interface SimulatorDriver {
-  readonly id: SimulatorDriverId
   /** Chemin du programme du moteur, montré dans l'onglet ; absent s'il n'y en a pas. */
   readonly path?: string
 
@@ -217,7 +210,7 @@ export interface SimulatorDriver {
    */
   check: () => Promise<DriverCheck>
   /** Explication pour l'utilisateur (onglet Simulateur, traduite) ; `undefined` si `check` est bon. */
-  problemText: (check: DriverCheck, installHint?: string) => string | undefined
+  problemText: (check: DriverCheck) => string | undefined
   /** Même chose pour l'agent (anglais, avec la marche à suivre) ; `''` si `check` est bon. */
   problemForAgent: (check: DriverCheck) => string
 
@@ -245,7 +238,7 @@ export interface SimulatorDriver {
   touchDown: (udid: string, point: Point) => Promise<void>
   touchMove: (udid: string, point: Point) => void
   touchUp: (udid: string, point: Point) => Promise<void>
-  /** Le doigt en direct est-il possible avec ce moteur (sinon le panneau rejoue ses gestes) ? */
+  /** Le doigt en direct est-il possible (sinon le panneau rejoue ses gestes) ? */
   readonly liveTouch: boolean
   /**
    * Facultatif : prépare le doigt sur cet appareil (lit d'avance ce qu'il faut au premier appui).
@@ -270,7 +263,7 @@ export interface SimulatorDriver {
    * Flux vidéo de l'écran ; `null` si ce moteur n'en a pas (le panneau garde alors les captures
    * successives). Un seul flux à la fois par gestionnaire : il arrête l'ancien avant d'en ouvrir un.
    */
-  video: (udid: string, options: VideoOptions, sink: VideoSink) => VideoHandle | null
+  video: (udid: string, sink: VideoSink) => VideoHandle | null
 
   /**
    * Capture de l'écran en pleine résolution (JPEG ou PNG), si le moteur en a une plus rapide que
@@ -279,23 +272,22 @@ export interface SimulatorDriver {
   screenshot?: (udid: string) => Promise<Buffer>
 
   /**
-   * Facultatif (fiche 342) : enregistre l'écran dans un fichier vidéo. Rend quand
-   * l'enregistrement a démarré (rejette sinon, sans fichier laissé). Un seul à la fois par
-   * appareil : un second démarrage rejette. Absent : le moteur n'enregistre pas (AXe), le
-   * gestionnaire le refuse en proposant le moteur natif.
+   * Enregistre l'écran dans un fichier vidéo (fiche 342). Rend quand l'enregistrement a démarré
+   * (rejette sinon, sans fichier laissé). Un seul à la fois par appareil : un second démarrage
+   * rejette.
    */
-  record?: (udid: string, options: RecordingOptions) => Promise<Recording>
+  record: (udid: string, options: RecordingOptions) => Promise<Recording>
 
   /**
-   * Facultatif (fiche 343) : tourne l'appareil d'un quart de tour. Rend quand l'interface a tourné
-   * (ou au bout d'une attente bornée, `changed` faux). Absent : le moteur ne tourne pas (AXe).
+   * Tourne l'appareil d'un quart de tour (fiche 343). Rend quand l'interface a tourné (ou au bout
+   * d'une attente bornée, `changed` faux).
    */
-  rotate?: (udid: string, direction: 'left' | 'right') => Promise<RotationResult>
+  rotate: (udid: string, direction: 'left' | 'right') => Promise<RotationResult>
   /**
-   * Facultatif (fiche 343) : pose la charnière d'un appareil pliable (iPhone Duo). Rejette sur un
-   * appareil sans charnière. Absent : le moteur ne le sait pas (AXe).
+   * Pose la charnière d'un appareil pliable (iPhone Duo, fiche 343). Rejette sur un appareil sans
+   * charnière.
    */
-  posture?: (udid: string, posture: SimulatorPosture) => Promise<PostureResult>
+  posture: (udid: string, posture: SimulatorPosture) => Promise<PostureResult>
   /** Facultatif (fiche 343) : écran montré, déjà connu du moteur (rien n'est lancé ni demandé). */
   screenView?: (udid: string) => DriverScreen | undefined
   /**
@@ -311,9 +303,8 @@ export interface SimulatorDriver {
    */
   forget: (udid: string) => void
   /**
-   * Sortie de l'app, ou moteur remplacé par un autre dans les Réglages : tout ce qu'il a lancé
-   * s'arrête (flux, doigt posé, processus persistants). Le moteur peut resservir ensuite (choisi
-   * de nouveau) : il relance alors ce qu'il lui faut.
+   * Sortie de l'app, ou moteur recréé (devenu disponible, fiche 344) : tout ce qu'il a lancé
+   * s'arrête (flux, doigt posé, processus persistants).
    */
   dispose: () => void
 }

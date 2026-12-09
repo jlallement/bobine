@@ -280,7 +280,7 @@ function captureFailure(label) {
 }
 
 /**
- * Outils neutres par défaut : aucun essai ne touche le simulateur iOS, AXe ni le SDK Android réels
+ * Outils neutres par défaut : aucun essai ne touche le simulateur iOS, son moteur ni le SDK Android réels
  * de la machine (un iPhone ou un émulateur démarré par l'utilisateur). Les suites qui en ont besoin
  * passent leurs propres faux outils.
  */
@@ -357,10 +357,9 @@ export const NEUTRAL_ENV = {
   BOBINE_XCODE_SEARCH: '',
   ANDROID_AVD_HOME: join(neutral, 'avd'),
   BOBINE_ANDROID_STUDIO: '',
-  // Vide : pas d'AXe (ni celui livré avec l'app, ni celui du PATH).
-  BOBINE_AXE: '',
-  // Vide : pas d'aide native (ni livrée, ni construite par `pnpm build`) ; en « Automatique », les
-  // essais restent sur AXe (fiche 339). La suite `simulateur` impose sa fausse aide.
+  // Vide : pas d'aide du moteur du simulateur (ni livrée, ni construite par `pnpm build`) ; les
+  // essais voient le panneau sans moteur (fiche 344). Les suites du simulateur imposent leur
+  // fausse aide.
   BOBINE_SIM_HELPER: '',
   ANDROID_HOME: join(neutral, 'sdk'),
   ANDROID_SDK_ROOT: join(neutral, 'sdk'),

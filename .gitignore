@@ -9,8 +9,6 @@ out/
 *.tsbuildinfo
 e2e/captures/
 .idea/
-# AXe extrait (ADR-0010) ; son archive, vendor/archives/, est versionnée.
-vendor/axe/
 coverage/
 
 # Essais e2e : tampon « suite complète verte » et durées du dernier passage (fiche 115).

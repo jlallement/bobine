@@ -812,7 +812,6 @@ export function createApi(
       button: (id: string, button: string) => invoke('simulator:button', id, button),
       touch: (id: string, phase: 'down' | 'move' | 'up', x: number, y: number) =>
         invoke('simulator:touch', id, phase, x, y),
-      drivers: () => invoke('simulator:drivers'),
       onState: (listener: (state: IpcEventContract['simulator:state']) => void) =>
         subscribe('simulator:state', listener),
       startStream: (id: string) => invoke('simulator:startStream', id),
@@ -821,8 +820,6 @@ export function createApi(
         subscribe('simulator:frame', listener),
       onStreamEnded: (listener: (end: IpcEventContract['simulator:streamEnded']) => void) =>
         subscribe('simulator:streamEnded', listener),
-      onDriversChanged: (listener: (view: IpcEventContract['simulator:driversChanged']) => void) =>
-        subscribe('simulator:driversChanged', listener),
       /** Geste réussi de l'agent (fiche 341). */
       onGesture: (listener: (gesture: IpcEventContract['simulator:gesture']) => void) =>
         subscribe('simulator:gesture', listener),

@@ -15,7 +15,7 @@ import { exclusionsFor } from './agent-config/exclusions'
 import { terminalToolsModule } from './terminal/terminal-tools'
 import { setupAndroid } from './android/android-setup'
 import { findAndroidSdk } from './android/sdk'
-import { findAxe } from './simulator/axe'
+import type { DriverCheck } from './simulator/driver'
 import { runCommand } from './simulator/run'
 import { gitRun } from './git/git-queue'
 import { committedSince } from './conversations/committed-since'
@@ -428,36 +428,21 @@ async function start(): Promise<void> {
     openInBrowser: (id, url) => browser.driverFor(id).navigate(url)
   })
 
-  // Simulateur iOS : simctl, et AXe pour les touchers s'il est installé (fiche 008).
-  // BOBINE_AXE : commande imposée (essais de bout en bout ; vide = pas d'AXe). AXe livré avec l'app
-  // (Contents/Resources/axe, ADR-0009) ou téléchargé par `pnpm fetch-axe` (vendor/axe), sinon
-  // celui du PATH.
-  const axeBinary =
-    process.env['BOBINE_AXE'] ??
-    findAxe(process.env, [
-      join(process.resourcesPath, 'axe', 'axe'),
-      join(app.getAppPath(), 'vendor', 'axe', 'axe')
-    ])
-  // En développement, AXe vient de l'archive du dépôt : `pnpm dev` l'extrait (predev).
-  const axeInstallHint = app.isPackaged ? undefined : t('simulator.axeInstallHint')
-  // BOBINE_XCRUN : commande imposée (essais de bout en bout sans simulateur).
+  // Simulateur iOS : simctl, et le moteur natif pour les touchers, la lecture et la vidéo
+  // (fiches 008, 337, 344). BOBINE_XCRUN : commande imposée (essais de bout en bout sans simulateur).
   const xcrun = process.env['BOBINE_XCRUN'] ?? 'xcrun'
   const {
     manager: simulator,
     tools: simulatorTools,
     controller: simulatorController
   } = setupSimulator({
-    axeBinary,
-    axeInstallHint,
     xcrun,
     cacheDir: join(app.getPath('userData'), 'cache'),
     resize: resizeJpeg,
-    encodeBgra,
     always: approvals.commands,
     imageCodec: nativeCodec,
     send,
-    driverChoice: () => settings.preferences().simulatorDriver,
-    // Moteur natif (fiches 337, 339) : aide livrée ou construite, son dossier temporaire.
+    // Moteur du simulateur (fiches 337, 344) : aide livrée ou construite, son dossier temporaire.
     native: nativeHelperOptions(app, process.resourcesPath),
     // Vidéos enregistrées (fiche 342) : « Ouvrir » et « Afficher dans le Finder » de l'onglet.
     files: { open: (path) => shell.openPath(path), reveal: (path) => shell.showItemInFolder(path) }
@@ -805,8 +790,8 @@ async function start(): Promise<void> {
       devServers.stopAll()
       stopAllJobs()
       simulator.stopStream(true)
-      // Moteurs du simulateur (fiche 336) : doigt posé relevé, processus persistants arrêtés.
-      simulator.drivers.disposeAll()
+      // Moteur du simulateur (fiche 336) : doigt posé relevé, processus persistants arrêtés.
+      simulator.engine.dispose()
       android?.stopStream()
       terminals.closeAll()
       onboarding.stop()
@@ -953,8 +938,15 @@ async function start(): Promise<void> {
               },
               run: runCommand,
               ...(features.simulator ? { xcrun } : {}),
-              ...(axeBinary ? { axe: axeBinary } : {}),
-              ...(axeInstallHint ? { axeInstallHint } : {}),
+              ...(features.simulator
+                ? {
+                    simulatorEngine: {
+                      check: () => simulator.driverCheck(),
+                      problemText: (check: DriverCheck) => simulator.driver().problemText(check),
+                      path: () => simulator.driver().path
+                    }
+                  }
+                : {}),
               ...(androidSdk ? { androidSdk: androidSdk.root } : {}),
               ...(features.screenCapture
                 ? { screenAccess: screenAccessOf(process.env, systemPreferences) }

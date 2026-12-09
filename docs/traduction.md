@@ -269,7 +269,7 @@ Un terme se traduit toujours de la même façon. Quand un mot français a plusie
 | serveur de dev | dev server | |
 | lancer (une commande, l'app) | run | « Lancer l'app » → « Run the app ». |
 | compiler | build | |
-| touchers | touches | AXe : « touchers et vidéo » → « touch input and video ». |
+| touchers | touches | « touchers et vidéo » → « touch input and video ». |
 | en direct | live | |
 | vue côte à côte, ouvrir à côté | side-by-side view, open side by side | |
 | fenêtre rapide | Quick Entry | Décision 5. |
@@ -349,7 +349,7 @@ Un terme se traduit toujours de la même façon. Quand un mot français a plusie
 
 ### Ne pas traduire
 
-Bobine, IBM Bob, Bob Shell, Bob IDE, OpenCode, Claude, Claude Code, Xcode, AXe, Android Studio,
+Bobine, IBM Bob, Bob Shell, Bob IDE, OpenCode, Claude, Claude Code, Xcode, Android Studio,
 Gradle, `xcodebuild`, `adb`, git, GitHub, MCP, ACP, SSO, PATH, JSON, Markdown, Mermaid,
 `AGENTS.md`, `$ARGUMENTS`, worktree, Finder, Dock, macOS, iOS, Android, Electron ; tout ce qui est
 entre accents graves (code, chemins, commandes, options) ; les noms de touches en symbole.

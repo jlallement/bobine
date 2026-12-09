@@ -48,7 +48,7 @@ export function uiElements(value: unknown): UiElement[] | undefined {
 }
 
 /**
- * Ajoute une note pour l'agent à l'écran lu (arbre tronqué, lecture par AXe…) : un élément
+ * Ajoute une note pour l'agent à l'écran lu (arbre tronqué…) : un élément
  * `SCREEN_NOTE`, sans cadre, en tête des enfants de la racine (montré sans référence à toucher).
  */
 export function withNote(roots: readonly UiElement[], note: string): UiElement[] {

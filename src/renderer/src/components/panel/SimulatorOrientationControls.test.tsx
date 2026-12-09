@@ -19,7 +19,6 @@ const NATIVE: SimulatorState = {
   device: { udid: 'U1', name: 'iPhone Duo', state: 'Booted', runtime: 'iOS 27.0' },
   screen: { width: 466, height: 678 },
   touch: true,
-  driver: 'native',
   canRotate: true,
   orientation: { rotation: 0 },
   displays: { lit: 'outer', posture: 'closed' }
@@ -60,13 +59,13 @@ describe('rotation (fiche 343)', () => {
     expect(simulator.rotate).toHaveBeenCalledWith('c1', 'left')
   })
 
-  it('moteur AXe : grisés mais focalisables, la raison reliée ; un clic ne fait rien', () => {
+  it('moteur inutilisable (pas d’Xcode 27) : grisés mais focalisables, la raison reliée ; un clic ne fait rien', () => {
     const simulator = api()
-    controls({ ...NATIVE, driver: 'axe', canRotate: undefined, displays: undefined })
+    controls({ ...NATIVE, touch: false, canRotate: undefined, displays: undefined })
     const left = screen.getByTestId('simulator-rotate-left')
     expect(left.getAttribute('aria-disabled')).toBe('true')
     const reason = document.getElementById(left.getAttribute('aria-describedby') ?? '')
-    expect(reason?.textContent).toBe(i18next.t('simulator.rotation.blocked.needsNative'))
+    expect(reason?.textContent).toBe(i18next.t('simulator.rotation.blocked.noEngine'))
     fireEvent.click(left)
     expect(simulator.rotate).not.toHaveBeenCalled()
   })
@@ -238,15 +237,6 @@ describe('état venu du main et refus traduits (relecture 343, M2, m3, m5, m6, m
     await waitFor(() =>
       expect(onError).toHaveBeenLastCalledWith(i18next.t('simulator.rotation.refused.touching'))
     )
-  })
-
-  it('repli automatique sur AXe : la raison dit que le natif n’a pas démarré', () => {
-    api()
-    controls({ ...NATIVE, canRotate: undefined, nativeFellBack: true })
-    const left = screen.getByTestId('simulator-rotate-left')
-    const reason = document.getElementById(left.getAttribute('aria-describedby') ?? '')
-    expect(reason?.textContent).toBe(i18next.t('simulator.rotation.blocked.nativeFailed'))
-    expect(reason?.textContent).not.toBe(i18next.t('simulator.rotation.blocked.needsNative'))
   })
 
   it('écran allumé illisible : « inconnu », aucune posture cochée, le premier reste atteignable', () => {

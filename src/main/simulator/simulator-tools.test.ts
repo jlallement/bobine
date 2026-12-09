@@ -3,6 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '../mcp/tools'
+import { fixedEngine } from './engine'
+import { FakeDriver } from './fake-driver'
+import { NativeDriver } from './native/native-driver'
 import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
 import { simulatorToolsModule } from './simulator-tools'
@@ -20,8 +23,10 @@ const UI = JSON.stringify([
   }
 ])
 
-/** Faux `xcrun simctl`, `axe` et `plutil` : enregistre les appels, simule un iPhone. */
-function fakeEnvironment(options: { booted?: boolean; axeVersion?: string } = {}) {
+/** Faux `xcrun simctl` et `plutil` : enregistre les appels, simule un iPhone. */
+const HELPER = '/vendor/sim-helper/bobine-sim-helper'
+
+function fakeEnvironment(options: { booted?: boolean } = {}) {
   let booted = options.booted ?? true
   const calls: string[] = []
   const ok = (stdout: string | Buffer = '') => ({
@@ -58,10 +63,6 @@ function fakeEnvironment(options: { booted?: boolean; axeVersion?: string } = {}
       if (sub === 'io') return ok(Buffer.from('jpeg'))
       return ok()
     }
-    if (file.endsWith('axe')) {
-      if (args[0] === '--version') return ok(`${options.axeVersion ?? '1.8.0'}\n`)
-      return args[0] === 'describe-ui' ? ok(UI) : ok('✓')
-    }
     if (file === 'plutil') return ok('com.demo.app\n')
     return { code: 1, stdout: Buffer.alloc(0), stderr: 'inconnu' }
   }
@@ -71,18 +72,29 @@ function fakeEnvironment(options: { booted?: boolean; axeVersion?: string } = {}
 function setup(
   options: {
     booted?: boolean
-    axe?: boolean
-    axeVersion?: string
+    /** Moteur sur un Mac sans Xcode 27 (fiche 344) : il ne démarre rien et dit pourquoi. */
+    noXcode27?: boolean
     answer?: string[] | null
     onAgentGesture?: (gesture: SimulatorAgentGesture) => void
   } = {}
 ) {
   const env = fakeEnvironment(options)
+  const driver = new FakeDriver(HELPER)
+  driver.screen = JSON.parse(UI)
+  const engine = options.noXcode27
+    ? new NativeDriver({
+        helper: { binary: HELPER, sandbox: undefined },
+        coreSimulator: '1051.17',
+        platform: 'darwin',
+        run: env.run,
+        tempDir: '/tmp/bobine-344'
+      })
+    : driver
   const workspace = mkdtempSync(join(tmpdir(), 'ios-'))
   mkdirSync(join(workspace, 'Demo.xcodeproj'))
   const manager = new SimulatorManager({
     run: env.run,
-    axeBinary: options.axe === false ? undefined : '/bin/axe',
+    engine: fixedEngine(engine),
     resize: (_jpeg, width, height) => ({
       data: 'AA==',
       width,
@@ -120,7 +132,7 @@ function setup(
     const first = result?.content[0]
     return { text: first?.type === 'text' ? first.text : '', result }
   }
-  return { ...env, module, context, call, workspace, manager }
+  return { ...env, driver, module, context, call, workspace, manager }
 }
 
 describe('outils du simulateur iOS', () => {
@@ -157,57 +169,46 @@ describe('outils du simulateur iOS', () => {
     expect(result?.content[1]).toEqual({ type: 'image', data: 'AA==', mimeType: 'image/jpeg' })
   })
 
-  it('lire l’écran puis toucher par référence ; saisie et bouton passent par AXe', async () => {
+  it('lire l’écran puis toucher par référence ; saisie et bouton passent par le moteur', async () => {
     const t = setup()
     expect((await t.call('ios_describe')).text).toContain('- Button "Valider" [ref_1]')
     await t.call('ios_tap', { ref: 'ref_1' })
-    expect(t.calls).toContain('axe tap -x 200 -y 425 --udid U1')
+    expect(t.driver.calls).toContain('tap 200,425')
     await t.call('ios_tap', { x: 10, y: 20, duration: 1 })
-    expect(t.calls).toContain('axe touch -x 10 -y 20 --down --up --delay 1 --udid U1')
+    expect(t.driver.calls).toContain('tap 10,20 hold 1')
+    // Saisie collée : presse-papiers de l'appareil (MacRoman pour simctl), puis ⌘V par le moteur.
     await t.call('ios_type', { text: 'Zoé' })
     expect(t.calls).toContain('xcrun simctl pbcopy U1 <<< Zo\u008e')
-    expect(t.calls).toContain('axe key-combo --modifiers 227 --key 25 --udid U1')
-    // Touche par touche (fiche 338) : disposition de l'appareil (US ici, sans aide native), Maj par
-    // `key-combo`, le reste par `key-sequence`.
+    expect(t.driver.calls.at(-1)).toBe('paste')
+    // Touche par touche (fiche 338) : disposition de l'appareil (US ici), trois frappes.
     const typed = await t.call('ios_type', { text: 'Ada', keystrokes: true })
     expect(typed.text).toBe("Text entered. Typed for the simulator's US keyboard layout.")
-    expect(t.calls).toContain('axe key-combo --modifiers 225 --key 4 --udid U1')
-    expect(t.calls).toContain('axe key-sequence --keycodes 7,4 --delay 0.05 --udid U1')
+    expect(t.driver.calls).toContain('strokes 3')
     await expect(t.call('ios_type', { text: 'é', keystrokes: true })).rejects.toThrow(
       "These characters cannot be typed key by key with the simulator's US keyboard layout: é."
     )
     await expect(t.call('ios_type', { text: '🚀' })).rejects.toThrow('🚀')
     await t.call('ios_button', { button: 'home' })
-    expect(t.calls).toContain('axe button home --udid U1')
-    // Version vérifiée une seule fois, et donnée à l'onglet.
-    expect(t.calls.filter((c) => c === 'axe --version')).toHaveLength(1)
+    expect(t.driver.calls).toContain('button home')
+    // Moteur vérifié une seule fois, et sa version donnée à l'onglet.
+    expect(t.driver.calls.filter((c) => c === 'check')).toHaveLength(1)
     expect(await t.manager.state('c1')).toMatchObject({
       touch: true,
-      axe: { version: '1.8.0', path: '/bin/axe' }
+      engine: { version: '1.0.0', path: HELPER }
     })
   })
 
-  it('sans AXe : touchers refusés avec la marche à suivre, le reste marche', async () => {
-    const t = setup({ axe: false })
-    await expect(t.call('ios_tap', { x: 1, y: 2 })).rejects.toThrow('AXe')
+  it('sans Xcode 27 : touchers et lecture refusés avec la marche à suivre, le reste marche (fiche 344)', async () => {
+    const t = setup({ noXcode27: true })
+    await expect(t.call('ios_tap', { x: 1, y: 2 })).rejects.toThrow(
+      /needs Xcode 27: tell the user to install Xcode 27.*ios_screenshot/
+    )
+    await expect(t.call('ios_describe')).rejects.toThrow(/install Xcode 27/)
     expect((await t.call('ios_open_url', { url: 'demo://accueil' })).text).toContain('Opened')
     expect(t.calls).toContain('xcrun simctl openurl U1 demo://accueil')
     expect(await t.manager.state('c1')).toMatchObject({
       touch: false,
-      axe: { error: expect.stringContaining('n’est pas installé') }
-    })
-  })
-
-  it('AXe trop ancien : touchers refusés, version attendue dite à l’agent et à l’onglet', async () => {
-    const t = setup({ axeVersion: '1.7.1' })
-    await expect(t.call('ios_tap', { x: 1, y: 2 })).rejects.toThrow(
-      'AXe 1.8.0 or newer (found 1.7.1)'
-    )
-    await expect(t.call('ios_describe')).rejects.toThrow('found 1.7.1')
-    expect(t.calls).not.toContain('axe tap -x 1 -y 2 --udid U1')
-    expect(await t.manager.state('c1')).toMatchObject({
-      touch: false,
-      axe: { version: '1.7.1', error: expect.stringContaining('trop ancien') }
+      engine: { error: expect.stringContaining('Installez Xcode 27') }
     })
   })
 
@@ -247,9 +248,11 @@ describe('gestes de l’agent montrés dans l’onglet (fiche 341)', () => {
     const t = setup({ onAgentGesture: (g) => gestures.push(g) })
     await t.call('ios_tap', { label: 'Valider' })
     expect(gestures).toEqual([])
-    const without = setup({ axe: false, onAgentGesture: (g) => gestures.push(g) })
-    await expect(without.call('ios_tap', { x: 1, y: 2 })).rejects.toThrow('AXe')
-    await expect(without.call('ios_swipe', { from: [1, 2], to: [3, 4] })).rejects.toThrow('AXe')
+    const without = setup({ noXcode27: true, onAgentGesture: (g) => gestures.push(g) })
+    await expect(without.call('ios_tap', { x: 1, y: 2 })).rejects.toThrow('Xcode 27')
+    await expect(without.call('ios_swipe', { from: [1, 2], to: [3, 4] })).rejects.toThrow(
+      'Xcode 27'
+    )
     expect(gestures).toEqual([])
   })
 
@@ -284,7 +287,7 @@ describe('planche contact du simulateur (fiche 075)', () => {
       frames: 3
     })
     expect(film).toHaveBeenCalledWith('c1', expect.any(Function), 1000)
-    expect(t.calls.some((c) => c.startsWith('axe swipe --start-x 200 --start-y 600'))).toBe(true)
+    expect(t.driver.calls.some((c) => c.startsWith('swipe 200,600 200,200'))).toBe(true)
     expect(text).toContain('Contact sheet over 1000 ms: 3 frames')
     expect(text).toContain('ios_tap')
     expect(result?.isError).toBeUndefined()
@@ -305,8 +308,8 @@ describe('planche contact du simulateur (fiche 075)', () => {
     })
   })
 
-  it('sans AXe : pas de film, l’agent sait quoi faire', async () => {
-    const t = setup({ axe: false })
+  it('sans Xcode 27 : pas de film, l’agent sait quoi faire', async () => {
+    const t = setup({ noXcode27: true })
     await expect(t.call('ios_filmstrip')).rejects.toThrow(/no video stream to film.*ios_screenshot/)
   })
 })

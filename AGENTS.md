@@ -42,7 +42,7 @@ Lire avant toute tâche non triviale :
 | Captures du README (vitrine, image de partage, GIF, vidéo) | à chaque version, et après un changement d'apparence : `pnpm build && pnpm vitrine` puis `pnpm vitrine --lang fr` (agent de démo, sans modèle ; `ffmpeg` et `gifski` requis, `--sans-video` sinon) — fiche 225 |
 | Electron sans réseau (archive obtenue ailleurs) | `pnpm electron-local <electron-vX-darwin-arm64.zip>` — fiche 065 |
 | Construire sur le plancher d'Electron (archive plus ancienne, 45.2.3) | `pnpm electron-local <electron-v45.2.3-darwin-arm64.zip>` puis `pnpm package --dir` : dépôt intact, app sans les correctifs de la version fixée ; fumée : `electron-floor.yml` (chaque nuit sur `1.2`, et à la main) — fiche 288, ADR-0074 |
-| AXe (simulateur iOS) en dev | extrait par `pnpm dev` / `pnpm preview` (sinon `pnpm fetch-axe`) — essai réel : `pnpm simulator-smoke` |
+| Simulateur iOS en dev | aide native construite par `pnpm dev` / `pnpm preview` / `pnpm build` (sinon `pnpm build-sim-helper`), Xcode 27 requis — essai réel : `pnpm simulator-smoke` (fiche 344) |
 | Sonde du contrat de Bob (après chaque mise à jour de Bob, 0 bobcoin) | `pnpm bob-probe` — voir `docs/acp.md` |
 | Essayer Bobine comme neuve / la réinitialiser | Réglages › Données › Recommencer à neuf ; en ligne de commande, `--profil-temporaire` (et `--agents-neufs`) ou `--reinitialiser` (app packagée : `open -n -a Bobine --args --profil-temporaire`) — fiche 148 |
 | Ouvrir un dossier dans Bobine depuis un terminal | `bobine <dossier> ["premier message"]` (installée par Réglages › Général › « Commande bobine » ; message posé dans la saisie, jamais envoyé) — fiche 158 |

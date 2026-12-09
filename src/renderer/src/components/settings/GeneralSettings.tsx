@@ -9,7 +9,6 @@ import { CommandLineRow } from './CommandLineRow'
 import { Row, SettingsCard, SettingsTitle } from './rows'
 import { EditorRow } from './EditorRow'
 import { CommitMessageSettings } from './CommitMessageSettings'
-import { SimulatorDriverRow } from './SimulatorDriverRow'
 
 /**
  * Langue de l'interface (fiche 074) : change tout de suite. Les menus et fenêtres de macOS suivent
@@ -152,10 +151,6 @@ export function GeneralSettings({
           onChange={(editor) => onPreferences({ editor })}
         />
         <CommandLineRow />
-        <SimulatorDriverRow
-          value={preferences.simulatorDriver}
-          onChange={(simulatorDriver) => onPreferences({ simulatorDriver })}
-        />
       </SettingsCard>
       <CommitMessageSettings preferences={preferences} onPreferences={onPreferences} />
     </section>

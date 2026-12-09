@@ -2,11 +2,10 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, root, check, withApp } from '../lib.mjs'
-import { streamGeometry } from '../../src/main/simulator/bgra-frames.ts'
 
 /**
- * Rotation et posture du simulateur iOS (fiche 343), sans simulateur : faux `xcrun`, faux AXe et
- * fausse aide native (`e2e/fixtures/faux-sim-helper.mjs`, protocole 4) qui imite un iPhone, puis un
+ * Rotation et posture du simulateur iOS (fiche 343), sans simulateur : faux `xcrun` et
+ * fausse aide du moteur (`e2e/fixtures/faux-sim-helper.mjs`, protocole 4) qui imite un iPhone, puis un
  * iPhone Duo. Images d'essai : `simulateur*.jpg` (debout, couchée, écrans du Duo).
  */
 export async function simulatorRotationSuite(scheme) {
@@ -46,23 +45,6 @@ exit 0
     )
     chmodSync(join(bin, `xcrun-${device}`), 0o755)
   }
-  // Faux AXe : version, et un flux BGRA (noir uni) le temps de l'essai, pour que le panneau soit
-  // en direct comme avec un vrai AXe.
-  const frame = Buffer.alloc(streamGeometry({ width: 402, height: 874 }).frameSize)
-  for (let p = 0; p < frame.length; p += 4) frame.set([0, 0, 0, 255], p)
-  writeFileSync(join(bin, 'noir.bgra'), frame)
-  writeFileSync(
-    join(bin, 'axe'),
-    `#!/bin/sh
-if [ "$1" = "--version" ]; then echo v2.0.4; exit 0; fi
-if [ "$1" = "stream-video" ]; then
-  i=0
-  while [ $i -lt 1200 ]; do cat '${join(bin, 'noir.bgra')}'; i=$((i + 1)); sleep 0.05; done
-fi
-exit 0
-`
-  )
-  chmodSync(join(bin, 'axe'), 0o755)
   writeFileSync(
     join(bin, 'sim-helper'),
     `#!/bin/sh\nexec '${process.execPath}' '${join(root, 'e2e/fixtures/faux-sim-helper.mjs')}' "$@"\n`
@@ -78,7 +60,6 @@ exit 0
   const env = (device) => ({
     BOBINE_WORKSPACE: workspace,
     BOBINE_XCRUN: join(bin, `xcrun-${device}`),
-    BOBINE_AXE: join(bin, 'axe'),
     BOBINE_SIM_HELPER: join(bin, 'sim-helper'),
     FAUX_SIM_HELPER_LOG: helperLog,
     FAUX_SIM_HELPER_JPEG: jpeg,
@@ -229,36 +210,36 @@ exit 0
       rmSync(duoData, { recursive: true, force: true })
     }
 
-    // Moteur AXe (pas d'aide native) : boutons grisés, la raison reliée.
-    const axeData = mkdtempSync(join(tmpdir(), 'bob-e2e-rot-axe-'))
+    // Mac sans Xcode 27 (fiche 344) : pas de moteur, boutons grisés, la raison reliée.
+    const noEngineData = mkdtempSync(join(tmpdir(), 'bob-e2e-rot-sans-moteur-'))
     try {
-      const axeEnv = { ...env('iphone') }
-      delete axeEnv.BOBINE_SIM_HELPER
       await withApp(
         scheme,
         async (ui) => {
           await ui.ready()
           await ui.send('Teste l’app iOS')
           await ui.ready()
-          await ui.waitFor(`!!${ui.$('simulator-rotate-left')} && !!${ui.$('simulator-live')}`)
+          await ui.waitFor(
+            `!!${ui.$('simulator-rotate-left')} && !!${ui.$('simulator-engine-hint')}`
+          )
           const left = ui.$('simulator-rotate-left')
           check(
             (await ui.ev(`${left}.getAttribute('aria-disabled')`)) === 'true' &&
               (await ui.ev(
                 `document.getElementById(${left}.getAttribute('aria-describedby'))?.textContent`
-              )) === L('simulator.rotation.blocked.needsNative'),
-            'AXe : rotation grisée, la raison reliée au bouton'
+              )) === L('simulator.rotation.blocked.noEngine'),
+            'sans Xcode 27 : rotation grisée, la raison reliée au bouton'
           )
           await ui.ev(`${left}.focus()`)
           await ui.waitFor(`!!document.querySelector('[role="tooltip"]')`)
-          await ui.shot('28r7-rotation-axe')
+          await ui.shot('28r7-rotation-sans-moteur')
         },
-        axeData,
+        noEngineData,
         'simulateur',
-        axeEnv
+        { ...env('iphone'), BOBINE_CORESIMULATOR_VERSION: '1051.17' }
       )
     } finally {
-      rmSync(axeData, { recursive: true, force: true })
+      rmSync(noEngineData, { recursive: true, force: true })
     }
   } finally {
     rmSync(workspace, { recursive: true, force: true })

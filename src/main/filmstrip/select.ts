@@ -1,7 +1,7 @@
 /**
  * Planche contact (fiche 075) : quelles images d'un film garder. Pur, pour les tests.
  *
- * Les images arrivent à chaque changement de l'écran (navigateur) ou à cadence fixe (flux d'AXe) :
+ * Les images arrivent à chaque changement de l'écran (navigateur) ou à cadence fixe (flux du simulateur) :
  * on écarte celles qui ne changent rien, puis on en garde au plus N, réparties sur la durée.
  */
 

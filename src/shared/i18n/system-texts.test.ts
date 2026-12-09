@@ -33,7 +33,6 @@ const MAC_ONLY = new Set([
   'settings.general.language.native', // nativeLanguage
   'settings.notifications.dockBadge.label', // dockBadge
   'diagnostics.check.screenNotDetermined', // screenCapture
-  'diagnostics.check.axeQuarantineFix', // simulator
   'install.scope.everyone.title', // selfInstall
   'install.scope.everyone.denied', // selfInstall
   'sessionTab.folderRefusal.privacy', // rendue par le main sous macOS seulement (fiche 290)

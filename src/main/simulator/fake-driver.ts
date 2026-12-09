@@ -3,28 +3,27 @@
  * qu'on lui donne et filme à la demande. Il sert de modèle du contrat `SimulatorDriver` : le doigt
  * en direct y suit exactement les règles écrites dans `driver.ts`.
  */
-import type { SimulatorDriverId } from '@shared/simulator'
+import type { SimulatorPosture } from '@shared/simulator'
 import {
-  DriverStartError,
   strokeToken,
   type DriverCheck,
   type HardwareButton,
   type KeyStroke,
+  type PostureResult,
   type Point,
   type Recording,
   type RecordingOptions,
   type RecordingResult,
+  type RotationResult,
   type SimulatorDriver,
   type UiElement,
   type VideoHandle,
-  type VideoOptions,
   type VideoSink
 } from './driver'
 
 const at = (p: Point) => `${Math.round(p.x)},${Math.round(p.y)}`
 
 export class FakeDriver implements SimulatorDriver {
-  readonly id: SimulatorDriverId
   readonly path?: string
   liveTouch = true
   /** Appels reçus, dans l'ordre (`tap 1,2`, `down 3,4`, `video FAUX-1`…). */
@@ -39,11 +38,6 @@ export class FakeDriver implements SimulatorDriver {
   touchDelayMs = 0
   /** L'appui suivant échoue. */
   failNextDown = false
-  /**
-   * Moteur qui ne démarre pas (fiche 339) : chaque toucher et chaque flux échouent par une
-   * `DriverStartError` de ce texte, sans rien envoyer à l'appareil.
-   */
-  failStart?: string
   /** Taille du premier morceau d'une saisie (voir `failTypingAfterFirstChunk`). */
   typingChunk = 200
   /** La saisie s'arrête après son premier morceau (l'aide tombe et ne repart pas). */
@@ -58,11 +52,7 @@ export class FakeDriver implements SimulatorDriver {
   /** Capture rapide du moteur, si donnée. */
   screenshot?: (udid: string) => Promise<Buffer>
 
-  /**
-   * Enregistrement vidéo (fiche 342) : présent pour le moteur `native`, absent pour `axe` (qui
-   * n'enregistre pas). Chaque enregistrement est noté ; `stop` le finit (2,5 s, 4 Kio).
-   */
-  record?: (udid: string, options: RecordingOptions) => Promise<Recording>
+  /** Enregistrements vidéo (fiche 342), notés ; `stop` en finit un (2,5 s, 4 Kio). */
   readonly recordings: Array<{
     udid: string
     options: RecordingOptions
@@ -77,9 +67,7 @@ export class FakeDriver implements SimulatorDriver {
   private nextMove: Point | undefined
   private moveQueued = false
 
-  constructor(id: SimulatorDriverId = 'native', path?: string) {
-    this.id = id
-    if (id === 'native') this.record = (udid, options) => this.startRecording(udid, options)
+  constructor(path?: string) {
     if (path) this.path = path
   }
 
@@ -103,7 +91,6 @@ export class FakeDriver implements SimulatorDriver {
   }
 
   tap(udid: string, point: Point, holdSeconds?: number): Promise<void> {
-    if (this.failStart) return Promise.reject(new DriverStartError(this.failStart))
     this.calls.push(`tap ${at(point)}${holdSeconds ? ` hold ${holdSeconds}` : ''}`)
     const failure = this.failNextTap
     this.failNextTap = undefined
@@ -132,11 +119,6 @@ export class FakeDriver implements SimulatorDriver {
 
   touchDown(udid: string, point: Point): Promise<void> {
     this.calls.push(`down ${at(point)}`)
-    const failStart = this.failStart
-    if (failStart) {
-      this.contact = { udid, failed: true, last: point }
-      return Promise.reject(new DriverStartError(failStart))
-    }
     const contact = { udid, failed: false, last: point }
     this.contact = contact
     this.nextMove = undefined
@@ -182,7 +164,6 @@ export class FakeDriver implements SimulatorDriver {
   }
 
   typeKeys(udid: string, text: string): Promise<void> {
-    if (this.failStart) return Promise.reject(new DriverStartError(this.failStart))
     // Comme le moteur natif : par morceaux ; un échec après le premier est une erreur ordinaire.
     const first = text.slice(0, this.typingChunk)
     this.calls.push(`type ${first}`)
@@ -196,7 +177,6 @@ export class FakeDriver implements SimulatorDriver {
   readonly strokes: string[] = []
 
   typeStrokes(udid: string, strokes: readonly KeyStroke[]): Promise<void> {
-    if (this.failStart) return Promise.reject(new DriverStartError(this.failStart))
     // Mêmes morceaux et même règle que `typeKeys`.
     const first = strokes.slice(0, this.typingChunk)
     this.calls.push(`strokes ${first.length}`)
@@ -220,21 +200,34 @@ export class FakeDriver implements SimulatorDriver {
     return Promise.resolve()
   }
 
-  video(udid: string, _options: VideoOptions, sink: VideoSink): VideoHandle {
+  video(udid: string, sink: VideoSink): VideoHandle {
     this.calls.push(`video ${udid}`)
     const entry = { udid, sink, stopped: false }
     this.videos.push(entry)
     const ending = this.endImmediately
     if (ending) queueMicrotask(() => !entry.stopped && sink.end(ending))
-    const failStart = this.failStart
-    if (failStart)
-      queueMicrotask(() => {
-        if (!entry.stopped) sink.end(failStart, new DriverStartError(failStart))
-      })
     return { stop: () => void (entry.stopped = true) }
   }
 
-  private startRecording(udid: string, options: RecordingOptions): Promise<Recording> {
+  /** Quart de tour : l'interface suit, l'écran (portrait de 402 × 874) passe couché. */
+  rotate(udid: string, direction: 'left' | 'right'): Promise<RotationResult> {
+    this.calls.push(`rotate ${direction}`)
+    const orientation = direction === 'left' ? 'landscapeLeft' : 'landscapeRight'
+    const rotation = direction === 'left' ? 90 : 270
+    return Promise.resolve({
+      orientation,
+      changed: true,
+      screen: { width: 874, height: 402, rotation, displays: 1 }
+    })
+  }
+
+  /** Pas de charnière : refusé, comme le moteur natif sur un iPhone ordinaire. */
+  posture(udid: string, posture: SimulatorPosture): Promise<PostureResult> {
+    this.calls.push(`posture ${posture}`)
+    return Promise.reject(new Error('This simulator has no hinge (not a foldable device).'))
+  }
+
+  record(udid: string, options: RecordingOptions): Promise<Recording> {
     this.calls.push(`record ${udid}`)
     if (this.failRecordStart) return Promise.reject(new Error(this.failRecordStart))
     if (this.recordings.some((r) => r.udid === udid && !r.settled))

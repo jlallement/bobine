@@ -36,7 +36,7 @@ files:
 # Textes de licence (fiche 217), dans Contents/Resources/licenses (macOS) et resources/licenses
 # (Linux) : ceux de Bobine, les avis des composants tiers (`pnpm third-party-notices`, vérifiés
 # avant la construction par scripts/package), ceux d'Electron et de Chromium, et ceux de la police
-# embarquée. Complète les extraResources de chaque système (AXe sous macOS).
+# embarquée. Complète les extraResources de chaque système (aide du simulateur sous macOS).
 extraResources:
   - from: LICENSE
     to: licenses/LICENSE
@@ -92,16 +92,10 @@ mac:
   entitlementsInherit: build/entitlements.mac.plist
   # Activée par scripts/package (avec dmg.sign) quand les identifiants Apple sont fournis.
   notarize: false
-  # AXe (ADR-0009, fiche 043) : touchers, lecture d'écran et vidéo du simulateur iOS, livré avec
-  # l'app. `scripts/fetch-axe` le met dans vendor/axe (version épinglée, SHA-256 et signature
-  # vérifiés) ; copié dans Contents/Resources/axe et re-signé avec l'app (mêmes droits que
-  # build/entitlements.mac.plist). Ses frameworks gardent leurs liens symboliques.
   extraResources:
-    - from: vendor/axe
-      to: axe
-    # Aide native du simulateur iOS (fiche 337, ADR-0087, bêta) : construite par
-    # scripts/build-sim-helper dans vendor/sim-helper (binaire, profil sandbox.sb, licence d'idb) ;
-    # copiée dans Contents/Resources/sim-helper et signée avec l'app.
+    # Aide native du simulateur iOS (fiche 337, ADR-0087 ; seul moteur depuis la fiche 344,
+    # ADR-0093) : construite par scripts/build-sim-helper dans vendor/sim-helper (binaire, profil
+    # sandbox.sb, licence d'idb) ; copiée dans Contents/Resources/sim-helper et signée avec l'app.
     - from: vendor/sim-helper
       to: sim-helper
       filter: ['bobine-sim-helper', 'sandbox.sb', 'LICENSE-idb.txt']

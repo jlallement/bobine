@@ -19,7 +19,7 @@ Here you can:
 
 Settings › Diagnostics (or Help › Diagnostics…) checks everything at once: the agents found and
 their version, a trial session in the current folder (folder trusted, sign-in, license), MCP
-servers, model providers, Xcode, simulators and AXe, the Android SDK. Each problem comes with the
+servers, model providers, Xcode, simulators and their engine, the Android SDK. Each problem comes with the
 steps to fix it.
 
 - **Run again** runs the checks again.

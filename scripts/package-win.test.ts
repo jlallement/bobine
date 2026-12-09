@@ -103,7 +103,7 @@ describe('paquet Windows (fiche 229)', () => {
           '/out',
           '/src/main/index.ts',
           '/docs/README.md',
-          '\\vendor\\axe',
+          '\\vendor\\tools',
           '/node_modules/koffi/node_modules/@koromix/koffi-darwin-arm64/index.js'
         ],
         'x64'

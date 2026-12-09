@@ -830,7 +830,7 @@ export const SUITES = [
     ]
   },
   {
-    // Rotation et posture du simulateur (fiche 343) : moteur natif simulé, iPhone puis Duo, AXe.
+    // Rotation et posture du simulateur (fiche 343) : moteur simulé, iPhone puis Duo, puis sans moteur.
     name: 'simulator-rotation',
     file: 'simulator-rotation.mjs',
     run: 'simulatorRotationSuite',

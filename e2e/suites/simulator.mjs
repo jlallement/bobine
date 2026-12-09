@@ -10,12 +10,12 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, root, sleep, check, withApp } from '../lib.mjs'
-import { streamGeometry } from '../../src/main/simulator/bgra-frames.ts'
 
 /**
- * Simulateur iOS (fiches 008, 009, 044) sans simulateur : de faux `xcrun` et `axe` (BOBINE_XCRUN,
- * BOBINE_AXE) imitent un iPhone 17 démarré et notent chaque appel. L'image de test a les proportions
- * de l'écran (402×874) ; le faux flux BGRA a la taille que l'app en déduit.
+ * Simulateur iOS (fiches 008, 009, 044, 344) sans simulateur : un faux `xcrun` (BOBINE_XCRUN) et
+ * une fausse aide du moteur (BOBINE_SIM_HELPER, même protocole que `bobine-sim-helper`) imitent un
+ * iPhone 17 démarré et notent chaque appel. L'image de test a les proportions de l'écran (402×874).
+ * Puis le panneau sans moteur utilisable : aide qui ne démarre pas, Mac sans Xcode 27.
  */
 export async function simulatorSuite(scheme) {
   console.log(`\n— Simulateur iOS (${scheme})`)
@@ -60,91 +60,39 @@ esac
 exit 0
 `
   )
-  // Image BGRA opaque (alpha FF) de la taille attendue pour une capture de 402×874 pixels.
-  const geometry = streamGeometry({ width: 402, height: 874 })
-  // Deux couleurs, cinq images chacune : le flux change, comme un écran qui défile (fiche 075).
-  for (const [name, color] of [
-    ['frame.bgra', [40, 90, 200, 255]],
-    ['frame2.bgra', [200, 120, 40, 255]],
-    // Fonds unis des captures du pointeur (fiche 341), en BGRA : noir, puis gris clair d'iOS.
-    ['noir.bgra', [0, 0, 0, 255]],
-    ['clair.bgra', [247, 242, 242, 255]]
-  ]) {
-    const frame = Buffer.alloc(geometry.frameSize)
-    for (let p = 0; p < geometry.frameSize; p += 4) frame.set(color, p)
-    writeFileSync(join(bin, name), frame)
-  }
-  // Faux AXe : `--version` répond comme AXe 2 (« v2.0.4 », fiche 273).
+  // Fausse aide du moteur (fiche 337) : touche, filme, lit l'écran, enregistre ; son journal
+  // (`aide.log`) dit chaque requête. `fond` (écrit par l'essai) impose l'image du flux (fiche 341).
+  const helperLog = join(bin, 'aide.log')
+  const fond = join(bin, 'fond')
   writeFileSync(
-    join(bin, 'axe'),
-    `#!/bin/sh
-if [ "$1" = "--version" ]; then echo v2.0.4; exit 0; fi
-echo "axe $*" >> '${log}'
-if [ "$1" = "describe-ui" ]; then echo '${screen}'; fi
-# Doigt en direct (fiche 336) : écran actif, puis jeton de contact (AXe 2.0.4, entrée selected).
-if [ "$1" = "--output" ] && [ "$3" = "displays" ]; then
-  echo '{"data":{"result":{"activeScreen":{"id":1,"uuid":"ECRAN-1","width":402,"height":874}}},"didError":false}'
-fi
-if [ "$1" = "--output" ] && [ "$3" = "touch" ]; then
-  echo '{"data":{"result":{"outcome":"completed","token":"JETON-1"}},"didError":false}'
-fi
-if [ "$1" = "stream-video" ] && [ "$5" = "bgra" ]; then
-  i=0
-  # Fiche 341 : \`fond\` (écrit par l'essai) impose un fond uni et un flux qui ne s'arrête pas.
-  while [ $i -lt 80 ] || [ -s '${join(bin, 'fond')}' ]; do
-    choice=$(cat '${join(bin, 'fond')}' 2>/dev/null)
-    if [ -n "$choice" ]; then cat '${bin}'/"$choice".bgra
-    elif [ $(( (i / 5) % 2 )) -eq 0 ]; then cat '${join(bin, 'frame.bgra')}'; else cat '${join(bin, 'frame2.bgra')}'; fi
-    i=$((i + 1))
-    sleep 0.05
-  done
-  echo "Simulateur perdu" >&2
-  exit 1
-fi
-if [ "$1" = "stream-video" ]; then
-  size=$(wc -c < '${jpeg}' | tr -d ' ')
-  printf 'HTTP/1.1 200 OK\r\nContent-Type: multipart/x-mixed-replace; boundary=--mjpegstream\r\n\r\n'
-  i=0
-  while [ $i -lt 60 ]; do
-    printf -- '--mjpegstream\r\nContent-Type: image/jpeg\r\nContent-Length: %s\r\n\r\n' "$size"
-    cat '${jpeg}'
-    printf '\r\n'
-    i=$((i + 1))
-    sleep 0.05
-  done
-  echo "Simulateur perdu" >&2
-  exit 1
-fi
-exit 0
-`
+    join(bin, 'sim-helper'),
+    `#!/bin/sh\nexec '${process.execPath}' '${join(root, 'e2e/fixtures/faux-sim-helper.mjs')}' "$@"\n`
   )
+  chmodSync(join(bin, 'sim-helper'), 0o755)
   chmodSync(join(bin, 'xcrun'), 0o755)
-  chmodSync(join(bin, 'axe'), 0o755)
-  const calls = () => {
+  const helperCalls = () => {
     try {
-      return readFileSync(log, 'utf8')
+      return readFileSync(helperLog, 'utf8')
     } catch {
       return ''
     }
   }
+  /** Environnement d'un lancement : faux `xcrun`, fausse aide, `extra` par-dessus. */
+  const env = (extra = {}) => ({
+    BOBINE_WORKSPACE: workspace,
+    BOBINE_XCRUN: join(bin, 'xcrun'),
+    BOBINE_SIM_HELPER: join(bin, 'sim-helper'),
+    FAUX_SIM_HELPER_LOG: helperLog,
+    FAUX_SIM_HELPER_JPEG: jpeg,
+    FAUX_SIM_HELPER_SCREEN: screen,
+    FAUX_SIM_HELPER_FOND: fond,
+    ...extra
+  })
   try {
     await withApp(
       scheme,
       async (ui) => {
         await ui.ready()
-        // La version laisse sa place aux FPS après la première seconde de direct : la relever
-        // à son apparition plutôt qu'après la réponse complète de l'agent.
-        await ui.ev(`(() => {
-          window.__axeVersionSeen = null
-          const expected = ${JSON.stringify(L('simulator.axe', { version: '2.0.4' }))}
-          const observer = new MutationObserver(() => {
-            const version = [...document.querySelectorAll('.simulator-bar .simulator-name')]
-              .find((el) => el.innerText.trim() === expected)
-            if (version) { window.__axeVersionSeen = version.innerText.trim(); observer.disconnect() }
-          })
-          observer.observe(document.body, { subtree: true, childList: true, characterData: true })
-          return true
-        })()`)
         await ui.send('Teste l’app iOS')
         await ui.ready()
         const reply = await ui.lastAgentText()
@@ -158,12 +106,16 @@ exit 0
         )
         await ui.waitFor(`!!${ui.$('simulator-live')} && ${ui.$('simulator-video')}.width > 10`)
         check(
-          calls().includes(
-            `axe stream-video --udid FAUX-1 --format bgra --fps 30 --scale ${geometry.scale}`
-          ) && (await ui.ev(`${ui.$('simulator-video')}.width`)) === geometry.width,
-          'flux vidéo démarré (AXe, image de l’appareil en BGRA, encodée en JPEG) et dessiné'
+          /^start FAUX-1/m.test(helperCalls()) &&
+            /^videoStart$/m.test(helperCalls()) &&
+            (await ui.ev(`${ui.$('simulator-video')}.width`)) === 402,
+          'flux vidéo démarré par l’aide du moteur et dessiné'
         )
-        // Débit affiché dans la barre à la place de la version d'AXe pendant le direct.
+        check(
+          /^describe$/m.test(helperCalls()),
+          'la taille de l’écran est lue par l’aide (lecture native, fiche 340)'
+        )
+        // Débit affiché dans la barre pendant le direct (la version du moteur en infobulle).
         await ui.waitFor(`/^\\d+ fps$/.test(${ui.$('simulator-fps')}?.innerText ?? '')`, 5000)
         await ui.shot('28b-simulateur-direct')
         // « Joindre au message » (fiche 066) : l'image arrive dans la zone de saisie, puis retirée.
@@ -186,14 +138,14 @@ exit 0
           `(() => { const r = ${ui.$('simulator-video')}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 4, w: r.width } })()`
         )
         const since = () => {
-          const before = calls().length
-          return () => calls().slice(before)
+          const before = helperCalls().length
+          return () => helperCalls().slice(before)
         }
         let after = since()
         await ui.drag(video, video)
         await sleep(500)
         check(
-          /axe tap -x \d+ -y \d+ --udid FAUX-1/.test(after()) && !after().includes(' touch '),
+          /^tap \d+,\d+$/m.test(after()) && !/^touchDown/m.test(after()),
           'clic bref : un toucher ordinaire, pas de doigt en direct'
         )
         // Glisser vers la gauche sur un tiers de l'écran : le doigt suit le pointeur (fiche 336).
@@ -204,34 +156,22 @@ exit 0
         )
         await sleep(500)
         const live = after()
-        // Étapes du doigt dans l'ordre reçu par AXe : appui, déplacements, relâchement (revue 336).
+        // Étapes du doigt dans l'ordre reçu par l'aide : appui, déplacements, relâchement (revue 336).
         const phases = live
           .split('\n')
-          .filter((line) => / touch /.test(line))
-          .map((line) =>
-            line.includes('--up') ? 'up' : line.includes('--contact-token') ? 'move' : 'down'
-          )
+          .filter((line) => /^touch(Down|Move|Up) /.test(line))
+          .map((line) => line.split(' ')[0])
           .join(' ')
         check(
-          /^down( move)+ up$/.test(phases),
-          `glisser : appui, déplacements, relâchement dans l’ordre (${phases})`
-        )
-        check(
-          /touch -x \d+ -y \d+ --down --input-mode selected --screen-id 1 --screen-uuid ECRAN-1 --udid FAUX-1/.test(
-            live
-          ) &&
-            /--down --input-mode selected .*--contact-token JETON-1/.test(live) &&
-            /--up --input-mode selected .*--contact-token JETON-1/.test(live) &&
-            !live.includes('axe swipe'),
-          'glisser : doigt posé, déplacé, relevé en direct (pas de balayage rejoué au relâchement)'
+          /^touchDown( touchMove)+ touchUp$/.test(phases) && !/^swipe/m.test(live),
+          `glisser : doigt posé, déplacé, relevé en direct, dans l’ordre (${phases}) ; pas de balayage rejoué`
         )
         // Appui tenu sans bouger : le doigt se pose puis se relève (appui long dans le panneau).
         after = since()
         await ui.hold({ x: video.x, y: video.y + 40 }, 700)
         await sleep(300)
         check(
-          /--down --input-mode selected/.test(after()) &&
-            /--up --input-mode selected/.test(after()),
+          /^touchDown/m.test(after()) && /^touchUp/m.test(after()),
           'appui tenu : appui long en direct'
         )
         // Molette vers le bas sur l'écran : un balayage court vers le haut, à l'endroit du pointeur.
@@ -282,17 +222,12 @@ exit 0
       },
       undefined,
       'simulateur',
-      {
-        BOBINE_WORKSPACE: workspace,
-        BOBINE_XCRUN: join(bin, 'xcrun'),
-        BOBINE_AXE: join(bin, 'axe')
-      }
+      env()
     )
 
     // Calque du pointeur (fiche 341) : flux en direct sans interruption (pas d'avis « flux
     // interrompu »), sur fond noir puis clair. Les fondus et l'anneau de l'appui long sont figés
     // avant chaque capture : `requestAnimationFrame` suspendu fige l'anneau là où il en est.
-    const fond = join(bin, 'fond')
     writeFileSync(fond, 'noir')
     try {
       await withApp(
@@ -434,17 +369,15 @@ exit 0
         },
         undefined,
         'simulateur',
-        {
-          BOBINE_WORKSPACE: workspace,
-          BOBINE_XCRUN: join(bin, 'xcrun'),
-          BOBINE_AXE: join(bin, 'axe')
-        }
+        env()
       )
     } finally {
       rmSync(fond, { force: true })
     }
 
-    // Planche contact (fiche 075) : le flux d'AXe filmé pendant un balayage, en une image.
+    // Planche contact (fiche 075) : le flux du moteur filmé pendant un balayage, en une image ; un
+    // écran qui change (fond alterné) pour que la planche ait de quoi choisir.
+    writeFileSync(fond, 'alterne')
     await withApp(
       scheme,
       async (ui) => {
@@ -502,57 +435,26 @@ exit 0
       },
       undefined,
       'simulateur',
-      {
-        BOBINE_WORKSPACE: workspace,
-        BOBINE_XCRUN: join(bin, 'xcrun'),
-        BOBINE_AXE: join(bin, 'axe')
-      }
+      env()
     )
+    rmSync(fond, { force: true })
 
-    // Moteur natif (fiche 337) par « Automatique », le réglage par défaut (fiche 339) : une fausse
-    // aide (même protocole que `bobine-sim-helper`) touche, filme et lit l'écran (fiche 340) : AXe
-    // n'est plus appelé du tout. Aucun réglage enregistré : c'est le cas d'une installation neuve.
-    const nativeData = mkdtempSync(join(tmpdir(), 'bob-e2e-natif-'))
+    // Installation neuve, aucun réglage enregistré (fiche 344 : plus de réglage du moteur) : le
+    // panneau étroit, puis l'enregistrement vidéo (fiche 342) par l'aide.
+    const freshData = mkdtempSync(join(tmpdir(), 'bob-e2e-natif-'))
     const recordings = mkdtempSync(join(tmpdir(), 'bob-e2e-videos-'))
-    const helperLog = join(bin, 'aide.log')
-    writeFileSync(
-      join(bin, 'sim-helper'),
-      `#!/bin/sh\nexec '${process.execPath}' '${join(root, 'e2e/fixtures/faux-sim-helper.mjs')}' "$@"\n`
-    )
-    chmodSync(join(bin, 'sim-helper'), 0o755)
-    const helperCalls = () => {
-      try {
-        return readFileSync(helperLog, 'utf8')
-      } catch {
-        return ''
-      }
-    }
     try {
       await withApp(
         scheme,
         async (ui) => {
           await ui.ready()
-          // Appels d'AXe de ce lancement seulement (le journal sert aux blocs d'avant).
-          const axeStart = calls().length
-          const axeCalls = () => calls().slice(axeStart)
+          // Réglages › Général : plus de ligne « Moteur du simulateur iOS ».
           await ui.click(ui.$('open-settings'))
-          await ui.waitFor(`!!${ui.$('settings-simulator-driver')}`)
-          const row = ui.$('settings-simulator-driver')
-          const autoNative = L('settings.general.simulatorDriver.options.auto', {
-            engine: L('settings.general.simulatorDriver.engine.native')
-          })
+          await ui.waitFor(`!!${ui.$('settings')}`)
           check(
-            await ui.ev(
-              `(() => { const s = ${row}; const o = [...s.options].find((o) => o.value === 'native'); return s.value === 'auto' && s.options[0].innerText === ${JSON.stringify(autoNative)} && !!o && !o.disabled && o.innerText === ${JSON.stringify(L('settings.general.simulatorDriver.options.native'))} })()`
-            ),
-            'Réglages : « Automatique (natif) » par défaut, « Natif » choisissable'
+            !(await ui.ev(`!!${ui.$('settings-simulator-driver')}`)),
+            'Réglages : plus de choix du moteur du simulateur (fiche 344)'
           )
-          check(
-            !/bêta|beta/i.test(await ui.ev(`${row}.closest('.settings-row').textContent`)),
-            'Réglages : plus de mention « bêta » pour le moteur'
-          )
-          await ui.ev(`${row}.scrollIntoView({ block: 'center' })`)
-          await ui.shot('28f-reglages-moteur-natif')
           await ui.key('Escape')
           await ui.waitFor(`!${ui.$('settings')}`)
 
@@ -560,68 +462,27 @@ exit 0
           await ui.ready()
           check(
             (await ui.lastAgentText()).includes('fr.bobine.demo launched'),
-            'moteur natif : appareil trouvé, app lancée'
+            'installation neuve : appareil trouvé, app lancée'
           )
           await ui.waitFor(`!!${ui.$('simulator-live')} && ${ui.$('simulator-video')}.width > 10`)
-          check(
-            /^start FAUX-1/m.test(helperCalls()) && /^videoStart$/m.test(helperCalls()),
-            'moteur natif : aide lancée pour l’appareil, flux du panneau par elle'
-          )
-          check(!axeCalls().includes('axe stream-video'), 'moteur natif : AXe ne filme pas')
-          check(
-            /^describe$/m.test(helperCalls()),
-            'moteur natif : la taille de l’écran est lue par l’aide (lecture native)'
-          )
-          const video = await ui.ev(
-            `(() => { const r = ${ui.$('simulator-video')}.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 4, w: r.width } })()`
-          )
           const since = () => {
             const before = helperCalls().length
             return () => helperCalls().slice(before)
           }
           let after = since()
-          await ui.drag(video, video)
-          await sleep(500)
-          check(/^tap \d+,\d+$/m.test(after()), 'moteur natif : clic bref → toucher par l’aide')
-          after = since()
-          await ui.drag(
-            { x: video.x + video.w / 4, y: video.y },
-            { x: video.x - video.w / 4, y: video.y }
-          )
-          await sleep(500)
-          const phases = after()
-            .split('\n')
-            .filter((line) => /^touch(Down|Move|Up) /.test(line))
-            .map((line) => line.split(' ')[0])
-            .join(' ')
-          check(
-            /^touchDown( touchMove)+ touchUp$/.test(phases),
-            `moteur natif : glisser en direct, dans l’ordre (${phases})`
-          )
-          check(
-            !/axe (tap|swipe|touch|--output|describe-ui)/.test(axeCalls()),
-            'moteur natif : ni geste ni lecture de l’écran par AXe (fiche 340)'
-          )
           await ui.shot('28g-simulateur-natif')
-          // Panneau étroit : le moteur reste lisible en entier, à côté du nom de l'appareil.
-          const engineName = L('settings.general.simulatorDriver.options.native')
-          check(
-            await ui.ev(
-              `(() => { const el = ${ui.$('simulator-engine')}; return !!el && el.innerText.trim() === ${JSON.stringify(engineName)} && el.offsetParent !== null && el.scrollWidth <= el.clientWidth + 1 })()`
-            ),
-            'moteur natif, panneau étroit : « Natif » lisible en entier'
-          )
+          // Panneau étroit : le nom de l'appareil reste, rien ne parle d'un moteur.
           check(
             await ui.ev(
               `(() => { const name = document.querySelector('.simulator-bar .ds-name .simulator-name'); return !!name && name.getBoundingClientRect().width >= 40 })()`
             ),
-            'moteur natif, panneau étroit : le nom de l’appareil reste (au moins son début)'
+            'panneau étroit : le nom de l’appareil reste (au moins son début)'
           )
           check(
-            !(await ui.ev(`document.querySelector('.simulator-bar').textContent`)).includes(
-              L('simulator.axe', { version: '0.1.0' })
+            !/AXe|Natif|Native/.test(
+              await ui.ev(`document.querySelector('.simulator-bar').textContent`)
             ),
-            'moteur natif : la barre ne dit jamais « AXe <version de l’aide> »'
+            'la barre ne nomme plus de moteur (un seul, fiche 344)'
           )
 
           // Enregistrement vidéo (fiche 342) : ⏺ dans la barre, puis « REC », la durée et ■
@@ -631,14 +492,14 @@ exit 0
             await ui.ev(
               `!!${record} && ${record}.getAttribute('aria-disabled') === null && ${record}.getAttribute('aria-label') === ${JSON.stringify(L('simulator.record.start'))}`
             ),
-            'enregistrement : ⏺ dans la barre, actif avec le moteur natif'
+            'enregistrement : ⏺ dans la barre, actif'
           )
           const barHeight = `document.querySelector('.simulator-bar').getBoundingClientRect().height`
           const idleHeight = await ui.ev(barHeight)
           after = since()
           await ui.click(record)
           await ui.waitFor(`!!${ui.$('simulator-recording')}`)
-          check(/^recordStart$/m.test(after()), 'enregistrement : démarré par l’aide native')
+          check(/^recordStart$/m.test(after()), 'enregistrement : démarré par l’aide du moteur')
           await ui.waitFor(`${ui.$('simulator-recording-time')}.textContent === '0:01'`, 5000)
           // Panneau étroit (largeur par défaut) : le texte « Arrêter » cède la place, ■ garde son nom.
           const recordingBar = await ui.ev(`${ui.$('simulator-recording')}.innerText`)
@@ -667,7 +528,7 @@ exit 0
           after = since()
           await ui.click(ui.$('simulator-record-stop'))
           await ui.waitFor(`!!${ui.$('simulator-recording-notice')}`)
-          check(/^recordStop$/m.test(after()), 'enregistrement : arrêté par l’aide native')
+          check(/^recordStop$/m.test(after()), 'enregistrement : arrêté par l’aide du moteur')
           const notice = await ui.ev(`${ui.$('simulator-recording-notice')}.innerText`)
           check(
             notice.includes(L('simulator.record.open')) &&
@@ -682,14 +543,14 @@ exit 0
             `enregistrement : un fichier daté dans le dossier des vidéos (${saved.join(', ')})`
           )
           // L'état du panneau arrive après le bandeau : attendre, sans pause fixe.
-          const back = `!!${ui.$('simulator-record')} && !${ui.$('simulator-recording')} && ${ui.$('simulator-engine')}?.offsetParent != null`
+          const back = `!!${ui.$('simulator-record')} && !${ui.$('simulator-recording')}`
           const returned = await ui
             .waitFor(back, 5000)
             .then(() => true)
             .catch(() => false)
           check(
             returned,
-            `enregistrement : ⏺ et le nom du moteur reviennent (${await ui.ev(`document.querySelector('.simulator-bar')?.innerText.replace(/\\s+/g, ' ')`)})`
+            `enregistrement : ⏺ revient (${await ui.ev(`document.querySelector('.simulator-bar')?.innerText.replace(/\\s+/g, ' ')`)})`
           )
           check(
             (await ui.ev(barHeight)) === idleHeight,
@@ -697,102 +558,96 @@ exit 0
           )
           await ui.shot('28g3-video-enregistree')
         },
-        nativeData,
+        freshData,
         'simulateur',
-        {
-          BOBINE_WORKSPACE: workspace,
-          BOBINE_XCRUN: join(bin, 'xcrun'),
-          BOBINE_AXE: join(bin, 'axe'),
-          BOBINE_SIM_HELPER: join(bin, 'sim-helper'),
-          FAUX_SIM_HELPER_LOG: helperLog,
-          FAUX_SIM_HELPER_JPEG: jpeg,
-          FAUX_SIM_HELPER_SCREEN: screen,
+        env({
           // Vidéos de l'essai (fiche 342) : jamais dans ~/Movies de l'utilisateur.
           BOBINE_RECORDINGS_DIR: recordings
-        }
+        })
       )
     } finally {
-      rmSync(nativeData, { recursive: true, force: true })
+      rmSync(freshData, { recursive: true, force: true })
       rmSync(recordings, { recursive: true, force: true })
     }
 
-    // « Automatique » et une aide native qui ne démarre pas (fiche 339) : AXe prend le relais, une
-    // fois, avec une ligne au journal ; les Réglages disent « Automatique (AXe) » et pourquoi.
-    const brokenData = mkdtempSync(join(tmpdir(), 'bob-e2e-natif-casse-'))
+    /**
+     * Panneau sans moteur utilisable (fiche 344, sans repli) : `name` pour la capture, `extra` pour
+     * l'environnement, `reason` le texte attendu sous la barre. L'agent travaille quand même par
+     * simctl (app lancée) ; touchers, ⏺ et rotation sont grisés avec leur raison.
+     */
+    const withoutEngine = async (name, extra, reason, label) => {
+      const data = mkdtempSync(join(tmpdir(), 'bob-e2e-sans-moteur-'))
+      try {
+        await withApp(
+          scheme,
+          async (ui) => {
+            await ui.ready()
+            await ui.send('Teste l’app iOS')
+            await ui.ready()
+            check(
+              (await ui.lastAgentText()).includes('fr.bobine.demo launched'),
+              `${label} : l’agent lance l’app quand même (simctl)`
+            )
+            await ui.waitFor(`!!${ui.$('simulator-engine-hint')}`)
+            const hint = await ui.ev(`${ui.$('simulator-engine-hint')}.innerText.trim()`)
+            check(reason(hint), `${label} : la raison sous la barre, traduite (« ${hint} »)`)
+            check(
+              await ui.ev(
+                `${ui.$('simulator-record')}?.getAttribute('aria-disabled') === 'true' && ${ui.$('simulator-record')}.getAttribute('aria-label') === ${JSON.stringify(L('simulator.record.unavailable'))}`
+              ),
+              `${label} : ⏺ grisé, sa raison pour le lecteur d’écran`
+            )
+            check(
+              !(await ui.ev(`!!${ui.$('simulator-live')}`)),
+              `${label} : pas de direct, les captures successives restent`
+            )
+            await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 20000)
+            await ui.shot(name)
+          },
+          data,
+          'simulateur',
+          env(extra)
+        )
+      } finally {
+        rmSync(data, { recursive: true, force: true })
+      }
+    }
+
+    // Mac sans Xcode 27 : l'aide n'est jamais lancée, le panneau dit quoi faire.
+    const before = helperCalls().length
+    await withoutEngine(
+      '28h-simulateur-sans-xcode-27',
+      { BOBINE_CORESIMULATOR_VERSION: '1051.17' },
+      (hint) => hint === L('simulator.engineProblem.needsXcode27'),
+      'sans Xcode 27'
+    )
+    check(!/^start /m.test(helperCalls().slice(before)), 'sans Xcode 27 : aucune aide lancée')
+
+    // Aide qui ne démarre pas : essayée une fois (sa vérification), jamais relancée en silence ;
+    // la raison de l'aide est dite telle quelle.
     const brokenLog = join(bin, 'aide-cassee.log')
     writeFileSync(
       join(bin, 'sim-helper-casse'),
       `#!/bin/sh\necho "$@" >> '${brokenLog}'\necho 'dyld: CoreSimulator introuvable' >&2\nexit 1\n`
     )
     chmodSync(join(bin, 'sim-helper-casse'), 0o755)
-    try {
-      await withApp(
-        scheme,
-        async (ui) => {
-          await ui.ready()
-          const axeStart = calls().length
-          await ui.send('Teste l’app iOS')
-          await ui.ready()
-          check(
-            (await ui.lastAgentText()).includes('fr.bobine.demo launched'),
-            'natif qui ne démarre pas : l’agent travaille quand même (AXe)'
-          )
-          await ui.waitFor(`!!${ui.$('simulator-live')} && ${ui.$('simulator-video')}.width > 10`)
-          check(
-            calls().slice(axeStart).includes('axe stream-video'),
-            'natif qui ne démarre pas : le flux du panneau vient d’AXe'
-          )
-          check(
-            !(await ui.ev(`!!${ui.$('simulator-engine')}`)),
-            'natif qui ne démarre pas : la barre ne dit plus « Natif »'
-          )
-          const tries = readFileSync(brokenLog, 'utf8').trim().split('\n')
-          check(
-            tries.length === 1 && tries[0] === '--version',
-            `natif qui ne démarre pas : essayé une seule fois, pas de relance (${tries.join(' | ')})`
-          )
-          const fallbackLines = readFileSync(join(brokenData, 'logs', 'main.log'), 'utf8')
-            .split('\n')
-            .filter((line) => line.includes('AXe prend le relais'))
-          check(
-            fallbackLines.length === 1 && fallbackLines[0].includes('CoreSimulator introuvable'),
-            `natif qui ne démarre pas : une ligne au journal, avec la raison (${fallbackLines.length})`
-          )
-          await ui.click(ui.$('open-settings'))
-          await ui.waitFor(`!!${ui.$('settings-simulator-driver')}`)
-          const row = ui.$('settings-simulator-driver')
-          const autoAxe = L('settings.general.simulatorDriver.options.auto', {
-            engine: L('settings.general.simulatorDriver.engine.axe')
-          })
-          check(
-            await ui.ev(
-              `${row}.value === 'auto' && ${row}.options[0].innerText === ${JSON.stringify(autoAxe)}`
-            ),
-            'Réglages : « Automatique (AXe) » après l’échec du natif'
-          )
-          check(
-            await ui.ev(
-              `document.body.innerText.includes(${JSON.stringify(L('settings.general.simulatorDriver.autoFellBack'))})`
-            ),
-            'Réglages : la raison du repli est dite sous la ligne'
-          )
-          await ui.ev(`${row}.scrollIntoView({ block: 'center' })`)
-          await ui.shot('28i-reglages-moteur-auto-repli')
-          await ui.key('Escape')
-          await ui.waitFor(`!${ui.$('settings')}`)
-        },
-        brokenData,
-        'simulateur',
-        {
-          BOBINE_WORKSPACE: workspace,
-          BOBINE_XCRUN: join(bin, 'xcrun'),
-          BOBINE_AXE: join(bin, 'axe'),
-          BOBINE_SIM_HELPER: join(bin, 'sim-helper-casse')
-        }
-      )
-    } finally {
-      rmSync(brokenData, { recursive: true, force: true })
-    }
+    const [unusableBefore, unusableAfter] = L('simulator.engineProblem.unusable', {
+      detail: '\u0000'
+    }).split('\u0000')
+    await withoutEngine(
+      '28i-simulateur-moteur-inutilisable',
+      { BOBINE_SIM_HELPER: join(bin, 'sim-helper-casse') },
+      (hint) =>
+        hint.startsWith(unusableBefore) &&
+        hint.endsWith(unusableAfter) &&
+        hint.includes('CoreSimulator introuvable'),
+      'aide qui ne démarre pas'
+    )
+    const tries = readFileSync(brokenLog, 'utf8').trim().split('\n')
+    check(
+      tries.length === 1 && tries[0] === '--version',
+      `aide qui ne démarre pas : vérifiée une seule fois, pas de relance (${tries.join(' | ')})`
+    )
   } finally {
     rmSync(workspace, { recursive: true, force: true })
     rmSync(bin, { recursive: true, force: true })

@@ -145,7 +145,7 @@ export type LivePhase = 'down' | 'move' | 'up'
 /**
  * Doigt en direct (fiche 336) : posé au début d'un glisser (au-delà de `TAP_SLOP_PX`) ou après
  * `LIVE_HOLD_MS` tenu, puis il suit le pointeur et se relève au relâchement. Un clic bref reste un
- * toucher ordinaire (`tap`), plus rapide qu'un appui en direct avec AXe.
+ * toucher ordinaire (`tap`), plus court qu'un appui en direct.
  */
 export class LiveGesture {
   private started = false

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Aide native du simulateur iOS (fiche 337, ADR-0087) : `native/sim-helper` (Swift) construite dans
 # vendor/sim-helper/ (ignoré par git), avec son profil de bac à sable et l'avis de licence d'idb.
-# Utilisé par `pnpm dev` / `pnpm preview` (sans échec : le moteur natif est alors « programme
-# introuvable », AXe reste le moteur) et par `pnpm package` (`--require` : échec sans elle).
+# Utilisé par `pnpm dev` / `pnpm preview` (sans échec : le simulateur iOS dit alors que son moteur
+# manque, fiche 344) et par `pnpm package` (`--require` : échec sans elle).
 #
 #   ./scripts/build-sim-helper             construit si les sources ont changé
 #   ./scripts/build-sim-helper --require   échoue si elle ne peut pas être construite
@@ -27,7 +27,7 @@ skip() {
     echo "✗ Aide native du simulateur : $1" >&2
     exit 1
   fi
-  echo "⚠ Aide native du simulateur non construite : $1 (moteur natif indisponible, AXe inchangé)"
+  echo "⚠ Aide native du simulateur non construite : $1 (simulateur iOS sans moteur : touchers, lecture et vidéo indisponibles)"
   exit 0
 }
 

@@ -18,18 +18,15 @@ Application de bureau dans l'esprit de Claude Desktop, pour travailler avec un a
 Prérequis : macOS, Node.js ≥ 24, pnpm ≥ 12 (`brew install node pnpm` ; versions déclarées dans
 `engines` et `packageManager` de `package.json`).
 
-Facultatif, pour le simulateur iOS (fiche 008, ADR-0009) : Xcode. Les touchers, la lecture de
-l'écran et la vidéo passent par [AXe](https://github.com/cameroncooke/AXe) : `pnpm fetch-axe`
-extrait la version épinglée depuis son archive versionnée dans `vendor/archives/` (ADR-0010 ; SHA-256
-et signature vérifiés) dans `vendor/axe/`, utilisée par `pnpm dev` et embarquée dans l'app
-packagée. À défaut, l'app prend un `axe` du PATH
-(`brew install cameroncooke/axe/axe`) s'il est au moins en version 1.8.0. Sans AXe, l'agent compile,
-lance et capture, mais ne touche pas l'écran ; l'onglet « Simulateur » dit pourquoi.
+Facultatif, pour le simulateur iOS (fiche 008) : Xcode 27. Les touchers, la lecture de l'écran, la
+vidéo et la rotation passent par l'aide native de Bobine (`native/sim-helper`, fiche 337,
+ADR-0093), construite par `pnpm dev` et `pnpm build` et embarquée dans l'app packagée. Sans
+Xcode 27, l'agent compile, lance et capture, mais ne touche pas l'écran ; l'onglet « Simulateur »
+dit pourquoi et quoi faire.
 `pnpm simulator-smoke` essaie le tout contre un simulateur créé pour l'occasion (`--keep` le
 garde). Dans l'onglet « Simulateur », l'écran est dessiné dans son châssis : un clic est un
 toucher, un glisser un balayage (changer de page, faire défiler), la molette un défilement ; le
-flux vidéo lit l'image de l'appareil (30 images/s, débit affiché dans la barre) et retombe sur des
-captures enchaînées si AXe ne sait pas la fournir.
+flux vidéo lit l'image de l'appareil (30 images/s, débit affiché dans la barre).
 
 Facultatif, pour l'émulateur Android (fiche 032) : le SDK Android d'Android Studio (trouvé dans
 `~/Library/Android/sdk`, ou `ANDROID_HOME`). Rien d'autre à installer. Dans l'onglet « Android »,
@@ -64,8 +61,6 @@ pnpm e2e --themes both # les deux thèmes pour toutes les suites (la nuit, avant
 pnpm e2e plan --dark   # une ou plusieurs suites, un thème (pnpm e2e --list)
 pnpm e2e --changed     # les suites touchées par les fichiers modifiés depuis main (fiche 115)
 pnpm e2e --if-needed   # avant un tag de version : la suite complète, sauf si déjà verte pour ce build
-pnpm fetch-axe     # AXe (simulateur iOS) extrait dans vendor/axe, sans réseau (archive du dépôt) ;
-                   # pnpm dev et pnpm preview le font d'eux-mêmes
 pnpm package       # app installable : dist/mac-arm64/Bobine.app et dist/*.dmg
 pnpm e2e:packaged  # essai de l'app construite (après pnpm package --dir)
 ```
@@ -73,7 +68,7 @@ pnpm e2e:packaged  # essai de l'app construite (après pnpm package --dir)
 **App installable** (fiche 012, ADR-0008) : `pnpm package` (ou `pnpm package --dir` pour la seule
 `.app`), puis glisser `Bobine.app` du `.dmg` dans Applications. Elle partage l'historique et
 les réglages de `pnpm dev`, retrouve `bob` et `opencode` par le PATH du shell de connexion,
-embarque AXe (`Contents/Resources/axe`, ADR-0009) et n'embarque pas l'agent factice. Elle est signée « ad hoc » : elle s'ouvre sur la machine qui l'a
+embarque l'aide du simulateur iOS (`Contents/Resources/sim-helper`) et n'embarque pas l'agent factice. Elle est signée « ad hoc » : elle s'ouvre sur la machine qui l'a
 construite. Pour la distribuer, désigner un certificat « Developer ID Application » et fournir les
 identifiants de notarisation :
 
@@ -179,7 +174,7 @@ Derrière un proxy, sans droits administrateur, ou depuis l'app installable : vo
 | « Connexion requise » | Pas de session SSO ni de clé d'API | Bouton SSO (navigateur), ou clé d'API dans le panneau ou Réglages › Agents |
 | Conversation « en lecture seule » | Agent retiré de l'app, ou session perdue chez l'agent | « Continuer dans une nouvelle conversation » |
 | « Une partie de l'historique était illisible » | Fichier JSON abîmé, mis de côté (`.corrupt-<date>`) | Rien à faire ; le fichier mis de côté reste dans `~/Library/Application Support/bobine/conversations` |
-| L'agent lance l'app iOS mais ne touche pas l'écran | AXe absent ou trop ancien | Installer AXe ≥ 1.8 (voir « Démarrer ») |
+| L'agent lance l'app iOS mais ne touche pas l'écran | Xcode 27 absent ou pas choisi, ou aide du simulateur pas construite | Le panneau Simulateur dit quoi faire : `sudo xcode-select -s /Applications/Xcode.app` (Xcode 27), ou `./scripts/build-sim-helper` en développement |
 | Autre chose | — | Aide → « Afficher le journal » (`~/Library/Logs/Bobine/main.log`) : démarrage, arrêts d'agent, tours en échec, erreurs IPC et d'interface |
 
 Arborescence du code :

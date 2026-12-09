@@ -1,7 +1,7 @@
 /**
  * Rotation et posture du simulateur iOS (fiche 343, maquette validée : variante A).
  * - Deux boutons dans la pastille : « Tourner à gauche », « Tourner à droite ». Grisés (mais
- *   focalisables) avec leur raison pendant un enregistrement ou avec AXe.
+ *   focalisables) avec leur raison pendant un enregistrement ou sans moteur utilisable.
  * - Pour un appareil pliable (iPhone Duo) : boutons segmentés Fermé / Entrouvert / Ouvert sous la
  *   pastille, puis l'écran allumé en texte (le fait observé ; la posture est l'intention).
  * - Un bandeau d'information quand l'app au premier plan n'a pas suivi la rotation.
@@ -24,11 +24,11 @@ import i18next from 'i18next'
 import { Tip } from '../common/Menus'
 import { ipcErrorText } from '../../ipc-errors'
 
-type Blocked = 'needsNative' | 'nativeFailed' | 'recording' | 'turning'
+type Blocked = 'noEngine' | 'recording' | 'turning'
 
 /** Pourquoi la rotation et la posture sont impossibles ; `undefined` si elles le sont. */
 function blocked(state: SimulatorState): Blocked | undefined {
-  if (!state.canRotate) return state.nativeFellBack ? 'nativeFailed' : 'needsNative'
+  if (!state.canRotate) return 'noEngine'
   if (state.recording || state.deviceRecording) return 'recording'
   if (state.turning) return 'turning'
   return undefined

@@ -255,7 +255,7 @@ jobs:
           test "$(node -p 'process.arch')" = arm64
           version="$(node -p "require('./package.json').version")"
           smoke_mount="$(mktemp -d "$RUNNER_TEMP/bobine-dmg-smoke.XXXXXX")"
-          # Après l'essai, un processus de l'app (terminal, AXe) peut tenir le volume quelques
+          # Après l'essai, un processus de l'app (terminal, aide du simulateur) peut tenir le volume quelques
           # secondes : on réessaie, puis on force le démontage (« Resource busy », 0.7.0).
           cleanup() {
             for _ in 1 2 3 4 5; do

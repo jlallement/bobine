@@ -1,19 +1,20 @@
 /**
  * Essai réel de la lecture native de l'écran du simulateur (fiche 340) : jamais en CI (Xcode 27,
- * un simulateur, l'aide construite par `./scripts/build-sim-helper` et AXe 2.0.4 pour comparer).
+ * un simulateur, l'aide construite par `./scripts/build-sim-helper`). La comparaison avec AXe est
+ * partie avec lui (fiche 344) : la parité a été établie à la fiche 340.
  *
  *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/simulator-describe-smoke.mts \
- *     --udid <simulateur déjà démarré> [--axe <chemin d'AXe>] [--repetitions 15] [--neuf]
+ *     --udid <simulateur déjà démarré> [--repetitions 50] [--neuf]
  *
- * 1. Sur le simulateur donné (déjà démarré) : accueil puis Réglages, lus `--repetitions` fois par
- *    le moteur natif (la vraie aide, sous son bac à sable) et par AXe, en alternance ; médianes, et
- *    parité du contenu (éléments, libellés, cadres, rôles ; l'horloge de la barre d'état exclue).
+ * 1. Sur le simulateur donné (déjà démarré) : accueil puis Réglages, lus `--repetitions` fois de
+ *    suite par la vraie aide, sous son bac à sable ; médiane, refus comptés, et chaque arbre
+ *    accepté identique au premier (l'horloge de la barre d'état exclue).
  * 2. Toucher par libellé : le premier bouton nommé de Réglages, puis l'écran a changé ; un libellé
  *    absent est refusé.
  * 3. `--neuf` : un simulateur **neuf** (« Bobine 340 premier démarrage », créé puis supprimé) :
  *    l'aide est lancée dès la fin du démarrage (comme quand le panneau montre l'appareil), puis la
  *    lecture est demandée comme le ferait l'agent, de nouveau quand l'aide dit que l'accessibilité
- *    démarre encore ; AXe est essayé au même moment, pour comparer.
+ *    démarre encore.
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -45,13 +46,12 @@ registerHooks({
 const { values: args } = parseArgs({
   options: {
     udid: { type: 'string' },
-    axe: { type: 'string' },
-    repetitions: { type: 'string', default: '15' },
+    repetitions: { type: 'string', default: '50' },
     neuf: { type: 'boolean', default: false }
   }
 })
 if (!args.udid) {
-  console.error('usage: simulator-describe-smoke.mts --udid <UDID> [--axe <axe>] [--neuf]')
+  console.error('usage: simulator-describe-smoke.mts --udid <UDID> [--repetitions 50] [--neuf]')
   process.exit(64)
 }
 const udid = args.udid
@@ -59,8 +59,6 @@ const repetitions = Number(args.repetitions)
 
 const { runCommand } = await import('../src/main/simulator/run.ts')
 const { Simctl } = await import('../src/main/simulator/simctl.ts')
-const { AxeDriver } = await import('../src/main/simulator/axe-driver.ts')
-const { findAxe } = await import('../src/main/simulator/axe.ts')
 const { coreSimulatorVersion, findHelper } =
   await import('../src/main/simulator/native/helper-path.ts')
 const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
@@ -82,9 +80,8 @@ const median = (values: number[]) => {
 }
 
 const helper = findHelper([join(root, 'vendor', 'sim-helper')])
-const axeBinary = args.axe ?? findAxe(process.env, [join(root, 'vendor', 'axe', 'axe')])
-if (!helper?.sandbox || !axeBinary) {
-  console.error('✗ aide native (./scripts/build-sim-helper) ou AXe (--axe) absents')
+if (!helper?.sandbox) {
+  console.error('✗ aide du moteur absente : ./scripts/build-sim-helper')
   process.exit(1)
 }
 const simctl = new Simctl(runCommand)
@@ -96,7 +93,6 @@ const makeNative = () =>
     tempDir: join(tmpdir(), 'bobine-sim-helper-describe-smoke'),
     developerDir: () => selectedXcode(runCommand)
   })
-const axe = new AxeDriver(runCommand, axeBinary)
 
 /** Éléments à plat : rôle, libellé, cadre arrondi au dixième ; horloge de la barre d'état exclue. */
 function flat(roots: readonly UiElement[]): string[] {
@@ -123,7 +119,7 @@ async function timed<T>(run: () => Promise<T>): Promise<{ value: T; ms: number }
 type Native = InstanceType<typeof NativeDriver>
 
 /** Écart entre deux arbres à plat : lignes propres à chacun, sinon première position différente. */
-function difference(a: string[], b: string[], names = ['natif', 'AXe']): string {
+function difference(a: string[], b: string[], names: [string, string]): string {
   const onlyA = a.filter((line) => !b.includes(line))
   const onlyB = b.filter((line) => !a.includes(line))
   if (onlyA.length + onlyB.length > 0)
@@ -159,10 +155,9 @@ const tally = (kinds: string[]) =>
     .join(', ')
 
 /**
- * Lectures natives seules, à la suite, sans AXe entre elles (revue M1 : un état laissé par
- * l'alternance avec AXe ?) : refus comptés, arbres acceptés comparés au premier.
+ * Lectures natives à la suite : refus comptés, arbres acceptés comparés au premier.
  */
-async function soloReads(name: string, native: Native, count = 50) {
+async function soloReads(name: string, native: Native, count = repetitions) {
   const ms: number[] = []
   const refused: string[] = []
   const trees = new Set<string>()
@@ -190,52 +185,6 @@ async function soloReads(name: string, native: Native, count = 50) {
   return { refused: refused.length, trees: trees.size }
 }
 
-async function compareScreen(name: string, native: Native) {
-  const nativeMs: number[] = []
-  const axeMs: number[] = []
-  let same = 0
-  let compared = 0
-  const refusals: string[] = []
-  let last: { native: string[]; axe: string[] } = { native: [], axe: [] }
-  let firstDiff = ''
-  // Lecture native avant et après celle d'AXe : un écran qui bouge entre deux lectures (et non
-  // une lecture fausse) se voit à ce que les deux lectures natives diffèrent entre elles. Une
-  // lecture refusée par l'aide (écran changé) est comptée à part, jamais comparée.
-  let unstable = 0
-  for (let i = 0; i < repetitions; i++) {
-    const n = await nativeRead(native)
-    const a = await timed(() => axe.describe(udid))
-    const second = await nativeRead(native)
-    nativeMs.push(n.ms)
-    axeMs.push(a.ms)
-    if (!n.roots) {
-      refusals.push(refusalKind(n.refused))
-      continue
-    }
-    compared++
-    const after = second.roots ? flat(second.roots) : []
-    if (!second.roots) refusals.push(`${refusalKind(second.refused)} (2e)`)
-    axeMs.push(a.ms)
-    last = { native: flat(n.roots), axe: flat(a.value) }
-    const moved = !!second.roots && JSON.stringify(after) !== JSON.stringify(last.native)
-    if (moved) unstable++
-    if (JSON.stringify(last.native) === JSON.stringify(last.axe)) same++
-    else if (!firstDiff) {
-      firstDiff = ` ; lecture ${i + 1}${moved ? ' (écran changé entre deux lectures natives)' : ''} : ${difference(last.native, last.axe)}`
-    }
-  }
-  const labelled = last.native.filter((line) => !line.includes('""')).length
-  console.log(
-    `  ${name} : natif médiane ${median(nativeMs).toFixed(0)} ms (min ${Math.min(...nativeMs).toFixed(0)}, max ${Math.max(...nativeMs).toFixed(0)}) ; AXe médiane ${median(axeMs).toFixed(0)} ms (min ${Math.min(...axeMs).toFixed(0)}, max ${Math.max(...axeMs).toFixed(0)}) ; ${last.native.length} éléments dont ${labelled} nommés ; écran changé entre deux lectures natives acceptées : ${unstable} ; refus de l'aide : ${refusals.length ? tally(refusals) : 'aucun'}`
-  )
-  check(
-    compared > 0 && same === compared,
-    `${name} : même arbre qu'AXe (rôles, libellés, identifiants, cadres) à chaque lecture acceptée`,
-    `${same}/${compared} acceptées sur ${repetitions}${firstDiff}`
-  )
-  return { native: median(nativeMs), axe: median(axeMs) }
-}
-
 async function warmDevice() {
   console.log(`— Simulateur déjà démarré ${udid}`)
   const native = makeNative()
@@ -254,11 +203,9 @@ async function warmDevice() {
     await simctl.terminate(udid, 'com.apple.Preferences').catch(() => {})
     await native.button(udid, 'home')
     await sleep(1500)
-    await compareScreen('accueil', native)
     await soloReads('accueil', native)
     await simctl.launch(udid, 'com.apple.Preferences')
     await sleep(3000)
-    await compareScreen('Réglages', native)
     await soloReads('Réglages', native)
 
     // Toucher par libellé : le premier bouton nommé de la liste (hors barre d'état).
@@ -325,12 +272,6 @@ async function firstBoot() {
     // L'aide est lancée dès la fin du démarrage, comme quand le panneau montre l'appareil (flux).
     const helperStart = performance.now()
     await native.screenshot(fresh)
-    // AXe au même moment, une fois (pour comparer ; il échouait au premier démarrage).
-    const axeFirst = await axe.describe(fresh).then(
-      (roots) => `lu (${flat(roots).length} éléments)`,
-      (error: unknown) => `échec : ${String(error).split('\n')[0]?.slice(0, 140)}`
-    )
-    console.log(`  AXe, aussitôt après le démarrage : ${axeFirst}`)
     // L'agent lit l'écran ; si l'aide répond que l'accessibilité démarre, il relit plus tard.
     const attempts: string[] = []
     let roots: UiElement[] | undefined
@@ -352,11 +293,6 @@ async function firstBoot() {
       'premier démarrage : la lecture native rend l’écran',
       roots ? `${flat(roots).length} éléments` : 'rien'
     )
-    const axeAfter = await axe.describe(fresh).then(
-      (r) => `lu (${flat(r).length} éléments)`,
-      (error: unknown) => `échec : ${String(error).split('\n')[0]?.slice(0, 140)}`
-    )
-    console.log(`  AXe, ensuite : ${axeAfter}`)
   } finally {
     native.dispose()
     try {
@@ -369,11 +305,7 @@ async function firstBoot() {
   }
 }
 
-try {
-  await warmDevice()
-  if (args.neuf) await firstBoot()
-} finally {
-  axe.dispose()
-}
+await warmDevice()
+if (args.neuf) await firstBoot()
 console.log(failures ? `✗ ${failures} échec(s)` : '✓ tout est vert')
 process.exit(failures ? 1 : 0)

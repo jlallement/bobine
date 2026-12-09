@@ -1,10 +1,11 @@
 /**
- * Moteur natif du simulateur iOS (fiche 337, ADR-0087, bêta) : une aide persistante par appareil
+ * Moteur natif du simulateur iOS (fiche 337, ADR-0087 ; seul moteur depuis la fiche 344, ADR-0093,
+ * sans repli) : une aide persistante par appareil
  * (`bobine-sim-helper`, Swift) qui touche l'écran par le service `dtuhidd` d'Xcode 27 et lit
  * l'image de l'écran dans la mémoire du simulateur. Gestes, saisie, collage, boutons, doigt en
  * direct, flux du panneau et captures passent par elle, comme la **lecture de l'écran** (`describe`,
  * fiche 340 : l'accessibilité par le traducteur d'Apple) et le **toucher par libellé** (lecture,
- * puis toucher au centre de l'élément). Rien n'y dépend d'AXe.
+ * puis toucher au centre de l'élément).
  *
  * Vie de l'aide : lancée au premier geste, arrêtée après 5 min sans requête ni flux, à l'arrêt de
  * l'appareil (`forget`) et à `dispose`. Une aide qui tombe est relancée à la requête suivante, 3
@@ -31,7 +32,6 @@ import {
   type SimulatorDriver,
   type UiElement,
   type VideoHandle,
-  type VideoOptions,
   type VideoSink
 } from '../driver'
 import type { SimulatorPosture } from '@shared/simulator'
@@ -70,17 +70,15 @@ const REQUEST_TIMEOUT_MS = 5000
  * de la précédente.
  */
 const DESCRIBE_TIMEOUT_MS = 17_000
-/** Note à l'agent quand l'écran est lu par AXe en repli (fiche 340). */
-const READ_BY_AXE_NOTE =
-  'Read by AXe: the native screen reading is not available on this simulator (its accessibility never started).'
+/** Début de chaque refus du moteur pour l'agent : rien n'a été fait sur l'appareil. */
+const NO_ENGINE = 'The iOS Simulator engine cannot drive this simulator.'
+/** Ce qui reste possible sans le moteur, pour l'agent. */
+const MEANWHILE =
+  'Meanwhile, ios_screenshot, ios_open_url, ios_launch and builds still work (through simctl).'
 /** Un doigt sans nouvelles depuis ce temps est relevé (fenêtre fermée en plein geste). */
 const STALE_CONTACT_MS = 10_000
 /** Flux du panneau : images par seconde, échelle et qualité demandées à l'aide (fiche 337). */
 const STREAM = { fps: 30, scale: 0.5, quality: 0.7 }
-
-/** Ce dont le moteur natif emprunte la lecture de l'écran en repli (AXe). */
-export type FallbackReader = Pick<SimulatorDriver, 'describe'> &
-  Partial<Pick<SimulatorDriver, 'dispose'>>
 
 export interface NativeDriverOptions {
   /** L'aide construite ou livrée ; absente : le moteur n'est pas disponible (`missing`). */
@@ -99,11 +97,6 @@ export interface NativeDriverOptions {
   recordingsDir?: string
   /** Dossier d'Xcode choisi (`xcode-select -p`), passé à l'aide. */
   developerDir?: () => Promise<string | undefined>
-  /**
-   * Repli par capacité (fiche 340, ADR-0090) : AXe, pour lire l'écran d'un appareil dont l'aide dit
-   * l'accessibilité indisponible (`accessibility-unavailable`) ; absent : la lecture le refuse.
-   */
-  accessibilityFallback?: () => FallbackReader | undefined
   /** Remplacements pour les essais. */
   spawn?: SpawnHelper
   terminate?: (pid: number) => void
@@ -124,12 +117,6 @@ interface Slot {
   streams: Map<number, { sink: VideoSink; done: boolean }>
   /** Lectures de l'écran (et touchers par libellé) de cet appareil, l'une après l'autre. */
   reads: Promise<void>
-  /**
-   * L'aide qui a dit l'accessibilité indisponible (`accessibility-unavailable`) : tant que c'est
-   * elle, l'écran est lu par AXe (fiche 340). Une aide relancée (arrêt après inactivité, chute)
-   * repose la question (revue MA2).
-   */
-  readByAxe: HelperProcess | undefined
 }
 
 interface Contact {
@@ -188,8 +175,6 @@ export class NativeDriver implements SimulatorDriver {
   readonly liveTouch = true
   private readonly options: NativeDriverOptions
   private readonly slots = new Map<string, Slot>()
-  /** AXe, créé au premier repli de lecture de l'écran (fiche 340). */
-  private fallbackReader: FallbackReader | undefined
   private nextStream = 1
   /** Enregistrements vidéo en cours, par appareil (fiche 342). */
   private readonly recordings = new HelperRecordings((udid) => this.touchIdle(udid))
@@ -237,23 +222,23 @@ export class NativeDriver implements SimulatorDriver {
 
   problemText(check: DriverCheck): string | undefined {
     if (check.ok) return undefined
-    if (check.problem === 'missing') return t('simulator.native.missing')
+    if (check.problem === 'missing') return t('simulator.engineProblem.missing')
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
-      return t('simulator.native.needsXcode27')
+      return t('simulator.engineProblem.needsXcode27')
     if (check.problem === 'too-old')
-      return t('simulator.native.tooOld', { version: check.version ?? '?' })
-    return t('simulator.native.unusable', { detail: check.detail ?? check.version ?? '' })
+      return t('simulator.engineProblem.tooOld', { version: check.version ?? '?' })
+    return t('simulator.engineProblem.unusable', { detail: check.detail ?? check.version ?? '' })
   }
 
   problemForAgent(check: DriverCheck): string {
     if (check.ok) return ''
     if (check.problem === 'missing')
-      return 'The native simulator engine is not installed with this build of Bobine. Ask the user to choose AXe in Settings, or use ios_open_url / ios_launch meanwhile.'
+      return `${NO_ENGINE} The simulator engine is not included in this build of Bobine: tell the user to reinstall Bobine (in development: ./scripts/build-sim-helper). ${MEANWHILE}`
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
-      return 'The native simulator engine needs Xcode 27. Ask the user to choose AXe in Settings, or to select Xcode 27 (xcode-select).'
+      return `${NO_ENGINE} It needs Xcode 27: tell the user to install Xcode 27 and open it once. ${MEANWHILE}`
     if (check.problem === 'too-old')
-      return `The native simulator engine's helper is too old for this version of Bobine (helper ${check.version ?? '?'}): it must be rebuilt (./scripts/build-sim-helper in development) or Bobine reinstalled. Tell the user; meanwhile they can choose AXe in Settings.`
-    return `The native simulator engine does not answer${check.detail ? ` (${check.detail})` : ''}. Ask the user to choose AXe in Settings.`
+      return `${NO_ENGINE} Its helper is too old for this version of Bobine (helper ${check.version ?? '?'}): tell the user to reinstall Bobine (in development: ./scripts/build-sim-helper). ${MEANWHILE}`
+    return `${NO_ENGINE} Its helper does not answer${check.detail ? ` (${check.detail})` : ''}: tell the user to restart Bobine, then to check Settings › Diagnostics if it persists. ${MEANWHILE}`
   }
 
   // MARK: - Aides
@@ -268,8 +253,7 @@ export class NativeDriver implements SimulatorDriver {
         disabled: undefined,
         idle: undefined,
         streams: new Map(),
-        reads: Promise.resolve(),
-        readByAxe: undefined
+        reads: Promise.resolve()
       }
       this.slots.set(udid, slot)
     }
@@ -357,7 +341,7 @@ export class NativeDriver implements SimulatorDriver {
     const now = (this.options.now ?? Date.now)()
     slot.crashes = slot.crashes.filter((at) => now - at < CRASH_WINDOW_MS)
     if (slot.crashes.length >= MAX_RESTARTS) {
-      slot.disabled = `The native simulator engine stopped ${MAX_RESTARTS} times in a minute for this device; it is off until the device restarts. Ask the user to choose AXe in Settings.`
+      slot.disabled = `The simulator engine stopped ${MAX_RESTARTS} times in a minute for this device; it is off until the device restarts (ios_shutdown then ios_boot), or until Bobine restarts. ${MEANWHILE}`
       throw new Error(slot.disabled)
     }
     const developerDir = await this.options.developerDir?.()
@@ -365,8 +349,6 @@ export class NativeDriver implements SimulatorDriver {
     if (this.slots.get(udid) !== slot)
       throw new Error('The simulator device was forgotten while its helper was starting')
     const spawn = this.options.spawn ?? this.defaultSpawn(developerDir)
-    // Aide neuve : elle repose la question de l'accessibilité, le repli sur AXe ne vaut plus.
-    slot.readByAxe = undefined
     const helperProcess = new HelperProcess({
       udid,
       spawn,
@@ -460,7 +442,6 @@ export class NativeDriver implements SimulatorDriver {
   private async readScreen(udid: string): Promise<UiElement[]> {
     const slot = this.slot(udid)
     const current = slot.process
-    if (slot.readByAxe && slot.readByAxe === current && !current.gone) return this.readByAxe(udid)
     // Réponse tardive d'une lecture précédente expirée : attendue avant d'envoyer celle-ci.
     if (current && !current.gone) await current.lateReplies()
     let reply: HelperReplyOk
@@ -469,15 +450,10 @@ export class NativeDriver implements SimulatorDriver {
       reply = await this.call(udid, 'describe', {}, DESCRIBE_TIMEOUT_MS, { stalls: false })
     } catch (error) {
       if (!(error instanceof HelperError && error.code === 'accessibility-unavailable')) throw error
-      if (!this.fallback())
-        throw new Error(
-          `${error.message} AXe, which could read it instead, is not available: use ios_screenshot and taps by x/y.`
-        )
-      log.warn(
-        `Simulateur ${udid} : lecture native de l'écran indisponible (${error.message}) ; lue par AXe pour cet appareil`
-      )
-      slot.readByAxe = slot.process
-      return this.readByAxe(udid)
+      log.warn(`Simulateur ${udid} : lecture de l'écran indisponible (${error.message})`)
+      throw new Error(`${error.message} Use ios_screenshot and taps by x/y meanwhile.`, {
+        cause: error
+      })
     }
     const elements = uiElements(reply.elements)
     if (!elements) throw new Error('The simulator helper returned an unreadable screen description')
@@ -488,22 +464,6 @@ export class NativeDriver implements SimulatorDriver {
           `Screen tree truncated: ${truncated} elements not read (deeper than 50 levels or beyond 3000 elements).`
         )
       : elements
-  }
-
-  /**
-   * AXe en repli de lecture (fiche 340), créé au premier besoin puis gardé (arrêté par `dispose`) ;
-   * undefined s'il n'est pas installé.
-   */
-  private fallback(): FallbackReader | undefined {
-    this.fallbackReader ??= this.options.accessibilityFallback?.()
-    return this.fallbackReader
-  }
-
-  private async readByAxe(udid: string): Promise<UiElement[]> {
-    const fallback = this.fallback()
-    if (!fallback)
-      throw new Error('The native screen reading is not available on this simulator, nor AXe.')
-    return withNote(await fallback.describe(udid), READ_BY_AXE_NOTE)
   }
 
   // MARK: - Gestes
@@ -645,7 +605,7 @@ export class NativeDriver implements SimulatorDriver {
 
   // MARK: - Écran
 
-  video(udid: string, _options: VideoOptions, sink: VideoSink): VideoHandle | null {
+  video(udid: string, sink: VideoSink): VideoHandle | null {
     const id = this.nextStream++
     const slot = this.slot(udid)
     const entry = { sink, done: false }
@@ -654,7 +614,7 @@ export class NativeDriver implements SimulatorDriver {
       if (stopped || entry.done) return
       entry.done = true
       slot.streams.delete(id)
-      sink.end(messageOf(error), error)
+      sink.end(messageOf(error))
     }
     void this.helper(udid)
       .then(async (helper) => {
@@ -780,9 +740,6 @@ export class NativeDriver implements SimulatorDriver {
       this.contact = undefined
     }
     for (const udid of [...this.slots.keys()]) this.forget(udid)
-    // AXe, s'il a servi de repli pour lire l'écran, arrête aussi ce qu'il a lancé.
-    this.fallbackReader?.dispose?.()
-    this.fallbackReader = undefined
   }
 }
 

@@ -3,9 +3,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '../mcp/tools'
-import type { SimulatorDriverId, SimulatorState } from '@shared/simulator'
-import { DriverRegistry } from './drivers'
-import { FakeDriver } from './fake-driver'
+import type { SimulatorState } from '@shared/simulator'
+import { fixedEngine } from './engine'
 import { FakeHelper } from './native/fake-helper.testing'
 import { NativeDriver } from './native/native-driver'
 import { NO_HINGE } from './native/native-display'
@@ -15,8 +14,6 @@ import { SimulatorManager } from './simulator-manager'
 import {
   BUSY_RECORDING,
   BUSY_TURNING,
-  NO_POSTURE,
-  NO_ROTATION,
   RECORDING_WHILE_TURNING,
   SCREEN_CHANGED_WHILE_READING,
   SCREEN_TURNING,
@@ -47,12 +44,13 @@ afterEach(() => {
   for (const driver of drivers.splice(0)) driver.dispose()
 })
 
-function setup(options: { engine?: SimulatorDriverId; device?: 'iphone' | 'duo' } = {}) {
+function setup(options: { xcode27?: boolean; device?: 'iphone' | 'duo' } = {}) {
   const helper = new FakeHelper()
   helper.device = options.device ?? 'iphone'
   const native = new NativeDriver({
     helper: { binary: '/vendor/sim-helper/bobine-sim-helper', sandbox: undefined },
-    coreSimulator: '1174.21',
+    // Sans Xcode 27 (CoreSimulator d'Xcode 26) : le moteur ne démarre rien (fiche 344).
+    coreSimulator: options.xcode27 === false ? '1051.17' : '1174.21',
     platform: 'darwin',
     run: async () => ({
       code: 0,
@@ -64,21 +62,11 @@ function setup(options: { engine?: SimulatorDriverId; device?: 'iphone' | 'duo' 
     terminate: helper.terminate
   })
   drivers.push(native)
-  const axe = new FakeDriver('axe', '/vendor/axe')
-  const registry = new DriverRegistry()
-  registry.register({ id: 'axe', availability: () => ({ available: true }), create: () => axe })
-  registry.register({
-    id: 'native',
-    availability: () => ({ available: true }),
-    create: () => native
-  })
   const dir = join(mkdtempSync(join(tmpdir(), 'bobine-343-')), 'Bobine')
   const states: SimulatorState[] = []
   const manager = new SimulatorManager({
     run,
-    axeBinary: undefined,
-    drivers: registry,
-    driverChoice: () => options.engine ?? 'native',
+    engine: fixedEngine(native),
     resize: () => ({ data: '', width: 1, height: 1, sourceWidth: 1, sourceHeight: 1 }),
     emitState: (state) => states.push(state),
     recordingsDir: () => dir,
@@ -174,10 +162,11 @@ describe('ios_rotate (fiche 343)', () => {
     expect(helper.requests.some((r) => r.op === 'rotate' || r.op === 'posture')).toBe(false)
   })
 
-  it('moteur AXe : refus qui propose le moteur natif, pas de bouton', async () => {
-    const { manager, call } = setup({ engine: 'axe' })
-    await expect(call('ios_rotate', { direction: 'left' })).rejects.toThrow(NO_ROTATION)
-    await expect(call('ios_posture', { state: 'closed' })).rejects.toThrow(NO_POSTURE)
+  it('sans Xcode 27 : refus qui dit quoi faire, pas de bouton, rien n’est lancé (fiche 344)', async () => {
+    const { manager, helper, call } = setup({ xcode27: false })
+    await expect(call('ios_rotate', { direction: 'left' })).rejects.toThrow(/install Xcode 27/)
+    await expect(call('ios_posture', { state: 'closed' })).rejects.toThrow(/install Xcode 27/)
+    expect(helper.children).toHaveLength(0)
     const state = await manager.state('c1')
     expect(state.canRotate).toBeUndefined()
     expect(state.orientation).toBeUndefined()

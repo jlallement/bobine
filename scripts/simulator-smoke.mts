@@ -1,47 +1,26 @@
 /**
- * Essai manuel du simulateur iOS avec le vrai AXe (fiche 043, ADR-0009) : à lancer avant une
- * version de l'app, et après une mise à jour d'Xcode ou d'AXe. Jamais en CI.
+ * Essai manuel du simulateur iOS avec la vraie aide du moteur (fiches 043, 337, 344 ; ADR-0093) : à
+ * lancer avant une version de l'app, et après une mise à jour d'Xcode. Jamais en CI.
  *
- *   pnpm simulator-smoke [--keep] [--axe <chemin>] [--sans-natif]
+ *   pnpm simulator-smoke [--keep] [--udid <simulateur déjà démarré>]
  *
- * Crée son propre simulateur (« Bobine Smoke », jamais celui de l'utilisateur), le démarre,
- * ouvre Réglages, lit l'écran, touche, colle du texte, capture, reçoit quelques images du flux
- * vidéo, puis supprime le simulateur (sauf --keep). Ensuite, sur le même simulateur, la passe
- * « moteur natif » (fiche 337, `simulator-smoke-native.mts`) avec la vraie aide sous son bac à
- * sable (sauf --sans-natif ; à construire d'abord : `./scripts/build-sim-helper`).
+ * Crée son propre simulateur (« Bobine Smoke », jamais celui de l'utilisateur), le démarre, ouvre
+ * Réglages, puis la passe du moteur (`simulator-smoke-native.mts`) : la vraie aide sous son bac à
+ * sable lit l'écran, touche, colle et tape du texte, capture, filme ; enfin supprime le simulateur
+ * (sauf --keep). `--udid` : un simulateur d'essai déjà démarré, pris tel quel (ni créé, ni arrêté,
+ * ni supprimé ; Réglages y est ouvert et fermé). L'aide se construit d'abord : `./scripts/build-sim-helper` (Xcode 27).
  */
-import { spawn } from 'node:child_process'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import {
-  Axe,
-  checkAxe,
-  findAxe,
-  formatScreen,
-  MIN_AXE_VERSION,
-  TEXT_INPUTS,
-  type AxeElement
-} from '../src/main/simulator/axe.ts'
-import {
-  FixedFrames,
-  looksLikeOpaqueBgra,
-  streamGeometry
-} from '../src/main/simulator/bgra-frames.ts'
-import { MjpegParser } from '../src/main/simulator/mjpeg.ts'
 import { runCommand } from '../src/main/simulator/run.ts'
-import { Simctl, toMacRoman } from '../src/main/simulator/simctl.ts'
+import { Simctl } from '../src/main/simulator/simctl.ts'
 
-const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const { values } = parseArgs({
   options: {
     keep: { type: 'boolean' },
-    axe: { type: 'string' },
-    'sans-natif': { type: 'boolean' }
+    udid: { type: 'string' }
   }
 })
 const DEVICE_NAME = 'Bobine Smoke'
-const STREAM_SECONDS = 3
 
 let failures = 0
 const check = (ok: boolean, label: string, detail = ''): void => {
@@ -79,134 +58,42 @@ async function pickRuntime(): Promise<{ runtime: Runtime; deviceType: string } |
   return undefined
 }
 
-/**
- * `describe-ui` échoue parfois juste après un geste (« No translation object returned » pendant
- * l'animation du clavier sur un simulateur tout neuf) : on réessaie un peu plus tard.
- */
-async function describeSettled(axe: Axe, udid: string): Promise<AxeElement[]> {
-  for (let attempt = 0; ; attempt++) {
+/** Réglages ouvert ; juste après un démarrage, SpringBoard peut refuser (machine chargée). */
+async function openSettings(simctl: Simctl, udid: string): Promise<void> {
+  // Réessayé pendant 30 s au plus, chaque refus dit avec sa cause.
+  for (let attempt = 1, until = Date.now() + 30_000; ; attempt++) {
     try {
-      return await axe.describe(udid)
+      await simctl.launch(udid, 'com.apple.Preferences')
+      break
     } catch (error) {
-      if (attempt >= 4) throw error
-      await sleep(3000)
+      const cause = error instanceof Error ? error.message : String(error)
+      console.log(`  … lancement de Réglages refusé (essai ${attempt}) : ${cause.trim()}`)
+      if (Date.now() >= until) throw error
+      await sleep(2000)
     }
   }
+  await sleep(2500)
 }
 
-/** Ligne d'un champ de saisie dans l'écran tel que l'agent le lit (`formatScreen`, fiche 273). */
-const INPUT_LINE = new RegExp(`^\\s*- (${[...TEXT_INPUTS].join('|')})\\b`)
-
-/**
- * Le premier champ de saisie de l'écran lu comme l'agent le lit (vide et sans nom compris :
- * « TextField (vide) ») : sa ligne et le point à toucher, attendu le temps que l'app s'affiche
- * (barre d'outils posée après la liste).
- */
-async function waitTextField(axe: Axe, udid: string, budgetMs: number) {
-  const until = Date.now() + budgetMs
-  for (;;) {
-    const points: { x: number; y: number }[] = []
-    const screen = formatScreen(await describeSettled(axe, udid), 20_000, (center) => {
-      points.push(center)
-      return `ref_${points.length}`
-    })
-    const index = screen.lines.findIndex((line) => INPUT_LINE.test(line))
-    const point = points[index]
-    if (point) return { line: screen.lines[index]?.trim() ?? '', point }
-    if (Date.now() >= until) return undefined
-    await sleep(500)
-  }
-}
-
-/** Largeur et hauteur en pixels d'un JPEG (marqueur SOF), sans décoder l'image. */
-function jpegSize(jpeg: Buffer): { width: number; height: number } {
-  let offset = 2
-  while (offset + 9 < jpeg.length) {
-    if (jpeg[offset] !== 0xff) throw new Error('JPEG inattendu')
-    const marker = jpeg[offset + 1] ?? 0
-    const length = jpeg.readUInt16BE(offset + 2)
-    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      return { height: jpeg.readUInt16BE(offset + 5), width: jpeg.readUInt16BE(offset + 7) }
-    }
-    offset += 2 + length
-  }
-  throw new Error('JPEG sans en-tête de taille')
-}
-
-/** Quelques secondes de `axe stream-video` en MJPEG (captures enchaînées) : images reçues. */
-function streamFrames(binary: string, udid: string, seconds: number): Promise<number> {
-  return new Promise((resolve) => {
-    const child = spawn(
-      binary,
-      ['stream-video', '--udid', udid, '--format', 'mjpeg', '--fps', '30', '--scale', '0.5'],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
-    )
-    const parser = new MjpegParser()
-    let frames = 0
-    child.stdout.on('data', (chunk: Buffer) => {
-      frames += parser.push(chunk).length
-    })
-    child.on('exit', () => resolve(frames))
-    setTimeout(() => child.kill('SIGINT'), seconds * 1000)
-  })
-}
-
-/**
- * Quelques secondes de `axe stream-video --format bgra` (image de l'appareil, fiche 044), à la
- * géométrie que l'app demande : images reçues, et si la première a bien la forme attendue.
- */
-function streamBgra(
-  binary: string,
-  udid: string,
-  pixels: { width: number; height: number },
-  seconds: number
-): Promise<{ frames: number; opaque: boolean; geometry: ReturnType<typeof streamGeometry> }> {
-  const geometry = streamGeometry(pixels)
-  if (!geometry) return Promise.resolve({ frames: 0, opaque: false, geometry })
-  return new Promise((resolve) => {
-    const child = spawn(
-      binary,
-      [
-        'stream-video',
-        '--udid',
-        udid,
-        '--format',
-        'bgra',
-        '--fps',
-        '30',
-        '--scale',
-        String(geometry.scale)
-      ],
-      { stdio: ['ignore', 'pipe', 'pipe'] }
-    )
-    const splitter = new FixedFrames(geometry.frameSize)
-    let frames = 0
-    let opaque = false
-    child.stdout.on('data', (chunk: Buffer) => {
-      for (const frame of splitter.push(chunk)) {
-        if (frames === 0) opaque = looksLikeOpaqueBgra(frame)
-        frames++
-      }
-    })
-    child.on('exit', () => resolve({ frames, opaque, geometry }))
-    setTimeout(() => child.kill('SIGINT'), seconds * 1000)
-  })
+/** Simulateur d'essai déjà démarré (`--udid`) : la passe du moteur seule, rien d'autre n'y change. */
+async function reuse(simctl: Simctl, udid: string): Promise<void> {
+  const device = (await simctl.devices()).find((d) => d.udid === udid)
+  check(
+    device?.state === 'Booted',
+    'simulateur donné, démarré',
+    device ? `${device.name} — ${device.state}` : 'introuvable'
+  )
+  if (device?.state !== 'Booted') return
+  await openSettings(simctl, udid)
+  const { nativePass } = await import('./simulator-smoke-native.mts')
+  await nativePass(udid, check)
+  await simctl.terminate(udid, 'com.apple.Preferences').catch(() => {})
 }
 
 async function main(): Promise<void> {
-  console.log('— Simulateur iOS avec le vrai AXe')
-  const binary = values.axe ?? findAxe(process.env, [join(root, 'vendor', 'axe', 'axe')])
-  const axeCheck = await checkAxe(runCommand, binary)
-  check(
-    axeCheck.ok,
-    `AXe (${binary ?? 'introuvable'})`,
-    axeCheck.ok
-      ? `version ${axeCheck.version}`
-      : `${axeCheck.problem}${axeCheck.version ? ` ${axeCheck.version}` : ''}, minimum ${MIN_AXE_VERSION}`
-  )
-  if (!axeCheck.ok || !binary) return
-  const axe = new Axe(runCommand, binary)
+  console.log('— Simulateur iOS')
   const simctl = new Simctl(runCommand)
+  if (values.udid) return reuse(simctl, values.udid)
 
   const picked = await pickRuntime()
   check(!!picked, 'runtime iOS et type d’iPhone', picked ? `${picked.runtime.name}` : 'aucun')
@@ -229,106 +116,10 @@ async function main(): Promise<void> {
     check(booted, 'simulateur démarré')
     if (!booted) return
 
-    // Juste après le démarrage, SpringBoard peut refuser le lancement (machine chargée) : réessayé
-    // pendant 30 s au plus, chaque refus dit avec sa cause.
-    for (let attempt = 1, until = Date.now() + 30_000; ; attempt++) {
-      try {
-        await simctl.launch(udid, 'com.apple.Preferences')
-        break
-      } catch (error) {
-        const cause = error instanceof Error ? error.message : String(error)
-        console.log(`  … lancement de Réglages refusé (essai ${attempt}) : ${cause.trim()}`)
-        if (Date.now() >= until) throw error
-        await sleep(2000)
-      }
-    }
-    await sleep(2500)
+    await openSettings(simctl, udid)
 
-    const refs: { x: number; y: number }[] = []
-    const refFor = (center: { x: number; y: number }) => {
-      refs.push(center)
-      return `ref_${refs.length}`
-    }
-    // Simulateur tout neuf : la première lecture peut dépasser le délai d'AXe (session
-    // d'automatisation lente à créer sur une machine chargée) ; réessayée comme les autres.
-    const first = formatScreen(await describeSettled(axe, udid), 20_000, refFor)
-    check(
-      first.lines.length > 3 && !!first.screen,
-      'lecture de l’écran (describe-ui)',
-      `${first.lines.length} éléments, écran ${first.screen?.width}×${first.screen?.height}`
-    )
-
-    const target = first.lines.findIndex((line) => /^\s*- (Button|Cell)/.test(line))
-    const point = refs[target]
-    if (point) {
-      await axe.tap(udid, point)
-      // Jusqu'à 10 s pour voir l'écran changer (machine chargée), plutôt qu'une attente fixe.
-      const until = Date.now() + 10_000
-      let after = formatScreen(await axe.describe(udid), 20_000, () => 'ref')
-      while (after.lines.join('\n') === first.lines.join('\n') && Date.now() < until) {
-        await sleep(250)
-        after = formatScreen(await axe.describe(udid), 20_000, () => 'ref')
-      }
-      check(
-        after.lines.join('\n') !== first.lines.join('\n'),
-        'toucher à un point : l’écran a changé',
-        first.lines[target]?.trim() ?? ''
-      )
-    } else {
-      check(false, 'toucher : aucun bouton trouvé dans Réglages')
-    }
-
-    // Réglages relancé de zéro : rouvert, il reprendrait la page touchée plus haut, sans champ.
-    await axe.button(udid, 'home')
-    await sleep(1000)
-    await simctl.terminate(udid, 'com.apple.Preferences')
-    await simctl.launch(udid, 'com.apple.Preferences')
-    // Le champ de recherche de Réglages : sous iOS 27, en bas, dans la barre d'outils, et sans
-    // libellé ni valeur tant qu'il est vide ; l'agent le lit « SearchField (vide) » (fiche 273).
-    const field = await waitTextField(axe, udid, 10_000)
-    check(!!field, 'champ de saisie lu comme l’agent le lit', field?.line ?? 'aucun')
-    if (field) {
-      await axe.tap(udid, field.point)
-      await sleep(800)
-      const encoded = toMacRoman('Zoé ça')
-      if ('bytes' in encoded) {
-        await simctl.pbcopy(udid, encoded.bytes)
-        await axe.paste(udid)
-        // Jusqu'à 5 s pour voir le texte collé, plutôt qu'une attente fixe et une lecture unique.
-        const until = Date.now() + 5000
-        let typed = await waitTextField(axe, udid, 0)
-        while (!typed?.line.includes('Zoé ça') && Date.now() < until) {
-          await sleep(250)
-          typed = await waitTextField(axe, udid, 0)
-        }
-        check(
-          !!typed?.line.includes('Zoé ça'),
-          'saisie exacte collée (pbcopy MacRoman + ⌘V)',
-          typed?.line ?? 'champ disparu'
-        )
-      }
-    }
-
-    const jpeg = await simctl.screenshot(udid)
-    check(jpeg.length > 10_000, 'capture simctl', `${Math.round(jpeg.length / 1024)} Ko`)
-
-    const frames = await streamFrames(binary, udid, STREAM_SECONDS)
-    check(
-      frames >= STREAM_SECONDS * 5,
-      'flux vidéo de secours (stream-video MJPEG)',
-      `${frames} images en ${STREAM_SECONDS} s (${(frames / STREAM_SECONDS).toFixed(1)} i/s)`
-    )
-    const bgra = await streamBgra(binary, udid, jpegSize(jpeg), STREAM_SECONDS)
-    check(
-      bgra.frames >= STREAM_SECONDS * 20 && bgra.opaque,
-      'flux vidéo de l’app (stream-video BGRA, image de l’appareil)',
-      `${bgra.frames} images en ${STREAM_SECONDS} s (${(bgra.frames / STREAM_SECONDS).toFixed(1)} i/s), ${bgra.geometry?.width}×${bgra.geometry?.height}, première image ${bgra.opaque ? 'conforme' : 'INATTENDUE'}`
-    )
-
-    if (!values['sans-natif']) {
-      const { nativePass } = await import('./simulator-smoke-native.mts')
-      await nativePass(udid, check, (budgetMs) => waitTextField(axe, udid, budgetMs))
-    }
+    const { nativePass } = await import('./simulator-smoke-native.mts')
+    await nativePass(udid, check)
   } finally {
     if (values.keep) {
       console.log(`  (simulateur gardé : ${udid})`)

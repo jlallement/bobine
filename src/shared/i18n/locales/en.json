@@ -1239,26 +1239,6 @@
           "hintFirst": "An emoji matching the type, at the start of the message."
         },
         "preview": "Preview, for a new file in composer/:"
-      },
-      "simulatorDriver": {
-        "label": "iOS Simulator engine",
-        "hint": "What drives the simulator screen, in the panel and for the agent.",
-        "options": {
-          "auto": "Automatic ({{engine}})",
-          "axe": "AXe",
-          "native": "Native"
-        },
-        "engine": {
-          "axe": "AXe",
-          "native": "native"
-        },
-        "autoFellBack": "The native engine did not start: AXe replaces it. To try native again, choose Native, or restart Bobine.",
-        "unavailable": "{{name}}: {{reason}}.",
-        "reason": {
-          "notYet": "not available in this version yet",
-          "missing": "program not found",
-          "needsXcode27": "requires Xcode 27"
-        }
       }
     },
     "fontSize": {
@@ -1879,7 +1859,7 @@
     "shortcut": "keyboard shortcut key",
     "diagnostics": "problem issue check installation agents version electron system path sign-in license trusted folder report github bug",
     "environment": "path shell variables",
-    "ios": "xcode axe simctl iphone",
+    "ios": "xcode simctl iphone",
     "android": "sdk adb android studio",
     "about": "application news changelog",
     "log": "log logs journal trace debug detailed main.log agents.log console finder open",
@@ -1934,8 +1914,7 @@
     "updates": "update version new version github check",
     "discussion": "discussion chat space documents",
     "officeSkills": "skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice tools anthropic",
-    "commitMessage": "commit message git conventional commits gitmoji emoji type scope format",
-    "simulatorDriver": "engine iOS simulator AXe native automatic touch iPhone Xcode"
+    "commitMessage": "commit message git conventional commits gitmoji emoji type scope format"
   },
   "diagnostics": {
     "group": {
@@ -2048,13 +2027,8 @@
       "noSimulator": "no simulator available",
       "noSimulatorFix": "Install an iOS runtime in Xcode (Settings › Components), then create a simulator (Window › Devices and Simulators).",
       "simulatorsFix": "Open Xcode once (it finishes installing its components), then run the diagnostics again.",
-      "axe": "AXe (touch input, video)",
-      "axeMissing": "not found: simulator touch input and video unavailable",
-      "axeMissingFix": "AXe ships with the app: reinstall it, or install AXe (github.com/cameroncooke/AXe).",
-      "axeTooOld": "version {{version}} too old",
-      "axeTooOldFix": "Reinstall the app, or update AXe (github.com/cameroncooke/AXe).",
-      "axeQuarantine": "{{version}}{{where}}, quarantined",
-      "axeQuarantineFix": "macOS may block it. Remove the attribute (no administrator rights needed for your files), then restart the app.",
+      "simulatorEngine": "Simulator engine (touch input, reading, video)",
+      "simulatorEngineUnusable": "not working: touch input, screen reading and video unavailable",
       "androidSdk": "Android SDK",
       "androidSdkMissing": "not found",
       "androidSdkMissingFix": "Only for Android apps: install Android Studio (the app finds its SDK even outside the PATH).",
@@ -2067,8 +2041,6 @@
       "simulatorsBooted_other": "{{count}} available, {{booted}}",
       "booted_one": "{{count}} booted",
       "booted_other": "{{count}} booted",
-      "axeSilent": "not responding",
-      "axeSilentDetail": "not responding ({{detail}})",
       "logHint": "The log (Help › Show Log) has more details."
     },
     "agent": {
@@ -2784,26 +2756,19 @@
     "title": "Simulator {{name}}",
     "lock": "Lock",
     "agentGesture": "Agent",
-    "noAxe": "Touch input and video unavailable: install AXe (github.com/cameroncooke/AXe).",
+    "noEngine": "Touch input, screen reading and video unavailable: the simulator engine doesn’t respond. Settings › Diagnostics says why.",
     "fps": "Frames drawn per second",
-    "fpsWithAxe": "Frames drawn per second (AXe {{version}})",
-    "fpsWithEngine": "Frames drawn per second ({{name}} {{version}})",
-    "axeVersion": "AXe version (touch input, reading, video)",
-    "axeVersionAt": "AXe version (touch input, reading, video): {{path}}",
-    "axe": "AXe {{version}}",
-    "engineTitle": "Simulator engine: {{name}}",
-    "engineTitleVersion": "Simulator engine: {{name}}, version {{version}}",
-    "axeInstallHint": "Run “pnpm fetch-axe” in the repository (offline: versioned archive), then restart the app.",
+    "fpsWithEngine": "Frames drawn per second (simulator engine {{version}})",
     "streamStopped": "stream stopped (code {{code}})",
-    "native": {
-      "missing": "The native engine is not included in this build of Bobine. Choose AXe in Settings › General.",
-      "needsXcode27": "The native engine requires Xcode 27. AXe still works.",
-      "tooOld": "The native engine’s helper is too old for this version of Bobine ({{version}}): it must be rebuilt (in development: ./scripts/build-sim-helper), or Bobine reinstalled. Meanwhile, choose AXe in Settings › General.",
-      "unusable": "The native engine does not respond ({{detail}}). Choose AXe in Settings › General."
+    "engineProblem": {
+      "missing": "Touch input, screen reading and video unavailable: the simulator engine isn’t included in this build of Bobine. Reinstall Bobine (in development: ./scripts/build-sim-helper). Screenshots still work.",
+      "needsXcode27": "Touch input, screen reading and video unavailable: they need Xcode 27. Install Xcode 27 and open it once, then come back here. Screenshots still work.",
+      "tooOld": "Touch input, screen reading and video unavailable: the simulator engine’s helper is too old for this version of Bobine ({{version}}). Reinstall Bobine (in development: ./scripts/build-sim-helper).",
+      "unusable": "Touch input, screen reading and video unavailable: the simulator engine doesn’t respond ({{detail}}). Restart Bobine; if it persists, see Settings › Diagnostics."
     },
     "record": {
       "start": "Record a video of the screen",
-      "needsNative": "Video recording needs the native engine (Xcode 27). Settings › General › iOS Simulator engine",
+      "unavailable": "Video recording unavailable: the simulator engine isn’t working (see the message in the tab).",
       "rec": "REC",
       "agent": "Agent",
       "stop": "Stop",
@@ -2818,7 +2783,6 @@
       "dismiss": "Close",
       "refused": {
         "busy": "A recording is already in progress on this simulator.",
-        "engine": "Video recording needs the native engine (Xcode 27).",
         "disk": "Not enough disk space to record (1 GB needed).",
         "failed": "The recording could not start: {{detail}}"
       }
@@ -2827,9 +2791,8 @@
       "left": "Rotate left",
       "right": "Rotate right",
       "blocked": {
-        "needsNative": "Rotation needs the native engine (Xcode 27): Settings › General › iOS Simulator engine",
+        "noEngine": "Rotation unavailable: the simulator engine isn’t working (see the message in the tab).",
         "recording": "Can’t rotate while recording: stop the recording first.",
-        "nativeFailed": "The native engine did not start: AXe replaces it until Bobine’s next launch, and AXe cannot rotate the device.",
         "turning": "Rotation or posture change in progress…"
       },
       "notFollowed": "This app stays in {{app}}; the device itself is in {{device}}.",
@@ -2839,8 +2802,6 @@
         "portraitUpsideDown": "upside-down portrait"
       },
       "refused": {
-        "needsNative": "Rotation and posture need the native engine (Xcode 27): Settings › General › iOS Simulator engine.",
-        "nativeFailed": "The native engine did not start: AXe replaces it until Bobine’s next launch, and AXe cannot rotate the device.",
         "recording": "A recording is in progress on this simulator: stop it to rotate the device or change the posture.",
         "turning": "A rotation or posture change is already in progress: try again once it is done.",
         "touching": "A finger is down on the simulator screen: lift it, then try again.",
@@ -2862,9 +2823,8 @@
       "changing": "Switching screens…",
       "notChanged": "The device did not switch screens: the “{{posture}}” posture did not take effect.",
       "blocked": {
-        "needsNative": "Posture needs the native engine (Xcode 27): Settings › General › iOS Simulator engine",
+        "noEngine": "Posture unavailable: the simulator engine isn’t working (see the message in the tab).",
         "recording": "Stop the recording to change the posture.",
-        "nativeFailed": "The native engine did not start: posture will be back at Bobine’s next launch.",
         "turning": "Rotating…"
       }
     }
@@ -4117,12 +4077,6 @@
     "exited": "The server stopped ({{status}}).",
     "closed": "Closed.",
     "noAnswer": "{{step}}: no response."
-  },
-  "axe": {
-    "missingHint": "Touch input and video unavailable: AXe isn’t installed. {{hint}}",
-    "missing": "Touch input and video unavailable: AXe isn’t installed (github.com/cameroncooke/AXe).",
-    "tooOld": "Touch input and video unavailable: AXe {{version}} is too old, version {{minimum}} or later needed (github.com/cameroncooke/AXe).",
-    "silent": "Touch input and video unavailable: AXe doesn’t respond to “--version”{{detail}}."
   },
   "requests": {
     "unknownPermission": "Unknown or already handled permission request",

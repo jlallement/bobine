@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Run } from './run'
+import { fixedEngine } from './engine'
+import { FakeDriver } from './fake-driver'
 import { SimulatorManager } from './simulator-manager'
 import { SimulatorBoot } from './simulator-boot'
 import { MACOS_FEATURES } from '../test-platform'
 import type { SimulatorState } from '@shared/simulator'
+
+/** Moteur du simulateur absent de cette version : touchers indisponibles, captures seules. */
+function withoutEngine(): FakeDriver {
+  const driver = new FakeDriver()
+  driver.checkResult = { ok: false, problem: 'missing' }
+  return driver
+}
 
 const ok = (out = '') => ({ code: 0, stdout: Buffer.from(out), stderr: '' })
 
@@ -100,7 +109,8 @@ function setup(
   const clock = options.clock
   const manager = new SimulatorManager({
     run,
-    axeBinary: undefined,
+    // Sans moteur utilisable : l'écran se mesure par capture, ce que ces essais suivent.
+    engine: fixedEngine(withoutEngine()),
     resize: (_j, width, height) => ({
       data: '',
       width,

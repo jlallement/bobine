@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DriverRegistry } from './drivers'
+import { SimulatorEngine } from './engine'
 import { FakeDriver } from './fake-driver'
 import { KeyboardLayouts } from './keyboard-layout'
 import type { Run } from './run'
@@ -32,19 +32,16 @@ function bench(options: { listDelays?: number[]; keyboard?: KeyboardLayouts } = 
       stderr: ''
     }
   }
-  const driver = new FakeDriver('axe')
+  const driver = new FakeDriver()
   let availabilityCalls = 0
-  const drivers = new DriverRegistry()
-  drivers.register({
-    id: 'axe',
-    availability: () => (availabilityCalls++, { available: true }),
+  const engine = new SimulatorEngine({
+    available: () => (availabilityCalls++, true),
     create: () => driver
   })
   let now = 0
   const manager = new SimulatorManager({
     run,
-    axeBinary: undefined,
-    drivers,
+    engine,
     ...(options.keyboard ? { keyboard: options.keyboard } : {}),
     monotonic: () => now,
     resize: (_jpeg, width, height) => ({
@@ -104,7 +101,7 @@ describe('appareil démarré mémorisé (fiche 336)', () => {
     await b.manager.tap('c1', { x: 1, y: 1 })
     b.set('A', 'Shutdown')
     b.driver.tap = async () => {
-      throw new Error('AXe tap : device not booted')
+      throw new Error('tap : device not booted')
     }
     await expect(b.manager.tap('c1', { x: 1, y: 1 })).rejects.toThrow('No booted simulator')
   })
@@ -115,9 +112,9 @@ describe('appareil démarré mémorisé (fiche 336)', () => {
     let tries = 0
     b.driver.tap = async () => {
       tries++
-      throw new Error('AXe tap : boom')
+      throw new Error('tap : boom')
     }
-    await expect(b.manager.tap('c1', { x: 1, y: 1 })).rejects.toThrow('AXe tap : boom')
+    await expect(b.manager.tap('c1', { x: 1, y: 1 })).rejects.toThrow('tap : boom')
     expect(tries).toBe(1)
   })
 
@@ -164,7 +161,7 @@ describe('appareil démarré mémorisé (fiche 336)', () => {
     const b = bench()
     await b.manager.touch('c1', 'down', { x: 5, y: 5 })
     b.driver.tapLabel = async () => {
-      throw new Error('AXe tap : no element labelled "OK"')
+      throw new Error('tap : no element labelled "OK"')
     }
     await expect(b.manager.tapLabel('c1', 'OK')).rejects.toThrow('no element')
     await b.manager.touch('c1', 'move', { x: 5, y: 40 })

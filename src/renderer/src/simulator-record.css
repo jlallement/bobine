@@ -85,12 +85,11 @@
 }
 
 /* Barre étroite pendant l'enregistrement : le nom de l'appareil garde au moins 96 px (« iPhone 18… »)
-   et cède en dernier. Partent d'abord le niveau de zoom, « 1:1 », « Agent », le moteur et sa
-   pastille « en direct » (enregistrer suppose le moteur natif ; ils reviennent à l'arrêt), puis le
+   et cède en dernier. Partent d'abord le niveau de zoom, « 1:1 », « Agent » et la pastille
+   « en direct » (ils reviennent à l'arrêt), puis le
    texte « Arrêter » et la pastille de « REC » (« REC », la durée et ■ restent : forme et texte). */
 @container (max-width: 340px) {
   .simulator-bar .simulator-rec-by,
-  .simulator-bar:has(.simulator-recording) .simulator-engine,
   .simulator-bar:has(.simulator-recording) .simulator-live,
   .simulator-bar:has(.simulator-recording) .device-zoom-level,
   .simulator-bar:has(.simulator-recording) .device-zoom button:has(.device-zoom-actual) {

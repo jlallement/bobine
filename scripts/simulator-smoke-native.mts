@@ -1,8 +1,9 @@
 /**
- * Passe « moteur natif » de `pnpm simulator-smoke` (fiche 337, ADR-0087) : la vraie aide
+ * Passe de `pnpm simulator-smoke` (fiche 337, ADR-0087 ; seul moteur depuis la fiche 344) : la vraie aide
  * `bobine-sim-helper`, lancée comme l'app la lance (sous `sandbox-exec` avec son profil, Xcode
  * choisi), rejoue les gestes du moteur sur le simulateur de l'essai : disponibilité, toucher,
- * bouton, saisie (longue comprise), collage, capture, flux, doigt en direct, oubli de l'appareil.
+ * lecture de l'écran, bouton, saisie (longue comprise), collage, capture, flux, doigt en direct,
+ * oubli de l'appareil.
  * Jamais en CI (Xcode 27 et un simulateur demandés).
  *
  * Les modules du main s'importent tels quels sous Node : un crochet de résolution traduit les
@@ -63,15 +64,11 @@ const helpersFor = (udid: string) =>
     .split('\n')
     .filter((line) => line.includes('bobine-sim-helper --udid') && line.includes(udid))
 
-export async function nativePass(
-  udid: string,
-  check: Check,
-  waitTextField: (budgetMs: number) => Promise<{ line: string; point: Point } | undefined>
-): Promise<void> {
-  console.log('— Moteur natif avec la vraie aide')
+export async function nativePass(udid: string, check: Check): Promise<void> {
+  console.log('— Moteur du simulateur avec la vraie aide')
   const { runCommand } = await import('../src/main/simulator/run.ts')
   const { Simctl } = await import('../src/main/simulator/simctl.ts')
-  const { formatScreen } = await import('../src/main/simulator/axe.ts')
+  const { formatScreen, TEXT_INPUTS } = await import('../src/main/simulator/screen-format.ts')
   const { coreSimulatorVersion, findHelper, nativeUnavailable } =
     await import('../src/main/simulator/native/helper-path.ts')
   const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
@@ -104,6 +101,36 @@ export async function nativePass(
   })
   const screen = async () =>
     formatScreen(await driver.describe(udid), 20_000, () => 'ref').lines.join('\n')
+  /** Ligne d'un champ de saisie dans l'écran tel que l'agent le lit (`formatScreen`, fiche 273). */
+  const inputLine = new RegExp(`^\\s*- (${[...TEXT_INPUTS].join('|')})\\b`)
+  /**
+   * Le premier champ de saisie de l'écran lu comme l'agent le lit (vide et sans nom compris) : sa
+   * ligne et le point à toucher, attendu le temps que l'app s'affiche. Une lecture refusée (écran
+   * qui change, accessibilité qui démarre) est relue dans le budget, sa raison gardée.
+   */
+  const waitTextField = async (budgetMs: number) => {
+    const until = Date.now() + budgetMs
+    for (;;) {
+      const points: Point[] = []
+      let refused = ''
+      const read = await driver.describe(udid).catch((error: unknown) => {
+        refused = String(error)
+        return []
+      })
+      const lines = formatScreen(read, 20_000, (center) => {
+        points.push(center)
+        return `ref_${points.length}`
+      }).lines
+      const index = lines.findIndex((line) => inputLine.test(line))
+      const point = points[index]
+      if (point) return { line: lines[index]?.trim() ?? '', point }
+      if (Date.now() >= until) {
+        if (refused) console.log(`  … dernière lecture refusée : ${refused}`)
+        return undefined
+      }
+      await sleep(500)
+    }
+  }
   try {
     const version = await driver.check()
     check(
@@ -154,7 +181,11 @@ export async function nativePass(
     await simctl.terminate(udid, 'com.apple.Preferences')
     await simctl.launch(udid, 'com.apple.Preferences')
     const field = await waitTextField(10_000)
-    check(!!field, 'champ de recherche trouvé (lecture par AXe)', field?.line ?? 'aucun')
+    check(
+      !!field,
+      'champ de recherche trouvé (lecture native, comme l’agent le lit)',
+      field?.line ?? 'aucun'
+    )
     if (field) {
       await driver.tap(udid, field.point)
       await sleep(800)
@@ -210,14 +241,10 @@ export async function nativePass(
     await sleep(800)
     let frames = 0
     const ends: string[] = []
-    const video = driver.video(
-      udid,
-      { pixels: null },
-      {
-        frame: () => frames++,
-        end: (reason) => ends.push(reason)
-      }
-    )
+    const video = driver.video(udid, {
+      frame: () => frames++,
+      end: (reason) => ends.push(reason)
+    })
     for (let i = 0; i < 3; i++) {
       await driver.swipe(udid, { x: 330, y: 500 }, { x: 70, y: 500 }, 0.4)
       await driver.swipe(udid, { x: 70, y: 500 }, { x: 330, y: 500 }, 0.4)

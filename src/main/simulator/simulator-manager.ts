@@ -1,35 +1,29 @@
 /**
  * Simulateur iOS d'une conversation (fiche 008) : appareil choisi, captures à l'échelle des points
  * (mêmes coordonnées que les touchers), lecture de l'écran avec références, touchers par le moteur
- * choisi (fiche 336, contrat `SimulatorDriver` ; « Automatique » par défaut, fiche 339).
+ * (fiche 336, contrat `SimulatorDriver` ; le moteur natif, seul depuis la fiche 344, ADR-0093).
  */
 import type {
   SimDevice,
-  SimulatorDriverChoice,
   SimulatorPosture,
   SimulatorRotation,
-  SimulatorDriversView,
   SimulatorRecordingFile,
   SimulatorState,
   SimulatorTurningView
 } from '@shared/simulator'
 import type { DeviceBoot } from '@shared/device-boot'
-import { formatScreen } from './axe'
+import { formatScreen } from './screen-format'
 import {
-  DriverStartError,
   TurnRefused,
   type DriverCheck,
   type DriverScreen,
-  type EncodeBgra,
   type HardwareButton,
   type PostureResult,
   type RotationResult,
   type SimulatorDriver,
   type VideoHandle
 } from './driver'
-import { DriverChoice, checkProblem } from './driver-choice'
-import { DriverRegistry } from './drivers'
-import { axeOnly, engineView } from './simulator-engines'
+import type { SimulatorEngine } from './engine'
 import { KeyboardLayouts, KeyboardSettingsUnreadable, type TypingPlan } from './keyboard-layout'
 import type { Run } from './run'
 import { Simctl, toMacRoman } from './simctl'
@@ -44,6 +38,7 @@ import {
   SimulatorOrientation
 } from './simulator-orientation'
 
+/** Encodeur d'images brutes, employé par l'émulateur Android (fiche 032). */
 export type { EncodeBgra } from './driver'
 
 /** Planche contact (fiche 075) : attente de la première image du flux, images gardées au plus. */
@@ -71,30 +66,17 @@ export type ResizeJpeg = (
 
 export interface SimulatorManagerOptions {
   run: Run
-  /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
-  axeBinary: string | undefined
-  /**
-   * Moteurs (fiche 336) ; par défaut, AXe seul (`axeBinary`). Le registre doit avoir AXe : c'est le
-   * repli quand le moteur choisi n'est pas disponible.
-   */
-  drivers?: DriverRegistry
-  /** Moteur choisi dans les Réglages, relu à chaque usage ; « Automatique » par défaut (fiche 339). */
-  driverChoice?: () => SimulatorDriverChoice
-  /** Marche à suivre quand AXe manque (en développement : `pnpm fetch-axe`). */
-  axeInstallHint?: string
+  /** Le moteur du simulateur (fiche 344 : le moteur natif, seul, sans repli). */
+  engine: SimulatorEngine
   /** `xcrun` à utiliser (défaut : celui du PATH). */
   xcrun?: string
   resize: ResizeJpeg
-  /** Sans encodeur, le flux vidéo reste en MJPEG (captures successives d'AXe). */
-  encodeBgra?: EncodeBgra
   emitState: (state: SimulatorState) => void
   /**
    * Disposition du clavier de l'appareil pour la saisie touche par touche (fiche 338) ; par défaut,
    * lue sur l'appareil, avec la seule table américaine intégrée (sans aide native).
    */
   keyboard?: KeyboardLayouts
-  /** « Automatique » a basculé sur AXe : les Réglages ouverts se mettent à jour (fiche 339). */
-  emitDrivers?: (view: SimulatorDriversView) => void
   /** Dossier des vidéos enregistrées (fiche 342) ; absent : pas d'enregistrement. */
   recordingsDir?: () => string
   /** Place libre du disque (essais). */
@@ -139,9 +121,9 @@ export interface Screenshot {
 
 export class SimulatorManager {
   readonly simctl: Simctl
-  readonly drivers: DriverRegistry
+  readonly engine: SimulatorEngine
   private readonly options: SimulatorManagerOptions
-  /** Moteur servi au dernier usage : un autre choisi arrête ce que celui-ci a lancé. */
+  /** Moteur servi au dernier usage : un moteur recréé (devenu disponible) arrête celui-ci. */
   private active: SimulatorDriver | undefined
   private readonly selected = new Map<string, string>()
   /** Fin du dernier geste par appareil (horloge monotone) : une image plus ancienne est périmée. */
@@ -162,8 +144,6 @@ export class SimulatorManager {
   private readonly measureFailed = new Map<string, { at: number; tries: number; due?: boolean }>()
   /** Taille de l'écran en points, par appareil. */
   private readonly screens = new Map<string, { width: number; height: number }>()
-  /** Taille de l'écran en pixels, par appareil (taille des images du flux BGRA). */
-  private readonly pixels = new Map<string, { width: number; height: number }>()
   /** Flux vidéo de l'onglet visible (fiche 009) : un seul à la fois. */
   private stream: StreamHandle | undefined
   /** Références de la dernière lecture d'écran (`ref_N` → point), par conversation. */
@@ -179,25 +159,21 @@ export class SimulatorManager {
   /** Dernière vérification du moteur : gardée si bonne, refaite sinon après un délai. */
   private driverStatus:
     { driver: SimulatorDriver; at: number; check: Promise<DriverCheck> } | undefined
-  /** Choix du moteur, et repli d'« Automatique » (fiche 339). */
-  private readonly choice: DriverChoice
 
   private readonly keyboard: KeyboardLayouts
   /** Enregistrements vidéo, par conversation (fiche 342). */
   readonly recordings: SimulatorRecordings | undefined
   /** Rotation et posture retenues entre deux états (fiche 343). */
   private readonly orientation = new SimulatorOrientation({
-    recording: (udid) => !!this.recordings?.busy(udid),
-    fellBack: () => this.choice.fellBackNow()
+    recording: (udid) => !!this.recordings?.busy(udid)
   })
 
   constructor(options: SimulatorManagerOptions) {
     this.options = options
     this.simctl = new Simctl(options.run, options.xcrun, (udid) => this.forget(udid))
-    this.drivers = options.drivers ?? axeOnly(options.run, options.axeBinary)
+    this.engine = options.engine
     this.keyboard =
       options.keyboard ?? new KeyboardLayouts({ run: options.run, xcrun: options.xcrun ?? 'xcrun' })
-    this.choice = new DriverChoice(this.drivers, options.driverChoice)
     const dir = options.recordingsDir
     this.recordings = dir
       ? new SimulatorRecordings({
@@ -210,7 +186,7 @@ export class SimulatorManager {
 
   /**
    * Enregistre l'écran de l'appareil de la conversation (fiche 342) ; rejette en disant pourquoi
-   * (pas d'appareil, moteur qui n'enregistre pas, déjà en cours, disque plein).
+   * (pas d'appareil, moteur indisponible, déjà en cours, disque plein).
    */
   async startRecording(
     conversationId: string,
@@ -228,12 +204,12 @@ export class SimulatorManager {
   /** Ce que l'onglet montre de l'enregistrement (bouton possible, enregistrement en cours). */
   private recordingState(
     conversationId: string,
-    engineRecords: boolean
+    usable: boolean
   ): Pick<SimulatorState, 'canRecord' | 'recording' | 'lastRecording'> {
     const recording = this.recordings?.view(conversationId)
     const lastRecording = this.recordings?.lastEnded(conversationId)
     return {
-      ...(engineRecords && this.recordings ? { canRecord: true as const } : {}),
+      ...(usable && this.recordings ? { canRecord: true as const } : {}),
       ...(recording ? { recording } : {}),
       ...(lastRecording ? { lastRecording } : {})
     }
@@ -257,11 +233,11 @@ export class SimulatorManager {
   }
 
   /**
-   * Moteur à employer (fiches 336, 339) : celui des Réglages (« Automatique » : le natif) s'il est
-   * disponible, sinon AXe. Un changement de moteur arrête ce que l'ancien avait lancé (flux, doigt).
+   * Le moteur (fiche 344). Recréé quand il devient disponible (Xcode 27 installé pendant que l'app
+   * tourne) : l'ancien arrête alors ce qu'il avait lancé (flux, doigt).
    */
   driver(): SimulatorDriver {
-    const driver = this.drivers.resolve(this.choice.wanted())
+    const driver = this.engine.current()
     const previous = this.active
     if (previous && previous !== driver) {
       if (this.stream?.driver === previous) this.stopStream(true)
@@ -274,19 +250,11 @@ export class SimulatorManager {
   }
 
   /**
-   * Le moteur répond-il ? Vérifié au premier usage, gardé s'il est bon. En « Automatique », un natif
-   * qui ne répond pas cède la place à AXe (fiche 339), dont la vérification est alors rendue.
+   * Le moteur répond-il ? Vérifié au premier usage, gardé s'il est bon ; un mauvais résultat est
+   * refait après un délai. Jamais de repli : un problème est dit tel quel (fiche 344).
    */
   async driverCheck(): Promise<DriverCheck> {
     const driver = this.driver()
-    const check = await this.checkOf(driver)
-    if (check.ok) return check
-    this.startFailed(driver, checkProblem(check))
-    const now = this.driver()
-    return now === driver ? check : this.checkOf(now)
-  }
-
-  private async checkOf(driver: SimulatorDriver): Promise<DriverCheck> {
     const cached = this.driverStatus
     if (
       cached?.driver === driver &&
@@ -297,21 +265,6 @@ export class SimulatorManager {
     const check = driver.check()
     this.driverStatus = { driver, at: Date.now(), check }
     return check
-  }
-
-  /**
-   * Le moteur en service n'a pas pu démarrer : en « Automatique », bascule sur AXe (une fois, flux
-   * de l'onglet repris) ; sinon rien, l'erreur est dite telle quelle.
-   */
-  private startFailed(driver: SimulatorDriver, reason: string): void {
-    if (this.active !== driver || !this.choice.fallBack(driver, reason)) return
-    this.options.emitDrivers?.(this.driversView())
-    void this.switchDriver()
-  }
-
-  /** Les moteurs pour les Réglages, et celui qu'« Automatique » emploie (fiche 339). */
-  driversView(): SimulatorDriversView {
-    return this.choice.view()
   }
 
   /** Appareil de la conversation : celui choisi, sinon le premier démarré. */
@@ -347,23 +300,14 @@ export class SimulatorManager {
   /**
    * Geste sur l'appareil démarré de la conversation, par le moteur. Un échec sur un appareil
    * mémorisé le fait relire : arrêté entre-temps, l'erreur dit de le démarrer ; sinon l'erreur du
-   * moteur, telle quelle. Le geste n'est jamais rejoué, sauf un moteur qui n'a pas pu démarrer
-   * (rien n'a atteint l'appareil) quand « Automatique » vient de basculer sur AXe (fiche 339).
+   * moteur, telle quelle. Le geste n'est jamais rejoué.
    */
   private async onDevice<T>(
     conversationId: string,
     act: (driver: SimulatorDriver, udid: string) => Promise<T>
   ): Promise<T> {
     const driver = await this.requireDriver()
-    try {
-      return await this.onBooted(conversationId, (device) => act(driver, device.udid))
-    } catch (error) {
-      if (!(error instanceof DriverStartError)) throw error
-      this.startFailed(driver, error.message)
-      if (this.driver() === driver) throw error
-      const fallback = await this.requireDriver()
-      return this.onBooted(conversationId, (device) => act(fallback, device.udid))
-    }
+    return this.onBooted(conversationId, (device) => act(driver, device.udid))
   }
 
   /**
@@ -445,9 +389,6 @@ export class SimulatorManager {
     act: (driver: SimulatorDriver, udid: string) => Promise<T>
   ): Promise<T> {
     if (this.recordings?.view(conversationId)) throw new TurnRefused('recording', BUSY_RECORDING)
-    // Moteur sans cette capacité (AXe) : refus clair, avant tout démarrage ou attente.
-    if ((await this.driverCheck()).ok && !this.driver()[what.action])
-      throw this.orientation.unsupported(what.action)
     const result = await this.onDevice(conversationId, async (driver, udid) => {
       this.orientation.begin(udid, what)
       for (const id of this.refsOf(udid)) this.changed(id)
@@ -481,7 +422,7 @@ export class SimulatorManager {
     for (const id of this.refsOf(udid)) this.changed(id)
   }
 
-  /** Écran montré, déjà connu du moteur (natif) : sa taille, qui suit la rotation, est retenue. */
+  /** Écran montré, déjà connu du moteur : sa taille, qui suit la rotation, est retenue. */
   private shownScreen(driver: SimulatorDriver | undefined, udid: string): DriverScreen | undefined {
     const view = driver?.screenView?.(udid)
     if (view) this.screens.set(udid, { width: view.width, height: view.height })
@@ -561,7 +502,7 @@ export class SimulatorManager {
     return stream.frames.fresh(this.lastGesture.get(udid) ?? -Infinity, () => this.monotonic())
   }
 
-  /** Taille de l'écran en points (AXe la donne ; sinon déduite de la capture, échelle 3 ou 2). */
+  /** Taille de l'écran en points (lue par le moteur ; sinon déduite de la capture, échelle 3 ou 2). */
   async screen(conversationId: string): Promise<{ width: number; height: number } | null> {
     const device = await this.device(conversationId)
     if (!device || device.state !== 'Booted') return null
@@ -710,8 +651,6 @@ export class SimulatorManager {
       return {
         done: driver.touchDown(udid, point).catch((error: unknown) => {
           this.unremember(udid)
-          // Le doigt n'est pas reposé avec AXe : le geste suivant du panneau ira à lui.
-          if (error instanceof DriverStartError) this.startFailed(driver, error.message)
           throw error
         })
       }
@@ -763,7 +702,7 @@ export class SimulatorManager {
     // lit pas encore (capture qui tarde jusqu'à 15 s) et l'onglet montre le démarrage : rien à
     // mesurer. Sinon, l'état relu au retour sur l'onglet tardait d'autant (recette 2026-12-05).
     const bootingHere = !!shown && shown.status !== 'failed' && !!device && shown.id === device.udid
-    // L'état n'attend jamais la mesure de l'écran (AXe jusqu'à 30 s, capture 15 s sur un simulateur
+    // L'état n'attend jamais la mesure de l'écran (lecture jusqu'à 17 s, capture 15 s sur un simulateur
     // qui ne dessine pas encore, démarré dans Xcode par exemple) : la taille connue, sinon `null`, et
     // une mesure en arrière-plan qui prévient l'onglet une fois faite (revue 324-onglets, M2).
     const live = device?.state === 'Booted' && !bootingHere
@@ -778,7 +717,7 @@ export class SimulatorManager {
     if (check.ok && driver.liveTouch && device?.state === 'Booted' && !bootingHere) {
       driver.prepareTouch?.(device.udid)
     }
-    const error = driver.problemText(check, this.options.axeInstallHint)
+    const error = driver.problemText(check)
     const unreadable = device?.state === 'Booted' && !screen && this.screenFailed(device.udid)
     return {
       conversationId,
@@ -788,22 +727,20 @@ export class SimulatorManager {
       ...(shown ? { boot: shown } : {}),
       touch: check.ok,
       ...(check.ok && driver.liveTouch ? { liveTouch: true as const } : {}),
-      ...this.recordingState(conversationId, check.ok && !!driver.record),
-      ...this.orientation.state(device?.udid, view, check.ok && !!driver.rotate),
-      driver: driver.id,
-      axe: engineView(driver, version, error)
+      ...this.recordingState(conversationId, check.ok),
+      ...this.orientation.state(device?.udid, view, check.ok),
+      engine: {
+        ...(version ? { version } : {}),
+        ...(error ? { error } : {}),
+        ...(driver.path ? { path: driver.path } : {})
+      }
     }
   }
 
   /**
    * Flux vidéo de l'appareil de la conversation : chaque image JPEG va à `onFrame`, la fin du flux
-   * (erreur, appareil arrêté) à `onEnd`. Remplace le flux précédent. `false` sans AXe utilisable
-   * ou sans appareil démarré : l'onglet garde les captures successives.
-   *
-   * D'abord en BGRA (fiche 044 : image de l'appareil lue par AXe, 30 images/s, ≈ 3 Mo par image
-   * dans un tube local, encodée ici en JPEG) quand la taille en pixels de l'écran est connue ;
-   * sinon, ou si ce flux tombe avant sa première image, ou si cette image n'a pas la forme
-   * attendue, en MJPEG (fiche 009 : captures enchaînées par AXe, ≈ 10–18 images/s).
+   * (erreur, appareil arrêté) à `onEnd`. Remplace le flux précédent. `false` sans moteur
+   * utilisable ou sans appareil démarré : l'onglet garde les captures successives.
    */
   async startStream(
     conversationId: string,
@@ -819,9 +756,9 @@ export class SimulatorManager {
   }
 
   /**
-   * Film de l'écran pendant `run` (planche contact, fiche 075) : les images du flux du moteur (le
-   * natif ou AXe, fiche 342), celui de l'onglet s'il tourne, sinon un flux démarré le temps du film. Dure au moins `durationMs` après
-   * la première image, et jusqu'à la fin de `run`.
+   * Film de l'écran pendant `run` (planche contact, fiche 075) : les images du flux du moteur,
+   * celui de l'onglet s'il tourne, sinon un flux démarré le temps du film. Dure au moins
+   * `durationMs` après la première image, et jusqu'à la fin de `run`.
    */
   async film(
     conversationId: string,
@@ -865,7 +802,7 @@ export class SimulatorManager {
   /** Flux de l'appareil de la conversation, démarré s'il ne tourne pas ; `null` si impossible. */
   private async openStream(
     conversationId: string,
-    // Branchés dès la création : un moteur qui échoue tout de suite trouve à qui le dire (fiche 339).
+    // Branchés dès la création : un moteur qui échoue tout de suite trouve à qui le dire.
     handlers?: Pick<StreamHandle, 'onFrame' | 'onEnd'>
   ): Promise<StreamHandle | null> {
     const device = await this.device(conversationId).catch(() => null)
@@ -889,33 +826,21 @@ export class SimulatorManager {
       ...handlers
     }
     this.stream = stream
-    const encode = this.options.encodeBgra
-    const pixels = encode ? await this.pixelSize(udid) : null
-    if (this.stream !== stream) return null
-    const video = driver.video(
-      udid,
-      { pixels, ...(encode ? { encodeBgra: encode } : {}) },
-      {
-        frame: (jpeg) => {
-          if (this.stream !== stream) return
-          stream.frames.push(jpeg, this.monotonic())
-          stream.onFrame?.(jpeg)
-          for (const watch of stream.watchers) watch(jpeg)
-        },
-        end: (reason, cause) => {
-          stream.frames.end()
-          if (this.stream !== stream) return
-          // « Automatique » : le natif n'a pas démarré ; le flux reprend avec AXe (fiche 339).
-          if (cause instanceof DriverStartError) {
-            this.startFailed(driver, reason)
-            if (this.stream !== stream) return
-          }
-          this.stream = undefined
-          stream.ended = true
-          stream.onEnd?.(reason)
-        }
+    const video = driver.video(udid, {
+      frame: (jpeg) => {
+        if (this.stream !== stream) return
+        stream.frames.push(jpeg, this.monotonic())
+        stream.onFrame?.(jpeg)
+        for (const watch of stream.watchers) watch(jpeg)
+      },
+      end: (reason) => {
+        stream.frames.end()
+        if (this.stream !== stream) return
+        this.stream = undefined
+        stream.ended = true
+        stream.onEnd?.(reason)
       }
-    )
+    })
     if (!video) {
       if (this.stream === stream) this.stream = undefined
       return null
@@ -939,50 +864,6 @@ export class SimulatorManager {
     this.stream = undefined
     stream.video?.stop()
     stream.frames.end()
-  }
-
-  /** Taille de l'écran en pixels (une capture `simctl`, gardée par appareil) ; `null` si impossible. */
-  private async pixelSize(udid: string): Promise<{ width: number; height: number } | null> {
-    const known = this.pixels.get(udid)
-    if (known) return known
-    try {
-      const image = this.options.resize(await this.simctl.screenshot(udid), 1, 1)
-      const size = { width: image.sourceWidth, height: image.sourceHeight }
-      this.pixels.set(udid, size)
-      return size
-    } catch {
-      return null
-    }
-  }
-
-  /**
-   * Moteur changé dans les Réglages (fiche 337) : la bascule se fait tout de suite (l'ancien arrête
-   * ce qu'il a lancé), le flux de l'onglet affiché reprend avec le nouveau moteur, et l'onglet relit
-   * son état (moteur, « Lecture de l'écran »).
-   */
-  async driverChanged(): Promise<void> {
-    // Choix fait à la main : « Automatique » réessaiera le natif (fiche 339).
-    this.choice.reset()
-    return this.switchDriver()
-  }
-
-  /** Passe au moteur voulu maintenant ; le flux de l'onglet affiché reprend avec lui. */
-  private async switchDriver(): Promise<void> {
-    const shown = this.stream
-    const driver = this.driver()
-    if (!shown) return
-    const { conversationId, onFrame, onEnd } = shown
-    if (shown.driver !== driver && onFrame && onEnd) {
-      // Une fin déjà annoncée par le nouveau flux garde sa vraie raison : pas de seconde fin.
-      let ended = false
-      const end = (reason: string) => {
-        ended = true
-        onEnd(reason)
-      }
-      const started = await this.startStream(conversationId, onFrame, end).catch(() => false)
-      if (!started && !ended) onEnd('simulator engine changed')
-    }
-    this.changed(conversationId)
   }
 
   /** Quelque chose a changé à l'écran ou sur l'appareil : l'onglet se rafraîchit. */

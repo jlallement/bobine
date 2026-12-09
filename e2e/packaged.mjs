@@ -59,8 +59,8 @@ const check = (ok, label) => {
 
 const userData = mkdtempSync(join(tmpdir(), 'bob-packaged-'))
 const { username, shell } = userInfo()
-// `xcrun` neutre : l'essai ne regarde jamais les simulateurs réels de la machine, mais l'AXe livré
-// avec l'app (ADR-0009) doit être trouvé et répondre.
+// `xcrun` neutre : l'essai ne regarde jamais les simulateurs réels de la machine, mais l'aide du
+// moteur livrée avec l'app (ADR-0093) doit être trouvée.
 const xcrun = join(userData, 'xcrun')
 writeFileSync(xcrun, `#!/bin/sh\n[ "$2" = list ] && echo '{"devices":{}}'\nexit 0\n`)
 chmodSync(xcrun, 0o755)
@@ -244,39 +244,28 @@ async function basics() {
       `police des icônes du terminal chargée dans l’app packagée (${symbols})`
     )
 
-    // Moteur du simulateur « Automatique » (fiche 339) : sur un Mac avec Xcode 27, l'aide native
-    // livrée (Contents/Resources/sim-helper) sert, sous son bac à sable ; sinon AXe livré.
-    const simulatorState = () =>
-      ev(`(async () => {
-        const { activeId } = await window.api.conversations.get()
-        return window.api.simulator.getState(activeId)
-      })()`)
-    const auto = await simulatorState()
-    const engines = await ev(`window.api.simulator.drivers()`)
-    if (engines?.auto === 'native') {
-      const bundledHelper = join(app, 'Contents', 'Resources', 'sim-helper', 'bobine-sim-helper')
+    // Moteur du simulateur (fiche 344, ADR-0093 : le seul, sans repli) : sur un Mac avec Xcode 27,
+    // l'aide livrée (Contents/Resources/sim-helper) sert, sous son bac à sable ; sinon le panneau dit
+    // pourquoi. AXe n'est plus livré.
+    const simulator = await ev(`(async () => {
+      const { activeId } = await window.api.conversations.get()
+      return window.api.simulator.getState(activeId)
+    })()`)
+    const bundledHelper = join(app, 'Contents', 'Resources', 'sim-helper', 'bobine-sim-helper')
+    if (simulator?.touch === true) {
       check(
-        auto?.driver === 'native' && auto?.touch === true && auto?.axe?.path === bundledHelper,
-        `moteur natif livré utilisé en « Automatique » (${auto?.axe?.version ?? auto?.axe?.error ?? 'aucun état'} : ${auto?.axe?.path ?? 'aucun'})`
+        simulator?.engine?.path === bundledHelper,
+        `moteur du simulateur : l'aide livrée sert (${simulator?.engine?.version ?? '?'} : ${simulator?.engine?.path ?? 'aucune'})`
       )
     } else {
-      console.log(
-        `    · « Automatique » emploie AXe ici (natif : ${JSON.stringify(engines?.drivers?.find((d) => d.id === 'native'))})`
+      check(
+        typeof simulator?.engine?.error === 'string' && simulator.engine.error.length > 20,
+        `moteur du simulateur inutilisable ici : la raison est dite (${simulator?.engine?.error ?? 'aucune'})`
       )
     }
-    // AXe livré avec l'app (Contents/Resources/axe) : trouvé sans PATH, répond, version suffisante.
-    // Choisi à la main (profil temporaire de l'essai) pour l'essayer même quand le natif sert.
-    await ev(`window.api.settings.setPreferences({ simulatorDriver: 'axe' })`)
-    const simulator = await simulatorState()
-    // Le binaire du paquet, pas un AXe installé sur la machine (`~/.local/bin`, Homebrew) : l'app
-    // y retomberait sinon en silence.
-    const bundledAxe = join(app, 'Contents', 'Resources', 'axe', 'axe')
     check(
-      simulator?.driver !== 'native' &&
-        simulator?.touch === true &&
-        typeof simulator?.axe?.version === 'string' &&
-        simulator?.axe?.path === bundledAxe,
-      `AXe embarqué utilisé (${simulator?.axe?.version ?? simulator?.axe?.error ?? 'aucun état'} : ${simulator?.axe?.path ?? 'aucun'})`
+      existsSync(bundledHelper) && !existsSync(join(app, 'Contents', 'Resources', 'axe')),
+      'aide du moteur livrée ; AXe absent du paquet (fiche 344)'
     )
 
     const shot = await cdp('Page.captureScreenshot', { format: 'png' })
