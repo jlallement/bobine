@@ -1,6 +1,6 @@
 /**
- * Lancement de commandes (`xcrun simctl`, `xcodebuild`, l'aide du simulateur) : injecté dans le simulateur pour
- * pouvoir le tester sans Xcode.
+ * Lancement de commandes (`xcrun simctl`, `xcodebuild`, l'aide du simulateur) : injecté dans le
+ * simulateur pour pouvoir le tester sans Xcode.
  */
 import { execFile } from 'node:child_process'
 import { launchContext, launchSystem, planLaunch, withClosedFds } from '../process-launch.ts'

@@ -4,9 +4,9 @@ import { join } from 'node:path'
 import { L, root, check, withApp } from '../lib.mjs'
 
 /**
- * Rotation et posture du simulateur iOS (fiche 343), sans simulateur : faux `xcrun` et
- * fausse aide du moteur (`e2e/fixtures/faux-sim-helper.mjs`, protocole 4) qui imite un iPhone, puis un
- * iPhone Duo. Images d'essai : `simulateur*.jpg` (debout, couchée, écrans du Duo).
+ * Rotation et posture du simulateur iOS (fiche 343), sans simulateur : faux `xcrun` et fausse aide
+ * du moteur (`e2e/fixtures/faux-sim-helper.mjs`, protocole 4) qui imite un iPhone, puis un iPhone
+ * Duo. Images d'essai : `simulateur*.jpg` (debout, couchée, écrans du Duo).
  */
 export async function simulatorRotationSuite(scheme) {
   console.log(`\n— Simulateur iOS : rotation et posture (${scheme})`)

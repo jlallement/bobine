@@ -8,7 +8,8 @@
  * Réglages, puis la passe du moteur (`simulator-smoke-native.mts`) : la vraie aide sous son bac à
  * sable lit l'écran, touche, colle et tape du texte, capture, filme ; enfin supprime le simulateur
  * (sauf --keep). `--udid` : un simulateur d'essai déjà démarré, pris tel quel (ni créé, ni arrêté,
- * ni supprimé ; Réglages y est ouvert et fermé). L'aide se construit d'abord : `./scripts/build-sim-helper` (Xcode 27).
+ * ni supprimé ; Réglages y est ouvert et fermé). L'aide se construit d'abord :
+ * `./scripts/build-sim-helper` (Xcode 27).
  */
 import { parseArgs } from 'node:util'
 import { runCommand } from '../src/main/simulator/run.ts'
@@ -75,7 +76,9 @@ async function openSettings(simctl: Simctl, udid: string): Promise<void> {
   await sleep(2500)
 }
 
-/** Simulateur d'essai déjà démarré (`--udid`) : la passe du moteur seule, rien d'autre n'y change. */
+/**
+ * Simulateur d'essai déjà démarré (`--udid`) : la passe du moteur seule, rien d'autre n'y change.
+ */
 async function reuse(simctl: Simctl, udid: string): Promise<void> {
   const device = (await simctl.devices()).find((d) => d.udid === udid)
   check(

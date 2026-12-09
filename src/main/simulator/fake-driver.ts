@@ -5,6 +5,7 @@
  */
 import type { SimulatorPosture } from '@shared/simulator'
 import {
+  DriverStartError,
   strokeToken,
   type DriverCheck,
   type HardwareButton,
@@ -46,6 +47,11 @@ export class FakeDriver implements SimulatorDriver {
   endImmediately?: string
   /** Le toucher suivant échoue après envoi (erreur ordinaire, pas un échec de démarrage). */
   failNextTap?: string
+  /**
+   * Le prochain toucher ou flux échoue au démarrage du moteur pour l'appareil, avec ce problème
+   * (fiche 344) : retenu par `problemFor` jusqu'à un toucher réussi ou l'oubli de l'appareil.
+   */
+  failNextStart?: DriverCheck
   /** Flux ouverts, avec de quoi leur faire envoyer des images. */
   readonly videos: Array<{ udid: string; sink: VideoSink; stopped: boolean }> = []
   disposed = 0
@@ -62,6 +68,7 @@ export class FakeDriver implements SimulatorDriver {
   /** Le prochain démarrage d'enregistrement échoue avec ce texte. */
   failRecordStart?: string
 
+  private readonly problems = new Map<string, DriverCheck>()
   private chain: Promise<void> = Promise.resolve()
   private contact: { udid: string; failed: boolean; last: Point } | undefined
   private nextMove: Point | undefined
@@ -84,6 +91,22 @@ export class FakeDriver implements SimulatorDriver {
     return check.ok ? '' : `Fake driver: ${check.problem}`
   }
 
+  problemFor(udid: string): DriverCheck | undefined {
+    return this.problems.get(udid)
+  }
+
+  /** Démarrage du moteur pour l'appareil : raté une fois si `failNextStart` est donné. */
+  private started(udid: string): string | undefined {
+    const problem = this.failNextStart
+    this.failNextStart = undefined
+    if (!problem) {
+      this.problems.delete(udid)
+      return undefined
+    }
+    this.problems.set(udid, problem)
+    return this.problemForAgent(problem)
+  }
+
   describe(udid: string): Promise<UiElement[]> {
     this.calls.push(`describe ${udid}`)
     if (this.describeError) return Promise.reject(this.describeError)
@@ -92,6 +115,8 @@ export class FakeDriver implements SimulatorDriver {
 
   tap(udid: string, point: Point, holdSeconds?: number): Promise<void> {
     this.calls.push(`tap ${at(point)}${holdSeconds ? ` hold ${holdSeconds}` : ''}`)
+    const refused = this.started(udid)
+    if (refused) return Promise.reject(new DriverStartError(refused))
     const failure = this.failNextTap
     this.failNextTap = undefined
     return failure ? Promise.reject(new Error(failure)) : Promise.resolve()
@@ -204,7 +229,7 @@ export class FakeDriver implements SimulatorDriver {
     this.calls.push(`video ${udid}`)
     const entry = { udid, sink, stopped: false }
     this.videos.push(entry)
-    const ending = this.endImmediately
+    const ending = this.started(udid) ?? this.endImmediately
     if (ending) queueMicrotask(() => !entry.stopped && sink.end(ending))
     return { stop: () => void (entry.stopped = true) }
   }
@@ -275,6 +300,7 @@ export class FakeDriver implements SimulatorDriver {
 
   forget(udid: string): void {
     this.calls.push(`forget ${udid}`)
+    this.problems.delete(udid)
     // Comme le moteur natif : l'enregistrement en cours est fini avant d'oublier l'appareil.
     for (const recording of this.recordings)
       if (recording.udid === udid)

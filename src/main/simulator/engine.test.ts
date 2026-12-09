@@ -2,13 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { AVAILABILITY_TTL_MS, SimulatorEngine, type EngineSource } from './engine'
 import { FakeDriver } from './fake-driver'
 
-/** Le moteur unique du simulateur iOS (fiche 344, ADR-0093) : créé au besoin, recréé s'il devient disponible. */
+/**
+ * Le moteur unique du simulateur iOS (fiche 344, ADR-0093) : créé au besoin, recréé s'il devient
+ * disponible.
+ */
 
 function bench(initially: boolean) {
-  const state = { available: initially, availabilityCalls: 0, now: 0 }
+  const state = {
+    available: initially,
+    reason: 'missing' as string | undefined,
+    availabilityCalls: 0,
+    now: 0
+  }
   const created: FakeDriver[] = []
   const source: EngineSource = {
-    available: () => (state.availabilityCalls++, state.available),
+    unavailable: () => (state.availabilityCalls++, state.available ? undefined : state.reason),
     create: () => {
       const driver = new FakeDriver()
       created.push(driver)
@@ -62,6 +70,21 @@ describe('moteur du simulateur iOS (fiche 344)', () => {
     expect(engine.current()).toBe(first)
     expect(created).toHaveLength(1)
     expect(state.availabilityCalls).toBe(3)
+  })
+
+  it('toujours indisponible, mais pour une autre raison : recréé, pour dire la bonne (relecture M2)', () => {
+    const { state, created, engine } = bench(false)
+    const missing = engine.current()
+    // L'aide est construite pendant que l'app tourne, mais ce Mac a Xcode 26.
+    state.reason = 'needsXcode27'
+    state.now += AVAILABILITY_TTL_MS
+    const needsXcode27 = engine.current()
+    expect(needsXcode27).not.toBe(missing)
+    expect(created[0]?.disposed).toBe(1)
+    // Même raison au délai suivant : gardé.
+    state.now += AVAILABILITY_TTL_MS
+    expect(engine.current()).toBe(needsXcode27)
+    expect(created).toHaveLength(2)
   })
 
   it('sortie de l’app : le moteur est arrêté, un usage suivant en crée un neuf', () => {

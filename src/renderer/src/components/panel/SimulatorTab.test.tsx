@@ -1,8 +1,8 @@
 /**
- * Onglet « Simulateur » rendu sans l'app ni moteur (fiches 008, 009, 044, 066, 084) : remplaçant des
- * vérifications de composant de la suite e2e `simulator` (inventaire B, #5, #7 à #9, #11, #14 côté
- * onglet, #15, #16, #19, #20). Le main est simulé par `window.api.simulator`. jsdom n'a ni mise en
- * page ni décodage d'image : la place de l'onglet et la boîte de l'écran sont données
+ * Onglet « Simulateur » rendu sans l'app ni moteur (fiches 008, 009, 044, 066, 084) : remplaçant
+ * des vérifications de composant de la suite e2e `simulator` (inventaire B, #5, #7 à #9, #11, #14
+ * côté onglet, #15, #16, #19, #20). Le main est simulé par `window.api.simulator`. jsdom n'a ni
+ * mise en page ni décodage d'image : la place de l'onglet et la boîte de l'écran sont données
  * (`clientWidth`, `getBoundingClientRect`), `createImageBitmap` et le canevas sont simulés. Le vrai
  * flux (moteur → main → canevas), le châssis dessiné et la barre sous l'appareil restent à l'e2e et
  * aux captures.
@@ -269,6 +269,18 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     ).toBeTruthy()
     await waitFor(() => expect(app.simulator.screenshot.mock.calls.length).toBeGreaterThan(before))
     expect(await screen.findByTestId('simulator-screen')).toBeTruthy()
+  })
+
+  it('moteur qui ne démarre pas pour l’appareil : sa raison une seule fois, sous la barre (fiche 344)', async () => {
+    const app = main({ stream: true })
+    show()
+    await waitFor(() => expect(screen.getByTestId('simulator-live')).toBeTruthy())
+    const reason = 'Touchers, lecture de l’écran et vidéo indisponibles : ils demandent Xcode 27.'
+    app.end(reason)
+    app.state({ ...STATE, touch: false, engine: { ...STATE.engine, error: reason } })
+    expect(screen.getByTestId('simulator-engine-hint').textContent).toBe(reason)
+    expect(screen.getAllByText(reason, { exact: false })).toHaveLength(1)
+    expect(screen.queryByText(/Flux vidéo interrompu/)).toBeNull()
   })
 
   it('« Joindre au message » : l’écran part dans la zone de saisie', async () => {

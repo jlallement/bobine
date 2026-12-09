@@ -75,6 +75,16 @@ const NO_ENGINE = 'The iOS Simulator engine cannot drive this simulator.'
 /** Ce qui reste possible sans le moteur, pour l'agent. */
 const MEANWHILE =
   'Meanwhile, ios_screenshot, ios_open_url, ios_launch and builds still work (through simctl).'
+
+/** Le moteur ne peut pas servir cet appareil : le texte pour l'agent, et le problème à traduire. */
+class EngineRefusal extends Error {
+  readonly check: DriverCheck
+  constructor(check: DriverCheck, message: string) {
+    super(message)
+    this.name = 'EngineRefusal'
+    this.check = check
+  }
+}
 /** Un doigt sans nouvelles depuis ce temps est relevé (fenêtre fermée en plein geste). */
 const STALE_CONTACT_MS = 10_000
 /** Flux du panneau : images par seconde, échelle et qualité demandées à l'aide (fiche 337). */
@@ -111,7 +121,12 @@ interface Slot {
   /** Heures des sorties imprévues récentes. */
   crashes: number[]
   /** Le moteur refuse cet appareil (aide tombée trop souvent, Xcode trop ancien…), et pourquoi. */
-  disabled: string | undefined
+  disabled: DriverCheck | undefined
+  /**
+   * Dernier démarrage raté de l'aide (fiche 344) : ce que l'onglet dit à la place des touchers,
+   * jusqu'au prochain démarrage réussi ou à l'oubli de l'appareil.
+   */
+  problem: DriverCheck | undefined
   idle: NodeJS.Timeout | undefined
   /** Flux ouverts sur cette aide. */
   streams: Map<number, { sink: VideoSink; done: boolean }>
@@ -227,6 +242,8 @@ export class NativeDriver implements SimulatorDriver {
       return t('simulator.engineProblem.needsXcode27')
     if (check.problem === 'too-old')
       return t('simulator.engineProblem.tooOld', { version: check.version ?? '?' })
+    if (check.problem === 'stopped')
+      return t('simulator.engineProblem.stopped', { count: MAX_RESTARTS })
     return t('simulator.engineProblem.unusable', { detail: check.detail ?? check.version ?? '' })
   }
 
@@ -236,6 +253,8 @@ export class NativeDriver implements SimulatorDriver {
       return `${NO_ENGINE} The simulator engine is not included in this build of Bobine: tell the user to reinstall Bobine (in development: ./scripts/build-sim-helper). ${MEANWHILE}`
     if (check.problem === 'unavailable' && check.detail === 'needsXcode27')
       return `${NO_ENGINE} It needs Xcode 27: tell the user to install Xcode 27 and open it once. ${MEANWHILE}`
+    if (check.problem === 'stopped')
+      return `The simulator engine stopped ${MAX_RESTARTS} times in a minute for this device; it is off until the device restarts (ios_shutdown then ios_boot), or until Bobine restarts. ${MEANWHILE}`
     if (check.problem === 'too-old')
       return `${NO_ENGINE} Its helper is too old for this version of Bobine (helper ${check.version ?? '?'}): tell the user to reinstall Bobine (in development: ./scripts/build-sim-helper). ${MEANWHILE}`
     return `${NO_ENGINE} Its helper does not answer${check.detail ? ` (${check.detail})` : ''}: tell the user to restart Bobine, then to check Settings › Diagnostics if it persists. ${MEANWHILE}`
@@ -251,6 +270,7 @@ export class NativeDriver implements SimulatorDriver {
         launching: undefined,
         crashes: [],
         disabled: undefined,
+        problem: undefined,
         idle: undefined,
         streams: new Map(),
         reads: Promise.resolve()
@@ -295,25 +315,38 @@ export class NativeDriver implements SimulatorDriver {
       process = await this.startHelper(udid, slot)
     } catch (error) {
       if (this.slots.get(udid) !== slot) throw error
+      slot.problem =
+        error instanceof EngineRefusal
+          ? error.check
+          : { ok: false, problem: 'unusable', detail: messageOf(error) }
       throw new DriverStartError(messageOf(error), { cause: error })
     }
     if (!process)
       throw new Error('The simulator device was forgotten while its helper was starting')
+    slot.problem = undefined
     return process
+  }
+
+  /** Le dernier démarrage de l'aide de cet appareil a échoué, et pourquoi (fiche 344). */
+  problemFor(udid: string): DriverCheck | undefined {
+    return this.slots.get(udid)?.problem
+  }
+
+  /** Refus du moteur pour cet appareil, avec le problème à dire (fiche 344). */
+  private refuse(check: DriverCheck): EngineRefusal {
+    return new EngineRefusal(check, this.problemForAgent(check))
   }
 
   /** Lance l'aide de la place ; `undefined` si la place est oubliée entre-temps. */
   private async startHelper(udid: string, slot: Slot): Promise<HelperProcess | undefined> {
-    if (slot.disabled) throw new Error(slot.disabled)
+    if (slot.disabled) throw this.refuse(slot.disabled)
     const unavailable = this.unavailable()
     if (unavailable)
-      throw new Error(
-        this.problemForAgent({
-          ok: false,
-          problem: unavailable === 'missing' ? 'missing' : 'unavailable',
-          detail: unavailable
-        })
-      )
+      throw this.refuse({
+        ok: false,
+        problem: unavailable === 'missing' ? 'missing' : 'unavailable',
+        detail: unavailable
+      })
     if (!slot.process || slot.process.gone) {
       // Une seule aide par appareil, même si flux et doigt arrivent pendant l'attente (revue M1).
       slot.launching ??= this.prepare(udid, slot).finally(() => (slot.launching = undefined))
@@ -324,12 +357,14 @@ export class NativeDriver implements SimulatorDriver {
     try {
       await process.start()
     } catch (error) {
-      if (error instanceof HelperError && error.kind === 'fatal' && error.code === 'needs-xcode-27')
-        slot.disabled = this.problemForAgent({
-          ok: false,
-          problem: 'unavailable',
-          detail: 'needsXcode27'
-        })
+      if (
+        error instanceof HelperError &&
+        error.kind === 'fatal' &&
+        error.code === 'needs-xcode-27'
+      ) {
+        slot.disabled = { ok: false, problem: 'unavailable', detail: 'needsXcode27' }
+        throw this.refuse(slot.disabled)
+      }
       throw error
     }
     return process
@@ -341,8 +376,8 @@ export class NativeDriver implements SimulatorDriver {
     const now = (this.options.now ?? Date.now)()
     slot.crashes = slot.crashes.filter((at) => now - at < CRASH_WINDOW_MS)
     if (slot.crashes.length >= MAX_RESTARTS) {
-      slot.disabled = `The simulator engine stopped ${MAX_RESTARTS} times in a minute for this device; it is off until the device restarts (ios_shutdown then ios_boot), or until Bobine restarts. ${MEANWHILE}`
-      throw new Error(slot.disabled)
+      slot.disabled = { ok: false, problem: 'stopped' }
+      throw this.refuse(slot.disabled)
     }
     const developerDir = await this.options.developerDir?.()
     // Appareil oublié (arrêt, bascule de moteur) pendant l'attente : rien n'est lancé.

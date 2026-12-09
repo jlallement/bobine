@@ -17,7 +17,7 @@ describe('moteur natif : source du moteur (fiche 344)', () => {
       env: {},
       platform: 'darwin'
     })
-    expect(entry.available()).toBe(false)
+    expect(entry.unavailable()).toBe('missing')
     await expect(entry.create().check()).resolves.toEqual({ ok: false, problem: 'missing' })
   })
 
@@ -28,7 +28,7 @@ describe('moteur natif : source du moteur (fiche 344)', () => {
       env: { BOBINE_SIM_HELPER: '/faux/aide' },
       platform: 'linux'
     })
-    expect(entry.available()).toBe(false)
+    expect(entry.unavailable()).toBe('missing')
     await expect(entry.create().check()).resolves.toEqual({ ok: false, problem: 'missing' })
   })
 
@@ -39,7 +39,7 @@ describe('moteur natif : source du moteur (fiche 344)', () => {
       env: { BOBINE_SIM_HELPER: '/faux/aide' },
       platform: 'darwin'
     })
-    expect(entry.available()).toBe(true)
+    expect(entry.unavailable()).toBeUndefined()
     const driver = entry.create()
     expect(driver.path).toBe('/faux/aide')
     // Le moteur lit l'écran lui-même (fiche 340) : plus de moteur de lecture délégué.
@@ -54,7 +54,7 @@ describe('moteur natif : source du moteur (fiche 344)', () => {
     // Sans la variable, l'aide construite est trouvée…
     expect(entry({}).create().path).toBe(join(built, HELPER_BINARY))
     // … vide, elle ne l'est pas.
-    expect(entry({ BOBINE_SIM_HELPER: '' }).available()).toBe(false)
+    expect(entry({ BOBINE_SIM_HELPER: '' }).unavailable()).toBe('missing')
     await expect(entry({ BOBINE_SIM_HELPER: '' }).create().check()).resolves.toEqual({
       ok: false,
       problem: 'missing'
@@ -91,7 +91,7 @@ describe('moteur natif : source du moteur (fiche 344)', () => {
         platform: 'darwin',
         packaged
       })
-    expect(source(false).available()).toBe(false)
+    expect(source(false).unavailable()).toBe('needsXcode27')
     await expect(source(false).create().check()).resolves.toEqual({
       ok: false,
       problem: 'unavailable',

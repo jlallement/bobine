@@ -245,8 +245,8 @@ async function basics() {
     )
 
     // Moteur du simulateur (fiche 344, ADR-0093 : le seul, sans repli) : sur un Mac avec Xcode 27,
-    // l'aide livrée (Contents/Resources/sim-helper) sert, sous son bac à sable ; sinon le panneau dit
-    // pourquoi. AXe n'est plus livré.
+    // l'aide livrée (Contents/Resources/sim-helper) sert, sous son bac à sable ; sinon le panneau
+    // dit pourquoi. AXe n'est plus livré.
     const simulator = await ev(`(async () => {
       const { activeId } = await window.api.conversations.get()
       return window.api.simulator.getState(activeId)

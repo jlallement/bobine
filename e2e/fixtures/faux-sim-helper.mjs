@@ -74,6 +74,12 @@ const out = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const note = (line) => log && appendFileSync(log, `${line}\n`)
 
 note(`start ${udid} pid ${process.pid}`)
+// Refus au démarrage (fiche 344) : `--version` a répondu, mais l'aide ne sert pas cet appareil.
+const fatal = process.env.FAUX_SIM_HELPER_FATAL
+if (fatal) {
+  out({ type: 'fatal', code: fatal, message: `faux refus : ${fatal}` })
+  process.exit(1)
+}
 out({
   type: 'hello',
   protocol: 4,

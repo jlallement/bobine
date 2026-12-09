@@ -1,6 +1,6 @@
 # ADR-0091 — Enregistrement vidéo du simulateur iOS par l'aide native
 
-- **Statut** : accepté (2026-12-09)
+- **Statut** : accepté (2026-12-09) — point « AXe refuse » caduc, ADR-0093
 - **Date** : 2026-12-09
 - **Précise** : ADR-0087 (bac à sable de l'aide native)
 

@@ -81,9 +81,15 @@ describe('moteur natif : disponibilité', () => {
     fake.options.greeting = { fatal: 'needs-xcode-27' }
     const { driver } = make(fake, { coreSimulator: undefined })
     expect(driver.unavailable()).toBeUndefined()
-    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/needs-xcode-27/)
-    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/Xcode 27/)
+    // L'aide elle-même dit qu'il faut Xcode 27 : l'agent sait quoi dire, l'onglet aussi (fiche
+    // 344).
+    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/install Xcode 27/)
+    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/install Xcode 27/)
     expect(fake.children).toHaveLength(1)
+    const problem = driver.problemFor(UDID)
+    if (!problem) throw new Error('problème attendu pour l’appareil')
+    expect(problem).toEqual({ ok: false, problem: 'unavailable', detail: 'needsXcode27' })
+    expect(driver.problemText(problem)).toMatch(/Installez Xcode 27 et ouvrez-le une fois/)
   })
 
   it('version du protocole inconnue : `too-old`', async () => {
@@ -542,6 +548,41 @@ describe('moteur natif : échec de démarrage, distingué d’un geste raté (fi
     }
     const error = await driver.tap(UDID, { x: 1, y: 1 }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(DriverStartError)
+    // L'onglet le dit, traduit ; l'appareil redémarré (`forget`), plus rien n'est retenu.
+    const problem = driver.problemFor(UDID)
+    if (!problem) throw new Error('problème attendu pour l’appareil')
+    expect(problem).toEqual({ ok: false, problem: 'stopped' })
+    expect(driver.problemText(problem)).toMatch(
+      /arrêté 3 fois en une minute.*Redémarrez l’appareil/
+    )
+    expect(driver.problemForAgent(problem)).toMatch(
+      /3 times in a minute.*ios_shutdown then ios_boot/
+    )
+    driver.forget(UDID)
+    expect(driver.problemFor(UDID)).toBeUndefined()
+  })
+
+  it('aide qui ne démarre pas : problème retenu pour l’appareil, effacé au démarrage suivant réussi (fiche 344)', async () => {
+    const fake = new FakeHelper()
+    fake.options.greeting = 'garbage'
+    const { driver } = make(fake)
+    expect(driver.problemFor(UDID)).toBeUndefined()
+    const error = await driver.tap(UDID, { x: 1, y: 1 }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(DriverStartError)
+    const problem = driver.problemFor(UDID)
+    if (!problem) throw new Error('problème attendu pour l’appareil')
+    expect(problem).toMatchObject({
+      ok: false,
+      problem: 'unusable',
+      detail: expect.stringMatching(/unreadable/)
+    })
+    expect(driver.problemText(problem)).toMatch(
+      /ne répond pas \(.*unreadable.*\)\. Relancez Bobine/
+    )
+    expect(driver.problemFor('AUTRE')).toBeUndefined()
+    fake.options.greeting = undefined
+    await driver.tap(UDID, { x: 1, y: 1 })
+    expect(driver.problemFor(UDID)).toBeUndefined()
   })
 
   it('aide tombée pendant le geste : erreur ordinaire (le geste a pu partir)', async () => {

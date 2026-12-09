@@ -428,8 +428,8 @@ async function start(): Promise<void> {
     openInBrowser: (id, url) => browser.driverFor(id).navigate(url)
   })
 
-  // Simulateur iOS : simctl, et le moteur natif pour les touchers, la lecture et la vidéo
-  // (fiches 008, 337, 344). BOBINE_XCRUN : commande imposée (essais de bout en bout sans simulateur).
+  // Simulateur iOS : simctl, et le moteur natif pour les touchers, la lecture et la vidéo (fiches
+  // 008, 337, 344). BOBINE_XCRUN : commande imposée (essais de bout en bout sans simulateur).
   const xcrun = process.env['BOBINE_XCRUN'] ?? 'xcrun'
   const {
     manager: simulator,

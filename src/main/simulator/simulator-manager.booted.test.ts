@@ -35,7 +35,7 @@ function bench(options: { listDelays?: number[]; keyboard?: KeyboardLayouts } = 
   const driver = new FakeDriver()
   let availabilityCalls = 0
   const engine = new SimulatorEngine({
-    available: () => (availabilityCalls++, true),
+    unavailable: () => (availabilityCalls++, undefined),
     create: () => driver
   })
   let now = 0

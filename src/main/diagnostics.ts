@@ -203,8 +203,11 @@ async function iosGroup(facts: SystemFacts & { xcrun: string }): Promise<Diagnos
       detail: `${name || 'Xcode'} · ${tildify(developer, home)}`
     })
   }
+  // Sans Xcode complet, la ligne Xcode dit déjà quoi faire : ni simulateurs à lister, ni moteur
+  // (qui se dirait prêt sans rien à piloter).
   if (xcode) checks.push(await simulatorsCheck(facts))
-  if (facts.simulatorEngine) checks.push(await engineCheck(facts.simulatorEngine, facts.home))
+  if (xcode && facts.simulatorEngine)
+    checks.push(await engineCheck(facts.simulatorEngine, facts.home))
   return { id: 'ios', title: t('diagnostics.group.ios'), checks }
 }
 

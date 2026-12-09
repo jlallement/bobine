@@ -190,7 +190,6 @@ const KNOWN: Record<keyof Settings, true> = {
   extra: true
 }
 
-/** Champs d'une version plus récente, gardés pour la prochaine écriture. */
 /**
  * Champs retirés par Bobine elle-même : ni lus ni gardés, donc effacés du fichier à la prochaine
  * écriture. `simulatorDriver` : le moteur du simulateur iOS (fiche 344, ADR-0093), il n'y en a plus
@@ -198,6 +197,7 @@ const KNOWN: Record<keyof Settings, true> = {
  */
 const RETIRED: ReadonlySet<string> = new Set(['simulatorDriver'])
 
+/** Champs d'une version plus récente, gardés pour la prochaine écriture. */
 function unknownFields(obj: Record<string, unknown>): Record<string, unknown> | undefined {
   const extra = Object.fromEntries(
     Object.entries(obj).filter(([key]) => !(key in KNOWN) && !RETIRED.has(key))

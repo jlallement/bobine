@@ -238,7 +238,9 @@ async function main(): Promise<void> {
     check(page.focused(), `${label} : champ au point`)
     await sleep(1500) // clavier affiché : une frappe pendant son animation se perd
   }
-  /** Le texte tapé touche par touche dans le champ de la page ; un échec est rouge, sans relance. */
+  /**
+   * Le texte tapé touche par touche dans le champ de la page ; un échec est rouge, sans relance.
+   */
   const typeAndCheck = async (step: string, expectedLayout: string) => {
     try {
       await openField('moteur', native)

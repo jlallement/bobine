@@ -134,15 +134,36 @@ describe('diagnostic — l’app et son environnement (fiche 061)', () => {
       level: 'warning',
       command: 'sudo xcode-select -s /Applications/Xcode.app'
     })
-    // Sans Xcode complet, pas de simulateurs à lister.
+    // Sans Xcode complet, pas de simulateurs à lister, ni de moteur (relecture 344, m6) : la ligne
+    // Xcode dit quoi faire.
     expect(check(groups, 'ios', 'simulators')).toBeUndefined()
-    // Moteur sans Xcode 27 (fiche 344) : avertissement, avec la marche à suivre du moteur.
+    expect(check(groups, 'ios', 'simulatorEngine')).toBeUndefined()
+    expect(check(groups, 'android', 'sdk')?.level).toBe('optional')
+  })
+
+  it('Xcode présent mais pas Xcode 27 (fiche 344) : le moteur avertit, avec sa marche à suivre', async () => {
+    const groups = await systemGroups(
+      facts({
+        simulatorEngine: engine({ ok: false, problem: 'unavailable', detail: 'needsXcode27' })
+      })
+    )
+    expect(check(groups, 'ios', 'xcode')?.level).toBe('ok')
     expect(check(groups, 'ios', 'simulatorEngine')).toMatchObject({
       level: 'warning',
       detail: 'indisponible',
       fix: 'texte du moteur : unavailable needsXcode27'
     })
-    expect(check(groups, 'android', 'sdk')?.level).toBe('optional')
+  })
+
+  it('moteur prêt mais aucun Xcode : pas de ligne « prêt » trompeuse (relecture 344, m6)', async () => {
+    const groups = await systemGroups(
+      facts({
+        run: fakeRun({ 'xcode-select -p': { code: 2 } }),
+        simulatorEngine: engine({ ok: true, version: '0.4.0' })
+      })
+    )
+    expect(check(groups, 'ios', 'xcode')?.level).not.toBe('ok')
+    expect(check(groups, 'ios', 'simulatorEngine')).toBeUndefined()
   })
 
   it('aucun dossier choisi (fiche 093) : dit tel quel, pas « introuvable »', async () => {

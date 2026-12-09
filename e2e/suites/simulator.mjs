@@ -115,8 +115,8 @@ exit 0
           /^describe$/m.test(helperCalls()),
           'la taille de l’écran est lue par l’aide (lecture native, fiche 340)'
         )
-        // Débit calculé pendant le direct (la version du moteur en infobulle) ; en panneau étroit il
-        // cède sa place au nom de l'appareil, qui reste lisible (« iPhone factice » en entier).
+        // Débit calculé pendant le direct (la version du moteur en infobulle) ; en panneau étroit
+        // il cède sa place au nom de l'appareil, qui reste lisible (« iPhone factice » en entier).
         await ui.waitFor(`/^\\d+ fps$/.test(${ui.$('simulator-fps')}?.textContent ?? '')`, 5000)
         check(
           await ui.ev(
@@ -163,7 +163,8 @@ exit 0
         )
         await sleep(500)
         const live = after()
-        // Étapes du doigt dans l'ordre reçu par l'aide : appui, déplacements, relâchement (revue 336).
+        // Étapes du doigt dans l'ordre reçu par l'aide : appui, déplacements, relâchement (revue
+        // 336).
         const phases = live
           .split('\n')
           .filter((line) => /^touch(Down|Move|Up) /.test(line))
@@ -187,7 +188,8 @@ exit 0
         // Attente bornée de ce que l'aide a reçu (5 s au plus), pas une pause fixe.
         for (let i = 0; i < 50 && !/^swipe$/m.test(after()); i++) await sleep(100)
         check(/^swipe$/m.test(after()), 'molette : un balayage court par l’aide')
-        // Le flux de l'aide ne s'arrête pas de lui-même (l'ancien faux AXe, si) : toujours en direct.
+        // Le flux de l'aide ne s'arrête pas de lui-même (l'ancien faux AXe, si) : toujours en
+        // direct.
         await ui.waitFor(`!${ui.$('simulator-video')}.classList.contains('hidden')`, 20000)
         // Souris hors de l'écran : pas de point de contact dessiné (fiche 341) sur cette capture.
         await ui.hover({ x: 5, y: 5 })
@@ -655,6 +657,23 @@ exit 0
         hint.endsWith(unusableAfter) &&
         hint.includes('CoreSimulator introuvable'),
       'aide qui ne démarre pas'
+    )
+    // Aide vérifiée (`--version` répond) mais qui refuse l'appareil au démarrage (relecture M1) :
+    // l'onglet perd les touchers et dit, traduit, ce que l'aide a dit ; elle n'est pas relancée.
+    const refusedBefore = helperCalls().length
+    await withoutEngine(
+      '28i2-simulateur-refus-au-demarrage',
+      { FAUX_SIM_HELPER_FATAL: 'needs-xcode-27' },
+      (hint) => hint === L('simulator.engineProblem.needsXcode27'),
+      'aide qui refuse l’appareil'
+    )
+    const refusedStarts = helperCalls()
+      .slice(refusedBefore)
+      .split('\n')
+      .filter((line) => line.startsWith('start '))
+    check(
+      refusedStarts.length === 1,
+      `aide qui refuse l’appareil : lancée une fois, pas relancée (${refusedStarts.length})`
     )
     const tries = readFileSync(brokenLog, 'utf8').trim().split('\n')
     check(

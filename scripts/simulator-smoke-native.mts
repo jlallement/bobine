@@ -1,10 +1,9 @@
 /**
- * Passe de `pnpm simulator-smoke` (fiche 337, ADR-0087 ; seul moteur depuis la fiche 344) : la vraie aide
- * `bobine-sim-helper`, lancée comme l'app la lance (sous `sandbox-exec` avec son profil, Xcode
- * choisi), rejoue les gestes du moteur sur le simulateur de l'essai : disponibilité, toucher,
+ * Passe de `pnpm simulator-smoke` (fiche 337, ADR-0087 ; seul moteur depuis la fiche 344) : la
+ * vraie aide `bobine-sim-helper`, lancée comme l'app la lance (sous `sandbox-exec` avec son profil,
+ * Xcode choisi), rejoue les gestes du moteur sur le simulateur de l'essai : disponibilité, toucher,
  * lecture de l'écran, bouton, saisie (longue comprise), collage, capture, flux, doigt en direct,
- * oubli de l'appareil.
- * Jamais en CI (Xcode 27 et un simulateur demandés).
+ * oubli de l'appareil. Jamais en CI (Xcode 27 et un simulateur demandés).
  *
  * Les modules du main s'importent tels quels sous Node : un crochet de résolution traduit les
  * chemins `@shared/…` et les imports relatifs sans extension (comme Vite).

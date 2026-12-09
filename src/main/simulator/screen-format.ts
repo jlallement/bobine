@@ -20,7 +20,9 @@ export const TEXT_INPUTS: ReadonlySet<string> = new Set([
   'TextView'
 ])
 
-/** Marque d'un champ de saisie vide et sans nom (fiche 273) ; ce qui va à l'agent n'est pas traduit. */
+/**
+ * Marque d'un champ de saisie vide et sans nom (fiche 273) ; ce qui va à l'agent n'est pas traduit.
+ */
 export const EMPTY_INPUT = '(vide)'
 
 /**

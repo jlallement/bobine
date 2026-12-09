@@ -24,7 +24,7 @@ suivra plus Xcode.
    de licence. Le réglage « Moteur du simulateur iOS » disparaît.
 2. **Pas de repli.** Sans Xcode 27, sans aide (build sans elle), ou si l'aide ne démarre pas, le
    panneau le dit dans la langue de l'interface, l'agent reçoit l'erreur en anglais, et les deux
-   disent quoi faire (choisir Xcode 27 avec `xcode-select`, relancer Bobine, la réinstaller). Les
+   disent quoi faire (installer Xcode 27 et l'ouvrir une fois, relancer Bobine, la réinstaller). Les
    captures, l'ouverture d'une adresse et le lancement d'une app (`simctl`) restent possibles.
 3. **Disponibilité relue.** Un moteur indisponible au démarrage de Bobine sert dès que Xcode 27 est
    choisi ou que l'aide apparaît, sans relancer l'app (relecture au plus toutes les 10 s).

@@ -28,7 +28,8 @@ export interface Frame {
 }
 
 /**
- * Type d'un élément qui n'est pas à l'écran mais une note pour l'agent (arbre tronqué…) : montré par `formatScreen` comme une note, jamais comme un élément à toucher.
+ * Type d'un élément qui n'est pas à l'écran mais une note pour l'agent (arbre tronqué…) : montré
+ * par `formatScreen` comme une note, jamais comme un élément à toucher.
  */
 export const SCREEN_NOTE = 'BobineNote'
 
@@ -119,14 +120,16 @@ export type DriverCheck =
   | { ok: true; version: string }
   | {
       ok: false
-      problem: 'missing' | 'unusable' | 'too-old' | 'unavailable'
+      /** `stopped` : l'aide d'un appareil est tombée trop souvent (fiche 344). */
+      problem: 'missing' | 'unusable' | 'too-old' | 'unavailable' | 'stopped'
       version?: string
       detail?: string
     }
 
 /**
- * Image BGRA brute (largeur × hauteur × 4 octets) → JPEG (Electron `nativeImage`, injecté) : employé
- * par le flux de l'émulateur Android (fiche 032) ; le moteur du simulateur iOS rend du JPEG.
+ * Image BGRA brute (largeur × hauteur × 4 octets) → JPEG (Electron `nativeImage`, injecté) :
+ * employé par le flux de l'émulateur Android (fiche 032) ; le moteur du simulateur iOS rend du
+ * JPEG.
  */
 export type EncodeBgra = (bgra: Buffer, width: number, height: number) => Buffer
 
@@ -213,6 +216,12 @@ export interface SimulatorDriver {
   problemText: (check: DriverCheck) => string | undefined
   /** Même chose pour l'agent (anglais, avec la marche à suivre) ; `''` si `check` est bon. */
   problemForAgent: (check: DriverCheck) => string
+  /**
+   * Problème propre à un appareil (fiche 344) : son dernier démarrage du moteur a échoué (refus,
+   * aide qui ne se lance pas ou tombe sans arrêt). `undefined` après un démarrage réussi ou l'oubli
+   * de l'appareil. L'onglet le dit, traduit, à la place des touchers.
+   */
+  problemFor: (udid: string) => DriverCheck | undefined
 
   /** Écran lu par l'accessibilité (arbre d'éléments). */
   describe: (udid: string) => Promise<UiElement[]>

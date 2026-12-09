@@ -18,8 +18,9 @@ Jérôme a décidé le 2026-12-09, pour la rc.1 de la 1.5, de retirer AXe compl�
 - [x] Le moteur natif est le seul moteur. Plus de réglage « Moteur du simulateur iOS », plus de
       canal `simulator:drivers` ni `simulator:driversChanged`.
 - [x] Sans Xcode 27, sans aide, ou si l'aide ne démarre pas : un message clair et traduit dans le
-      panneau, et un message en anglais pour l'agent, qui disent quoi faire (choisir Xcode 27,
-      réinstaller Bobine, relancer). Aucun repli silencieux, aucune erreur avalée.
+      panneau, et un message en anglais pour l'agent, qui disent quoi faire (installer Xcode 27 et
+      l'ouvrir une fois, réinstaller Bobine, relancer). Aucun repli silencieux, aucune erreur
+      avalée.
 - [x] Un `simulatorDriver` déjà enregistré (`auto`, `axe`, `native`, ou une valeur inconnue) est
       ignoré sans plantage, puis effacé de `settings.json` à la prochaine écriture. Testé.
 - [x] Lecture, toucher par libellé, clavier, doigt en direct, vidéo, rotation et Duo inchangés. Les
@@ -135,3 +136,30 @@ revues une à une).
     clavier, fiche 338).
   - Suite e2e complète (`--changed` = tout) : échecs hors simulateur sous charge (`perf` dark,
     `degrade-haut`, `demarrer-appareil-onglets`), verts rejoués seuls dans les deux thèmes.
+- 2026-12-09 : relecture du tech lead (9b9d6586).
+  - **M1, moteur bon sur ce Mac mais pas pour l'appareil** (vérification `--version` réussie, puis
+    refus, aide qui ne se lance pas ou tombe sans arrêt) : avant, rien de traduit, touchers actifs,
+    et « Flux interrompu : The iOS Simulator engine… » en anglais (le repli sur AXe couvrait ce
+    cas). Désormais :
+    - le contrat a `problemFor(udid)` : le moteur natif retient le problème du dernier démarrage
+      raté (refus `needs-xcode-27` → `needsXcode27`, trois chutes en une minute → nouveau problème
+      `stopped`, traduit, le reste → `unusable` avec le détail) ; effacé au démarrage suivant
+      réussi ou à l'oubli de l'appareil ;
+    - `SimulatorManager.state()` en tient compte : touchers, doigt en direct, ⏺, rotation retirés,
+      raison traduite sous la barre ; l'onglet est prévenu dès l'échec (geste, flux ou capture) ;
+      la fin du flux porte la raison traduite, et le panneau ne la répète pas ;
+    - l'agent garde son texte anglais, qui dit désormais quoi faire dès le premier refus ;
+    - « les captures restent possibles » tient : capture par `simctl` tant que le moteur n'a pas
+      démarré pour l'appareil (la première capture qui le découvre comprise) ; toute autre erreur
+      du moteur est rendue telle quelle. Au passage : la première capture d'une session ne
+      sautait plus le moteur (`this.active` encore vide).
+    - Essais : moteur natif (refus, aide illisible puis réparée, chutes en boucle, oubli), gérant
+      (geste, flux, capture, oubli), onglet (raison une seule fois) ; e2e
+      `28i2-simulateur-refus-au-demarrage` (fausse aide `FAUX_SIM_HELPER_FATAL`), aide lancée une
+      fois.
+  - m1 `.gitignore` garde `vendor/axe/` (ancienne extraction, supprimable) ; m2 le moteur est
+    recréé quand la raison d'indisponibilité change (`EngineSource.unavailable()`), essai ; m3
+    commentaire de `unknownFields` remis ; m4 « installer Xcode 27 et l'ouvrir une fois » (ADR-0093,
+    fiche) ; m5 ADR-0091 et 0092 : « point « AXe refuse » caduc, ADR-0093 » (statut et index) ; m6
+    ligne « Moteur du simulateur » du Diagnostic seulement avec Xcode, essais ; m7 commentaires
+    ajoutés par la fiche ramenés à 100 colonnes.

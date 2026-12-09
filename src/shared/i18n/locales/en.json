@@ -2763,6 +2763,7 @@
     "engineProblem": {
       "missing": "Touch input, screen reading and video unavailable: the simulator engine isn’t included in this build of Bobine. Reinstall Bobine (in development: ./scripts/build-sim-helper). Screenshots still work.",
       "needsXcode27": "Touch input, screen reading and video unavailable: they need Xcode 27. Install Xcode 27 and open it once, then come back here. Screenshots still work.",
+      "stopped": "Touch input, screen reading and video unavailable for this device: the simulator engine stopped {{count}} times in a minute. Restart the device or Bobine. Screenshots still work.",
       "tooOld": "Touch input, screen reading and video unavailable: the simulator engine’s helper is too old for this version of Bobine ({{version}}). Reinstall Bobine (in development: ./scripts/build-sim-helper).",
       "unusable": "Touch input, screen reading and video unavailable: the simulator engine doesn’t respond ({{detail}}). Restart Bobine; if it persists, see Settings › Diagnostics."
     },

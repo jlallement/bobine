@@ -137,7 +137,9 @@ export interface SimulatorState {
   screenUnreadable?: boolean
   /** Taille de l'écran en points (coordonnées des touchers), si connue. */
   screen: { width: number; height: number } | null
-  /** Moteur utilisable (Xcode 27, aide présente et qui répond) : touchers, saisie, lecture, vidéo. */
+  /**
+   * Moteur utilisable (Xcode 27, aide présente et qui répond) : touchers, saisie, lecture, vidéo.
+   */
   touch: boolean
   /**
    * Moteur du simulateur (fiche 344 : le moteur natif, seul) : version de son aide, problème dit à

@@ -14,6 +14,7 @@ import type {
 import type { DeviceBoot } from '@shared/device-boot'
 import { formatScreen } from './screen-format'
 import {
+  DriverStartError,
   TurnRefused,
   type DriverCheck,
   type DriverScreen,
@@ -307,7 +308,13 @@ export class SimulatorManager {
     act: (driver: SimulatorDriver, udid: string) => Promise<T>
   ): Promise<T> {
     const driver = await this.requireDriver()
-    return this.onBooted(conversationId, (device) => act(driver, device.udid))
+    try {
+      return await this.onBooted(conversationId, (device) => act(driver, device.udid))
+    } catch (error) {
+      // Le moteur n'a pas démarré pour l'appareil : l'onglet le montre sans attendre (fiche 344).
+      if (error instanceof DriverStartError) this.changed(conversationId)
+      throw error
+    }
   }
 
   /**
@@ -465,10 +472,16 @@ export class SimulatorManager {
    * taille demandée (fiche 336) ; sinon la capture du moteur, ou `simctl io screenshot`.
    */
   async screenshot(conversationId: string, scale = 1): Promise<Screenshot> {
-    return this.onBooted(conversationId, ({ udid }) => this.screenshotOf(udid, scale))
+    return this.onBooted(conversationId, ({ udid }) =>
+      this.screenshotOf(conversationId, udid, scale)
+    )
   }
 
-  private async screenshotOf(udid: string, scale: number): Promise<Screenshot> {
+  private async screenshotOf(
+    conversationId: string,
+    udid: string,
+    scale: number
+  ): Promise<Screenshot> {
     const screen = this.screens.get(udid)
     const wanted = screen
       ? { width: Math.round(screen.width * scale), height: Math.round(screen.height * scale) }
@@ -479,16 +492,38 @@ export class SimulatorManager {
       // Jamais agrandie : une image du flux plus petite que demandé laisse la place à la capture.
       if (image.sourceWidth >= wanted.width) return { ...this.shot(image), source: 'stream' }
     }
-    const usable = (await this.driverCheck()).ok
-    const fast = usable ? this.active?.screenshot?.bind(this.active) : undefined
-    const jpeg = fast ? await fast(udid) : await this.simctl.screenshot(udid)
-    const size = await this.screenOf(udid, jpeg)
-    const image = this.options.resize(
-      jpeg,
+    const driver = this.driver()
+    const usable = (await this.driverCheck()).ok && !driver.problemFor(udid)
+    const fast = usable ? driver.screenshot?.bind(driver) : undefined
+    const jpeg = fast ? await this.fastScreenshot(fast, conversationId, udid) : undefined
+    const source = jpeg ? 'driver' : 'simctl'
+    const image = jpeg ?? (await this.simctl.screenshot(udid))
+    const size = await this.screenOf(udid, image)
+    const resized = this.options.resize(
+      image,
       Math.round(size.width * scale),
       Math.round(size.height * scale)
     )
-    return { ...this.shot(image), source: fast ? 'driver' : 'simctl' }
+    return { ...this.shot(resized), source }
+  }
+
+  /**
+   * Capture par le moteur ; `undefined` s'il n'a pas démarré pour l'appareil (fiche 344) : rien
+   * n'a été envoyé, la capture passe par `simctl` comme le promet le panneau (« les captures restent
+   * possibles »), et l'onglet, prévenu, dit pourquoi. Toute autre erreur est rendue telle quelle.
+   */
+  private async fastScreenshot(
+    fast: (udid: string) => Promise<Buffer>,
+    conversationId: string,
+    udid: string
+  ): Promise<Buffer | undefined> {
+    try {
+      return await fast(udid)
+    } catch (error) {
+      if (!(error instanceof DriverStartError)) throw error
+      this.changed(conversationId)
+      return undefined
+    }
   }
 
   private shot(image: { data: string; width: number; height: number }) {
@@ -502,7 +537,9 @@ export class SimulatorManager {
     return stream.frames.fresh(this.lastGesture.get(udid) ?? -Infinity, () => this.monotonic())
   }
 
-  /** Taille de l'écran en points (lue par le moteur ; sinon déduite de la capture, échelle 3 ou 2). */
+  /**
+   * Taille de l'écran en points (lue par le moteur ; sinon déduite de la capture, échelle 3 ou 2).
+   */
   async screen(conversationId: string): Promise<{ width: number; height: number } | null> {
     const device = await this.device(conversationId)
     if (!device || device.state !== 'Booted') return null
@@ -702,22 +739,21 @@ export class SimulatorManager {
     // lit pas encore (capture qui tarde jusqu'à 15 s) et l'onglet montre le démarrage : rien à
     // mesurer. Sinon, l'état relu au retour sur l'onglet tardait d'autant (recette 2026-12-05).
     const bootingHere = !!shown && shown.status !== 'failed' && !!device && shown.id === device.udid
-    // L'état n'attend jamais la mesure de l'écran (lecture jusqu'à 17 s, capture 15 s sur un simulateur
-    // qui ne dessine pas encore, démarré dans Xcode par exemple) : la taille connue, sinon `null`, et
-    // une mesure en arrière-plan qui prévient l'onglet une fois faite (revue 324-onglets, M2).
+    // L'état n'attend jamais la mesure de l'écran (lecture jusqu'à 17 s, capture 15 s sur un
+    // simulateur qui ne dessine pas encore, démarré dans Xcode par exemple) : la taille connue,
+    // sinon `null`, et une mesure en arrière-plan qui prévient l'onglet une fois faite (revue
+    // 324-onglets, M2).
     const live = device?.state === 'Booted' && !bootingHere
     const driver = this.driver()
     const view = live ? this.shownScreen(driver, device.udid) : undefined
     const screen = live
       ? (this.screens.get(device.udid) ?? this.measureLater(device.udid, conversationId))
       : null
-    const check = await this.driverCheck()
-    const version = check.version
+    const { usable, version, error } = await this.engineView(driver, device)
     // Premier appui du doigt en direct plus rapide : l'écran actif est lu d'avance.
-    if (check.ok && driver.liveTouch && device?.state === 'Booted' && !bootingHere) {
+    if (usable && driver.liveTouch && device?.state === 'Booted' && !bootingHere) {
       driver.prepareTouch?.(device.udid)
     }
-    const error = driver.problemText(check)
     const unreadable = device?.state === 'Booted' && !screen && this.screenFailed(device.udid)
     return {
       conversationId,
@@ -725,15 +761,30 @@ export class SimulatorManager {
       screen,
       ...(unreadable ? { screenUnreadable: true } : {}),
       ...(shown ? { boot: shown } : {}),
-      touch: check.ok,
-      ...(check.ok && driver.liveTouch ? { liveTouch: true as const } : {}),
-      ...this.recordingState(conversationId, check.ok),
-      ...this.orientation.state(device?.udid, view, check.ok),
+      touch: usable,
+      ...(usable && driver.liveTouch ? { liveTouch: true as const } : {}),
+      ...this.recordingState(conversationId, usable),
+      ...this.orientation.state(device?.udid, view, usable),
       engine: {
         ...(version ? { version } : {}),
         ...(error ? { error } : {}),
         ...(driver.path ? { path: driver.path } : {})
       }
+    }
+  }
+
+  /**
+   * Le moteur pour cet appareil : utilisable, sa version, sinon la raison traduite. Moteur bon sur
+   * ce Mac mais dont le démarrage pour l'appareil a échoué (fiche 344) : l'onglet le dit à la place
+   * des touchers, jusqu'au prochain démarrage réussi ou à l'oubli de l'appareil.
+   */
+  private async engineView(driver: SimulatorDriver, device: SimDevice | null) {
+    const check = await this.driverCheck()
+    const problem = check.ok && device ? driver.problemFor(device.udid) : undefined
+    return {
+      usable: check.ok && !problem,
+      version: check.version,
+      error: driver.problemText(problem ?? check)
     }
   }
 
@@ -838,7 +889,11 @@ export class SimulatorManager {
         if (this.stream !== stream) return
         this.stream = undefined
         stream.ended = true
-        stream.onEnd?.(reason)
+        // Moteur qui n'a pas démarré pour l'appareil (fiche 344) : la raison traduite, et l'onglet
+        // relit l'état (touchers retirés, raison sous la barre).
+        const problem = driver.problemFor(udid)
+        stream.onEnd?.((problem && driver.problemText(problem)) || reason)
+        if (problem) this.changed(conversationId)
       }
     })
     if (!video) {

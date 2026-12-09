@@ -29,9 +29,9 @@ import { ipcErrorText } from '../../ipc-errors'
 const REFRESH_MS = 1000
 
 /**
- * Onglet « Simulateur » : l'écran de l'appareil de la conversation dans un châssis (fiche 044),
- * en vidéo (fiche 009 ; le moteur du simulateur, fiche 344) ou par captures successives. Un clic est un toucher, un glisser
- * un balayage, la molette un défilement.
+ * Onglet « Simulateur » : l'écran de l'appareil de la conversation dans un châssis (fiche 044), en
+ * vidéo (fiche 009 ; le moteur du simulateur, fiche 344) ou par captures successives. Un clic est
+ * un toucher, un glisser un balayage, la molette un défilement.
  */
 // eslint-disable-next-line max-lines-per-function, complexity -- onglet pas encore découpé (fiche 089) : à faire comme Composer si on y retouche
 export function SimulatorTab({
@@ -392,7 +392,10 @@ export function SimulatorTab({
             {state.engine?.error ?? t('simulator.noEngine')}
           </div>
         )}
-        {streamNote && !streaming && <div className="simulator-hint">{streamNote}</div>}
+        {/* Sans touchers, la raison est déjà dite au-dessus (fiche 344) : pas deux fois. */}
+        {streamNote && !streaming && state.touch && (
+          <div className="simulator-hint">{streamNote}</div>
+        )}
         <div className="simulator-screen" ref={area}>
           <div
             className={`device-stage${screen && chassis && outer && scale > 0 ? (zoom === 'fit' ? '' : ' zoomed') : ' fill'}`}

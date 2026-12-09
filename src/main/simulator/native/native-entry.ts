@@ -10,7 +10,8 @@
  * sert, jamais un programme désigné par l'environnement), sans exception.
  *
  * `BOBINE_CORESIMULATOR_VERSION` (essais de bout en bout, fiche 344) : version de CoreSimulator
- * imposée, pour montrer le panneau d'un Mac sans Xcode 27 ; ignorée elle aussi dans l'app installée.
+ * imposée, pour montrer le panneau d'un Mac sans Xcode 27 ; ignorée elle aussi dans l'app
+ * installée.
  */
 import type { EngineSource } from '../engine'
 import type { Run } from '../run'
@@ -71,7 +72,7 @@ export function nativeEngineSource(options: NativeEntryOptions): EngineSource {
   const coreSimulator = () =>
     forcedVersion || (forced || platform !== 'darwin' ? undefined : coreSimulatorVersion())
   return {
-    available: () => !nativeUnavailable(platform, locate(), coreSimulator()),
+    unavailable: () => nativeUnavailable(platform, locate(), coreSimulator()),
     create: () =>
       new NativeDriver({
         helper: locate(),

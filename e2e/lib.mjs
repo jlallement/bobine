@@ -280,9 +280,9 @@ function captureFailure(label) {
 }
 
 /**
- * Outils neutres par défaut : aucun essai ne touche le simulateur iOS, son moteur ni le SDK Android réels
- * de la machine (un iPhone ou un émulateur démarré par l'utilisateur). Les suites qui en ont besoin
- * passent leurs propres faux outils.
+ * Outils neutres par défaut : aucun essai ne touche le simulateur iOS, son moteur ni le SDK Android
+ * réels de la machine (un iPhone ou un émulateur démarré par l'utilisateur). Les suites qui en ont
+ * besoin passent leurs propres faux outils.
  */
 const neutral = mkdtempSync(join(tmpdir(), 'bob-e2e-outils-'))
 const AGENTLESS_PATH = '/usr/bin:/bin:/usr/sbin:/sbin'

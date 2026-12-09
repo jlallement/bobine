@@ -9,6 +9,8 @@ out/
 *.tsbuildinfo
 e2e/captures/
 .idea/
+# Ancienne extraction d'AXe (avant la fiche 344, ADR-0093), supprimable.
+vendor/axe/
 coverage/
 
 # Essais e2e : tampon « suite complète verte » et durées du dernier passage (fiche 115).
