@@ -314,7 +314,7 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
     expect(screen.getByTestId('simulator-stage').classList.contains('zoomed')).toBe(false)
   })
 
-  it('bouton d’accueil couché (fiche 343) : à droite à gauche-270°, à gauche à droite-90°', () => {
+  it('bouton d’accueil couché (fiche 343) : tourné à gauche (270°) à droite, tourné à droite (90°) à gauche', () => {
     // Relevé à l'essai réel : tourné à gauche, l'interface est à 270° et le bas de l'appareil
     // (son bouton) passe à droite.
     expect(homeSide(270, 8)).toMatchObject({ right: 8 })
