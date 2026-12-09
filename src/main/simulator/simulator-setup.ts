@@ -220,6 +220,7 @@ export function simulatorController(
     | 'swipe'
     | 'button'
     | 'touch'
+    | 'forPanel'
     | 'rotate'
     | 'setPosture'
     | 'startStream'
@@ -234,13 +235,16 @@ export function simulatorController(
       if (device?.state !== 'Booted') return null
       return manager.screenshot(id)
     },
-    tap: (id, point) => manager.tap(id, point),
-    swipe: (id, from, to, duration) => manager.swipe(id, from, to, duration),
-    button: (id, button) => manager.button(id, button),
-    touch: (id, phase, point) => manager.touch(id, phase, point),
-    rotate: async (id, direction) => void (await manager.rotate(id, direction)),
+    // Gestes du panneau : un moteur qui n'a pas démarré est dit traduit (fiche 344).
+    tap: (id, point) => manager.forPanel(id, () => manager.tap(id, point)),
+    swipe: (id, from, to, duration) =>
+      manager.forPanel(id, () => manager.swipe(id, from, to, duration)),
+    button: (id, button) => manager.forPanel(id, () => manager.button(id, button)),
+    touch: (id, phase, point) => manager.forPanel(id, () => manager.touch(id, phase, point)),
+    rotate: async (id, direction) =>
+      void (await manager.forPanel(id, () => manager.rotate(id, direction))),
     posture: async (id, posture) => {
-      const { lit, changed } = await manager.setPosture(id, posture)
+      const { lit, changed } = await manager.forPanel(id, () => manager.setPosture(id, posture))
       return { lit, changed }
     },
     startStream: (id) =>

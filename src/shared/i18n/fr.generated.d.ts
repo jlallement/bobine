@@ -2830,13 +2830,13 @@ export type FrResources = {
     readonly noEngine: 'Touchers, lecture de l’écran et vidéo indisponibles : le moteur du simulateur ne répond pas. Réglages › Diagnostic dit pourquoi.'
     readonly fps: 'Images dessinées par seconde'
     readonly fpsWithEngine: 'Images dessinées par seconde (moteur du simulateur {{version}})'
-    readonly streamStopped: 'flux arrêté (code {{code}})'
+    readonly streamStopped: 'le moteur du simulateur s’est arrêté ; le journal dit pourquoi'
     readonly engineProblem: {
       readonly missing: 'Touchers, lecture de l’écran et vidéo indisponibles : le moteur du simulateur n’est pas livré avec cette version de Bobine. Réinstallez Bobine (en développement : ./scripts/build-sim-helper). Les captures restent possibles.'
       readonly needsXcode27: 'Touchers, lecture de l’écran et vidéo indisponibles : ils demandent Xcode 27. Installez Xcode 27 et ouvrez-le une fois, puis revenez ici. Les captures restent possibles.'
       readonly stopped: 'Touchers, lecture de l’écran et vidéo indisponibles pour cet appareil : le moteur du simulateur s’est arrêté {{count}} fois en une minute. Redémarrez l’appareil ou relancez Bobine. Les captures restent possibles.'
       readonly tooOld: 'Touchers, lecture de l’écran et vidéo indisponibles : l’aide du moteur du simulateur est trop ancienne pour cette version de Bobine ({{version}}). Réinstallez Bobine (en développement : ./scripts/build-sim-helper).'
-      readonly unusable: 'Touchers, lecture de l’écran et vidéo indisponibles : le moteur du simulateur ne répond pas ({{detail}}). Relancez Bobine ; si cela continue, voyez Réglages › Diagnostic.'
+      readonly unusable: 'Touchers, lecture de l’écran et vidéo indisponibles : le moteur du simulateur ne fonctionne pas ({{detail}}). Relancez Bobine ; si cela continue, voyez Réglages › Diagnostic. Les captures restent possibles.'
     }
     readonly record: {
       readonly start: 'Enregistrer une vidéo de l’écran'

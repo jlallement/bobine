@@ -577,7 +577,7 @@ describe('moteur natif : échec de démarrage, distingué d’un geste raté (fi
       detail: expect.stringMatching(/unreadable/)
     })
     expect(driver.problemText(problem)).toMatch(
-      /ne répond pas \(.*unreadable.*\)\. Relancez Bobine/
+      /ne fonctionne pas \(.*unreadable.*\)\. Relancez Bobine/
     )
     expect(driver.problemFor('AUTRE')).toBeUndefined()
     fake.options.greeting = undefined

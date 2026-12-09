@@ -370,7 +370,8 @@ export function SimulatorTab({
         {otherFailed && (
           <OtherDeviceNotice kind="ios" boot={otherFailed} onDismiss={switchBack.dismiss} />
         )}
-        {error && (
+        {/* Raison déjà dite sous la barre (moteur qui n'a pas démarré, fiche 344) : pas deux fois. */}
+        {error && error !== state.engine?.error && (
           <div className="browser-error" role="alert" data-testid="simulator-error">
             {error}
           </div>

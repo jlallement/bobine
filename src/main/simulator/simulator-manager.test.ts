@@ -1,6 +1,8 @@
 import { writeFile } from 'node:fs/promises'
 import { describe, expect, it, vi } from 'vitest'
+import { t } from 'i18next'
 import { DriverStartError } from './driver'
+import { log } from '../log'
 import { fixedEngine } from './engine'
 import { FakeDriver } from './fake-driver'
 import type { Run } from './run'
@@ -55,6 +57,11 @@ function manager(driver = new FakeDriver(), emitState: (state: SimulatorState) =
   return { sim, driver }
 }
 
+const STOPPED = t('simulator.streamStopped')
+// Le texte traduit, pas sa clé (i18n chargé par les essais).
+if (!/moteur du simulateur/.test(STOPPED)) throw new Error(`i18n absent : ${STOPPED}`)
+const info = vi.spyOn(log, 'info').mockImplementation(() => {})
+
 const IMAGE = Buffer.from([0xff, 0xd8, 0x01, 0x02, 0xff, 0xd9])
 
 describe('flux vidéo du simulateur : fin du flux du moteur (fiches 009, 044, 344)', () => {
@@ -76,7 +83,9 @@ describe('flux vidéo du simulateur : fin du flux du moteur (fiches 009, 044, 34
 
     video?.sink.end('The simulator went away')
     video?.sink.end('again')
-    expect(ends).toEqual(['The simulator went away'])
+    // L'onglet reçoit une raison traduite ; celle du moteur, en anglais, va au journal.
+    expect(ends).toEqual([STOPPED])
+    expect(info).toHaveBeenCalledWith('simulator: stream of U1 ended: The simulator went away')
 
     // Le flux fini est oublié : l'onglet peut en redemander un, un nouveau flux part.
     expect(
@@ -100,7 +109,7 @@ describe('flux vidéo du simulateur : fin du flux du moteur (fiches 009, 044, 34
       (r) => ends.push(r)
     )
     expect(started).toBe(false)
-    expect(ends).toEqual(['Helper did not start'])
+    expect(ends).toEqual([STOPPED])
   })
 
   it('arrêté par l’onglet : aucune raison remontée (ce n’est pas une panne)', async () => {
@@ -126,7 +135,7 @@ describe('flux vidéo du simulateur : fin du flux du moteur (fiches 009, 044, 34
     driver.videos[0]?.sink.end('boom')
     expect(send).toHaveBeenCalledWith('simulator:streamEnded', {
       conversationId: 'c1',
-      reason: 'boom'
+      reason: STOPPED
     })
   })
 
@@ -211,6 +220,29 @@ describe('moteur bon sur ce Mac, mais pas pour l’appareil (fiche 344, relectur
     // Toute autre erreur du moteur est rendue telle quelle (pas de repli silencieux).
     driver.screenshot = () => Promise.reject(new Error('capture timed out'))
     await expect(sim.screenshot('c1')).rejects.toThrow('capture timed out')
+  })
+
+  it('geste du panneau dont le moteur ne démarre pas : l’erreur est la raison traduite, jamais le texte de l’agent (relecture 344)', async () => {
+    const { sim, driver } = manager()
+    const controller = simulatorController(sim, vi.fn())
+    const panelError = (action: Promise<unknown>) =>
+      action.then(
+        () => 'aucune erreur',
+        (error: unknown) => (error as Error).message
+      )
+    const touch = controller.touch
+    if (!touch) throw new Error('doigt en direct attendu')
+    driver.failNextStart = { ok: false, problem: 'stopped' }
+    // Doigt en direct (appui) : c'est là qu'une aide tombée en boucle se voit d'abord.
+    expect(await panelError(touch('c1', 'down', { x: 5, y: 5 }))).toBe('faux moteur : stopped')
+    driver.failNextStart = NEEDS_XCODE_27
+    expect(await panelError(controller.tap('c1', { x: 1, y: 1 }))).toBe('faux moteur : unavailable')
+    // L'agent, lui, garde son texte anglais.
+    driver.failNextStart = NEEDS_XCODE_27
+    expect(await panelError(sim.tap('c1', { x: 1, y: 1 }))).toBe('Fake driver: unavailable')
+    // Une autre erreur du moteur passe telle quelle.
+    driver.failNextTap = 'tap timed out'
+    expect(await panelError(controller.tap('c1', { x: 1, y: 1 }))).toBe('tap timed out')
   })
 
   it('appareil oublié (arrêt, redémarrage) : plus rien n’est retenu', async () => {

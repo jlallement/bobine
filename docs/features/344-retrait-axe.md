@@ -163,3 +163,21 @@ revues une à une).
     fiche) ; m5 ADR-0091 et 0092 : « point « AXe refuse » caduc, ADR-0093 » (statut et index) ; m6
     ligne « Moteur du simulateur » du Diagnostic seulement avec Xcode, essais ; m7 commentaires
     ajoutés par la fiche ramenés à 100 colonnes.
+- 2026-12-09 : contre-relecture du tech lead (492872ee).
+  - **Geste du panneau refusé** : l'erreur d'un toucher, d'un doigt en direct, d'un balayage,
+    d'un bouton, d'une rotation ou d'une posture du panneau passait telle quelle (texte anglais pour
+    l'agent dans l'alerte rouge). `SimulatorManager.forPanel` (IPC du panneau seulement) change un
+    `DriverStartError` en raison traduite (`problemText(problemFor)`, sinon `simulator.noEngine`) et
+    fait relire l'état ; l'onglet n'affiche pas l'alerte quand la même raison est déjà sous la barre.
+    Les autres erreurs passent telles quelles ; l'agent garde son texte. Essais : main (appui du
+    doigt sur une aide tombée en boucle, toucher, agent, autre erreur) et onglet (alerte traduite,
+    puis une seule fois).
+  - **Flux tombé** : la fin du flux dite à l'onglet est traduite (« le moteur du simulateur s'est
+    arrêté ; le journal dit pourquoi ») ; la raison anglaise du moteur va au journal. e2e
+    `28i3-simulateur-aide-tombee` : l'aide tuée en plein flux, la relance refusée (fausse aide,
+    `FAUX_SIM_HELPER_FATAL_FILE`) ; l'onglet relance le flux aussitôt, c'est donc lui qui découvre
+    le refus : raison traduite une fois, ni texte anglais ni alerte.
+  - ADR-0093, point 3 : « installé et ouvert une fois ».
+  - Relecture UI (4e passe) : le texte « moteur inutilisable » dit « ne fonctionne pas » (il couvre
+    aussi un refus, pas seulement un silence) et finit, comme les autres, par « Les captures restent
+    possibles ».

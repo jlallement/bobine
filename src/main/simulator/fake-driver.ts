@@ -149,6 +149,11 @@ export class FakeDriver implements SimulatorDriver {
     this.nextMove = undefined
     return this.enqueue(async () => {
       await this.step()
+      const refused = this.started(udid)
+      if (refused) {
+        contact.failed = true
+        throw new DriverStartError(refused)
+      }
       if (this.failNextDown) {
         this.failNextDown = false
         contact.failed = true

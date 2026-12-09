@@ -30,6 +30,8 @@ import type { Run } from './run'
 import { Simctl, toMacRoman } from './simctl'
 import type { FilmFrame } from '../filmstrip/sheet'
 import { messageOf } from '@shared/errors'
+import { t } from 'i18next'
+import { log } from '../log'
 import { FrameKeeper } from './stream-capture'
 import { delay } from '../delay'
 import { SimulatorRecordings } from './recording'
@@ -774,6 +776,26 @@ export class SimulatorManager {
   }
 
   /**
+   * Geste du panneau (fiche 344, relecture) : un moteur qui n'a pas démarré pour l'appareil est dit
+   * traduit, comme sous la barre, jamais avec le texte destiné à l'agent ; l'onglet relit l'état.
+   * Les autres erreurs passent telles quelles.
+   */
+  async forPanel<T>(conversationId: string, action: () => Promise<T>): Promise<T> {
+    try {
+      return await action()
+    } catch (error) {
+      if (!(error instanceof DriverStartError)) throw error
+      this.changed(conversationId)
+      const device = await this.device(conversationId).catch(() => null)
+      const driver = this.driver()
+      const problem = device ? driver.problemFor(device.udid) : undefined
+      throw new Error((problem && driver.problemText(problem)) || t('simulator.noEngine'), {
+        cause: error
+      })
+    }
+  }
+
+  /**
    * Le moteur pour cet appareil : utilisable, sa version, sinon la raison traduite. Moteur bon sur
    * ce Mac mais dont le démarrage pour l'appareil a échoué (fiche 344) : l'onglet le dit à la place
    * des touchers, jusqu'au prochain démarrage réussi ou à l'oubli de l'appareil.
@@ -891,8 +913,12 @@ export class SimulatorManager {
         stream.ended = true
         // Moteur qui n'a pas démarré pour l'appareil (fiche 344) : la raison traduite, et l'onglet
         // relit l'état (touchers retirés, raison sous la barre).
+        // Sinon (aide tombée en plein flux…), une raison traduite pour l'onglet ; celle du moteur,
+        // en anglais, va au journal (relecture 344).
         const problem = driver.problemFor(udid)
-        stream.onEnd?.((problem && driver.problemText(problem)) || reason)
+        const told = problem && driver.problemText(problem)
+        if (!told) log.info(`simulator: stream of ${udid} ended: ${reason}`)
+        stream.onEnd?.(told || t('simulator.streamStopped'))
         if (problem) this.changed(conversationId)
       }
     })

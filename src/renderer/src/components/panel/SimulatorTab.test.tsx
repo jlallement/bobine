@@ -344,6 +344,23 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
     await waitFor(() => expect(app.simulator.tap).toHaveBeenCalledWith('c1', 201, 437))
   })
 
+  it('toucher dont le moteur ne démarre pas : la raison traduite, une seule fois (relecture 344)', async () => {
+    const app = main()
+    const reason = 'Touchers, lecture de l’écran et vidéo indisponibles : ils demandent Xcode 27.'
+    app.simulator.tap.mockRejectedValueOnce(
+      new Error(`Error invoking remote method 'simulator:tap': Error: ${reason}`)
+    )
+    show()
+    await screen.findByTestId('simulator-device')
+    click(placeDisplay(0.5), 100.5, 218.5)
+    // Avant le nouvel état : l'alerte dit la raison traduite (le main a traduit l'erreur).
+    await waitFor(() => expect(screen.getByTestId('simulator-error').textContent).toBe(reason))
+    // L'état arrive : la raison est sous la barre, l'alerte ne la répète pas.
+    app.state({ ...STATE, touch: false, engine: { ...STATE.engine, error: reason } })
+    expect(screen.getByTestId('simulator-engine-hint').textContent).toBe(reason)
+    expect(screen.queryByTestId('simulator-error')).toBeNull()
+  })
+
   it('zoomé et défilé : un clic touche le point vu ; la molette ne fait pas défiler l’app', async () => {
     const app = main()
     show()

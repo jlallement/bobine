@@ -75,7 +75,12 @@ const note = (line) => log && appendFileSync(log, `${line}\n`)
 
 note(`start ${udid} pid ${process.pid}`)
 // Refus au démarrage (fiche 344) : `--version` a répondu, mais l'aide ne sert pas cet appareil.
-const fatal = process.env.FAUX_SIM_HELPER_FATAL
+// Variante par fichier : les lancements suivants refusent dès que le fichier existe (aide tombée en
+// plein flux, puis qui ne repart pas).
+const fatalFile = process.env.FAUX_SIM_HELPER_FATAL_FILE
+const fatal =
+  process.env.FAUX_SIM_HELPER_FATAL ||
+  (fatalFile && existsSync(fatalFile) ? readFileSync(fatalFile, 'utf8').trim() : '')
 if (fatal) {
   out({ type: 'fatal', code: fatal, message: `faux refus : ${fatal}` })
   process.exit(1)

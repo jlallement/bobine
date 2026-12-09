@@ -675,6 +675,55 @@ exit 0
       refusedStarts.length === 1,
       `aide qui refuse l’appareil : lancée une fois, pas relancée (${refusedStarts.length})`
     )
+    // Aide tombée en plein flux, qui ne repart pas (relecture 344) : l'onglet relance aussitôt le
+    // flux, l'aide relancée refuse l'appareil ; la raison est dite traduite, une seule fois, sans
+    // texte destiné à l'agent ni raison anglaise du moteur (elle va au journal). Le chemin d'un
+    // geste du panneau refusé est couvert par les essais du main et de l'onglet.
+    const fatalFile = join(bin, 'aide-refuse')
+    const crashData = mkdtempSync(join(tmpdir(), 'bob-e2e-aide-tombee-'))
+    try {
+      await withApp(
+        scheme,
+        async (ui) => {
+          await ui.ready()
+          await ui.send('Teste l’app iOS')
+          await ui.ready()
+          await ui.waitFor(`!!${ui.$('simulator-live')}`, 20000)
+          const pid = Number(
+            [...helperCalls().matchAll(/^start FAUX-1 pid (\d+)$/gm)].at(-1)?.[1] ?? 0
+          )
+          check(pid > 0, `aide tombée : l’aide de l’essai est connue (pid ${pid})`)
+          writeFileSync(fatalFile, 'simulator-unreachable')
+          process.kill(pid, 'SIGKILL')
+          await ui.waitFor(`!!${ui.$('simulator-engine-hint')}`, 20000)
+          const hint = await ui.ev(`${ui.$('simulator-engine-hint')}.innerText.trim()`)
+          check(
+            hint.startsWith(unusableBefore) && hint.includes('simulator-unreachable'),
+            `aide tombée puis refusée : la raison traduite sous la barre (« ${hint} »)`
+          )
+          const panel = await ui.ev(`${ui.$('simulator-tab')}.innerText`)
+          check(
+            !/ios_|tell the user|Meanwhile|exited|signal/i.test(panel) &&
+              panel.split(hint).length === 2 &&
+              !(await ui.ev(`!!${ui.$('simulator-error')}`)),
+            'aide tombée puis refusée : la raison dite une fois, aucun texte anglais ni pour l’agent'
+          )
+          check(
+            !(await ui.ev(`!!${ui.$('simulator-live')}`)) &&
+              !(await ui.ev(`!!${ui.$('simulator-rotate-left')}`)),
+            'aide tombée puis refusée : plus de direct ni de touchers'
+          )
+          await ui.waitFor(`${ui.$('simulator-screen')}?.naturalWidth > 10`, 20000)
+          await ui.shot('28i3-simulateur-aide-tombee')
+        },
+        crashData,
+        'simulateur',
+        env({ FAUX_SIM_HELPER_FATAL_FILE: fatalFile })
+      )
+    } finally {
+      rmSync(crashData, { recursive: true, force: true })
+      rmSync(fatalFile, { force: true })
+    }
     const tries = readFileSync(brokenLog, 'utf8').trim().split('\n')
     check(
       tries.length === 1 && tries[0] === '--version',

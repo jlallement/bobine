@@ -27,7 +27,8 @@ suivra plus Xcode.
    disent quoi faire (installer Xcode 27 et l'ouvrir une fois, relancer Bobine, la réinstaller). Les
    captures, l'ouverture d'une adresse et le lancement d'une app (`simctl`) restent possibles.
 3. **Disponibilité relue.** Un moteur indisponible au démarrage de Bobine sert dès que Xcode 27 est
-   choisi ou que l'aide apparaît, sans relancer l'app (relecture au plus toutes les 10 s).
+   installé et ouvert une fois, ou que l'aide apparaît, sans relancer l'app (relecture au plus
+   toutes les 10 s).
 4. **Migration.** Une valeur `simulatorDriver` déjà enregistrée (`auto`, `axe`, `native`) est
    ignorée, puis effacée de `settings.json` à la prochaine écriture. Aucun message : il n'y a plus
    rien à choisir.
