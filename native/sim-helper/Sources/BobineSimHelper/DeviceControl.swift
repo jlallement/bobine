@@ -124,7 +124,7 @@ final class DeviceControl: @unchecked Sendable {
   /// État de chaque écran (allumé ou non), par l'action CoreDevice `displayinfo`.
   func displays() throws -> [DisplayState] {
     let version = try lock.withLock { () throws -> CoreDeviceVersion in
-      if let version { return version }
+      if let cached = self.version { return cached }
       let installed = try CoreDeviceVersion.installed()
       self.version = installed
       return installed
