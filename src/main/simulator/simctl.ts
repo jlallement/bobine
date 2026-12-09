@@ -116,8 +116,10 @@ export class Simctl {
    * `undefined` : illisible (commande en échec).
    */
   async pbpaste(udid: string): Promise<Buffer | undefined> {
-    const result = await this.run(this.xcrun, ['simctl', 'pbpaste', udid], { timeoutMs: 10_000 })
-    return result.code === 0 ? result.stdout : undefined
+    const result = await this.run(this.xcrun, ['simctl', 'pbpaste', udid], {
+      timeoutMs: 10_000
+    }).catch(() => undefined)
+    return result?.code === 0 ? result.stdout : undefined
   }
 
   /**
@@ -126,8 +128,9 @@ export class Simctl {
    */
   async pbcopyChecked(udid: string, bytes: Buffer, text: string): Promise<void> {
     await this.pbcopy(udid, bytes)
-    if (clipboardHolds(await this.pbpaste(udid), text, bytes)) return
-    throw new DeviceRefusal(CLIPBOARD_NOT_TAKEN)
+    const read = await this.pbpaste(udid)
+    if (!read) throw new DeviceRefusal(CLIPBOARD_UNREADABLE)
+    if (!clipboardHolds(read, text)) throw new DeviceRefusal(CLIPBOARD_NOT_TAKEN)
   }
 
   async openUrl(udid: string, url: string): Promise<void> {
@@ -266,20 +269,44 @@ export function toMacRoman(text: string): { bytes: Buffer } | { missing: string[
   return missing.size ? { missing: [...missing] } : { bytes: Buffer.from(bytes) }
 }
 
+/** Octets à donner à `simctl pbcopy` ; un caractère hors MacRoman (emoji…) est refusé, nommé. */
+export function clipboardBytes(text: string): Buffer {
+  const encoded = toMacRoman(text)
+  if ('bytes' in encoded) return encoded.bytes
+  throw new Error(`These characters cannot be sent to the simulator: ${encoded.missing.join(' ')}`)
+}
+
+/** Octets MacRoman → texte (l'inverse de `toMacRoman`, retour chariot gardé tel quel). */
+export function fromMacRoman(bytes: Buffer): string {
+  let text = ''
+  for (const byte of bytes)
+    text += byte < 0x80 ? String.fromCharCode(byte) : MAC_ROMAN_HIGH[byte - 0x80]
+  return text
+}
+
+/** Forme comparable : NFC, fins de ligne unifiées (`toMacRoman` change `\n` en retour chariot). */
+const comparable = (text: string) => text.normalize('NFC').replace(/\r\n?/g, '\n')
+
 /**
  * Le presse-papiers relu porte-t-il le texte envoyé ? `pbpaste` peut le rendre en MacRoman (comme
- * `pbcopy` le lit) ou en UTF-8 ; un saut de ligne final ajouté n'y change rien.
+ * `pbcopy` le lit) ou en UTF-8, avec ses propres fins de ligne ; un saut de ligne final ajouté
+ * n'y change rien (relecture 346).
  */
-export function clipboardHolds(read: Buffer | undefined, text: string, sent: Buffer): boolean {
-  if (!read) return false
-  const strip = (b: Buffer) => (b.at(-1) === 0x0a && sent.at(-1) !== 0x0a ? b.subarray(0, -1) : b)
-  const back = strip(read)
-  return back.equals(sent) || back.toString('utf8') === text
+export function clipboardHolds(read: Buffer, text: string): boolean {
+  const sent = comparable(text)
+  return [fromMacRoman(read), read.toString('utf8')].some((decoded) => {
+    const back = comparable(decoded)
+    return back === sent || back === `${sent}\n`
+  })
 }
 
 /**
  * Presse-papiers pas pris (fiche 346) : rien n'est collé, et l'agent sait quoi faire. Un refus,
  * pas une panne de l'appareil (il reste mémorisé).
  */
+/** Presse-papiers illisible après `pbcopy` (`pbpaste` en échec ou hors délai) : rien collé. */
+export const CLIPBOARD_UNREADABLE =
+  "The simulator's clipboard could not be read back after copying the text (simctl pbpaste failed or timed out), so nothing was pasted. Retry, or use keystrokes: true to type it key by key."
+
 export const CLIPBOARD_NOT_TAKEN =
   "The simulator's clipboard did not take the text (simctl pbcopy wrote nothing; seen with Xcode 27's Device Hub shared clipboard), so nothing was pasted. Retry with keystrokes: true to type it key by key."

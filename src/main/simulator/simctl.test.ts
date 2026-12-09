@@ -115,13 +115,27 @@ describe('simctl', () => {
     await expect(new Simctl(run).boot('A')).resolves.toBeUndefined()
   })
 
-  it('presse-papiers relu : MacRoman ou UTF-8, saut de ligne final toléré, vide ou ancien refusé', () => {
-    const sent = Buffer.from('Zo\u008e', 'latin1')
-    expect(clipboardHolds(sent, 'Zoé', sent)).toBe(true)
-    expect(clipboardHolds(Buffer.from('Zoé\n'), 'Zoé', sent)).toBe(true)
-    expect(clipboardHolds(Buffer.alloc(0), 'Zoé', sent)).toBe(false)
-    expect(clipboardHolds(Buffer.from('opencode mcp auth figma'), 'Zoé', sent)).toBe(false)
-    expect(clipboardHolds(undefined, 'Zoé', sent)).toBe(false)
+  it('presse-papiers relu : MacRoman ou UTF-8, fins de ligne et NFD tolérées, vide ou ancien refusé', () => {
+    const mac = (text: string) => {
+      const encoded = toMacRoman(text)
+      if (!('bytes' in encoded)) throw new Error('hors MacRoman')
+      return encoded.bytes
+    }
+    expect(clipboardHolds(mac('Zoé'), 'Zoé')).toBe(true)
+    expect(clipboardHolds(Buffer.from('Zoé\n'), 'Zoé')).toBe(true)
+    // Retours à la ligne : `toMacRoman` envoie un retour chariot ; relu en CR, en LF ou en CRLF.
+    expect(clipboardHolds(mac('a\nb'), 'a\nb')).toBe(true)
+    expect(clipboardHolds(Buffer.from('a\nb'), 'a\nb')).toBe(true)
+    expect(clipboardHolds(Buffer.from('a\r\nb'), 'a\nb')).toBe(true)
+    expect(clipboardHolds(mac('abc\n'), 'abc\n')).toBe(true)
+    expect(clipboardHolds(Buffer.from('abc\n'), 'abc\n')).toBe(true)
+    expect(clipboardHolds(Buffer.from('abc\n\n'), 'abc\n')).toBe(true)
+    // NFD d'un côté, NFC de l'autre : même texte.
+    expect(clipboardHolds(Buffer.from('Zoe\u0301'), 'Zoé')).toBe(true)
+    expect(clipboardHolds(Buffer.from('Zoé'), 'Zoe\u0301')).toBe(true)
+    expect(clipboardHolds(Buffer.alloc(0), 'Zoé')).toBe(false)
+    expect(clipboardHolds(Buffer.from('opencode mcp auth figma'), 'Zoé')).toBe(false)
+    expect(clipboardHolds(Buffer.from('a\nbc'), 'a\nb')).toBe(false)
   })
 
   it('texte encodé en MacRoman pour le presse-papiers (ce que lit simctl pbcopy)', () => {

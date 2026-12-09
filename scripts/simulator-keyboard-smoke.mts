@@ -280,7 +280,7 @@ async function main(): Promise<void> {
       // Relu comme le fait Bobine (fiche 346) : pas pris, Bobine refuse (rien collé) et l'agent
       // recommence touche par touche.
       const read = execFileSync('xcrun', ['simctl', 'pbpaste', udid])
-      const taken = clipboardHolds(read, TEXT, encoded.bytes)
+      const taken = clipboardHolds(read, TEXT)
       console.log(
         `  presse-papiers relu : ${taken ? 'pris' : `pas pris (« ${read.toString('utf8')} »), refus puis frappe`}`
       )

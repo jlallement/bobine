@@ -26,7 +26,9 @@ const UI = JSON.stringify([
 /** Faux `xcrun simctl` et `plutil` : enregistre les appels, simule un iPhone. */
 const HELPER = '/vendor/sim-helper/bobine-sim-helper'
 
-function fakeEnvironment(options: { booted?: boolean; clipboard?: 'ok' | 'stale' } = {}) {
+function fakeEnvironment(
+  options: { booted?: boolean; clipboard?: 'ok' | 'stale' | 'unreadable' } = {}
+) {
   let booted = options.booted ?? true
   const calls: string[] = []
   // Presse-papiers de l'appareil : `stale` imite Xcode 27 (fiche 346), `pbcopy` rend 0 sans écrire.
@@ -62,7 +64,10 @@ function fakeEnvironment(options: { booted?: boolean; clipboard?: 'ok' | 'stale'
         )
       if (sub === 'pbcopy' && options.clipboard !== 'stale' && Buffer.isBuffer(opts?.input))
         clipboard = opts.input
-      if (sub === 'pbpaste') return ok(clipboard)
+      if (sub === 'pbpaste')
+        return options.clipboard === 'unreadable'
+          ? { code: 1, stdout: Buffer.alloc(0), stderr: 'timed out' }
+          : ok(clipboard)
       if (sub === 'boot') booted = true
       if (sub === 'launch') return ok('com.demo.app: 77')
       if (sub === 'io') return ok(Buffer.from('jpeg'))
@@ -77,7 +82,7 @@ function fakeEnvironment(options: { booted?: boolean; clipboard?: 'ok' | 'stale'
 function setup(
   options: {
     booted?: boolean
-    clipboard?: 'ok' | 'stale'
+    clipboard?: 'ok' | 'stale' | 'unreadable'
     /** Moteur sur un Mac sans Xcode 27 (fiche 344) : il ne démarre rien et dit pourquoi. */
     noXcode27?: boolean
     answer?: string[] | null
@@ -181,6 +186,14 @@ describe('outils du simulateur iOS', () => {
     // La frappe touche par touche, elle, passe.
     await t.call('ios_type', { text: 'Ada', keystrokes: true })
     expect(t.driver.calls).toContain('strokes 3')
+  })
+
+  it('presse-papiers illisible après `pbcopy` : rien collé, un autre message', async () => {
+    const t = setup({ clipboard: 'unreadable' })
+    const refused = t.call('ios_type', { text: 'Ada' })
+    await expect(refused).rejects.toThrow('could not be read back')
+    await expect(refused).rejects.not.toThrow('wrote nothing')
+    expect(t.driver.calls).not.toContain('paste')
   })
 
   it('capture à l’échelle des points, puis l’image', async () => {

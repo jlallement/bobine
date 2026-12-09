@@ -91,3 +91,14 @@ export function formatScreen(
       : null
   }
 }
+
+/** Écran mis en lignes, avec les références `ref_N` de ses éléments (leur centre, en points). */
+export function formatWithRefs(roots: readonly UiElement[], maxChars: number) {
+  const refs = new Map<string, { x: number; y: number }>()
+  const formatted = formatScreen(roots, maxChars, (center) => {
+    const ref = `ref_${refs.size + 1}`
+    refs.set(ref, center)
+    return ref
+  })
+  return { formatted, refs }
+}

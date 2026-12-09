@@ -12,7 +12,7 @@ import type {
   SimulatorTurningView
 } from '@shared/simulator'
 import type { DeviceBoot } from '@shared/device-boot'
-import { formatScreen } from './screen-format'
+import { formatWithRefs } from './screen-format'
 import {
   DriverStartError,
   DeviceRefusal,
@@ -28,7 +28,7 @@ import {
 import type { SimulatorEngine } from './engine'
 import { KeyboardLayouts, KeyboardSettingsUnreadable, type TypingPlan } from './keyboard-layout'
 import type { Run } from './run'
-import { Simctl, toMacRoman } from './simctl'
+import { Simctl, clipboardBytes } from './simctl'
 import type { FilmFrame } from '../filmstrip/sheet'
 import { messageOf } from '@shared/errors'
 import { t } from 'i18next'
@@ -141,6 +141,8 @@ export class SimulatorManager {
    * elle peut dire « démarré » d'un appareil qui vient de s'arrêter.
    */
   private forgets = 0
+  /** Oublis par conversation (supprimée, archivée) : ce qui était en vol ne la remet pas (346). */
+  private readonly forgotten = new Map<string, number>()
   /** Mesures d'écran en cours, par appareil : les conversations à prévenir (revue 324-onglets, M2). */
   private readonly measuring = new Map<string, Set<string>>()
   /** Dernière mesure ratée, par appareil : quand (horloge monotone) et combien de fois de suite. */
@@ -295,14 +297,15 @@ export class SimulatorManager {
   async bootedDevice(conversationId: string): Promise<SimDevice> {
     const known = this.booted.get(conversationId)
     if (known && this.monotonic() - known.at < BOOTED_MAX_AGE_MS) return known.device
-    const forgets = this.forgets
+    const [forgets, gen] = [this.forgets, this.forgotten.get(conversationId)]
     const device = await this.device(conversationId)
     if (!device) throw new Error('No booted simulator. Call ios_devices then ios_boot first.')
     if (device.state !== 'Booted') {
       this.booted.delete(conversationId)
       throw new Error(`Simulator "${device.name}" is ${device.state}. Call ios_boot first.`)
     }
-    if (forgets === this.forgets) this.booted.set(conversationId, { device, at: this.monotonic() })
+    if (forgets === this.forgets && gen === this.forgotten.get(conversationId))
+      this.booted.set(conversationId, { device, at: this.monotonic() })
     return device
   }
 
@@ -409,7 +412,7 @@ export class SimulatorManager {
     if (this.recordings?.view(conversationId)) throw new TurnRefused('recording', BUSY_RECORDING)
     const result = await this.onDevice(conversationId, async (driver, udid) => {
       this.orientation.begin(udid, what)
-      for (const id of this.concerned(udid)) this.changed(id)
+      for (const id of this.invalidateConcerned(udid)) this.changed(id)
       try {
         const done = await act(driver, udid)
         this.screens.set(udid, { width: done.screen.width, height: done.screen.height })
@@ -417,7 +420,7 @@ export class SimulatorManager {
       } finally {
         this.orientation.end(udid)
         this.lastGesture.set(udid, this.monotonic())
-        for (const id of this.concerned(udid)) if (id !== conversationId) this.changed(id)
+        for (const id of this.invalidateConcerned(udid)) if (id !== conversationId) this.changed(id)
       }
     })
     this.changed(conversationId)
@@ -438,14 +441,14 @@ export class SimulatorManager {
     if (!this.shownScreen(this.active, udid)) this.screens.delete(udid)
     this.orientation.screenChanged(udid)
     this.lastGesture.set(udid, this.monotonic())
-    for (const id of this.concerned(udid)) this.changed(id)
+    for (const id of this.invalidateConcerned(udid)) this.changed(id)
   }
 
   /**
    * Conversations de cet appareil (mémorisé, ou montré par leur dernier état) : leurs références
    * de lecture ne valent plus (relecture 346, m2 et m3).
    */
-  private concerned(udid: string): Set<string> {
+  private invalidateConcerned(udid: string): Set<string> {
     const ids = new Set(this.refsOf(udid))
     for (const [id, shown] of this.shownDevice) if (shown === udid) ids.add(id)
     for (const id of ids) this.refs.delete(id)
@@ -454,9 +457,10 @@ export class SimulatorManager {
 
   /** Conversation supprimée ou archivée : ce que le simulateur retenait d'elle est oublié. */
   forgetConversation(conversationId: string): void {
-    this.shownDevice.delete(conversationId)
-    this.booted.delete(conversationId)
-    this.refs.delete(conversationId)
+    this.forgotten.set(conversationId, (this.forgotten.get(conversationId) ?? 0) + 1)
+    for (const map of [this.shownDevice, this.booted, this.refs, this.selected, this.touchChains])
+      map.delete(conversationId)
+    for (const waiting of this.measuring.values()) waiting.delete(conversationId)
   }
 
   /** Écran montré, déjà connu du moteur : sa taille, qui suit la rotation, est retenue. */
@@ -578,19 +582,15 @@ export class SimulatorManager {
 
   /** Écran lu par l'accessibilité, une ligne par élément avec sa référence. */
   async describe(conversationId: string, maxChars: number) {
-    const refs = new Map<string, { x: number; y: number }>()
+    const gen = this.forgotten.get(conversationId)
     const { udid, unchanged, roots } = await this.onDevice(conversationId, async (driver, udid) => {
       const unchanged = this.orientation.startReading(udid)
       return { udid, unchanged, roots: await driver.describe(udid) }
     })
     // Écran changé pendant la lecture : ni références ni taille de l'ancien écran (343, M1).
     unchanged()
-    const formatted = formatScreen(roots, maxChars, (center) => {
-      const ref = `ref_${refs.size + 1}`
-      refs.set(ref, center)
-      return ref
-    })
-    this.refs.set(conversationId, refs)
+    const { formatted, refs } = formatWithRefs(roots, maxChars)
+    if (gen === this.forgotten.get(conversationId)) this.refs.set(conversationId, refs)
     if (formatted.screen) this.screens.set(udid, formatted.screen)
     return formatted
   }
@@ -663,14 +663,9 @@ export class SimulatorManager {
       })
       return plan.note
     }
-    const encoded = toMacRoman(text)
-    if ('missing' in encoded) {
-      throw new Error(
-        `These characters cannot be sent to the simulator: ${encoded.missing.join(' ')}`
-      )
-    }
+    const bytes = clipboardBytes(text)
     await this.gesture(conversationId, async (driver, udid) => {
-      await this.simctl.pbcopyChecked(udid, encoded.bytes, text)
+      await this.simctl.pbcopyChecked(udid, bytes, text)
       await driver.paste(udid)
     })
     return undefined
@@ -755,10 +750,16 @@ export class SimulatorManager {
     this.changed(conversationId)
   }
 
-  /** Appareil montré à la conversation par l'état qu'elle va recevoir (liste lue). */
-  private noteShown(conversationId: string, device: SimDevice | null): void {
+  /** Appareil montré à la conversation, retenu ; rien pour une conversation oubliée entre-temps. */
+  private async readShown(conversationId: string) {
+    const [forgets, gen] = [this.forgets, this.forgotten.get(conversationId)]
+    const devices = await this.simctl.devices().catch(() => null)
+    if (!devices || gen !== this.forgotten.get(conversationId)) return { devices, device: null }
+    const device = this.deviceIn(conversationId, devices)
     if (device) this.shownDevice.set(conversationId, device.udid)
     else this.shownDevice.delete(conversationId)
+    if (forgets === this.forgets) this.refreshBooted(conversationId, devices, device)
+    return { devices, device }
   }
 
   async state(conversationId: string): Promise<SimulatorState> {
@@ -773,11 +774,7 @@ export class SimulatorManager {
         ...(boot ? { boot } : {})
       }
     }
-    const forgets = this.forgets
-    const devices = await this.simctl.devices().catch(() => null)
-    const device = devices ? this.deviceIn(conversationId, devices) : null
-    if (devices) this.noteShown(conversationId, device)
-    if (devices && forgets === this.forgets) this.refreshBooted(conversationId, devices, device)
+    const { devices, device } = await this.readShown(conversationId)
     // Appareil arrêté (ou qui redémarre) : l'échec de mesure d'avant ne vaut plus. Au redémarrage,
     // l'onglet repart de la roue, et les nouvelles tentatives du main de zéro (revue 3, m-9).
     if (device && device.state !== 'Booted') this.measureFailed.delete(device.udid)
