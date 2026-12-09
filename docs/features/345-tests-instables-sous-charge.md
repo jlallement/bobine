@@ -112,3 +112,17 @@ langage sur le fil de 5 000 éléments :
   verts mais un avertissement d'ESLint (directive inutile), corrigé.
 - Suite e2e complète sous le verrou (`pnpm build && pnpm e2e --if-needed`, 5 jobs, charge de 98 au
   départ) : 260/260 en 20 min 22 s, `perf`, `git` et `certificats` (clair et sombre) compris.
+
+### 2026-12-09 (après la relecture du tech lead)
+
+- M1 : budgets en durée réelle rétablis à côté de ceux en processeur, `perf` et `git` jouées seules,
+  « non mesuré : machine surchargée » jugé sur l'occupation des cœurs pendant l'étape, garde-fou de
+  blocage synchrone. Preuve : un `execFileSync('sleep', ['3'])` injecté dans `conversation:select`
+  (build jetable, retiré) donne ouverture 3 126 ms, `[{"ms":3057,"cpu":7}]`, deux rouges francs
+  (durée réelle et blocage), le budget processeur restant vert : la régression qu'il ne voyait pas.
+- M2, m1 à m7 faits (tableau et décision ci-dessus) ; l'essai du modèle strict est toujours rouge
+  3/3 sans le correctif, vert avec.
+- `./scripts/verify` vert. Suite e2e complète sous le verrou : 257/260 ; les 18 échecs sont tous
+  dans `perf` light et `git` (clair et sombre), tous « non mesuré : machine surchargée » (cœurs
+  occupés à 93 à 100 % par les essais vitest d'une autre session), leurs budgets processeur verts.
+  Relancées seules sous le verrou, la machine plus calme : `perf` et `git`, clair et sombre, vertes.
