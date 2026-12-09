@@ -149,12 +149,19 @@ exit 0
           const before = helperCalls().length
           return () => helperCalls().slice(before)
         }
+        /** Attente bornée (5 s) du dernier appel attendu par l'aide, jamais une pause fixe. */
+        const received = async (calls, last) => {
+          for (let i = 0; i < 50 && !last.test(calls()); i++) await sleep(100)
+        }
         let after = since()
-        await ui.drag(video, video)
-        await sleep(500)
+        // Vrai clic (appui puis relâchement, sans mouvement) : `drag` attend une image entre ses
+        // mouvements, et sous charge son appui durait plus que `LIVE_HOLD_MS` (300 ms) — l'app
+        // posait alors, à raison, un doigt en direct.
+        await ui.clickAt(video)
+        await received(after, /^tap \d+,\d+$/m)
         check(
           /^tap \d+,\d+$/m.test(after()) && !/^touchDown/m.test(after()),
-          'clic bref : un toucher ordinaire, pas de doigt en direct'
+          `clic bref : un toucher ordinaire, pas de doigt en direct (${after().trim().split('\n').join(' | ')})`
         )
         // Glisser vers la gauche sur un tiers de l'écran : le doigt suit le pointeur (fiche 336).
         after = since()
@@ -162,7 +169,7 @@ exit 0
           { x: video.x + video.w / 4, y: video.y },
           { x: video.x - video.w / 4, y: video.y }
         )
-        await sleep(500)
+        await received(after, /^touchUp /m)
         const live = after()
         // Étapes du doigt dans l'ordre reçu par l'aide : appui, déplacements, relâchement (revue
         // 336).
@@ -178,7 +185,7 @@ exit 0
         // Appui tenu sans bouger : le doigt se pose puis se relève (appui long dans le panneau).
         after = since()
         await ui.hold({ x: video.x, y: video.y + 40 }, 700)
-        await sleep(300)
+        await received(after, /^touchUp /m)
         check(
           /^touchDown/m.test(after()) && /^touchUp/m.test(after()),
           'appui tenu : appui long en direct'
@@ -186,8 +193,7 @@ exit 0
         // Molette vers le bas sur l'écran : un balayage court vers le haut, à l'endroit du pointeur.
         after = since()
         await ui.wheel({ x: video.x, y: video.y }, 0, 240)
-        // Attente bornée de ce que l'aide a reçu (5 s au plus), pas une pause fixe.
-        for (let i = 0; i < 50 && !/^swipe$/m.test(after()); i++) await sleep(100)
+        await received(after, /^swipe$/m)
         check(/^swipe$/m.test(after()), 'molette : un balayage court par l’aide')
         // Le flux de l'aide ne s'arrête pas de lui-même (l'ancien faux AXe, si) : toujours en
         // direct.
