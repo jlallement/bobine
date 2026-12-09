@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   mp4Outline,
@@ -31,21 +31,34 @@ describe('fichier d’un enregistrement (fiche 342)', () => {
     expect(recordingFileName('  ', at)).toBe('Bobine Simulator 2026-12-09 07.05.03.mp4')
   })
 
-  it('dossier : <Vidéos>/Bobine, ou BOBINE_RECORDINGS_DIR s’il est absolu', () => {
-    expect(recordingsDir('/Users/u/Movies', {})).toBe('/Users/u/Movies/Bobine')
-    expect(recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: '/tmp/v' })).toBe('/tmp/v')
-    // Bac à sable élargi à ce dossier : jamais la racine, un dossier de premier niveau, ni dans
-    // l'app installée.
-    for (const wide of ['/', '/Users', '/tmp/..', '//'])
-      expect(recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: wide })).toBe(
-        '/Users/u/Movies/Bobine'
-      )
-    expect(recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: '/tmp/v' }, true)).toBe(
-      '/Users/u/Movies/Bobine'
-    )
-    expect(recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: 'relatif' })).toBe(
-      '/Users/u/Movies/Bobine'
-    )
+  // Chemins de chaque système, essayés partout (pas seulement sur le système de l'essai) : le
+  // dossier choisi est le seul où le bac à sable de l'aide écrit.
+  it('dossier (POSIX) : <Vidéos>/Bobine, ou BOBINE_RECORDINGS_DIR absolu d’au moins deux niveaux', () => {
+    const dir = (override: string | undefined, packaged = false) =>
+      recordingsDir('/Users/u/Movies', { BOBINE_RECORDINGS_DIR: override }, packaged, posix)
+    expect(dir(undefined)).toBe('/Users/u/Movies/Bobine')
+    expect(dir('/tmp/v')).toBe('/tmp/v')
+    for (const wide of ['/', '/Users', '/tmp/..', '//', 'relatif', '/tmp/v/..'])
+      expect(dir(wide)).toBe('/Users/u/Movies/Bobine')
+    // Jamais dans l'app installée.
+    expect(dir('/tmp/v', true)).toBe('/Users/u/Movies/Bobine')
+  })
+
+  it('dossier (Windows) : ni racine de lecteur, ni dossier de premier niveau, ni racine de partage', () => {
+    const videos = 'C:\\Users\\u\\Videos'
+    const dir = (override: string) =>
+      recordingsDir(videos, { BOBINE_RECORDINGS_DIR: override }, false, win32)
+    expect(dir('C:\\tmp\\v')).toBe('C:\\tmp\\v')
+    expect(dir('\\\\serveur\\partage\\a\\b')).toBe('\\\\serveur\\partage\\a\\b')
+    for (const wide of [
+      'C:\\',
+      'C:\\Users',
+      'C:\\tmp\\..',
+      '\\\\serveur\\partage',
+      '\\\\serveur\\partage\\a',
+      'relatif'
+    ])
+      expect(dir(wide)).toBe('C:\\Users\\u\\Videos\\Bobine')
   })
 
   it('durée de mvhd, versions 0 et 1', () => {

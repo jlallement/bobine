@@ -3,7 +3,7 @@
  * place sur le disque, et ce qu'il reste de lisible dans un MP4 fragmenté interrompu.
  */
 import { open, rm, statfs } from 'node:fs/promises'
-import { isAbsolute, join, resolve, sep } from 'node:path'
+import path, { type PlatformPath } from 'node:path'
 
 /** Place libre exigée pour démarrer un enregistrement (5 min d'iPhone font ≈ 270 Mo). */
 export const MIN_FREE_BYTES = 1024 ** 3
@@ -17,13 +17,16 @@ export const MIN_FREE_BYTES = 1024 ** 3
 export function recordingsDir(
   videos: string,
   env: NodeJS.ProcessEnv = process.env,
-  packaged = false
+  packaged = false,
+  paths: PlatformPath = path
 ): string {
-  const fallback = join(videos, 'Bobine')
+  const fallback = paths.join(videos, 'Bobine')
   const override = env['BOBINE_RECORDINGS_DIR']
-  if (packaged || !override || !isAbsolute(override)) return fallback
-  const dir = resolve(override)
-  return dir.split(sep).filter(Boolean).length >= 2 ? dir : fallback
+  if (packaged || !override || !paths.isAbsolute(override)) return fallback
+  const dir = paths.resolve(override)
+  // Niveaux comptés sous la racine : `/`, `C:\` ou `\\serveur\partage\` (qui contient déjà deux noms).
+  const below = dir.slice(paths.parse(dir).root.length).split(paths.sep).filter(Boolean)
+  return below.length >= 2 ? dir : fallback
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')

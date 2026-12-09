@@ -209,5 +209,11 @@ Aucune nouvelle dépendance (AVFoundation, CoreVideo : cadriciels publics de mac
   - m8 : une image présentée hors enregistrement ne passe plus par la file.
   - m4 : élargissement permanent du bac à sable, motivé dans l'ADR.
   - Écart corrigé au passage : une copie de `record?` traînait dans `AndroidController`.
+- 2026-12-09 : **CI Windows** (beta.6, `verify (Windows)`) : trois essais supposaient `/` comme
+  séparateur, corrigés avec `join` et le chemin réel. Au passage, la borne de
+  `BOBINE_RECORDINGS_DIR` était fausse sous Windows : `C:\Users` et `\\serveur\partage` comptaient
+  deux niveaux. Les niveaux se comptent maintenant sous la racine (`path.parse(…).root`) ; les
+  essais emploient `path.posix` et `path.win32` sur tous les systèmes (mutant : `C:\Users`
+  accepté).
 - Incident de méthode : pendant la mise au point, un `pkill -f "log stream --style compact"` a
   arrêté mon propre `log stream` ; la consigne l'interdit, ce n'est pas répété.

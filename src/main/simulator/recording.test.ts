@@ -1,6 +1,6 @@
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '../mcp/tools'
 import type { SimDevice, SimulatorDriverId, SimulatorRecordingEnded } from '@shared/simulator'
@@ -80,7 +80,7 @@ describe('enregistrements par conversation (fiche 342)', () => {
     await manager.startRecording('c1', 'user', 300)
     const recording = (native as FakeDriver).recordings[0]
     expect(recording?.options.maxSeconds).toBe(300)
-    expect(recording?.options.path.startsWith(`${dir}/Bobine iPhone 17 Pro `)).toBe(true)
+    expect(recording?.options.path.startsWith(join(dir, 'Bobine iPhone 17 Pro '))).toBe(true)
     expect(recording?.options.path.endsWith('.mp4')).toBe(true)
     const state = await manager.state('c1')
     expect(state.canRecord).toBe(true)
@@ -202,7 +202,9 @@ describe('outil ios_record (fiche 342)', () => {
     expect((native as FakeDriver).recordings[0]?.options.maxSeconds).toBe(60)
     const stopped = await call('ios_record', { action: 'stop' })
     expect(stopped.result.isError).toBeFalsy()
-    expect(stopped.text).toMatch(/^Video saved: \/.*\.mp4 \(2\.5 s, 0\.0 MB, H\.264 MP4\)\.$/)
+    const path = (native as FakeDriver).recordings[0]?.options.path ?? 'absent'
+    expect(isAbsolute(path)).toBe(true)
+    expect(stopped.text).toBe(`Video saved: ${path} (2.5 s, 0.0 MB, H.264 MP4).`)
   })
 
   it('max_seconds borné à 1–300', async () => {
