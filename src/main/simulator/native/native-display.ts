@@ -60,7 +60,9 @@ export function postureOf(
   if (typeof reply.changed !== 'boolean' || reply.posture !== posture)
     throw new Error('The simulator helper returned an unreadable posture result')
   const screen = replyScreen(reply, displays)
-  return { posture, changed: reply.changed, lit: screen.primary ? 'outer' : 'inner', screen }
+  // Écran principal inconnu (écrans illisibles au démarrage de l'aide) : rien n'est supposé.
+  const lit = screen.primary === undefined ? 'unknown' : screen.primary ? 'outer' : 'inner'
+  return { posture, changed: reply.changed, lit, screen }
 }
 
 /** Refus de `posture` sur un appareil à un seul écran. */

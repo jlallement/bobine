@@ -25,9 +25,12 @@ const NATIVE: SimulatorState = {
   displays: { lit: 'outer', posture: 'closed' }
 }
 
-function api(posture?: () => Promise<{ lit: 'outer' | 'inner'; changed: boolean }>) {
+function api(
+  posture?: () => Promise<{ lit: 'outer' | 'inner' | 'unknown'; changed: boolean }>,
+  rotate?: () => Promise<undefined>
+) {
   const simulator = {
-    rotate: vi.fn(async () => undefined),
+    rotate: vi.fn(rotate ?? (async () => undefined)),
     posture: vi.fn(posture ?? (async () => ({ lit: 'inner' as const, changed: true })))
   }
   window.api = { ...original, simulator } as unknown as Window['api']
@@ -189,5 +192,73 @@ describe('posture du Duo (fiche 343)', () => {
     api()
     controls({ ...NATIVE, displays: undefined })
     expect(screen.queryByTestId('simulator-posture')).toBeNull()
+  })
+})
+
+describe('état venu du main et refus traduits (relecture 343, M2, m3, m5, m6, m9)', () => {
+  it('rotation ou posture en cours (même lancée ailleurs) : tout grisé, la posture visée cochée', () => {
+    api()
+    controls({ ...NATIVE, turning: { action: 'posture', posture: 'open' } })
+    expect(screen.getByTestId('simulator-rotate-left').getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByTestId('simulator-posture-open').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('simulator-posture-closed').getAttribute('aria-disabled')).toBe(
+      'true'
+    )
+    expect(screen.getByTestId('simulator-lit').textContent).toBe(
+      i18next.t('simulator.posture.changing')
+    )
+  })
+
+  it('rotation en cours : posture grisée avec sa raison', () => {
+    api()
+    controls({ ...NATIVE, turning: { action: 'rotate' } })
+    expect(screen.getByTestId('simulator-posture-open').getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByTestId('simulator-lit').textContent).toBe(
+      i18next.t('simulator.posture.blocked.turning')
+    )
+  })
+
+  it('enregistrement d’une autre conversation sur l’appareil : grisés avec la raison', () => {
+    api()
+    controls({ ...NATIVE, deviceRecording: true })
+    expect(screen.getByTestId('simulator-rotate-right').getAttribute('aria-disabled')).toBe('true')
+    expect(screen.getByTestId('simulator-lit').textContent).toBe(
+      i18next.t('simulator.posture.blocked.recording')
+    )
+  })
+
+  it('refus connu du main : dit dans la langue de l’interface, pas en anglais', async () => {
+    api(undefined, async () => {
+      throw new Error(
+        "Error invoking remote method 'simulator:rotate': Error: SIMULATOR_TURN_REFUSED:touching"
+      )
+    })
+    const onError = controls(NATIVE)
+    fireEvent.click(screen.getByTestId('simulator-rotate-left'))
+    await waitFor(() =>
+      expect(onError).toHaveBeenLastCalledWith(i18next.t('simulator.rotation.refused.touching'))
+    )
+  })
+
+  it('repli automatique sur AXe : la raison dit que le natif n’a pas démarré', () => {
+    api()
+    controls({ ...NATIVE, canRotate: undefined, nativeFellBack: true })
+    const left = screen.getByTestId('simulator-rotate-left')
+    const reason = document.getElementById(left.getAttribute('aria-describedby') ?? '')
+    expect(reason?.textContent).toBe(i18next.t('simulator.rotation.blocked.nativeFailed'))
+    expect(reason?.textContent).not.toBe(i18next.t('simulator.rotation.blocked.needsNative'))
+  })
+
+  it('écran allumé illisible : « inconnu », aucune posture cochée, le premier reste atteignable', () => {
+    api()
+    controls({ ...NATIVE, displays: {} })
+    expect(screen.getByTestId('simulator-lit').textContent).toContain(
+      i18next.t('simulator.posture.screens.unknown')
+    )
+    for (const p of ['closed', 'half_open', 'open'])
+      expect(screen.getByTestId(`simulator-posture-${p}`).getAttribute('aria-checked')).toBe(
+        'false'
+      )
+    expect(screen.getByTestId('simulator-posture-closed').tabIndex).toBe(0)
   })
 })

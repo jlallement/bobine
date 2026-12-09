@@ -15,7 +15,7 @@
  * - Les processus lancés par un moteur sont dans leur propre groupe et notés au registre des
  *   processus (`trackChild`, fiche 138) : jamais de SIGKILL au pid seul.
  */
-import type { SimulatorDriverId, SimulatorPosture } from '@shared/simulator'
+import type { SimulatorDriverId, SimulatorPosture, SimulatorTurnRefusal } from '@shared/simulator'
 
 export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
@@ -86,13 +86,27 @@ export interface RotationResult {
   screen: DriverScreen
 }
 
+/**
+ * Rotation ou posture refusée pour une raison connue (fiche 343) : `message` en anglais pour
+ * l'agent, `reason` pour le panneau, qui le dit dans sa langue.
+ */
+export class TurnRefused extends Error {
+  readonly reason: SimulatorTurnRefusal
+
+  constructor(reason: SimulatorTurnRefusal, message: string) {
+    super(message)
+    this.name = 'TurnRefused'
+    this.reason = reason
+  }
+}
+
 /** Résultat d'un changement de posture de la charnière (fiche 343). */
 export interface PostureResult {
   posture: SimulatorPosture
   /** L'écran allumé a changé (sinon : il l'était déjà, ou n'a pas changé dans l'attente bornée). */
   changed: boolean
-  /** Écran allumé : l'extérieur (principal) ou l'intérieur. */
-  lit: 'outer' | 'inner'
+  /** Écran allumé : l'extérieur (principal), l'intérieur, ou inconnu (écrans illisibles). */
+  lit: 'outer' | 'inner' | 'unknown'
   screen: DriverScreen
 }
 

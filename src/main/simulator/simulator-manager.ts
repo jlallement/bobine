@@ -10,13 +10,14 @@ import type {
   SimulatorRotation,
   SimulatorDriversView,
   SimulatorRecordingFile,
-  SimulatorState
+  SimulatorState,
+  SimulatorTurningView
 } from '@shared/simulator'
 import type { DeviceBoot } from '@shared/device-boot'
 import { formatScreen } from './axe'
-import { AxeDriver } from './axe-driver'
 import {
   DriverStartError,
+  TurnRefused,
   type DriverCheck,
   type DriverScreen,
   type EncodeBgra,
@@ -28,6 +29,7 @@ import {
 } from './driver'
 import { DriverChoice, checkProblem } from './driver-choice'
 import { DriverRegistry } from './drivers'
+import { axeOnly, engineView } from './simulator-engines'
 import { KeyboardLayouts, KeyboardSettingsUnreadable, type TypingPlan } from './keyboard-layout'
 import type { Run } from './run'
 import { Simctl, toMacRoman } from './simctl'
@@ -36,7 +38,11 @@ import { messageOf } from '@shared/errors'
 import { FrameKeeper } from './stream-capture'
 import { delay } from '../delay'
 import { SimulatorRecordings } from './recording'
-import { BUSY_RECORDING, SimulatorOrientation, unsupported } from './simulator-orientation'
+import {
+  BUSY_RECORDING,
+  RECORDING_WHILE_TURNING,
+  SimulatorOrientation
+} from './simulator-orientation'
 
 export type { EncodeBgra } from './driver'
 
@@ -180,7 +186,10 @@ export class SimulatorManager {
   /** Enregistrements vidéo, par conversation (fiche 342). */
   readonly recordings: SimulatorRecordings | undefined
   /** Rotation et posture retenues entre deux états (fiche 343). */
-  private readonly orientation = new SimulatorOrientation()
+  private readonly orientation = new SimulatorOrientation({
+    recording: (udid) => !!this.recordings?.busy(udid),
+    fellBack: () => this.choice.fellBackNow()
+  })
 
   constructor(options: SimulatorManagerOptions) {
     this.options = options
@@ -211,6 +220,8 @@ export class SimulatorManager {
     if (!this.recordings) throw new Error('Video recording is not available in this build.')
     const device = await this.bootedDevice(conversationId)
     const driver = await this.requireDriver()
+    // Pendant une rotation ou une posture, la vidéo prendrait la taille de l'ancien écran (M3).
+    if (this.orientation.isTurning(device.udid)) throw new Error(RECORDING_WHILE_TURNING)
     await this.recordings.start(conversationId, device, driver, by, maxSeconds)
   }
 
@@ -410,40 +421,53 @@ export class SimulatorManager {
 
   /** Tourne l'appareil de la conversation d'un quart de tour ; refusé pendant un enregistrement. */
   rotate(conversationId: string, direction: SimulatorRotation): Promise<RotationResult> {
-    return this.turn(conversationId, 'rotate', (d, udid) =>
+    return this.turn(conversationId, { action: 'rotate' }, (d, udid) =>
       this.orientation.rotate(d, udid, direction)
     )
   }
 
   /** Pose la charnière de l'appareil (iPhone Duo) ; refusé pendant un enregistrement. */
   setPosture(conversationId: string, posture: SimulatorPosture): Promise<PostureResult> {
-    return this.turn(conversationId, 'posture', (d, udid) =>
+    return this.turn(conversationId, { action: 'posture', posture }, (d, udid) =>
       this.orientation.posture(d, udid, posture)
     )
   }
 
+  /**
+   * Rotation ou posture : une à la fois par appareil (une autre en cours : refus, jamais mise en
+   * file), refusée pendant un enregistrement. Pendant ce temps, l'état le dit (boutons grisés),
+   * les gestes et le démarrage d'un enregistrement sont refusés, et l'époque de l'écran avance au
+   * début et à la fin (une lecture à cheval n'est pas gardée ; relecture 343, M1 à M3).
+   */
   private async turn<T extends { screen: { width: number; height: number } }>(
     conversationId: string,
-    capability: 'rotate' | 'posture',
+    what: SimulatorTurningView,
     act: (driver: SimulatorDriver, udid: string) => Promise<T>
   ): Promise<T> {
-    if (this.recordings?.view(conversationId)) throw new Error(BUSY_RECORDING)
+    if (this.recordings?.view(conversationId)) throw new TurnRefused('recording', BUSY_RECORDING)
     // Moteur sans cette capacité (AXe) : refus clair, avant tout démarrage ou attente.
-    if ((await this.driverCheck()).ok && !this.driver()[capability])
-      throw new Error(unsupported(capability))
+    if ((await this.driverCheck()).ok && !this.driver()[what.action])
+      throw this.orientation.unsupported(what.action)
     const result = await this.onDevice(conversationId, async (driver, udid) => {
-      if (this.recordings?.busy(udid)) throw new Error(BUSY_RECORDING)
+      this.orientation.begin(udid, what)
+      for (const id of this.refsOf(udid)) this.changed(id)
       try {
         const done = await act(driver, udid)
         this.screens.set(udid, { width: done.screen.width, height: done.screen.height })
         return done
       } finally {
+        this.orientation.end(udid)
         this.lastGesture.set(udid, this.monotonic())
-        this.refsOf(udid)
+        for (const id of this.refsOf(udid)) if (id !== conversationId) this.changed(id)
       }
     })
     this.changed(conversationId)
     return result
+  }
+
+  /** Retient la taille de l'écran lue, si l'écran n'a pas changé depuis le début de la lecture. */
+  private rememberScreen(udid: string, epoch: number, screen: { width: number; height: number }) {
+    if (this.orientation.epoch(udid) === epoch) this.screens.set(udid, screen)
   }
 
   /**
@@ -547,10 +571,12 @@ export class SimulatorManager {
   /** Écran lu par l'accessibilité, une ligne par élément avec sa référence. */
   async describe(conversationId: string, maxChars: number) {
     const refs = new Map<string, { x: number; y: number }>()
-    const { udid, roots } = await this.onDevice(conversationId, async (driver, udid) => ({
-      udid,
-      roots: await driver.describe(udid)
-    }))
+    const { udid, unchanged, roots } = await this.onDevice(conversationId, async (driver, udid) => {
+      const unchanged = this.orientation.startReading(udid)
+      return { udid, unchanged, roots: await driver.describe(udid) }
+    })
+    // Écran changé pendant la lecture : ni références ni taille de l'ancien écran (343, M1).
+    unchanged()
     const formatted = formatScreen(roots, maxChars, (center) => {
       const ref = `ref_${refs.size + 1}`
       refs.set(ref, center)
@@ -701,6 +727,8 @@ export class SimulatorManager {
     act: (driver: SimulatorDriver, udid: string) => Promise<void>
   ): Promise<void> {
     await this.onDevice(conversationId, async (driver, udid) => {
+      // Pendant une rotation ou une posture, les points ne vaudraient plus (relecture 343, M3).
+      this.orientation.refuseWhileTurning(udid)
       try {
         await act(driver, udid)
       } finally {
@@ -1043,6 +1071,8 @@ export class SimulatorManager {
   private async screenOf(udid: string, jpeg?: Buffer): Promise<{ width: number; height: number }> {
     const known = this.screens.get(udid)
     if (known) return known
+    // Mesure à cheval sur un changement d'écran : rendue, pas retenue (relecture 343, M1).
+    const epoch = this.orientation.epoch(udid)
     if ((await this.driverCheck()).ok) {
       const root = (
         await this.driver()
@@ -1051,7 +1081,7 @@ export class SimulatorManager {
       )[0]?.frame
       if (root) {
         const screen = { width: Math.round(root.width), height: Math.round(root.height) }
-        this.screens.set(udid, screen)
+        this.rememberScreen(udid, epoch, screen)
         return screen
       }
     }
@@ -1061,27 +1091,7 @@ export class SimulatorManager {
       width: Math.round(image.sourceWidth / scale),
       height: Math.round(image.sourceHeight / scale)
     }
-    this.screens.set(udid, screen)
+    this.rememberScreen(udid, epoch, screen)
     return screen
   }
-}
-
-/** Le moteur en service pour l'onglet : version, problème, chemin de son programme. */
-function engineView(driver: SimulatorDriver, version?: string, error?: string) {
-  return {
-    ...(version ? { version } : {}),
-    ...(error ? { error } : {}),
-    ...(driver.path ? { path: driver.path } : {})
-  }
-}
-
-/** Registre par défaut : AXe seul (essais, et l'app avant le choix d'un moteur). */
-function axeOnly(run: Run, binary: string | undefined): DriverRegistry {
-  const registry = new DriverRegistry()
-  registry.register({
-    id: 'axe',
-    availability: () => ({ available: true }),
-    create: () => new AxeDriver(run, binary)
-  })
-  return registry
 }

@@ -92,15 +92,41 @@ export interface SimulatorOrientationView {
   notFollowed?: string
 }
 
-/** Écrans d'un appareil pliable (fiche 343, iPhone Duo). */
+/**
+ * Écrans d'un appareil pliable (fiche 343, iPhone Duo). `lit` et `posture` absents : l'écran
+ * allumé n'a pas pu être lu (service des écrans muet) ; rien n'est supposé.
+ */
 export interface SimulatorDisplaysView {
   /** Écran allumé, montré dans le panneau. */
-  lit: 'outer' | 'inner'
+  lit?: 'outer' | 'inner'
   /**
    * Posture choisie dans Bobine ; sinon déduite de l'écran allumé (extérieur : fermé, intérieur :
    * ouvert). L'angle n'est pas relu.
    */
-  posture: SimulatorPosture
+  posture?: SimulatorPosture
+}
+
+/** Rotation ou changement de posture en cours sur l'appareil (fiche 343, relecture M2). */
+export type SimulatorTurningView =
+  { action: 'rotate' } | { action: 'posture'; posture: SimulatorPosture }
+
+/**
+ * Refus d'une rotation ou d'une posture (fiche 343), dits au panneau dans sa langue : le main les
+ * rend sous la forme `SIMULATOR_TURN_REFUSED:<raison>` (le texte anglais reste pour l'agent).
+ */
+export const SIMULATOR_TURN_REFUSALS = [
+  'needsNative',
+  'nativeFailed',
+  'recording',
+  'turning',
+  'touching',
+  'noHinge'
+] as const
+export type SimulatorTurnRefusal = (typeof SIMULATOR_TURN_REFUSALS)[number]
+export const SIMULATOR_TURN_REFUSED = 'SIMULATOR_TURN_REFUSED'
+
+export function isSimulatorTurnRefusal(value: unknown): value is SimulatorTurnRefusal {
+  return SIMULATOR_TURN_REFUSALS.includes(value as SimulatorTurnRefusal)
 }
 
 /** Appareil de la conversation et ce qu'on sait faire dessus. */
@@ -144,6 +170,15 @@ export interface SimulatorState {
   orientation?: SimulatorOrientationView
   /** Appareil pliable (iPhone Duo) : écran allumé et posture, fiche 343. */
   displays?: SimulatorDisplaysView
+  /** Rotation ou posture en cours (fiche 343) : les deux sont grisées jusqu'à la fin. */
+  turning?: SimulatorTurningView
+  /**
+   * Un enregistrement tourne sur cet appareil, quelle que soit la conversation (fiche 343) :
+   * rotation et posture refusées.
+   */
+  deviceRecording?: true
+  /** « Automatique » a quitté le natif, qui n'a pas démarré : AXe sert (fiche 343, m6). */
+  nativeFellBack?: true
 }
 
 /**

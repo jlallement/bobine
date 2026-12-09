@@ -2944,13 +2944,23 @@
       "right": "Tourner à droite",
       "blocked": {
         "needsNative": "La rotation demande le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS",
-        "recording": "Impossible de tourner pendant un enregistrement : arrêtez-le d’abord."
+        "recording": "Impossible de tourner pendant un enregistrement : arrêtez-le d’abord.",
+        "nativeFailed": "Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine, et AXe ne sait pas tourner l’appareil.",
+        "turning": "Rotation ou changement de posture en cours…"
       },
       "notFollowed": "Cette app reste en {{app}} ; l’appareil, lui, est en {{device}}.",
       "words": {
         "portrait": "portrait",
         "landscape": "paysage",
         "portraitUpsideDown": "portrait à l’envers"
+      },
+      "refused": {
+        "needsNative": "La rotation et la posture demandent le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS.",
+        "nativeFailed": "Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine, et AXe ne sait pas tourner l’appareil.",
+        "recording": "Un enregistrement est en cours sur ce simulateur : arrêtez-le pour tourner l’appareil ou changer de posture.",
+        "turning": "Une rotation ou un changement de posture est déjà en cours : réessayez une fois fini.",
+        "touching": "Un doigt est posé sur l’écran du simulateur : relâchez-le, puis réessayez.",
+        "noHinge": "Ce simulateur n’a qu’un écran, sans charnière : la posture ne vaut que pour un appareil pliable."
       }
     },
     "posture": {
@@ -2961,14 +2971,17 @@
       "lit": "Écran allumé :",
       "screens": {
         "outer": "extérieur",
-        "inner": "intérieur"
+        "inner": "intérieur",
+        "unknown": "inconnu"
       },
       "chosenByIos": "(choisi par iOS)",
       "changing": "Changement d’écran…",
       "notChanged": "L’appareil n’a pas changé d’écran : la posture « {{posture}} » n’a pas pris effet.",
       "blocked": {
         "needsNative": "La posture demande le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS",
-        "recording": "Arrêtez l’enregistrement pour changer de posture."
+        "recording": "Arrêtez l’enregistrement pour changer de posture.",
+        "nativeFailed": "Le moteur natif n’a pas démarré : la posture reviendra au prochain lancement de Bobine.",
+        "turning": "Rotation en cours…"
       }
     }
   },

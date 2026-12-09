@@ -5,6 +5,8 @@
  * - Pour un appareil pliable (iPhone Duo) : boutons segmentés Fermé / Entrouvert / Ouvert sous la
  *   pastille, puis l'écran allumé en texte (le fait observé ; la posture est l'intention).
  * - Un bandeau d'information quand l'app au premier plan n'a pas suivi la rotation.
+ * L'opération en cours vient du main (`state.turning`) : le panneau la montre même lancée par
+ * l'agent ou une autre conversation ; ses refus connus sont dits dans la langue de l'interface.
  * Jamais la couleur seule : le choix se lit au gras, au cadre et à l'ombre (Jérôme est protanope).
  */
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
@@ -12,18 +14,32 @@ import { useTranslation } from 'react-i18next'
 import { Info, LoaderCircle } from 'lucide-react'
 import {
   SIMULATOR_POSTURES,
+  SIMULATOR_TURN_REFUSED,
+  isSimulatorTurnRefusal,
   type SimulatorPosture,
   type SimulatorRotation,
   type SimulatorState
 } from '@shared/simulator'
+import i18next from 'i18next'
 import { Tip } from '../common/Menus'
 import { ipcErrorText } from '../../ipc-errors'
 
+type Blocked = 'needsNative' | 'nativeFailed' | 'recording' | 'turning'
+
 /** Pourquoi la rotation et la posture sont impossibles ; `undefined` si elles le sont. */
-function blocked(state: SimulatorState): 'needsNative' | 'recording' | undefined {
-  if (!state.canRotate) return 'needsNative'
-  if (state.recording) return 'recording'
+function blocked(state: SimulatorState): Blocked | undefined {
+  if (!state.canRotate) return state.nativeFellBack ? 'nativeFailed' : 'needsNative'
+  if (state.recording || state.deviceRecording) return 'recording'
+  if (state.turning) return 'turning'
   return undefined
+}
+
+/** Texte d'un échec : un refus connu du main dans la langue de l'interface, sinon l'erreur. */
+export function turnErrorText(error: unknown): string {
+  const text = error instanceof Error ? error.message : String(error)
+  const reason = text.match(new RegExp(`${SIMULATOR_TURN_REFUSED}:(\\w+)`))?.[1]
+  if (isSimulatorTurnRefusal(reason)) return i18next.t(`simulator.rotation.refused.${reason}`)
+  return ipcErrorText(error)
 }
 
 /**
@@ -61,19 +77,20 @@ export function RotateButtons({
   onError: (text: string | null) => void
 }) {
   const { t } = useTranslation()
-  const [pending, setPending] = useState(false)
+  // Demande envoyée, le temps que l'état du main dise `turning` (un double clic ne part qu'une fois).
+  const [sending, setSending] = useState(false)
   const reasonId = useId()
   const reason = blocked(state)
   const rotate = async (direction: SimulatorRotation) => {
-    if (reason || pending) return
-    setPending(true)
+    if (reason || sending) return
+    setSending(true)
     onError(null)
     try {
       await window.api.simulator.rotate(conversationId, direction)
     } catch (error) {
-      onError(ipcErrorText(error))
+      onError(turnErrorText(error))
     } finally {
-      setPending(false)
+      setSending(false)
     }
   }
   const reasonText = reason ? t(`simulator.rotation.blocked.${reason}`) : undefined
@@ -87,7 +104,7 @@ export function RotateButtons({
               type="button"
               className="icon-button"
               aria-label={label}
-              aria-disabled={reason || pending ? 'true' : undefined}
+              aria-disabled={reason || sending ? 'true' : undefined}
               aria-describedby={reason ? reasonId : undefined}
               onClick={() => void rotate(direction)}
               data-testid={`simulator-rotate-${direction}`}
@@ -153,28 +170,31 @@ export function PostureControl({
   onError: (text: string | null) => void
 }) {
   const { t } = useTranslation()
-  const [pending, setPending] = useState<SimulatorPosture | null>(null)
+  // Demande envoyée, le temps que l'état du main dise `turning` ; ensuite, c'est l'état qui fait foi.
+  const [sending, setSending] = useState<SimulatorPosture | null>(null)
   const buttons = useRef<(HTMLButtonElement | null)[]>([])
   const lineId = useId()
   const displays = state.displays
   if (!displays) return null
   const reason = blocked(state)
+  const turning = state.turning
+  const pending = turning?.action === 'posture' ? turning.posture : sending
   const disabled = !!reason || pending !== null
   const current = pending ?? displays.posture
 
   const choose = async (posture: SimulatorPosture) => {
     if (disabled || posture === displays.posture) return
-    setPending(posture)
+    setSending(posture)
     onError(null)
     try {
       const result = await window.api.simulator.posture(conversationId, posture)
       const expected = LIT_FOR[posture]
-      if (expected && result.lit !== expected)
+      if (expected && result.lit !== 'unknown' && result.lit !== expected)
         onError(t('simulator.posture.notChanged', { posture: t(`simulator.posture.${posture}`) }))
     } catch (error) {
-      onError(ipcErrorText(error))
+      onError(turnErrorText(error))
     } finally {
-      setPending(null)
+      setSending(null)
     }
   }
   // Groupe radio : un seul arrêt de tabulation ; les flèches déplacent le focus, Espace ou
@@ -186,11 +206,13 @@ export function PostureControl({
     const next = (index + step + SIMULATOR_POSTURES.length) % SIMULATOR_POSTURES.length
     buttons.current[next]?.focus()
   }
-  const line = reason
-    ? t(`simulator.posture.blocked.${reason}`)
-    : pending
-      ? t('simulator.posture.changing')
+  const line = pending
+    ? t('simulator.posture.changing')
+    : reason
+      ? t(`simulator.posture.blocked.${reason}`)
       : undefined
+  // Aucun choix coché (écran allumé illisible) : le premier bouton garde l'arrêt de tabulation.
+  const tabStop = current ?? SIMULATOR_POSTURES[0]
   return (
     <div className="simulator-posture" data-testid="simulator-posture">
       <div
@@ -210,7 +232,7 @@ export function PostureControl({
             role="radio"
             aria-checked={posture === current}
             aria-disabled={disabled ? 'true' : undefined}
-            tabIndex={posture === current ? 0 : -1}
+            tabIndex={posture === tabStop ? 0 : -1}
             onClick={() => void choose(posture)}
             onKeyDown={(event) => onKey(event, index)}
             data-testid={`simulator-posture-${posture}`}
@@ -227,7 +249,8 @@ export function PostureControl({
       <span className="simulator-lit" id={lineId} aria-live="polite" data-testid="simulator-lit">
         {line ?? (
           <>
-            {t('simulator.posture.lit')} <b>{t(`simulator.posture.screens.${displays.lit}`)}</b>
+            {t('simulator.posture.lit')}{' '}
+            <b>{t(`simulator.posture.screens.${displays.lit ?? 'unknown'}`)}</b>
             {displays.posture === 'half_open' && ` ${t('simulator.posture.chosenByIos')}`}
           </>
         )}

@@ -673,7 +673,7 @@ export interface IpcInvokeContract
   /** Pose la charnière (fiche 343) : `closed`, `half_open`, `open`. Résultat dans l'état. */
   'simulator:posture': {
     args: [id: string, posture: string]
-    result: { lit: 'outer' | 'inner'; changed: boolean }
+    result: { lit: 'outer' | 'inner' | 'unknown'; changed: boolean }
   }
   /**
    * Doigt en direct (fiche 336) : appui, déplacement, relâchement, en points. Refusé si le moteur

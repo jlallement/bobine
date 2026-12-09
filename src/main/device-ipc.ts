@@ -6,8 +6,10 @@
 import type { AndroidState } from '@shared/android'
 import { DEVICE_OPEN_TARGETS, type DeviceCatalog, type DeviceOpenTarget } from '@shared/device-boot'
 import type { IpcHandlers } from '@shared/ipc'
+import { TurnRefused } from './simulator/driver'
 import {
   FALLBACK_SIMULATOR_DRIVER,
+  SIMULATOR_TURN_REFUSED,
   isSimulatorPosture,
   type SimulatorDriversView,
   type SimulatorPosture,
@@ -87,7 +89,7 @@ export interface SimulatorController {
   posture?: (
     conversationId: string,
     posture: SimulatorPosture
-  ) => Promise<{ lit: 'outer' | 'inner'; changed: boolean }>
+  ) => Promise<{ lit: 'outer' | 'inner' | 'unknown'; changed: boolean }>
   /** Enregistrement vidéo (fiche 342) ; absent (hors macOS) : canaux refusés. */
   record?: {
     start: (conversationId: string) => Promise<SimulatorRecordStart>
@@ -253,13 +255,13 @@ export function deviceHandlers(
       if (!simulator.rotate) throw new Error('Indisponible : simulator:rotate')
       if (direction !== 'left' && direction !== 'right')
         throw new Error('Paramètre invalide : direction')
-      await simulator.rotate(str(id, 'id'), direction)
+      await simulator.rotate(str(id, 'id'), direction).catch(panelRefusal)
       return undefined
     },
     'simulator:posture': async (id, posture) => {
       if (!simulator.posture) throw new Error('Indisponible : simulator:posture')
       if (!isSimulatorPosture(posture)) throw new Error('Paramètre invalide : posture')
-      return simulator.posture(str(id, 'id'), posture)
+      return simulator.posture(str(id, 'id'), posture).catch(panelRefusal)
     },
     'simulator:button': async (id, button) => {
       if (button !== 'home' && button !== 'lock') throw new Error('Paramètre invalide : button')
@@ -267,4 +269,13 @@ export function deviceHandlers(
       return undefined
     }
   }
+}
+
+/**
+ * Refus connu d'une rotation ou d'une posture (fiche 343, m5) : rendu au panneau par sa raison,
+ * qu'il dit dans sa langue (le texte anglais reste pour l'agent et le journal).
+ */
+function panelRefusal(error: unknown): never {
+  if (error instanceof TurnRefused) throw new Error(`${SIMULATOR_TURN_REFUSED}:${error.reason}`)
+  throw error
 }

@@ -14,10 +14,16 @@ import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
 import {
   BUSY_RECORDING,
+  BUSY_TURNING,
   NO_POSTURE,
   NO_ROTATION,
+  RECORDING_WHILE_TURNING,
+  SCREEN_CHANGED_WHILE_READING,
+  SCREEN_TURNING,
+  TOUCHING,
   SimulatorOrientation
 } from './simulator-orientation'
+import { TurnRefused } from './driver'
 import { simulatorToolsModule } from './simulator-tools'
 import { XcodeBuilds } from './xcode'
 
@@ -107,7 +113,8 @@ describe('ios_rotate (fiche 343)', () => {
     const state = await manager.state('c1')
     expect(state.screen).toEqual({ width: 874, height: 402 })
     expect(state.canRotate).toBe(true)
-    expect(state.orientation).toEqual({ rotation: 90 })
+    // Contrat relevé à l'essai réel : à gauche, l'interface est à 270°.
+    expect(state.orientation).toEqual({ rotation: 270 })
   })
 
   it('l’app ne suit pas : dit sans erreur, l’état le garde, l’écran reste droit', async () => {
@@ -259,5 +266,113 @@ describe('protocole 4 : message screen (fiche 343)', () => {
     expect(parseHelperLine('{"type":"screen","width":874,"height":402,"primary":"yes"}')).toBe(
       undefined
     )
+  })
+})
+
+/** Un bouton « OK » sur l'écran droit (référence `ref_1`). */
+const OK_SCREEN = [
+  {
+    type: 'Application',
+    role: 'AXApplication',
+    frame: { x: 0, y: 0, width: 402, height: 874 },
+    children: [
+      {
+        type: 'Button',
+        role: 'AXButton',
+        AXLabel: 'OK',
+        frame: { x: 10, y: 10, width: 80, height: 40 }
+      }
+    ]
+  }
+]
+
+describe('courses entre rotation, lecture, gestes et enregistrement (relecture 343, M1 à M3)', () => {
+  it('lecture commencée avant une rotation, finie après : ni références ni taille du portrait', async () => {
+    const { manager, helper } = setup()
+    helper.uiScreen = OK_SCREEN
+    helper.describeMs = 80
+    const reading = manager.describe('c1', 10_000)
+    await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'describe')).toBe(true))
+    await manager.rotate('c1', 'left')
+    await expect(reading).rejects.toThrow(SCREEN_CHANGED_WHILE_READING)
+    expect(() => manager.pointOf('c1', 'ref_1')).toThrow(/ios_describe again/)
+    // La taille retenue reste celle de l'écran couché, pas celle de la lecture périmée.
+    expect((await manager.state('c1')).screen).toEqual({ width: 874, height: 402 })
+  })
+
+  it('lecture pendant une rotation : refusée tout de suite', async () => {
+    const { manager, helper } = setup()
+    helper.turnMs = 60
+    const turning = manager.rotate('c1', 'right')
+    await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'rotate')).toBe(true))
+    await expect(manager.describe('c1', 10_000)).rejects.toThrow(SCREEN_TURNING)
+    await turning
+  })
+
+  it('deux rotations croisées : la seconde est refusée, jamais mise en file', async () => {
+    const { manager, helper, states } = setup()
+    helper.turnMs = 60
+    const first = manager.rotate('c1', 'left')
+    await vi.waitFor(() => expect(states.some((s) => s.turning?.action === 'rotate')).toBe(true))
+    const second = manager.rotate('c1', 'right')
+    await expect(second).rejects.toThrow(BUSY_TURNING)
+    await expect(second).rejects.toBeInstanceOf(TurnRefused)
+    await expect(manager.setPosture('c1', 'open')).rejects.toThrow(BUSY_TURNING)
+    await first
+    expect(helper.requests.filter((r) => r.op === 'rotate')).toHaveLength(1)
+    expect((await manager.state('c1')).turning).toBeUndefined()
+  })
+
+  it('posture en cours : l’état le dit, puis plus rien en cours', async () => {
+    const { manager, helper, states } = setup({ device: 'duo' })
+    helper.turnMs = 60
+    const opening = manager.setPosture('c1', 'open')
+    await vi.waitFor(() => expect(states.some((s) => s.turning?.action === 'posture')).toBe(true))
+    expect(states.find((s) => s.turning)?.turning).toEqual({ action: 'posture', posture: 'open' })
+    await opening
+    expect((await manager.state('c1')).turning).toBeUndefined()
+  })
+
+  it('enregistrement demandé pendant une posture : refusé (la vidéo garderait l’ancien écran)', async () => {
+    const { manager, helper } = setup({ device: 'duo' })
+    helper.turnMs = 60
+    const opening = manager.setPosture('c1', 'open')
+    await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'posture')).toBe(true))
+    await expect(manager.startRecording('c1', 'user', 60)).rejects.toThrow(RECORDING_WHILE_TURNING)
+    await opening
+    expect(helper.requests.some((r) => r.op === 'recordStart')).toBe(false)
+  })
+
+  it('toucher pendant une rotation : refusé, les points ne vaudraient plus', async () => {
+    const { manager, helper } = setup()
+    helper.turnMs = 60
+    const turning = manager.rotate('c1', 'left')
+    await vi.waitFor(() => expect(helper.requests.some((r) => r.op === 'rotate')).toBe(true))
+    await expect(manager.tap('c1', { x: 10, y: 10 })).rejects.toThrow(SCREEN_TURNING)
+    await turning
+    expect(helper.requests.some((r) => r.op === 'tap')).toBe(false)
+  })
+
+  it('doigt posé dans le panneau : la rotation est refusée par l’aide, sans rien tourner', async () => {
+    const { manager, helper } = setup()
+    await manager.touch('c1', 'down', { x: 100, y: 100 })
+    await vi.waitFor(() => expect(helper.touches).toContain('down 100,100'))
+    const refused = manager.rotate('c1', 'left')
+    await expect(refused).rejects.toThrow(TOUCHING)
+    await expect(refused).rejects.toMatchObject({ reason: 'touching' })
+    expect((await manager.state('c1')).orientation).toEqual({ rotation: 0 })
+    await manager.touch('c1', 'up', { x: 100, y: 100 })
+    await vi.waitFor(() => expect(helper.touches).toContain('up 100,100'))
+    await manager.rotate('c1', 'left')
+    expect((await manager.state('c1')).orientation).toEqual({ rotation: 270 })
+  })
+})
+
+describe('écran principal illisible (relecture 343, m3)', () => {
+  it('Duo dont l’écran allumé n’a pas pu être lu : ni écran ni posture supposés', () => {
+    const orientation = new SimulatorOrientation()
+    expect(
+      orientation.displaysView('D', { width: 466, height: 678, rotation: 0, displays: 2 })
+    ).toEqual({})
   })
 })

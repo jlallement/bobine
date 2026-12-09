@@ -18,6 +18,7 @@ import { log } from '../../log'
 import {
   DriverStartError,
   strokeToken,
+  TurnRefused,
   type DriverCheck,
   type DriverScreen,
   type HardwareButton,
@@ -44,6 +45,7 @@ import {
 } from './native-display'
 import type { Run } from '../run'
 import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
+import { BUSY_RECORDING, BUSY_TURNING, TOUCHING } from '../simulator-orientation'
 import {
   nativeUnavailable,
   sandboxArgs,
@@ -703,18 +705,19 @@ export class NativeDriver implements SimulatorDriver {
 
   // MARK: - Rotation et posture (fiche 343)
 
+  // `stalls: false` : une limite dépassée (posture longue) ne compte pas pour arrêter l'aide, et la
+  // réponse tardive est encore attendue (relecture 343, M2).
   async rotate(udid: string, direction: 'left' | 'right'): Promise<RotationResult> {
-    const reply = await this.call(udid, 'rotate', { direction }, ROTATE_TIMEOUT_MS)
+    const reply = await this.call(udid, 'rotate', { direction }, ROTATE_TIMEOUT_MS, {
+      stalls: false
+    }).catch(turnRefusal)
     return rotationOf(reply, this.displaysOf(udid))
   }
 
   async posture(udid: string, posture: SimulatorPosture): Promise<PostureResult> {
-    const reply = await this.call(udid, 'posture', { posture }, POSTURE_TIMEOUT_MS).catch(
-      (error: unknown) => {
-        if (error instanceof HelperError && error.code === 'no-hinge') throw new Error(NO_HINGE)
-        throw error
-      }
-    )
+    const reply = await this.call(udid, 'posture', { posture }, POSTURE_TIMEOUT_MS, {
+      stalls: false
+    }).catch(turnRefusal)
     return postureOf(reply, posture, this.displaysOf(udid))
   }
 
@@ -781,4 +784,15 @@ export class NativeDriver implements SimulatorDriver {
     this.fallbackReader?.dispose?.()
     this.fallbackReader = undefined
   }
+}
+
+/** Refus connus de l'aide pour `rotate` et `posture` (fiche 343) : dits au panneau dans sa langue. */
+function turnRefusal(error: unknown): never {
+  if (error instanceof HelperError) {
+    if (error.code === 'no-hinge') throw new TurnRefused('noHinge', NO_HINGE)
+    if (error.code === 'recording') throw new TurnRefused('recording', BUSY_RECORDING)
+    if (error.code === 'turning') throw new TurnRefused('turning', BUSY_TURNING)
+    if (error.code === 'touching') throw new TurnRefused('touching', TOUCHING)
+  }
+  throw error
 }

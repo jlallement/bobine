@@ -52,6 +52,11 @@ export class DriverChoice {
     return true
   }
 
+  /** « Automatique » a quitté le moteur voulu, qui n'a pas démarré (jusqu'au prochain lancement). */
+  fellBackNow(): boolean {
+    return this.choice() === 'auto' && this.fellBack !== undefined
+  }
+
   /** Réglage changé à la main : « Automatique » réessaiera le natif, une fois. */
   reset(): void {
     this.fellBack = undefined
