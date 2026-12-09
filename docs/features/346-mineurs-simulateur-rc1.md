@@ -81,6 +81,31 @@ Pas de nouvelle dépendance. Fichiers : `DiagnosticsSettings.tsx` et `styles.css
 
 ## Journal
 
+- 2026-12-09 — **Suites de la contre-relecture** (branche `fix/346-suites`) :
+  - **Retours à la ligne** : `toMacRoman` change `\n` en retour chariot, si bien que la relecture
+    refusait à tort un texte de plusieurs lignes relu en UTF-8 avec LF. `clipboardHolds` décode
+    désormais la relecture (MacRoman, ou UTF-8) et normalise les deux côtés (NFC ; CRLF et CR
+    deviennent LF). Il accepte l'égalité ou un `\n` final en plus. Essais : `"a\nb"`, `"abc\n"`,
+    CRLF, NFD dans les deux sens.
+  - **Relecture impossible** (`pbpaste` en échec ou hors délai) : message distinct
+    (`CLIPBOARD_UNREADABLE`, « could not be read back »), et non « pbcopy wrote nothing ».
+  - **`forgetConversation`** :
+    - retire aussi le choix d'appareil et la file du doigt ;
+    - une génération par conversation empêche un `state()`, un `bootedDevice()` ou un `describe()`
+      en vol de la remettre ;
+    - essais : `conversation-release.test.ts` (oubli à la suppression et à l'archivage, pas à
+      l'éviction), et un essai d'oubli pendant la lecture de l'état.
+  - `concerned` renommée `invalidateConcerned` (elle efface des références).
+  - e2e `simulator` : le niveau de zoom est attendu (`waitFor`), non lu une seule fois.
+  - Preuves : `verify` vert sous le verrou (10 581 essais) ; e2e `simulator` en clair et en sombre
+    verte. Un passage sombre est tombé une fois sur « clic bref », à une charge d'environ 80 :
+    l'essai lit le journal de l'aide après une pause fixe de 500 ms (code d'avant cette branche) ;
+    il est vert aux trois passages suivants. Suivi proposé : attendre l'appel au lieu de la pause.
+  - **Course connue, sans verrou pour l'instant** : entre `pbcopy`, `pbpaste` et ⌘V, un second
+    agent sur le même appareil peut remplacer le presse-papiers. La relecture passe, puis ⌘V
+    colle le texte de l'autre. C'est rare (deux agents qui saisissent au même instant sur un
+    même simulateur) ; un verrou par appareil autour des trois étapes réglerait le cas.
+
 - 2026-12-09 — **e2e après la relecture** : `simulator`, `simulator-rotation`, `demarrer-appareil`
   et `diagnostic`, en clair et en sombre, sous verrou : 8/8 verts.
 - 2026-12-09 — **Relecture du tech lead, mineurs** :
