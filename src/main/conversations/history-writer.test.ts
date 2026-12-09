@@ -7,6 +7,30 @@ import { translate } from '@shared/i18n/message'
 import { HistoryWriter } from './history-writer'
 import { ConversationStore } from './store'
 
+/**
+ * Écritures disque synchrones relevées pendant l'écriture asynchrone d'un fil (fiche 345) : une
+ * écriture ou une synchronisation faite sur le fil principal y apparaît, quelle que soit la vitesse
+ * de la machine. Hors de cette fenêtre, `node:fs` est inchangé.
+ */
+const syncWrites = vi.hoisted(() => ({ on: false, calls: [] as string[] }))
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>()
+  const watched = ['writeSync', 'writeFileSync', 'fsyncSync', 'renameSync', 'copyFileSync'] as const
+  const spied = Object.fromEntries(
+    watched.map((name) => {
+      const original = fs[name] as (...args: unknown[]) => unknown
+      return [
+        name,
+        (...args: unknown[]) => {
+          if (syncWrites.on) syncWrites.calls.push(name)
+          return original(...args)
+        }
+      ]
+    })
+  )
+  return { ...fs, ...spied, default: { ...fs, ...spied } }
+})
+
 describe('HistoryWriter', () => {
   it('échec signalé une fois par type d’écriture, de nouveau après un succès', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -63,19 +87,38 @@ describe('HistoryWriter', () => {
       nextId: 2001
     }
     expect(JSON.stringify(big).length).toBeGreaterThan(20_000_000)
-    let maxGap = 0
-    let last = Date.now()
-    const probe = setInterval(() => {
-      const now = Date.now()
-      maxGap = Math.max(maxGap, now - last)
-      last = now
-    }, 5)
-    writer.transcript('c1', () => big, true)
-    await writer.settled()
-    clearInterval(probe)
+    // Ce qui ne dépend pas de la vitesse de la machine (fiche 345 ; avant : le plus long écart
+    // d'une minuterie de 5 ms, en temps réel, que la charge faisait passer 300 ms) :
+    // - tours de la boucle d'évènements pendant l'écriture (aucun si elle se faisait d'un bloc) ;
+    // - aucune écriture ni synchronisation synchrone pendant ce temps ;
+    // - temps processeur du fil principal pour la part synchrone (la sérialisation), au même seuil.
+    let turns = 0
+    let writing = true
+    const turn = () => {
+      turns += 1
+      if (writing) setImmediate(turn)
+    }
+    let serializeCpuMs = Infinity
+    syncWrites.calls.length = 0
+    syncWrites.on = true
+    try {
+      const cpuBefore = process.threadCpuUsage()
+      writer.transcript('c1', () => big, true)
+      const cpu = process.threadCpuUsage(cpuBefore)
+      serializeCpuMs = (cpu.user + cpu.system) / 1000
+      setImmediate(turn)
+      await writer.settled()
+    } finally {
+      writing = false
+      syncWrites.on = false
+    }
     expect(store.loadTranscript('c1')?.items).toHaveLength(2000)
+    expect(serializeCpuMs).toBeLessThan(300)
     // La sérialisation reste sur le fil principal ; l'écriture et la synchronisation, non.
-    expect(maxGap).toBeLessThan(300)
+    expect(syncWrites.calls).toEqual([])
+    // Une ouverture, une écriture, une synchronisation, une fermeture, un renommage… chacune rend
+    // la main à la boucle (fs/promises) avant la suivante.
+    expect(turns).toBeGreaterThanOrEqual(5)
     expect(readdirSync(dir).some((f) => f.endsWith('.tmp'))).toBe(false)
   })
 
