@@ -1,6 +1,6 @@
 # ADR-0009 — AXe pour piloter le simulateur iOS, livré avec l'app
 
-- **Statut** : accepté — stockage de l'archive (« ignoré par git ») remplacé par ADR-0010
+- **Statut** : remplacé par ADR-0093 (AXe retiré, 2026-12-09) ; avant : accepté — stockage de l'archive (« ignoré par git ») remplacé par ADR-0010
 - **Date** : 2026-10-13
 
 ## Contexte
