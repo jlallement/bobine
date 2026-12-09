@@ -825,7 +825,13 @@ export function createApi(
         subscribe('simulator:driversChanged', listener),
       /** Geste réussi de l'agent (fiche 341). */
       onGesture: (listener: (gesture: IpcEventContract['simulator:gesture']) => void) =>
-        subscribe('simulator:gesture', listener)
+        subscribe('simulator:gesture', listener),
+      /** Enregistrement vidéo (fiche 342). */
+      record: (id: string, action: 'start' | 'stop') => invoke('simulator:record', id, action),
+      openRecording: (path: string, how: 'open' | 'reveal') =>
+        invoke('simulator:openRecording', path, how),
+      onRecordingEnded: (listener: (end: IpcEventContract['simulator:recordingEnded']) => void) =>
+        subscribe('simulator:recordingEnded', listener)
     },
     /** Terminaux de la conversation (fiche 034). */
     terminal: {

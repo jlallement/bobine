@@ -23,7 +23,13 @@ import type { BrowserCommand, BrowserDownload, BrowserState } from './browser'
 import type { DevServersChange, DevServerView } from './launch'
 import type { SentEntry } from './sent-history'
 import type { PageLayerEvent } from './page-notes'
-import type { SimulatorAgentGesture, SimulatorDriversView, SimulatorState } from './simulator'
+import type {
+  SimulatorAgentGesture,
+  SimulatorDriversView,
+  SimulatorRecordingEnded,
+  SimulatorRecordStart,
+  SimulatorState
+} from './simulator'
 import type { AndroidState } from './android'
 import type { CommandLineStatus, LaunchPrefill } from './command-line'
 import type { TerminalsChange, TerminalTabInfo } from './terminal'
@@ -673,6 +679,13 @@ export interface IpcInvokeContract
   /** Flux vidéo de l'appareil (fiche 009) ; `false` : rester aux captures successives. */
   'simulator:startStream': { args: [id: string]; result: boolean }
   'simulator:stopStream': { args: []; result: undefined }
+  /**
+   * Enregistrement vidéo (fiche 342) : `start` rend le refus s'il y en a un (raison traduite par
+   * l'onglet) ; `stop` arrête, la fin arrive par `simulator:recordingEnded`.
+   */
+  'simulator:record': { args: [id: string, action: string]; result: SimulatorRecordStart }
+  /** Ouvre une vidéo enregistrée par Bobine (`open`) ou la montre dans le Finder (`reveal`). */
+  'simulator:openRecording': { args: [path: string, how: string]; result: undefined }
   /** Émulateur Android de la conversation (fiche 032) ; coordonnées en dp. */
   'android:getState': { args: [id: string]; result: AndroidState }
   'android:screenshot': {
@@ -749,6 +762,8 @@ export interface IpcEventContract {
   'simulator:driversChanged': SimulatorDriversView
   /** Geste réussi de l'agent, montré un instant dans l'onglet Simulateur (fiche 341). */
   'simulator:gesture': SimulatorAgentGesture
+  /** Fin d'un enregistrement vidéo, avec son fichier ou l'échec (fiche 342). */
+  'simulator:recordingEnded': SimulatorRecordingEnded
   'android:state': AndroidState
   /** Image H.264 (Annex B) du flux de l'émulateur. */
   'android:frame': { conversationId: string; data: Uint8Array; key: boolean; codec?: string }
@@ -1010,6 +1025,8 @@ export const IPC_CHANNELS = [
   'simulator:drivers',
   'simulator:startStream',
   'simulator:stopStream',
+  'simulator:record',
+  'simulator:openRecording',
   'android:getState',
   'android:screenshot',
   'android:tap',

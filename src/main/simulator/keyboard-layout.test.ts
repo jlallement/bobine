@@ -448,6 +448,8 @@ describe('KeyboardLayouts', () => {
         '/app/sim-helper/sandbox.sb',
         '-D',
         'TMP=/tmp/sim',
+        '-D',
+        'REC=/tmp/sim',
         '/app/sim-helper/bobine-sim-helper',
         '--keymap',
         'com.apple.keylayout.French'

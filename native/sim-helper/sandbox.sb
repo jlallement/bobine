@@ -1,5 +1,6 @@
 ;; Bac à sable de l'aide native du simulateur iOS (fiche 337, ADR-0087).
-;; Lancée par `sandbox-exec -f sandbox.sb -D TMP=<dossier temporaire> bobine-sim-helper …`.
+;; Lancée par `sandbox-exec -f sandbox.sb -D TMP=<dossier temporaire> -D REC=<dossier des vidéos>
+;; bobine-sim-helper …`.
 ;;
 ;; Refusé : tout réseau IP (sortant, entrant, écoute), toute socket Unix sortante (dont
 ;; mDNSResponder), tout service Mach sauf ceux de CoreSimulator et la résolution des comptes
@@ -7,6 +8,10 @@
 ;; hors de son dossier temporaire et de /dev.
 ;; Permis (relevé à l'essai, fiche 337) : lecture des fichiers (Xcode, CoreSimulator), exécution,
 ;; IOSurface et IOKit (image de l'écran), XPC vers l'appareil par CoreSimulator (toucher DTUHID).
+;; Enregistrement vidéo (fiche 342, ADR-0091), relevé à l'essai : écriture dans le seul dossier des
+;; vidéos (`REC`), et les deux services sans lesquels `AVAssetWriter` ne trouve pas d'encodeur
+;; H.264 (« Cannot Encode ») : le service d'encodage vidéo de macOS et `trustd` (l'un sans l'autre
+;; ne suffit pas).
 (version 1)
 (allow default)
 (deny network-outbound (remote ip))
@@ -16,8 +21,11 @@
 (deny mach-lookup)
 (allow mach-lookup
   (global-name-prefix "com.apple.CoreSimulator.")
-  (global-name "com.apple.system.opendirectoryd.libinfo"))
+  (global-name "com.apple.system.opendirectoryd.libinfo")
+  (global-name "com.apple.coremedia.videoencoder")
+  (global-name "com.apple.trustd.agent"))
 (deny file-write*)
 (allow file-write*
   (subpath (param "TMP"))
+  (subpath (param "REC"))
   (subpath "/dev"))

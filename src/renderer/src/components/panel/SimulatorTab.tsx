@@ -10,6 +10,7 @@ import {
 } from './DeviceStarter'
 import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
 import { SimulatorBarStatus } from './SimulatorBarStatus'
+import { RecordingNotice, SimulatorRecordButton, useRecordingEnded } from './SimulatorRecordButton'
 import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { SimulatorState } from '@shared/simulator'
 import { deviceChassis } from '../../device-chassis'
@@ -49,6 +50,8 @@ export function SimulatorTab({
   /** Images dessinées par seconde pendant le direct (`null` sans flux). */
   const [fps, setFps] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // Fin d'un enregistrement vidéo (fiche 342) : bandeau sous la barre.
+  const recordingEnded = useRecordingEnded(conversationId)
   const canvas = useRef<HTMLCanvasElement>(null)
   const area = useRef<HTMLDivElement>(null)
   const controls = useRef<HTMLDivElement>(null)
@@ -343,6 +346,13 @@ export function SimulatorTab({
           {streaming && <LiveBadge testId="simulator-live" />}
           <SimulatorBarStatus state={state} streaming={streaming} fps={fps} />
           <span className="grow" />
+          {booted && (
+            <SimulatorRecordButton
+              conversationId={conversationId}
+              state={state}
+              onError={setError}
+            />
+          )}
           {screen && chassis && (
             <DeviceZoomControls
               zoom={zoom}
@@ -359,6 +369,13 @@ export function SimulatorTab({
           <div className="browser-error" role="alert" data-testid="simulator-error">
             {error}
           </div>
+        )}
+        {recordingEnded.ended && (
+          <RecordingNotice
+            ended={recordingEnded.ended}
+            onDismiss={recordingEnded.dismiss}
+            onError={setError}
+          />
         )}
         {!state.touch && (
           <div className="simulator-hint" data-testid="simulator-axe-hint">

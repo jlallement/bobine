@@ -15,6 +15,7 @@ import {
   type HelperFrame,
   type HelperHello,
   type HelperOp,
+  type HelperRecordEnded,
   type HelperReplyOk
 } from './protocol'
 
@@ -56,6 +57,8 @@ export interface HelperProcessOptions {
   helloTimeoutMs?: number
   /** Image du flux reçue. */
   onFrame?: (frame: HelperFrame) => void
+  /** Enregistrement arrêté par l'aide d'elle-même (limite, encodeur), fiche 342. */
+  onRecordEnded?: (ended: HelperRecordEnded) => void
   /** L'aide est sortie (d'elle-même, tuée, ou arrêtée par `stop`) ; `reason` en anglais. */
   onExit?: (reason: string, expected: boolean) => void
   /** Arrêt du groupe (remplacé dans les essais). */
@@ -183,6 +186,8 @@ export class HelperProcess {
               greet(new HelperError('fatal', message.message, message.code))
             } else if (message.type === 'frame') {
               this.options.onFrame?.(message)
+            } else if (message.type === 'recordEnded') {
+              this.options.onRecordEnded?.(message)
             }
             return
           }

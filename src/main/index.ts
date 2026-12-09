@@ -458,7 +458,9 @@ async function start(): Promise<void> {
     send,
     driverChoice: () => settings.preferences().simulatorDriver,
     // Moteur natif (fiches 337, 339) : aide livrée ou construite, son dossier temporaire.
-    native: nativeHelperOptions(app, process.resourcesPath)
+    native: nativeHelperOptions(app, process.resourcesPath),
+    // Vidéos enregistrées (fiche 342) : « Ouvrir » et « Afficher dans le Finder » de l'onglet.
+    files: { open: (path) => shell.openPath(path), reveal: (path) => shell.showItemInFolder(path) }
   })
 
   // Émulateur Android : tout vient du SDK de la machine, rien à installer (fiche 032).

@@ -113,6 +113,48 @@ export class DriverStartError extends Error {
   }
 }
 
+/**
+ * Enregistrement vidéo de l'écran (fiche 342, ADR-0091) : un fichier MP4 (H.264) écrit par le
+ * moteur, directement à `path`.
+ */
+export interface RecordingOptions {
+  /** Fichier à créer (absolu, `.mp4`, qui n'existe pas encore ; son dossier existe). */
+  path: string
+  /** Durée au plus, en secondes (le moteur borne à 300) : le fichier est fini à la limite. */
+  maxSeconds: number
+}
+
+/** Un enregistrement fini et son fichier. */
+export interface RecordingResult {
+  path: string
+  /**
+   * `stopped` : arrêt demandé ; `limit` : durée au plus atteinte ; `interrupted` : le moteur est
+   * tombé ou l'appareil s'est arrêté, le fichier est lisible jusqu'au dernier fragment écrit.
+   */
+  ending: 'stopped' | 'limit' | 'interrupted'
+  /** Durée de la vidéo (approchée à la seconde pour `interrupted`). */
+  durationMs: number
+  bytes: number
+  /** Images écrites (0 si inconnu : `interrupted`). */
+  frames: number
+  /** Taille de l'image en pixels (0 si inconnue). */
+  width: number
+  height: number
+  /** Pourquoi la fin n'est pas celle demandée (anglais), pour `interrupted`. */
+  note?: string
+}
+
+export interface Recording {
+  /**
+   * Fin de l'enregistrement, quelle qu'en soit la cause (arrêt, limite, moteur tombé, appareil
+   * arrêté) : résolue **une fois** avec le fichier, ou rejetée si aucune vidéo n'a pu être gardée
+   * (le fichier vide est alors supprimé).
+   */
+  done: Promise<RecordingResult>
+  /** Demande l'arrêt ; `done` se résout quand le fichier est fini. Sans effet après la fin. */
+  stop: () => void
+}
+
 export interface VideoHandle {
   /** Arrête le flux (sans appel à `end`). Sans effet s'il est déjà fini. */
   stop: () => void
@@ -189,6 +231,14 @@ export interface SimulatorDriver {
    * `simctl io screenshot` ; absente, le gestionnaire prend l'image du flux ou `simctl`.
    */
   screenshot?: (udid: string) => Promise<Buffer>
+
+  /**
+   * Facultatif (fiche 342) : enregistre l'écran dans un fichier vidéo. Rend quand
+   * l'enregistrement a démarré (rejette sinon, sans fichier laissé). Un seul à la fois par
+   * appareil : un second démarrage rejette. Absent : le moteur n'enregistre pas (AXe), le
+   * gestionnaire le refuse en proposant le moteur natif.
+   */
+  record?: (udid: string, options: RecordingOptions) => Promise<Recording>
 
   /**
    * L'appareil s'arrête ou redémarre : le doigt posé se relève d'abord (au dernier point reçu,

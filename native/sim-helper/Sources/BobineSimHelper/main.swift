@@ -6,8 +6,8 @@ import Foundation
 import HelperCore
 import IdbSubset
 
-let protocolVersion = 2
-let helperVersion = "0.2.0"
+let protocolVersion = 3
+let helperVersion = "0.3.0"
 
 func log(_ message: String) {
   FileHandle.standardError.write(Data("[sim-helper] \(message)\n".utf8))
@@ -98,6 +98,26 @@ guard device.state == 3 else {
 let screen = Screen(device: device)
 if ProcessInfo.processInfo.environment["BOBINE_SIM_NO_FRAMES"] == nil { screen.start() }
 let stream = FrameStream(screen: screen)
+// Enregistrement vidéo (fiche 342) : une fin non demandée (limite, encodeur) est dite à Bobine.
+let recorder = Recorder(screen: screen)
+recorder.onEnded = { result in
+  var message = result
+  message["type"] = "recordEnded"
+  emit(message)
+}
+/// Sortie de l'aide : un enregistrement en cours est fini d'abord (fichier lisible jusqu'au bout).
+func exitAfterRecording(_ code: Int32) -> Never {
+  recorder.finishBeforeExit()
+  exit(code)
+}
+// SIGTERM (arrêt du groupe par Bobine, 3 s avant SIGKILL) : fin propre de l'enregistrement.
+signal(SIGTERM, SIG_IGN)
+let terminationSource = DispatchSource.makeSignalSource(signal: SIGTERM, queue: DispatchQueue(label: "bobine.signals"))
+terminationSource.setEventHandler {
+  log("SIGTERM: exiting")
+  exitAfterRecording(0)
+}
+terminationSource.resume()
 let touch = Touch(device: device, screen: screen)
 let pixels = device.screenPixels
 let scale = Double(device.screenScale)
@@ -110,7 +130,7 @@ let stateQueue = DispatchQueue(label: "bobine.state")
 device.onStateChange(on: stateQueue) { state in
   if state != 3 {
     log("simulator left the booted state (\(state)): exiting")
-    exit(0)
+    exitAfterRecording(0)
   }
 }
 
@@ -223,6 +243,30 @@ func handle(_ request: [String: Any]) {
         fail(id, code: "accessibility-unavailable", error.localizedDescription)
       }
     }
+  case "recordStart":
+    // Enregistrement vidéo (fiche 342) : fichier neuf dans le dossier des vidéos (bac à sable).
+    guard let path = request["path"] as? String, path.hasPrefix("/"), path.hasSuffix(".mp4") else {
+      return fail(id, code: "bad-request", "missing or invalid path (absolute, .mp4)")
+    }
+    captureQueue.async {
+      do {
+        reply(id, try recorder.start(path: path, maxSeconds: number(request, "maxSeconds")))
+      } catch let error as RecordError {
+        fail(id, code: error.code, error.description)
+      } catch {
+        fail(id, code: "record-unavailable", "\(error)")
+      }
+    }
+  case "recordStop":
+    captureQueue.async {
+      do {
+        reply(id, try recorder.stop())
+      } catch let error as RecordError {
+        fail(id, code: error.code, error.description)
+      } catch {
+        fail(id, code: "internal", "\(error)")
+      }
+    }
   case "videoStop":
     stream.stop(id: (request["stream"] as? NSNumber)?.intValue)
     reply(id)
@@ -257,7 +301,7 @@ let reader = Thread {
     handle(request)
   }
   log("stdin closed: exiting")
-  exit(0)
+  exitAfterRecording(0)
 }
 reader.start()
 

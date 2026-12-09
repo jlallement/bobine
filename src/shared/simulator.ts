@@ -33,6 +33,43 @@ export type SimulatorAgentGesture =
       to: { x: number; y: number }
     }
 
+/** Enregistrement vidéo en cours (fiche 342) : ce que l'onglet montre (compteur, auteur). */
+export interface SimulatorRecordingView {
+  /** Heure de départ (`Date.now()` du main, même machine que l'onglet). */
+  startedAt: number
+  /** Qui l'a lancé : le bouton du panneau ou l'outil `ios_record` de l'agent. */
+  by: 'user' | 'agent'
+  /** Durée au plus, en secondes : l'enregistrement s'arrête seul à la limite. */
+  maxSeconds: number
+}
+
+/** Un enregistrement fini et son fichier (fiche 342). */
+export interface SimulatorRecordingFile {
+  path: string
+  /** Nom du fichier (sans dossier), pour l'affichage. */
+  name: string
+  /** `stopped` : arrêté ; `limit` : durée au plus atteinte ; `interrupted` : gardé jusqu'à la coupure. */
+  ending: 'stopped' | 'limit' | 'interrupted'
+  durationMs: number
+  bytes: number
+}
+
+/** Canal `simulator:recordingEnded` : fin d'un enregistrement, avec son fichier ou l'échec. */
+export interface SimulatorRecordingEnded {
+  conversationId: string
+  by: 'user' | 'agent'
+  file?: SimulatorRecordingFile
+  /** Aucune vidéo n'a pu être gardée (anglais, message du main). */
+  error?: string
+}
+
+/** Réponse de `simulator:record` : `refused` quand l'enregistrement n'a pas démarré. */
+export interface SimulatorRecordStart {
+  refused?: 'busy' | 'engine' | 'disk' | 'failed'
+  /** Détail du refus (anglais, message du main), montré en bulle. */
+  detail?: string
+}
+
 /** Appareil de la conversation et ce qu'on sait faire dessus. */
 export interface SimulatorState {
   conversationId: string
@@ -59,6 +96,10 @@ export interface SimulatorState {
   driver?: SimulatorDriverId
   /** Le doigt peut suivre le pointeur (`simulator:touch` : appui, déplacements, relâchement). */
   liveTouch?: true
+  /** Le moteur sait enregistrer une vidéo (fiche 342 : le moteur natif). */
+  canRecord?: true
+  /** Enregistrement vidéo en cours sur l'appareil de la conversation. */
+  recording?: SimulatorRecordingView
 }
 
 /**

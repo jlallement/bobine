@@ -16,7 +16,7 @@ const helper = {
 }
 
 const versionRun: Run = () =>
-  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.2.0","protocol":2}\n'), stderr: '' })
+  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.3.0","protocol":3}\n'), stderr: '' })
 
 function make(fake = new FakeHelper(), options: Partial<NativeDriverOptions> = {}) {
   const driver = new NativeDriver({

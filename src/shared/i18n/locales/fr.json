@@ -2916,6 +2916,28 @@
       "needsXcode27": "Le moteur natif nécessite Xcode 27. AXe reste utilisable.",
       "tooOld": "L’aide du moteur natif est trop ancienne pour cette version de Bobine ({{version}}) : elle est à reconstruire (en développement : ./scripts/build-sim-helper), ou Bobine à réinstaller. En attendant, choisissez AXe dans Réglages › Général.",
       "unusable": "Le moteur natif ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général."
+    },
+    "record": {
+      "start": "Enregistrer une vidéo de l’écran",
+      "needsNative": "Enregistrement vidéo : il faut le moteur natif (Xcode 27). Réglages › Général › Moteur du simulateur iOS",
+      "rec": "REC",
+      "agent": "Agent",
+      "stop": "Arrêter",
+      "stopLabel": "Arrêter l’enregistrement ({{time}})",
+      "byUserTitle": "Enregistrement en cours : {{time}} (s’arrête seul à {{limit}})",
+      "byAgentTitle": "Enregistrement lancé par l’agent : {{time}} (s’arrête seul à {{limit}})",
+      "saved": "Vidéo enregistrée ({{duration}}, {{size}} Mo)",
+      "interrupted": "Vidéo interrompue, gardée jusqu’à ≈ {{duration}} ({{size}} Mo)",
+      "lost": "La vidéo n’a pas pu être gardée.",
+      "open": "Ouvrir",
+      "reveal": "Afficher dans le Finder",
+      "dismiss": "Fermer",
+      "refused": {
+        "busy": "Un enregistrement est déjà en cours sur ce simulateur.",
+        "engine": "Enregistrement vidéo : il faut le moteur natif (Xcode 27).",
+        "disk": "Pas assez de place sur le disque pour enregistrer (1 Go nécessaire).",
+        "failed": "L’enregistrement n’a pas pu démarrer : {{detail}}"
+      }
     }
   },
   "annotator": {

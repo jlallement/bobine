@@ -10,6 +10,9 @@ import { EventEmitter } from 'node:events'
 import { PassThrough, Writable } from 'node:stream'
 import type { UiElement } from '../driver'
 import type { SpawnHelper } from './helper-process'
+import { HELPER_PROTOCOL } from './protocol'
+import { writeFileSync } from 'node:fs'
+import { fakeMp4 } from '../recording-file.testing'
 
 type Request = Record<string, unknown> & { id: number; op: string }
 
@@ -89,6 +92,43 @@ export class FakeHelper {
   readonly silentOps = new Set<string>()
   private failDown = false
   private nextPid = 40_000
+  /**
+   * Enregistrement en cours (fiche 342) : le fichier est écrit comme par l'aide — à `recordStart`,
+   * ce que `recordingFile` dit (ce qui restera si l'aide tombe) ; à `recordStop`, un MP4 fini.
+   */
+  recording: { path: string; startedAt: number } | undefined
+  /** Fichier laissé pendant l'enregistrement : fragments entiers (lisible) ou rien de lisible. */
+  recordingFile: 'fragments' | 'nothing' = 'fragments'
+  /** `recordStart` refusé par l'aide, avec ce code. */
+  recordStartError: { code: string; message: string } | undefined
+
+  /** L'aide finit d'elle-même l'enregistrement en cours (limite, encodeur en échec). */
+  endRecording(reason: 'limit' | 'error', durationMs = 60_000): void {
+    const child = this.current
+    const recording = this.recording
+    if (!child || !recording) return
+    this.recording = undefined
+    writeFileSync(recording.path, fakeMp4({ finishedMs: durationMs }))
+    this.write(child, {
+      type: 'recordEnded',
+      ...this.recorded(recording.path, reason, durationMs),
+      ...(reason === 'error'
+        ? { failure: 'fake encoder failure', message: 'The video encoder failed: fake' }
+        : {})
+    })
+  }
+
+  /** Comme la vraie aide sur SIGTERM ou stdin fermé : l'enregistrement est fini avant de sortir. */
+  private finishBeforeExit(): void {
+    const recording = this.recording
+    if (!recording) return
+    this.recording = undefined
+    writeFileSync(recording.path, fakeMp4({ finishedMs: 1800 }))
+  }
+
+  private recorded(path: string, reason: string, durationMs: number) {
+    return { path, reason, durationMs, frames: 300, bytes: 4096, width: 1206, height: 2622 }
+  }
 
   failNextDown(): void {
     this.failDown = true
@@ -115,7 +155,7 @@ export class FakeHelper {
       }
       this.write(child, {
         type: 'hello',
-        protocol: greeting && 'protocol' in greeting ? greeting.protocol : 2,
+        protocol: greeting && 'protocol' in greeting ? greeting.protocol : HELPER_PROTOCOL,
         helper: '0.2.0',
         coreSimulator: '1174.21',
         hid: 'dtuhid',
@@ -129,6 +169,7 @@ export class FakeHelper {
   /** Arrêt du groupe (remplace `terminateGroup`) : l'aide sort sur SIGTERM. */
   readonly terminate = (pid: number): void => {
     this.terminated.push(pid)
+    this.finishBeforeExit()
     const child = this.children.find((c) => c.pid === pid)
     if (child) setImmediate(() => this.exit(child, null, 'SIGTERM'))
   }
@@ -167,6 +208,7 @@ export class FakeHelper {
         done()
       },
       final: (done) => {
+        this.finishBeforeExit()
         setImmediate(() => this.exit(child, 0))
         done()
       }
@@ -266,6 +308,46 @@ export class FakeHelper {
           format: 'jpeg',
           data: Buffer.from('JPEG').toString('base64')
         })
+      case 'recordStart': {
+        if (this.recordStartError) {
+          writeFileSync(String(request['path']), '')
+          this.write(child, { id: request.id, ok: false, error: this.recordStartError })
+          return
+        }
+        if (this.recording) {
+          this.write(child, {
+            id: request.id,
+            ok: false,
+            error: { code: 'recording-busy', message: 'A recording is already in progress' }
+          })
+          return
+        }
+        const path = String(request['path'])
+        this.recording = { path, startedAt: Date.now() }
+        writeFileSync(
+          path,
+          fakeMp4(this.recordingFile === 'fragments' ? { fragments: 2 } : 'no-header')
+        )
+        return this.reply(child, request.id, {
+          width: 1206,
+          height: 2622,
+          maxSeconds: request['maxSeconds']
+        })
+      }
+      case 'recordStop': {
+        const recording = this.recording
+        if (!recording) {
+          this.write(child, {
+            id: request.id,
+            ok: false,
+            error: { code: 'not-recording', message: 'No recording in progress on this simulator' }
+          })
+          return
+        }
+        this.recording = undefined
+        writeFileSync(recording.path, fakeMp4({ finishedMs: 2500 }))
+        return this.reply(child, request.id, this.recorded(recording.path, 'stopped', 2500))
+      }
       case 'unknown':
         this.write(child, {
           id: request.id,

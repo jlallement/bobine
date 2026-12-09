@@ -10,7 +10,13 @@
 import * as Tooltip from '@radix-ui/react-tooltip'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import type { SimulatorAgentGesture, SimulatorState } from '@shared/simulator'
+import i18next from 'i18next'
+import type {
+  SimulatorAgentGesture,
+  SimulatorRecordingEnded,
+  SimulatorRecordStart,
+  SimulatorState
+} from '@shared/simulator'
 import { SimulatorTab } from './SimulatorTab'
 
 const original = window.api
@@ -72,6 +78,7 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
     frame?: (f: { conversationId: string; data: Uint8Array }) => void
     ended?: (e: { conversationId: string; reason: string }) => void
     gesture?: (g: SimulatorAgentGesture) => void
+    recordingEnded?: (e: SimulatorRecordingEnded) => void
   } = {}
   const simulator = {
     getState: vi.fn(async () => options.state ?? STATE),
@@ -88,6 +95,12 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
       listeners.gesture = listener
       return () => {}
     },
+    onRecordingEnded: (listener: NonNullable<typeof listeners.recordingEnded>) => {
+      listeners.recordingEnded = listener
+      return () => {}
+    },
+    record: vi.fn(async (): Promise<SimulatorRecordStart> => ({})),
+    openRecording: vi.fn(async () => undefined),
     startStream: vi.fn(async () => options.stream ?? false),
     stopStream: vi.fn(async () => undefined),
     screenshot: vi.fn(async () => ({ data: 'U0hPVA==', width: 402, height: 874 })),
@@ -113,7 +126,8 @@ function main(options: { stream?: boolean; state?: SimulatorState } = {}) {
     simulator,
     frame: () => listeners.frame?.({ conversationId: 'c1', data: new Uint8Array([1, 2, 3]) }),
     end: (reason: string) => act(() => listeners.ended?.({ conversationId: 'c1', reason })),
-    agent: (g: SimulatorAgentGesture) => act(() => listeners.gesture?.(g))
+    agent: (g: SimulatorAgentGesture) => act(() => listeners.gesture?.(g)),
+    recordingEnded: (e: SimulatorRecordingEnded) => act(() => listeners.recordingEnded?.(e))
   }
 }
 
@@ -387,5 +401,128 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
     })
     expect(screen.getByTestId('gesture-agent')).toBeTruthy()
     expect(screen.getByTestId('gesture-agent-label').textContent).toBe('Agent')
+  })
+})
+
+describe('enregistrement vidéo (fiche 342)', () => {
+  const T = (key: string, options?: Record<string, unknown>) => i18next.t(key, options)
+
+  it('moteur AXe : ⏺ grisé avec la raison, un clic ne démarre rien', async () => {
+    const app = main()
+    show()
+    const button = await screen.findByTestId('simulator-record')
+    expect(button.getAttribute('aria-disabled')).toBe('true')
+    expect(button.getAttribute('aria-label')).toBe(T('simulator.record.needsNative'))
+    fireEvent.click(button)
+    expect(app.simulator.record).not.toHaveBeenCalled()
+  })
+
+  it('moteur natif : ⏺ démarre ; un refus est dit sous la barre, traduit', async () => {
+    const app = main({ state: { ...STATE, driver: 'native', canRecord: true } })
+    app.simulator.record.mockResolvedValueOnce({
+      refused: 'disk',
+      detail: 'Not enough free disk space'
+    })
+    show()
+    const button = await screen.findByTestId('simulator-record')
+    expect(button.getAttribute('aria-disabled')).toBeNull()
+    expect(button.getAttribute('aria-label')).toBe(T('simulator.record.start'))
+    fireEvent.click(button)
+    expect(app.simulator.record).toHaveBeenCalledWith('c1', 'start')
+    expect((await screen.findByTestId('simulator-error')).textContent).toBe(
+      T('simulator.record.refused.disk')
+    )
+  })
+
+  it('en cours : « REC », la durée qui avance, ■ « Arrêter » ; lancé par l’agent : « Agent »', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] })
+    try {
+      vi.setSystemTime(new Date(2026, 11, 9, 10, 0, 0))
+      const startedAt = Date.now() - 65_000
+      const app = main({
+        state: {
+          ...STATE,
+          driver: 'native',
+          canRecord: true,
+          recording: { startedAt, by: 'agent', maxSeconds: 60 }
+        }
+      })
+      show()
+      await vi.waitFor(() => expect(screen.getByTestId('simulator-recording')).toBeTruthy())
+      expect(screen.queryByTestId('simulator-record')).toBeNull()
+      expect(screen.getByTestId('simulator-recording-time').textContent).toBe('1:05')
+      expect(screen.getByTestId('simulator-recording-agent').textContent).toBe(
+        T('simulator.record.agent')
+      )
+      expect(screen.getByTestId('simulator-recording').textContent).toContain(
+        T('simulator.record.rec')
+      )
+      act(() => void vi.advanceTimersByTime(2000))
+      expect(screen.getByTestId('simulator-recording-time').textContent).toBe('1:07')
+      const stop = screen.getByTestId('simulator-record-stop')
+      expect(stop.getAttribute('aria-label')).toBe(
+        T('simulator.record.stopLabel', { time: '1:07' })
+      )
+      expect(stop.textContent).toBe(T('simulator.record.stop'))
+      fireEvent.click(stop)
+      expect(app.simulator.record).toHaveBeenCalledWith('c1', 'stop')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('fin : bandeau « Vidéo enregistrée », Ouvrir et Afficher dans le Finder, Fermer', async () => {
+    const app = main({ state: { ...STATE, driver: 'native', canRecord: true } })
+    show()
+    await screen.findByTestId('simulator-record')
+    const file = {
+      path: '/Users/u/Movies/Bobine/Bobine iPhone 17 2026-12-09 10.00.00.mp4',
+      name: 'Bobine iPhone 17 2026-12-09 10.00.00.mp4',
+      ending: 'stopped' as const,
+      durationMs: 12_400,
+      bytes: 4.1 * 1024 ** 2
+    }
+    // Celle d'une autre conversation ne s'affiche pas.
+    app.recordingEnded({ conversationId: 'c2', by: 'user', file })
+    expect(screen.queryByTestId('simulator-recording-notice')).toBeNull()
+    app.recordingEnded({ conversationId: 'c1', by: 'user', file })
+    const notice = screen.getByTestId('simulator-recording-notice')
+    expect(notice.getAttribute('role')).toBe('status')
+    expect(notice.textContent).toContain(
+      T('simulator.record.saved', { duration: '0:12', size: '4,1' })
+    )
+    fireEvent.click(screen.getByText(T('simulator.record.open')))
+    fireEvent.click(screen.getByText(T('simulator.record.reveal')))
+    expect(app.simulator.openRecording.mock.calls).toEqual([
+      [file.path, 'open'],
+      [file.path, 'reveal']
+    ])
+    fireEvent.click(screen.getByLabelText(T('simulator.record.dismiss')))
+    expect(screen.queryByTestId('simulator-recording-notice')).toBeNull()
+  })
+
+  it('fin interrompue : « gardée jusqu’à ≈ » ; perdue : une alerte sans boutons', async () => {
+    const app = main({ state: { ...STATE, driver: 'native', canRecord: true } })
+    show()
+    await screen.findByTestId('simulator-record')
+    app.recordingEnded({
+      conversationId: 'c1',
+      by: 'agent',
+      file: {
+        path: '/v/a.mp4',
+        name: 'a.mp4',
+        ending: 'interrupted',
+        durationMs: 9000,
+        bytes: 1024 ** 2
+      }
+    })
+    expect(screen.getByTestId('simulator-recording-notice').textContent).toContain(
+      T('simulator.record.interrupted', { duration: '0:09', size: '1,0' })
+    )
+    app.recordingEnded({ conversationId: 'c1', by: 'agent', error: 'The recording was lost: boom' })
+    const notice = screen.getByTestId('simulator-recording-notice')
+    expect(notice.getAttribute('role')).toBe('alert')
+    expect(notice.textContent).toContain(T('simulator.record.lost'))
+    expect(screen.queryByText(T('simulator.record.open'))).toBeNull()
   })
 })
