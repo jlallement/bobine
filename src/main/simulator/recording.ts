@@ -33,6 +33,9 @@ export interface SimulatorRecordingsOptions {
 
 interface Running {
   udid: string
+  /** Chemin promis au départ, gardé promis jusqu'à la fin (le fichier peut n'exister qu'au premier
+   *  fragment écrit : un départ voisin dans la même seconde ne doit pas le reprendre, fiche 346). */
+  path: string
   view: SimulatorRecordingView
   recording: Recording
   /** Arrêt demandé par l'agent (ou par l'utilisateur pour son propre enregistrement) : sa fin
@@ -62,7 +65,8 @@ export class SimulatorRecordings {
   private readonly running = new Map<string, Running>()
   /** Départs en cours (conversation → appareil), réservés avant toute attente. */
   private readonly starting = new Map<string, string>()
-  /** Chemins promis à un départ en cours : deux appareils du même nom n'en ont jamais un commun. */
+  /** Chemins promis à un départ ou à un enregistrement en cours : deux appareils du même nom n'en
+   *  ont jamais un commun. */
   private readonly reserved = new Set<string>()
   /** Dernière fin de chaque conversation, montrée par l'onglet jusqu'à `dismiss`. */
   private readonly last = new Map<string, SimulatorRecordingEnded>()
@@ -114,12 +118,16 @@ export class SimulatorRecordings {
     // Réservé avant la première attente : un second départ simultané est refusé ici.
     this.starting.set(conversationId, device.udid)
     let path: string | undefined
+    let begun = false
     try {
       path = await this.prepare(device)
-      return await this.begin(conversationId, device, driver, by, maxSeconds, path)
+      const view = await this.begin(conversationId, device, driver, by, maxSeconds, path)
+      begun = true
+      return view
     } finally {
       this.starting.delete(conversationId)
-      if (path) this.reserved.delete(path)
+      // Départ raté : le chemin est rendu ; réussi, il reste promis jusqu'à la fin (`ended`).
+      if (path && !begun) this.reserved.delete(path)
     }
   }
 
@@ -163,7 +171,7 @@ export class SimulatorRecordings {
       by,
       maxSeconds: seconds
     }
-    const running: Running = { udid: device.udid, view, recording, claimed: false }
+    const running: Running = { udid: device.udid, path, view, recording, claimed: false }
     this.running.set(conversationId, running)
     this.unclaimed.delete(conversationId)
     this.last.delete(conversationId)
@@ -205,6 +213,7 @@ export class SimulatorRecordings {
 
   private ended(conversationId: string, running: Running, outcome: Outcome): void {
     if (this.running.get(conversationId) === running) this.running.delete(conversationId)
+    this.reserved.delete(running.path)
     if ('file' in outcome) this.produced.add(outcome.file.path)
     // Fin que l'agent n'a pas demandée : son prochain `stop` la reçoit.
     if (!running.claimed && running.view.by === 'agent') this.unclaimed.set(conversationId, outcome)

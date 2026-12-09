@@ -1,7 +1,7 @@
 # 343 — Rotation du simulateur iOS et iPhone Duo (moteur natif)
 
-- **Statut** : fait, 2 critères à vérifier en réel (rotation faite dans Simulator.app ; vidéo
-  enregistrée pendant qu'une app tourne d'elle-même)
+- **Statut** : fait (les 2 critères restés à vérifier en réel l'ont été par la fiche 346, le
+  2026-12-09)
 - **Dépend de** : 337 (aide native), 339 (moteur natif par défaut), 340 (lecture native de l'écran),
   341 (gestes montrés), 342 (enregistrement)
 - **Agents** : les deux. Les boutons sont dans le panneau ; `ios_rotate` et `ios_posture` sont des
@@ -152,14 +152,17 @@ laissé « non vérifié ».
 - [x] **Agent** : `ios_rotate` tourne l'appareil. `ios_describe` et `ios_tap` par libellé sont
       justes en paysage (essai réel : Safari, « Précédent »).
 - [x] Une app qui refuse de tourner est signalée en clair, sans erreur, au panneau et à l'agent.
-- [ ] Une rotation faite dans Simulator.app est suivie par l'image et les touches.
+- [x] Une rotation faite dans Simulator.app est suivie par l'image et les touches (fiche 346,
+      essai réel avec Device Hub, l'app d'Xcode 27 qui remplace Simulator.app :
+      `node scripts/simulator-rotation-smoke.mts --udid … --etape simulator-app`).
 - [x] **iPhone Duo** : l'écran allumé est affiché au démarrage, fermé comme ouvert (le bogue de
       l'écran noir est corrigé). Les postures Fermé, Entrouvert et Ouvert marchent depuis le
       panneau et par `ios_posture`. Les touches visent l'écran allumé (essai réel).
 - [x] L'écran allumé et la posture se lisent **en texte et par la forme**, jamais par la couleur
       seule (protanopie).
-- [ ] **Enregistrement** : rotation et posture refusées pendant un enregistrement. Une rotation
-      décidée par l'app donne une vidéo lisible, l'image entière avec des bandes.
+- [x] **Enregistrement** : rotation et posture refusées pendant un enregistrement. Une rotation
+      décidée par l'app donne une vidéo lisible, l'image entière avec des bandes (fiche 346, essai
+      réel : Safari qui tourne seul pendant l'enregistrement, `late` = 1 sur 554 images).
 - [x] **AXe** : boutons grisés avec la raison, outils qui refusent en proposant le natif. Le
       toucher d'AXe en paysage est vérifié et le résultat écrit ici.
 - [x] Aucune régression sur un iPhone droit : ni appel en plus ni conversion (tests unitaires et

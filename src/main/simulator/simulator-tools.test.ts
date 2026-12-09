@@ -26,9 +26,11 @@ const UI = JSON.stringify([
 /** Faux `xcrun simctl` et `plutil` : enregistre les appels, simule un iPhone. */
 const HELPER = '/vendor/sim-helper/bobine-sim-helper'
 
-function fakeEnvironment(options: { booted?: boolean } = {}) {
+function fakeEnvironment(options: { booted?: boolean; clipboard?: 'ok' | 'stale' } = {}) {
   let booted = options.booted ?? true
   const calls: string[] = []
+  // Presse-papiers de l'appareil : `stale` imite Xcode 27 (fiche 346), `pbcopy` rend 0 sans écrire.
+  let clipboard: Buffer = Buffer.from('ancien texte du Mac')
   const ok = (stdout: string | Buffer = '') => ({
     code: 0,
     stdout: Buffer.isBuffer(stdout) ? stdout : Buffer.from(stdout),
@@ -58,6 +60,9 @@ function fakeEnvironment(options: { booted?: boolean } = {}) {
             ? '<plist version="1.0"><dict><key>AppleLanguages</key><array><string>en-US</string></array></dict></plist>\n'
             : '<plist version="1.0"><dict/></plist>\n'
         )
+      if (sub === 'pbcopy' && options.clipboard !== 'stale' && Buffer.isBuffer(opts?.input))
+        clipboard = opts.input
+      if (sub === 'pbpaste') return ok(clipboard)
       if (sub === 'boot') booted = true
       if (sub === 'launch') return ok('com.demo.app: 77')
       if (sub === 'io') return ok(Buffer.from('jpeg'))
@@ -72,6 +77,7 @@ function fakeEnvironment(options: { booted?: boolean } = {}) {
 function setup(
   options: {
     booted?: boolean
+    clipboard?: 'ok' | 'stale'
     /** Moteur sur un Mac sans Xcode 27 (fiche 344) : il ne démarre rien et dit pourquoi. */
     noXcode27?: boolean
     answer?: string[] | null
@@ -160,6 +166,21 @@ describe('outils du simulateur iOS', () => {
     expect(t.calls).toContain('xcrun simctl launch --terminate-running-process U1 com.demo.app')
     expect(text).toContain('com.demo.app launched on "iPhone 17" (pid 77)')
     expect(text).toContain('402×874 points')
+  })
+
+  it('presse-papiers que `pbcopy` n’a pas rempli (Xcode 27) : rien collé, refus clair', async () => {
+    const t = setup({ clipboard: 'stale' })
+    await expect(t.call('ios_type', { text: 'Ada' })).rejects.toThrow(
+      "The simulator's clipboard did not take the text"
+    )
+    await expect(t.call('ios_type', { text: 'Ada' })).rejects.toThrow('keystrokes: true')
+    expect(t.calls).toContain('xcrun simctl pbpaste U1')
+    expect(t.driver.calls).not.toContain('paste')
+    // Refus, pas une panne : l'appareil reste mémorisé (une seule lecture de la liste).
+    expect(t.calls.filter((c) => c.startsWith('xcrun simctl list'))).toHaveLength(1)
+    // La frappe touche par touche, elle, passe.
+    await t.call('ios_type', { text: 'Ada', keystrokes: true })
+    expect(t.driver.calls).toContain('strokes 3')
   })
 
   it('capture à l’échelle des points, puis l’image', async () => {

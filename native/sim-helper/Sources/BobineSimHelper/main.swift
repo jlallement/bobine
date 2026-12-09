@@ -185,41 +185,8 @@ let captureQueue = DispatchQueue(label: "bobine.capture", qos: .userInteractive,
 /// Rotation et posture : une à la fois, à part des gestes.
 let controlQueue = DispatchQueue(label: "bobine.control", qos: .userInitiated)
 
-/// Rotation ou posture en cours, et enregistrement qui démarre (fiche 343, relecture M2-M3) : vérifiés
-/// et posés ensemble sous un seul verrou, à l'arrivée de la requête (dans l'ordre reçu). Une rotation
-/// ne se met jamais en file derrière une autre : elle est refusée ; un enregistrement ne démarre pas
-/// pendant qu'elle tourne, ni elle pendant qu'il démarre ou tourne.
-final class TurnGate: @unchecked Sendable {
-  private let lock = NSLock()
-  private var turning = false
-  private var recordStarting = false
-
-  /// Réserve pour une rotation ou une posture ; rend le code du refus, sinon `nil`.
-  func beginTurn() -> String? {
-    lock.withLock {
-      if turning { return "turning" }
-      if recordStarting || recorder.recording { return "recording" }
-      turning = true
-      return nil
-    }
-  }
-
-  func endTurn() { lock.withLock { turning = false } }
-
-  /// Réserve pour démarrer un enregistrement ; `false` pendant une rotation ou une posture.
-  func beginRecord() -> Bool {
-    lock.withLock {
-      if turning { return false }
-      recordStarting = true
-      return true
-    }
-  }
-
-  func endRecordStart() { lock.withLock { recordStarting = false } }
-
-  var isTurning: Bool { lock.withLock { turning } }
-}
-let gate = TurnGate()
+/// Rotation, posture et départ d'un enregistrement sous un seul verrou (`HelperCore/TurnGate`).
+let gate = TurnGate(recording: { recorder.recording })
 
 /// Gestes dont les points dépendent du sens de l'écran : refusés pendant une rotation ou une posture.
 let pointedOps: Set<String> = ["tap", "swipe", "touchDown", "touchMove"]
@@ -234,7 +201,7 @@ func turn(_ id: Any?, failure: String, _ act: @escaping () throws -> [String: An
   }
   controlQueue.async {
     defer { gate.endTurn() }
-    if gestureQueue.sync(execute: { touch.hasContact }) {
+    if ContactBarrier.fingerDown(after: gestureQueue, { touch.hasContact }) {
       return fail(id, code: "touching", "a finger is down on the screen: lift it first")
     }
     do {

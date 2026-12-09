@@ -17,6 +17,7 @@ import { t } from 'i18next'
 import { messageOf } from '@shared/errors'
 import { log } from '../../log'
 import {
+  DeviceRefusal,
   DriverStartError,
   strokeToken,
   TurnRefused,
@@ -45,7 +46,8 @@ import {
 } from './native-display'
 import type { Run } from '../run'
 import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
-import { BUSY_RECORDING, BUSY_TURNING, TOUCHING } from '../simulator-orientation'
+import { BUSY_RECORDING, BUSY_TURNING, SCREEN_TURNING, TOUCHING } from '../simulator-orientation'
+
 import {
   nativeUnavailable,
   sandboxArgs,
@@ -55,6 +57,14 @@ import {
 import { HELPER_PROTOCOL, type HelperArgs, type HelperOp, type HelperReplyOk } from './protocol'
 import { HelperRecordings } from './native-recording'
 import { labelRefusal, labelTarget, uiElements, withNote } from './screen-reading'
+
+/** Gestes dont les points dépendent du sens de l'écran (refusés par l'aide pendant une rotation). */
+const POINTED_OPS: ReadonlySet<HelperOp> = new Set<HelperOp>([
+  'tap',
+  'swipe',
+  'touchDown',
+  'touchMove'
+])
 
 /** Sans requête ni flux pendant ce temps, l'aide s'arrête (relancée au besoin, ≈ 0,2 s). */
 export const IDLE_STOP_MS = 5 * 60_000
@@ -435,6 +445,11 @@ export class NativeDriver implements SimulatorDriver {
     const helper = await this.helper(udid)
     try {
       return await helper.request(op, args, timeoutMs, options)
+    } catch (error) {
+      // Geste pointé refusé par l'aide pendant une rotation : un refus, pas un appareil en défaut.
+      if (error instanceof HelperError && error.code === 'turning' && POINTED_OPS.has(op))
+        throw new DeviceRefusal(SCREEN_TURNING)
+      throw error
     } finally {
       this.touchIdle(udid)
     }

@@ -10,6 +10,7 @@ import type { Run } from './run'
 import { t } from 'i18next'
 import { delay } from '../delay.ts'
 import { boundedOutput } from '../bounded-output.ts'
+import { DeviceRefusal } from './driver.ts'
 
 const BOOT_POLL_MS = 1000
 
@@ -107,6 +108,26 @@ export class Simctl {
   async pbcopy(udid: string, bytes: Buffer): Promise<void> {
     const result = await this.run(this.xcrun, ['simctl', 'pbcopy', udid], { input: bytes })
     if (result.code !== 0) throw new Error(`simctl pbcopy : ${firstLine(result.stderr)}`)
+  }
+
+  /**
+   * Presse-papiers relu (fiche 346) : avec Xcode 27, `simctl pbcopy` peut rendre 0 sans rien
+   * écrire (relevé le 2026-12-09) ; on relit pour ne pas coller un presse-papiers vide ou ancien.
+   * `undefined` : illisible (commande en échec).
+   */
+  async pbpaste(udid: string): Promise<Buffer | undefined> {
+    const result = await this.run(this.xcrun, ['simctl', 'pbpaste', udid], { timeoutMs: 10_000 })
+    return result.code === 0 ? result.stdout : undefined
+  }
+
+  /**
+   * Presse-papiers rempli puis relu (fiche 346) : pas pris, refus clair ; jamais de vide ou
+   * d'ancien texte collé en silence par le ⌘V qui suit.
+   */
+  async pbcopyChecked(udid: string, bytes: Buffer, text: string): Promise<void> {
+    await this.pbcopy(udid, bytes)
+    if (clipboardHolds(await this.pbpaste(udid), text, bytes)) return
+    throw new DeviceRefusal(CLIPBOARD_NOT_TAKEN)
   }
 
   async openUrl(udid: string, url: string): Promise<void> {
@@ -244,3 +265,21 @@ export function toMacRoman(text: string): { bytes: Buffer } | { missing: string[
   }
   return missing.size ? { missing: [...missing] } : { bytes: Buffer.from(bytes) }
 }
+
+/**
+ * Le presse-papiers relu porte-t-il le texte envoyé ? `pbpaste` peut le rendre en MacRoman (comme
+ * `pbcopy` le lit) ou en UTF-8 ; un saut de ligne final ajouté n'y change rien.
+ */
+export function clipboardHolds(read: Buffer | undefined, text: string, sent: Buffer): boolean {
+  if (!read) return false
+  const strip = (b: Buffer) => (b.at(-1) === 0x0a && sent.at(-1) !== 0x0a ? b.subarray(0, -1) : b)
+  const back = strip(read)
+  return back.equals(sent) || back.toString('utf8') === text
+}
+
+/**
+ * Presse-papiers pas pris (fiche 346) : rien n'est collé, et l'agent sait quoi faire. Un refus,
+ * pas une panne de l'appareil (il reste mémorisé).
+ */
+export const CLIPBOARD_NOT_TAKEN =
+  "The simulator's clipboard did not take the text (simctl pbcopy wrote nothing; seen with Xcode 27's Device Hub shared clipboard), so nothing was pasted. Retry with keystrokes: true to type it key by key."

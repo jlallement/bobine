@@ -118,6 +118,43 @@ const show = async (props: Partial<Parameters<typeof DiagnosticsSettings>[0]> = 
 }
 
 describe('Réglages › Diagnostic (fiche 061)', () => {
+  it('niveaux lisibles sans la couleur : une forme par niveau, et le texte d’un point à regarder ou en erreur (fiche 346)', async () => {
+    calls['system'] = vi.fn(async () => [
+      {
+        id: 'environment',
+        title: 'Environnement',
+        checks: [
+          { id: 'path', label: 'PATH', level: 'ok', detail: '/usr/bin' },
+          { id: 'screen', label: 'Écran', level: 'warning', detail: 'non autorisé' },
+          { id: 'android', label: 'SDK Android', level: 'optional', detail: 'absent' }
+        ]
+      }
+    ])
+    Object.assign(window.api, {
+      diagnostics: { system: calls['system'], agent: calls['agent'] }
+    })
+    await show()
+    const row = (id: string) =>
+      document.querySelector(`[data-testid=diag-check][data-id="${id}"]`) as HTMLElement
+    const shape = (el: HTMLElement) => el.querySelector('svg.diag-dot')?.getAttribute('class') ?? ''
+    // Formes distinctes (lucide : coche, triangle, cercle pointillé, croix).
+    expect(shape(row('path'))).toContain('lucide-circle-check')
+    expect(shape(row('screen'))).toContain('lucide-triangle-alert')
+    expect(shape(row('android'))).toContain('lucide-circle-dashed')
+    expect(shape(row('auth'))).toContain('lucide-circle-x')
+    // Le niveau en toutes lettres, sauf « bon » ; le nom accessible le dit aussi.
+    expect(within(row('screen')).getByTestId('diag-level').textContent).toBe('à regarder')
+    expect(within(row('auth')).getByTestId('diag-level').textContent).toBe('en erreur')
+    expect(within(row('path')).queryByTestId('diag-level')).toBeNull()
+    expect(within(row('android')).queryByTestId('diag-level')).toBeNull()
+    expect(within(row('android')).getByRole('img', { name: 'facultatif' })).toBeTruthy()
+    expect(within(row('path')).getByRole('img', { name: 'bon' })).toBeTruthy()
+    const group = screen.getByTestId('diag-group-environment')
+    expect(
+      within(group.querySelector('h3') as HTMLElement).getByTestId('diag-level').textContent
+    ).toBe('à regarder')
+  })
+
   it('la carte Journal suit le résumé, avant le premier groupe de vérifications', async () => {
     await show()
     const page = screen.getByTestId('diagnostics')

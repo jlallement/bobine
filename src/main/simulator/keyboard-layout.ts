@@ -191,6 +191,21 @@ const modeLayout = (mode: string): string | undefined => {
   return hw && hw !== 'Automatic' ? hw : defaultFor(mode.split('@')[0] ?? '')
 }
 
+/**
+ * Même clavier pour la saisie touche par touche : même mode (`fr_FR`) et même disposition
+ * matérielle. Le clavier logiciel (`sw=AZERTY` dans la liste, `sw=AZERTY-French` noté par iOS à
+ * l'affichage du clavier) ne change pas les touches : ce n'est pas un désaccord (fiche 346).
+ */
+const sameKeyboard = (a: string, b: string): boolean => {
+  if (a === b) return true
+  const layoutA = modeLayout(a)
+  return (
+    a.split('@')[0] === b.split('@')[0] &&
+    layoutA !== undefined &&
+    layoutSourceId(layoutA) === layoutSourceId(modeLayout(b) ?? '')
+  )
+}
+
 const languageLayout = (prefs: DevicePrefs): DeviceLayout | UnknownLayout => {
   const language = prefs.languages[0]
   if (!language) return { unknown: 'it has no language set' }
@@ -215,13 +230,13 @@ function currentMode(prefs: DevicePrefs, hardware: string[]): string | UnknownLa
         }
       : hardware[0]
   }
-  if (!hardware.includes(last))
+  if (!hardware.some((mode) => sameKeyboard(mode, last)))
     return { unknown: `the keyboard in use (${last}) is not in its keyboard list` }
   for (const [what, other] of [
     ['KeyboardsCurrentAndNext', prefs.currentAndNext?.trim()],
     ['KeyboardLastChosen', prefs.lastChosen?.trim()]
   ] as const)
-    if (other && other !== last && !withoutHardware(other))
+    if (other && !sameKeyboard(other, last) && !withoutHardware(other))
       return {
         unknown: `its keyboard settings disagree on the keyboard in use (${what}: ${other})`
       }

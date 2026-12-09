@@ -611,7 +611,7 @@ async function start(): Promise<void> {
     roundtableStep: (id) => roundtables?.stepActive(id) ?? false,
     // Agents vivants au plus : le réglage, sauf `BOBINE_MAX_LIVE` (essais, e2e `filles`, fiche 102).
     maxLive: imposedLiveLimit(process.env),
-    ...conversationRelease({ terminals, browser, browserTools }),
+    ...conversationRelease({ terminals, browser, browserTools, simulator }),
     profiles,
     settingsFile,
     conversationsDir: join(app.getPath('userData'), 'conversations'),

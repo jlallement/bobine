@@ -1,4 +1,13 @@
-import { Bug, LoaderCircle, RotateCw } from 'lucide-react'
+import {
+  Bug,
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  LoaderCircle,
+  RotateCw,
+  TriangleAlert,
+  type LucideIcon
+} from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AgentSettingsView } from '@shared/agent'
 import {
@@ -46,16 +55,46 @@ function agentDiagnostic(profileId: string, trySession: boolean): Promise<Diagno
   return started
 }
 
+/**
+ * Niveau d'une vérification : une **forme** par niveau (coche, triangle, croix, cercle pointillé),
+ * jamais la couleur seule — ambre et vert se confondent en protanopie (fiche 346, A2). Le texte du
+ * niveau est dit à part (`LevelText`) quand il demande l'attention.
+ */
+const LEVEL_ICONS: Record<Exclude<CheckLevel, 'pending'>, LucideIcon> = {
+  ok: CircleCheck,
+  warning: TriangleAlert,
+  error: CircleX,
+  optional: CircleDashed
+}
+
 function LevelDot({ level }: { level: CheckLevel }) {
   const { t } = useTranslation()
-  if (level === 'pending') return <LoaderCircle size={12} className="spin diag-dot-spin" />
+  if (level === 'pending') return <LoaderCircle size={14} className="spin diag-dot-spin" />
+  const Icon = LEVEL_ICONS[level]
   return (
-    <span
+    <Icon
+      size={14}
+      strokeWidth={2.25}
       className={`diag-dot ${level}`}
       role="img"
       aria-label={t(`diagnostics.level.${level}`)}
-      title={t(`diagnostics.level.${level}`)}
-    />
+    >
+      <title>{t(`diagnostics.level.${level}`)}</title>
+    </Icon>
+  )
+}
+
+/**
+ * Le niveau en toutes lettres quand il demande l'attention (« à regarder », « en erreur ») ; « bon »
+ * et « facultatif » ne le répètent pas à chaque ligne (forme et nom accessible suffisent).
+ */
+function LevelText({ level }: { level: CheckLevel }) {
+  const { t } = useTranslation()
+  if (level !== 'warning' && level !== 'error') return null
+  return (
+    <span className={`diag-level ${level}`} aria-hidden="true" data-testid="diag-level">
+      {t(`diagnostics.level.${level}`)}
+    </span>
   )
 }
 
@@ -292,6 +331,7 @@ export function DiagnosticsSettings({
           <h3 className="diag-group-title">
             <LevelDot level={groupLevel(group)} />
             {group.title}
+            <LevelText level={groupLevel(group)} />
           </h3>
           <ul className="settings-list diag-list">
             {group.checks.map((check) => (
@@ -331,6 +371,7 @@ function CheckRow({
       <div className="diag-check-body">
         <div className="diag-check-line">
           <span className="diag-check-label">{check.label}</span>
+          <LevelText level={check.level} />
           <span className="diag-check-detail">{check.detail}</span>
         </div>
         {check.fix && <div className="diag-fix">{check.fix}</div>}

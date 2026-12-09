@@ -148,7 +148,16 @@ export async function nativePass(udid: string, check: Check): Promise<void> {
     let first = formatScreen([], 20_000, () => 'ref')
     for (let i = 0; i < 15; i++) {
       points = []
-      first = formatScreen(await driver.describe(udid), 20_000, (center) => {
+      // Réglages encore en train de s'ouvrir : l'aide refuse de lire un écran qui change (elle le
+      // dit) ; c'est « pas encore affiché », comme une liste vide. Toute autre erreur remonte.
+      const elements = await driver.describe(udid).catch((error: unknown) => {
+        // Réglages pas encore affiché (écran qui change, accessibilité pas encore prête) : on
+        // relit, dans la limite de la boucle ; toute autre erreur arrête l'essai.
+        if (/screen changed while it was being read|did not answer within/.test(String(error)))
+          return []
+        throw error
+      })
+      first = formatScreen(elements, 20_000, (center) => {
         points.push(center)
         return `ref_${points.length}`
       })
@@ -189,10 +198,28 @@ export async function nativePass(udid: string, check: Check): Promise<void> {
       await driver.tap(udid, field.point)
       await sleep(800)
       const { toMacRoman } = await import('../src/main/simulator/simctl.ts')
+      const { helperKeymap, KeyboardLayouts } =
+        await import('../src/main/simulator/keyboard-layout.ts')
       const encoded = toMacRoman('Zoé ça')
       if ('bytes' in encoded) {
-        await simctl.pbcopy(udid, encoded.bytes)
-        await driver.paste(udid)
+        // Comme Bobine (fiche 346) : presse-papiers relu ; pas pris, refus clair (rien collé), et
+        // l'agent recommence touche par touche, comme le refus le lui dit.
+        const refused = await simctl.pbcopyChecked(udid, encoded.bytes, 'Zoé ça').then(
+          () => '',
+          (error: unknown) => String(error)
+        )
+        console.log(
+          `  … presse-papiers : ${refused ? `refusé (${refused.slice(0, 90)}…)` : 'pris, collé'}`
+        )
+        if (!refused) await driver.paste(udid)
+        else {
+          const keyboard = new KeyboardLayouts({
+            run: runCommand,
+            xcrun: 'xcrun',
+            keymap: helperKeymap(runCommand, () => helper, join(tmpdir(), 'bobine-smoke-keymap'))
+          })
+          await driver.typeStrokes(udid, (await keyboard.plan(udid, 'Zoé ça')).strokes)
+        }
         const pasted = await waitUntil(
           () => waitTextField(0),
           (now) => !!now?.line.includes('Zoé ça'),
@@ -200,7 +227,7 @@ export async function nativePass(udid: string, check: Check): Promise<void> {
         )
         check(
           !!pasted?.line.includes('Zoé ça'),
-          'collage (⌘V par le clavier de l’aide)',
+          'collage (⌘V), ou refus clair puis frappe touche par touche',
           pasted?.line.slice(-60) ?? ''
         )
       }

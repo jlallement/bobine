@@ -760,7 +760,6 @@ export interface IpcEventContract {
   'simulator:streamEnded': { conversationId: string; reason: string }
   /** Geste réussi de l'agent, montré un instant dans l'onglet Simulateur (fiche 341). */
   'simulator:gesture': SimulatorAgentGesture
-  /** Fin d'un enregistrement vidéo, avec son fichier ou l'échec (fiche 342). */
   'android:state': AndroidState
   /** Image H.264 (Annex B) du flux de l'émulateur. */
   'android:frame': { conversationId: string; data: Uint8Array; key: boolean; codec?: string }

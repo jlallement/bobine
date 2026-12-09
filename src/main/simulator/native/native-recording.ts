@@ -45,6 +45,12 @@ export class HelperRecordings {
    * passent jamais tous les deux, et l'arrêt d'inactivité n'arrête pas l'aide pendant un départ.
    */
   private readonly starting = new Map<string, Promise<ActiveRecording | undefined>>()
+  /**
+   * Arrêts envoyés après un départ resté sans réponse : l'aide enregistre peut-être encore. Tant
+   * qu'ils courent, l'appareil compte comme actif (ni nouveau départ, ni arrêt d'inactivité), et
+   * l'inactivité n'est réarmée qu'à leur fin (fiche 346).
+   */
+  private readonly orphanStops = new Map<string, Promise<void>>()
 
   /** `idle(udid)` : l'enregistrement est fini, l'aide peut de nouveau s'arrêter à l'inactivité. */
   private readonly idle: (udid: string) => void
@@ -55,7 +61,7 @@ export class HelperRecordings {
 
   /** Un enregistrement tourne ou démarre sur cet appareil. */
   active(udid: string): boolean {
-    return this.recordings.has(udid) || this.starting.has(udid)
+    return this.recordings.has(udid) || this.starting.has(udid) || this.orphanStops.has(udid)
   }
 
   /**
@@ -85,7 +91,8 @@ export class HelperRecordings {
     } finally {
       this.starting.delete(udid)
       release(active)
-      if (!active) this.idle(udid)
+      // Un arrêt envoyé après un départ sans réponse réarmera l'inactivité à sa fin.
+      if (!active && !this.orphanStops.has(udid)) this.idle(udid)
     }
   }
 
@@ -105,10 +112,17 @@ export class HelperRecordings {
       // Sans réponse (délai dépassé) : l'aide a peut-être démarré. Elle est priée d'arrêter et de
       // finir le fichier, qui reste où il est (jamais supprimé à l'aveugle).
       if (error instanceof HelperError && error.kind === 'timeout' && !helper.gone) {
-        void helper.request('recordStop', {}, RECORD_STOP_TIMEOUT_MS).then(
-          () => log.warn(`Enregistrement démarré sans réponse à temps, arrêté : ${options.path}`),
-          () => {}
-        )
+        const stopping = helper
+          .request('recordStop', {}, RECORD_STOP_TIMEOUT_MS)
+          .then(
+            () => log.warn(`Enregistrement démarré sans réponse à temps, arrêté : ${options.path}`),
+            () => {}
+          )
+          .finally(() => {
+            if (this.orphanStops.get(udid) === stopping) this.orphanStops.delete(udid)
+            this.idle(udid)
+          })
+        this.orphanStops.set(udid, stopping)
       }
       throw error
     }

@@ -270,6 +270,10 @@ exit 0
               (await ui.ev(`${zone}.querySelectorAll('button').length`)) === 1,
             'démarrage : un seul bouton, « Arrêter », en contour'
           )
+          // L'écran « Démarrage de … » s'affiche avant que le processus principal ait lancé
+          // `simctl boot` : on attend l'appel (borné), on ne le lit pas une seule fois.
+          for (let i = 0; i < 50 && !calls().includes('xcrun simctl boot U2'); i++)
+            await new Promise((r) => setTimeout(r, 100))
           check(calls().includes('xcrun simctl boot U2'), '`simctl boot` demandé pour U2')
           // Un vrai temps écoulé à l'écran (au moins 2 s), pas « < 1 s ».
           const seconds = `(Number((${elapsed}?.textContent ?? '').match(/(\\d+)\\s?s/)?.[1] ?? 0))`

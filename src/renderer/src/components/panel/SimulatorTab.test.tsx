@@ -520,6 +520,18 @@ describe('enregistrement vidéo (fiche 342)', () => {
     )
   })
 
+  it('fin arrivée après l’arrêt de l’appareil : le bandeau reste, au-dessus du démarrage (346)', async () => {
+    const ended = { conversationId: 'c1', by: 'user' as const, file: FILE }
+    const device = { ...DEVICE, state: 'Shutdown' }
+    main({ state: { ...STATE, device, screen: null, touch: false, lastRecording: ended } })
+    show()
+    const notice = await screen.findByTestId('simulator-recording-notice')
+    expect(notice.textContent).toContain(
+      i18next.t('simulator.record.saved', { duration: '0:12', size: '4,1' })
+    )
+    expect(screen.queryByTestId('simulator-record')).toBeNull()
+  })
+
   it('fin : Ouvrir, Afficher dans le Finder ; Fermer la retire du main', async () => {
     const base = { ...STATE, canRecord: true as const }
     const app = main({ state: base })
