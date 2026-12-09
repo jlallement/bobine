@@ -7,6 +7,24 @@ import { threadBottomInset } from '../../useThreadDockInset'
 /** Place minimale à gauche du fil pour afficher le sommaire sans recouvrir le texte. */
 const MIN_GUTTER = 64
 
+/** Messages du fil que le sommaire repère. */
+const MESSAGE =
+  '[data-testid=user-message], [data-testid=role-request], [data-testid=roundtable-bubble]'
+
+/**
+ * Dernier message de `root` dans l'ordre du document, cherché depuis la fin : seuls les derniers
+ * enfants sont parcourus (le dernier message est près du bas), pas tout le fil.
+ */
+function lastMessage(root: Element): HTMLElement | null {
+  for (let child = root.lastElementChild; child; child = child.previousElementSibling) {
+    // Dans l'ordre du document, ses descendants viennent après lui.
+    const inner = lastMessage(child)
+    if (inner) return inner
+    if (child instanceof HTMLElement && child.matches(MESSAGE)) return child
+  }
+  return null
+}
+
 /** Fil qui défile, amené tout en bas (à un pixel près : arrondis du défilement). */
 const atBottom = (el: HTMLElement) =>
   el.scrollHeight > el.clientHeight + 1 && el.scrollHeight - el.scrollTop - el.clientHeight <= 1
@@ -66,12 +84,20 @@ export function ConversationOutline({
       // Zone visible : sans le bas du fil caché par la zone de saisie (chasse 1.3).
       const visible = el.clientHeight - threadBottomInset(el)
       setHeight(outlineHeight(visible))
+      // Tout en bas d'un fil qui défile : le dernier message (ci-dessous), trouvé depuis la fin
+      // (fiche 347) : pendant une réponse, le fil est en bas à chaque morceau, et parcourir tout un
+      // long fil pour lui coûtait plusieurs ms par image.
+      if (atBottom(el)) {
+        const last = lastMessage(el)
+        if (last) {
+          setCurrent(Number(last.dataset['itemId']))
+          return
+        }
+      }
       // Le message lu : le dernier dont le haut a passé le premier tiers de la zone visible.
       const line = el.getBoundingClientRect().top + visible / 3
       let id: number | undefined
-      const nodes = el.querySelectorAll<HTMLElement>(
-        '[data-testid=user-message], [data-testid=role-request], [data-testid=roundtable-bubble]'
-      )
+      const nodes = el.querySelectorAll<HTMLElement>(MESSAGE)
       for (const node of nodes) {
         if (node.getBoundingClientRect().top <= line) id = Number(node.dataset['itemId'])
       }
@@ -85,11 +111,20 @@ export function ConversationOutline({
       setCurrent(id ?? messageIds.current.findLast((m) => m < firstShown) ?? firstId)
     }
     update()
-    el.addEventListener('scroll', update, { passive: true })
-    const observer = new ResizeObserver(update)
+    // Une fois par image au plus (fiche 347) : le relevé parcourt tous les messages rendus (un long
+    // fil : des milliers de nœuds), et le défilement comme le redimensionnement le demandent à
+    // chaque morceau d'une réponse. Les évènements de défilement passent avant les rappels
+    // d'image : le message lu est relevé dans l'image même.
+    let frame = 0
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(() => ((frame = 0), update()))
+    }
+    el.addEventListener('scroll', schedule, { passive: true })
+    const observer = new ResizeObserver(schedule)
     observer.observe(el)
     return () => {
-      el.removeEventListener('scroll', update)
+      cancelAnimationFrame(frame)
+      el.removeEventListener('scroll', schedule)
       observer.disconnect()
     }
   }, [scroller, count, firstId])

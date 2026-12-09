@@ -1,4 +1,5 @@
 import { useLayoutEffect } from 'react'
+import { setIfChanged } from './useThreadDockInset'
 
 /**
  * Largeur de la barre de défilement du fil, posée sur son volet (`--thread-scrollbar`, fiche 294).
@@ -25,9 +26,9 @@ export function useScrollbarGutter(scroller: { readonly current: HTMLElement | n
     if (!el || !pane) return
     const apply = () => {
       const gutter = el.offsetWidth - el.clientWidth
-      pane.style.setProperty('--thread-scrollbar', `${gutter}px`)
+      setIfChanged(pane, '--thread-scrollbar', `${gutter}px`)
       // Barres superposées : place laissée au pouce, que la saisie flottante ne couvre pas.
-      pane.style.setProperty('--thread-overlay-bar', `${gutter > 0 ? 0 : OVERLAY_BAR_PX}px`)
+      setIfChanged(pane, '--thread-overlay-bar', `${gutter > 0 ? 0 : OVERLAY_BAR_PX}px`)
     }
     apply()
     // La largeur utile change avec la fenêtre, et avec le style des barres (réglage du système).

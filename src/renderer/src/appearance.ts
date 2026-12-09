@@ -197,9 +197,34 @@ function modeSettled(theme: Preferences['theme']): Promise<void> {
  */
 let fading: { look: string; source: AppearanceSource } | null = null
 
+/**
+ * Tout ce que `applyNow` pose sur la page. Les réglages changent aussi pour autre chose (modèle
+ * retenu, historique des envois, à chaque tour) : sans changement de cette clé, rien n'est reposé
+ * (fiche 347). La classe qui retient les transitions, posée sur `html`, faisait recalculer le
+ * style de tout le document, deux fois par tour : 140 ms sur un fil de 5 000 éléments.
+ */
+function appliedKey(prefs: Preferences): string {
+  return JSON.stringify([
+    lookOf(prefs),
+    prefs.conversationFont,
+    prefs.conversationFontSize,
+    prefs.threadWidth,
+    prefs.codeFont,
+    prefs.codeFontSize,
+    prefs.codeLigatures,
+    presenting
+  ])
+}
+/** Clé de la dernière apparence posée ; `null` avant la première. */
+let appliedAs: string | null = null
+
 export function applyAppearance(source: AppearanceSource): void {
   if (fading && fading.look === lookOf(source.preferences)) {
     fading.source = source
+    return
+  }
+  if (!fading && appliedAs === appliedKey(source.preferences)) {
+    current = source.preferences
     return
   }
   if (crossFades(current, source.preferences)) {
@@ -241,6 +266,7 @@ function applyNow(source: AppearanceSource): void {
   // Ligatures du code (fiche 145) : coupées par défaut, `!=` reste `!=`.
   root.setProperty('--code-ligatures', prefs.codeLigatures ? 'normal' : 'none')
   current = prefs
+  appliedAs = appliedKey(prefs)
   applyPalette()
   // Le mode change (« Système » suit macOS) : le thème choisi pour l'autre mode.
   if (!watching) {

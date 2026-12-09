@@ -252,7 +252,10 @@
   font-size: 13px;
   color: var(--text-2);
 }
-.work-changes > * + *::before {
+/* Pas « > * + * » (fiche 347) : un sélecteur de frères au sujet universel fait que toute insertion
+   d'un élément, n'importe où, invalide le style de tout ce qui suit, tout le fil compris (≈ 130 ms
+   au début de chaque tour sur un fil de 5 000 éléments). Même sens : tout enfant sauf le premier. */
+.work-changes > :not(:first-child)::before {
   content: '·';
   margin-right: 8px;
   color: var(--muted);

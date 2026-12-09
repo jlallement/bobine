@@ -22,7 +22,10 @@ export function useThreadDockInset(
     const el = dock.current
     const pane = scroller.current?.parentElement
     if (!el || !pane) return
-    const apply = () => pane.style.setProperty(DOCK_HEIGHT_VAR, `${el.offsetHeight}px`)
+    // Écrite seulement si elle change (fiche 347) : la variable est héritée par tout le fil, et
+    // chaque écriture du style en ligne du volet en faisait recalculer le style (≈ 140 ms sur un fil
+    // de 5 000 éléments), même à valeur égale.
+    const apply = () => setIfChanged(pane, DOCK_HEIGHT_VAR, `${el.offsetHeight}px`)
     apply()
     const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply)
     resize?.observe(el)
@@ -31,6 +34,11 @@ export function useThreadDockInset(
       pane.style.removeProperty(DOCK_HEIGHT_VAR)
     }
   }, [dock, scroller])
+}
+
+/** Pose une variable CSS sur `el` seulement si sa valeur change (fiche 347). */
+export function setIfChanged(el: HTMLElement, name: string, value: string): void {
+  if (el.style.getPropertyValue(name) !== value) el.style.setProperty(name, value)
 }
 
 /**
