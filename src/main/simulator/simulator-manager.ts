@@ -409,7 +409,7 @@ export class SimulatorManager {
     if (this.recordings?.view(conversationId)) throw new TurnRefused('recording', BUSY_RECORDING)
     const result = await this.onDevice(conversationId, async (driver, udid) => {
       this.orientation.begin(udid, what)
-      for (const id of this.refsOf(udid)) this.changed(id)
+      for (const id of this.concerned(udid)) this.changed(id)
       try {
         const done = await act(driver, udid)
         this.screens.set(udid, { width: done.screen.width, height: done.screen.height })
@@ -417,7 +417,7 @@ export class SimulatorManager {
       } finally {
         this.orientation.end(udid)
         this.lastGesture.set(udid, this.monotonic())
-        for (const id of this.refsOf(udid)) if (id !== conversationId) this.changed(id)
+        for (const id of this.concerned(udid)) if (id !== conversationId) this.changed(id)
       }
     })
     this.changed(conversationId)
@@ -438,9 +438,25 @@ export class SimulatorManager {
     if (!this.shownScreen(this.active, udid)) this.screens.delete(udid)
     this.orientation.screenChanged(udid)
     this.lastGesture.set(udid, this.monotonic())
+    for (const id of this.concerned(udid)) this.changed(id)
+  }
+
+  /**
+   * Conversations de cet appareil (mémorisé, ou montré par leur dernier état) : leurs références
+   * de lecture ne valent plus (relecture 346, m2 et m3).
+   */
+  private concerned(udid: string): Set<string> {
     const ids = new Set(this.refsOf(udid))
     for (const [id, shown] of this.shownDevice) if (shown === udid) ids.add(id)
-    for (const id of ids) this.changed(id)
+    for (const id of ids) this.refs.delete(id)
+    return ids
+  }
+
+  /** Conversation supprimée ou archivée : ce que le simulateur retenait d'elle est oublié. */
+  forgetConversation(conversationId: string): void {
+    this.shownDevice.delete(conversationId)
+    this.booted.delete(conversationId)
+    this.refs.delete(conversationId)
   }
 
   /** Écran montré, déjà connu du moteur : sa taille, qui suit la rotation, est retenue. */
@@ -654,7 +670,7 @@ export class SimulatorManager {
       )
     }
     await this.gesture(conversationId, async (driver, udid) => {
-      await this.simctl.pbcopy(udid, encoded.bytes)
+      await this.simctl.pbcopyChecked(udid, encoded.bytes, text)
       await driver.paste(udid)
     })
     return undefined

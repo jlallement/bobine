@@ -36,11 +36,13 @@ const listed = () =>
       ]
     }
   })
-const run: Run = async (_file, args) => ({
-  code: 0,
-  stdout: Buffer.from(args.includes('list') ? listed() : ''),
-  stderr: ''
-})
+// Presse-papiers de l'appareil : ce que `pbcopy` reçoit, `pbpaste` le rend (fiche 346).
+let clipboard: Buffer = Buffer.alloc(0)
+const run: Run = async (_file, args, opts) => {
+  if (args.includes('pbcopy') && Buffer.isBuffer(opts?.input)) clipboard = opts.input
+  const out = args.includes('list') ? listed() : args.includes('pbpaste') ? clipboard : ''
+  return { code: 0, stdout: Buffer.from(out), stderr: '' }
+}
 
 const drivers: NativeDriver[] = []
 afterEach(() => {
@@ -429,6 +431,39 @@ describe('refus et notifications pendant une rotation (fiche 346)', () => {
         true
       )
     )
+  })
+  it('rotation : prévient aussi une conversation qui ne l’a que montré ; oubliée à sa fermeture', async () => {
+    const { manager, helper, states } = setup()
+    expect((await manager.state('c2')).device?.udid).toBe('FAUX-1')
+    await vi.waitFor(() =>
+      expect(states.some((s) => s.conversationId === 'c2' && s.screen !== null)).toBe(true)
+    )
+    helper.failNextDown()
+    await expect(manager.touch('c1', 'down', { x: 5, y: 5 })).rejects.toThrow()
+    states.length = 0
+    // Rotation retenue chez l'aide : c2 apprend qu'elle a commencé par `turn()` lui-même, avant
+    // tout écran changé venu de l'aide (relecture 346, m3).
+    helper.holdTurns()
+    const turning = manager.rotate('c1', 'left')
+    await vi.waitFor(() =>
+      expect(states.some((s) => s.conversationId === 'c2' && s.turning)).toBe(true)
+    )
+    helper.releaseTurns()
+    await turning
+    // Fin de la rotation dite à c2 aussi (écran tourné), avant de fermer la conversation.
+    await vi.waitFor(() =>
+      expect(
+        states.some(
+          (s) => s.conversationId === 'c2' && !s.turning && s.orientation?.rotation === 270
+        )
+      ).toBe(true)
+    )
+    // Conversation supprimée ou archivée (relecture 346, m2) : plus prévenue, rien gardé d'elle.
+    manager.forgetConversation('c2')
+    states.length = 0
+    helper.changeScreen({ rotation: 0 })
+    await vi.waitFor(() => expect(states.some((s) => s.conversationId === 'c1')).toBe(true))
+    expect(states.some((s) => s.conversationId === 'c2')).toBe(false)
   })
 })
 
