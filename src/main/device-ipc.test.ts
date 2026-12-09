@@ -6,6 +6,8 @@ import {
   type SimulatorController
 } from './device-ipc'
 import { ANDROID_STUDIO_PAGE, openDeviceTarget, XCODE_APP_STORE } from './device-open'
+import { TurnRefused } from './simulator/driver'
+import { SIMULATOR_TURN_REFUSED } from '@shared/simulator'
 
 const bootController = (): DeviceBootController => ({
   catalog: vi.fn(async () => ({ tools: 'ok' as const, devices: [], canOpenIde: true })),
@@ -96,5 +98,27 @@ describe('doigt en direct et moteurs (fiche 336)', () => {
     const call = handlers({})
     await expect(call('simulator:touch', 'c1', 'down', 1, 1)).rejects.toThrow('Indisponible')
     await expect(call('simulator:drivers')).resolves.toEqual({ drivers: [], auto: 'axe' })
+  })
+})
+
+describe('rotation et posture : refus rendus au panneau par leur raison (fiche 343, m5)', () => {
+  it('refus connu : raison seule (le panneau la traduit) ; autre erreur : telle quelle', async () => {
+    const simulator = {
+      rotate: vi.fn(async () => {
+        throw new TurnRefused('recording', 'A video recording is in progress…')
+      }),
+      posture: vi.fn(async () => {
+        throw new Error('helper crashed')
+      })
+    } as unknown as SimulatorController
+    const handlers = deviceHandlers(
+      simulator,
+      { boot: bootController() } as unknown as AndroidController,
+      vi.fn(async () => {})
+    ) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
+    await expect(handlers['simulator:rotate']?.('c1', 'left')).rejects.toThrow(
+      `${SIMULATOR_TURN_REFUSED}:recording`
+    )
+    await expect(handlers['simulator:posture']?.('c1', 'open')).rejects.toThrow('helper crashed')
   })
 })

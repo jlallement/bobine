@@ -206,6 +206,9 @@ export const READ_ONLY_SAFE = [
   // ouvrir ou montrer n'accepte que les fichiers produits par Bobine.
   'simulator:record',
   'simulator:openRecording',
+  // Tourner l'appareil, poser la charnière (fiche 343).
+  'simulator:rotate',
+  'simulator:posture',
   'android:getState',
   'android:screenshot',
   'android:tap',

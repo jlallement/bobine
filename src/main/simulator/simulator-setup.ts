@@ -254,6 +254,8 @@ export function simulatorController(
     | 'swipe'
     | 'button'
     | 'touch'
+    | 'rotate'
+    | 'setPosture'
     | 'startStream'
     | 'stopStream'
     | 'driverChanged'
@@ -272,6 +274,11 @@ export function simulatorController(
     swipe: (id, from, to, duration) => manager.swipe(id, from, to, duration),
     button: (id, button) => manager.button(id, button),
     touch: (id, phase, point) => manager.touch(id, phase, point),
+    rotate: async (id, direction) => void (await manager.rotate(id, direction)),
+    posture: async (id, posture) => {
+      const { lit, changed } = await manager.setPosture(id, posture)
+      return { lit, changed }
+    },
     startStream: (id) =>
       manager.startStream(
         id,

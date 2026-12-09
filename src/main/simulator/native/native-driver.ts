@@ -18,20 +18,34 @@ import { log } from '../../log'
 import {
   DriverStartError,
   strokeToken,
+  TurnRefused,
   type DriverCheck,
+  type DriverScreen,
   type HardwareButton,
   type KeyStroke,
   type Point,
+  type PostureResult,
   type Recording,
   type RecordingOptions,
+  type RotationResult,
   type SimulatorDriver,
   type UiElement,
   type VideoHandle,
   type VideoOptions,
   type VideoSink
 } from '../driver'
+import type { SimulatorPosture } from '@shared/simulator'
+import {
+  POSTURE_TIMEOUT_MS,
+  ROTATE_TIMEOUT_MS,
+  NO_HINGE,
+  driverScreen,
+  postureOf,
+  rotationOf
+} from './native-display'
 import type { Run } from '../run'
 import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
+import { BUSY_RECORDING, BUSY_TURNING, TOUCHING } from '../simulator-orientation'
 import {
   nativeUnavailable,
   sandboxArgs,
@@ -183,6 +197,8 @@ export class NativeDriver implements SimulatorDriver {
   private contact: Contact | undefined
   private nextMove: Point | undefined
   private moveQueued = false
+  /** Abonné aux changements de l'écran montré (fiche 343). */
+  private screenListener: ((udid: string) => void) | undefined
 
   constructor(options: NativeDriverOptions) {
     this.options = options
@@ -360,6 +376,9 @@ export class NativeDriver implements SimulatorDriver {
         if (stream && !stream.done) stream.sink.frame(Buffer.from(frame.jpeg, 'base64'))
       },
       onRecordEnded: (ended) => this.recordings.ended(udid, helperProcess, ended),
+      onScreen: () => {
+        if (slot.process === helperProcess) this.screenListener?.(udid)
+      },
       onExit: (reason, expected) => {
         // Aide sortie pendant un enregistrement : le fichier est gardé s'il se lit (fiche 342).
         this.recordings.exited(udid, helperProcess, reason)
@@ -684,6 +703,38 @@ export class NativeDriver implements SimulatorDriver {
     return recording
   }
 
+  // MARK: - Rotation et posture (fiche 343)
+
+  // `stalls: false` : une limite dépassée (posture longue) ne compte pas pour arrêter l'aide, et la
+  // réponse tardive est encore attendue (relecture 343, M2).
+  async rotate(udid: string, direction: 'left' | 'right'): Promise<RotationResult> {
+    const reply = await this.call(udid, 'rotate', { direction }, ROTATE_TIMEOUT_MS, {
+      stalls: false
+    }).catch(turnRefusal)
+    return rotationOf(reply, this.displaysOf(udid))
+  }
+
+  async posture(udid: string, posture: SimulatorPosture): Promise<PostureResult> {
+    const reply = await this.call(udid, 'posture', { posture }, POSTURE_TIMEOUT_MS, {
+      stalls: false
+    }).catch(turnRefusal)
+    return postureOf(reply, posture, this.displaysOf(udid))
+  }
+
+  screenView(udid: string): DriverScreen | undefined {
+    const process = this.slots.get(udid)?.process
+    const screen = process && !process.gone ? process.screen : undefined
+    return screen ? driverScreen(screen) : undefined
+  }
+
+  onScreenChange(listener: ((udid: string) => void) | undefined): void {
+    this.screenListener = listener
+  }
+
+  private displaysOf(udid: string): number {
+    return this.slots.get(udid)?.process?.screen?.displays ?? 1
+  }
+
   // MARK: - Fin
 
   /**
@@ -733,4 +784,15 @@ export class NativeDriver implements SimulatorDriver {
     this.fallbackReader?.dispose?.()
     this.fallbackReader = undefined
   }
+}
+
+/** Refus connus de l'aide pour `rotate` et `posture` (fiche 343) : dits au panneau dans sa langue. */
+function turnRefusal(error: unknown): never {
+  if (error instanceof HelperError) {
+    if (error.code === 'no-hinge') throw new TurnRefused('noHinge', NO_HINGE)
+    if (error.code === 'recording') throw new TurnRefused('recording', BUSY_RECORDING)
+    if (error.code === 'turning') throw new TurnRefused('turning', BUSY_TURNING)
+    if (error.code === 'touching') throw new TurnRefused('touching', TOUCHING)
+  }
+  throw error
 }

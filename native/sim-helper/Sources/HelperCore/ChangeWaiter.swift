@@ -63,3 +63,23 @@ public func waitForChange(
     frames.waitForFrame(until: min(deadline, now + poll))
   }
 }
+
+/// Attend que l'écran soit au repos : aucune image présentée pendant `quiet` secondes, au plus
+/// `timeout` secondes (fiche 343 : fin de l'animation de rotation d'iOS, ≈ 0,5 s, avant de rendre
+/// la main, pour qu'une capture ou une lecture qui suit voie l'écran tourné). Sans rappels
+/// d'images, l'écran paraît au repos au bout de `quiet`. Rend si le repos a été atteint, et le
+/// temps attendu.
+public func waitForQuiet(quiet: TimeInterval, timeout: TimeInterval, frames: FrameClock) -> (
+  quiet: Bool, waited: TimeInterval
+) {
+  let start = frames.now()
+  let deadline = start + timeout
+  // Échéance du repos, calculée une fois par image (pas de différence de flottants à comparer).
+  var quietAt = start + quiet
+  while true {
+    let now = frames.now()
+    if now >= quietAt { return (true, now - start) }
+    if now >= deadline { return (false, now - start) }
+    if frames.waitForFrame(until: min(deadline, quietAt)) { quietAt = frames.now() + quiet }
+  }
+}

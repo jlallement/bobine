@@ -830,6 +830,26 @@ export const SUITES = [
     ]
   },
   {
+    // Rotation et posture du simulateur (fiche 343) : moteur natif simulé, iPhone puis Duo, AXe.
+    name: 'simulator-rotation',
+    file: 'simulator-rotation.mjs',
+    run: 'simulatorRotationSuite',
+    themes: BOTH,
+    needs: ['simulator'],
+    sources: [
+      `${C}panel/SimulatorTab.tsx`,
+      `${C}panel/SimulatorOrientationControls.tsx`,
+      `${R}simulator-orientation.css`,
+      'src/main/simulator/simulator-orientation.ts',
+      'src/main/simulator/native/',
+      'src/shared/simulator.ts',
+      'e2e/fixtures/faux-sim-helper.mjs',
+      'e2e/fixtures/simulateur-paysage.jpg',
+      'e2e/fixtures/simulateur-duo-exterieur.jpg',
+      'e2e/fixtures/simulateur-duo-interieur.jpg'
+    ]
+  },
+  {
     // Outils iOS apparus avec un projet créé pendant la conversation (fiche 241).
     name: 'outils-projet',
     file: 'outils-projet.mjs',

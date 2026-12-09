@@ -4,7 +4,10 @@ https://github.com/facebook/idb
 Fichiers repris (MIT, Copyright (c) Meta Platforms, Inc. and affiliates), dans Sources/IdbSubset/ :
 - FBSimulatorControl/XPC/XPCEncoder.swift -> XPCEncoder.swift (inchangé hormis `package`)
 - FBSimulatorControl/HID/DTUHIDModels.swift -> DTUHIDModels.swift (sous-ensemble : enveloppe,
-  toucher, boutons, clavier)
+  toucher, boutons, clavier ; fiche 343 : liste des services HID, évènement « vendeur »
+  `IndigoVendorDefinedEvent`, repris de la révision 438a8674a44dc2b226e89ce0f93289a0cace7890)
+- FBSimulatorControl/CoreDevice/CoreDeviceEnvelope.swift -> CoreDeviceEnvelope.swift (fiche 343 :
+  version de CoreDevice et requête d'action seules, révision 438a8674a44dc2b226e89ce0f93289a0cace7890)
 - FBSimulatorControl/XPC/SimulatorXPCConnection.swift -> SimulatorXPCConnection.swift (fonction
   `connect` seule, recherche du port passée en argument)
 
@@ -18,5 +21,12 @@ Repris comme connaissance, réécrit (sélecteurs et noms de services relevés d
   client « XCTest » (4) (FBSimulatorAX/Translation/AXTranslationTransport.swift,
   AXRawTranslationReader.swift ; FBSimulatorBridgeProtocol/BridgeAXTranslatorAttribute.swift,
   BridgeAXTranslatorRole.swift, BridgeAXClientType.swift).
+
+Repris comme connaissance pour la fiche 343 (révision 438a8674a44dc2b226e89ce0f93289a0cace7890),
+réécrit : charnière par évènement vendeur (page 0xFF61, usage 0x5B, dictionnaire `IOCFSerialize`
+binaire, SimulatorHingeAngle.swift, SimulatorVendorHIDTransport.swift) ; action CoreDevice
+`displayinfo` (SimulatorDisplayCommands.swift) ; conversion d'un point de l'interface vers le
+panneau non tourné (`unrotatedPoint`). Le service d'orientation (`rotate`) et la cible tactile de
+chaque écran ont été relevés à l'essai.
 
 Mise à jour : comparer ces fichiers à la nouvelle révision d'idb, reporter, changer la révision.

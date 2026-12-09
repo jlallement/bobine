@@ -1,6 +1,7 @@
-// Écran de l'appareil : surface de l'écran principal tenue à jour par le simulateur (rien n'est
+// Écran de l'appareil : surface de l'écran affiché tenue à jour par le simulateur (rien n'est
 // relu du disque ni relancé par capture), rappels d'images présentées, empreinte pour savoir si
-// l'écran a changé après un geste, et flux d'images JPEG pour le panneau.
+// l'écran a changé après un geste, et flux d'images JPEG pour le panneau. Fiche 343 : écran
+// choisi parmi ceux de l'appareil (iPhone Duo), orientation de l'interface suivie, images droites.
 import CSimBridge
 import CoreGraphics
 import CoreVideo
@@ -22,18 +23,60 @@ enum ScreenError: Error, CustomStringConvertible {
   }
 }
 
+/// Ce que montre l'aide (fiche 343) : l'écran affiché, sa rotation et sa taille vue dans
+/// l'interface, en points. Chaque changement est dit à Bobine (message `screen`).
+struct ScreenView: Equatable {
+  /// Rang de l'écran parmi ceux de l'appareil (0 pour un iPhone).
+  var index: Int
+  var name: String
+  var uniqueId: String
+  var rotation: Rotation
+  /// Taille en points dans le sens de l'interface (largeur > hauteur en paysage).
+  var width: Double
+  var height: Double
+  /// Appareil à plusieurs écrans : l'écran affiché est-il l'écran principal (l'extérieur du Duo) ?
+  /// `nil` pour un appareil à un écran.
+  var primary: Bool?
+
+  var message: [String: Any] {
+    var message: [String: Any] = [
+      "width": width, "height": height, "rotation": rotation.rawValue, "display": name, "displayIndex": index,
+    ]
+    if let primary { message["primary"] = primary }
+    return message
+  }
+}
+
 final class Screen: @unchecked Sendable {
   private let device: BSDevice
+  /// Pixels par point (le même pour tous les écrans d'un appareil).
+  let scale: Double
   private let lock = NSLock()
+  private var screens: [BSScreen] = []
+  private var currentIndex = 0
+  private var rotation: Rotation = .upright
+  /// Écrans principaux (`displayinfo`), par `uniqueId` ; vide pour un appareil à un écran.
+  private var primaryIds: Set<String>?
   private var surface: IOSurfaceRef?
+  /// Changements de vue (écran ou rotation), que les attentes bornées surveillent.
+  private let viewSignal = NSCondition()
+  private var viewSeq: UInt64 = 0
+  private var lastView: ScreenView?
+  /// Sérialise `refreshRotation` (jamais pris sous `lock`, ni par un abonné).
+  private let refreshLock = NSLock()
   /// Images présentées (rappel « frame » du simulateur), que l'attente d'un changement surveille.
   private let frames = FrameSignal()
   private let callbackQueue = DispatchQueue(label: "bobine.screen.callbacks", qos: .userInteractive)
-  private var token: UUID?
+  private var tokens: [(screen: BSScreen, token: UUID)] = []
   /// Appelés à chaque image présentée (flux du panneau, enregistrement), hors du verrou.
   private var frameListeners: [() -> Void] = []
-  /// Surface plus grande que la vidéo déjà dite au journal (une fois).
-  private var croppedLogged = false
+  /// Appelés à chaque changement de vue, hors du verrou.
+  private var viewListeners: [(ScreenView) -> Void] = []
+  /// Appelé quand les propriétés d'un écran changent, sur un appareil à plusieurs écrans (l'écran
+  /// allumé a peut-être changé : à l'appelant de relire `displayinfo`).
+  var onDisplaysMayHaveChanged: (() -> Void)?
+  /// Image tournée ou changée de taille en cours d'enregistrement déjà dite au journal (une fois).
+  private var fittedLogged = false
 
   /// Ajoute un abonné aux images présentées. Appelé à chaque image, sur la file des rappels, hors
   /// du verrou, que l'abonné en ait l'usage ou non : à lui d'écarter vite ce qui ne le concerne pas
@@ -42,51 +85,203 @@ final class Screen: @unchecked Sendable {
     lock.withLock { frameListeners.append(listener) }
   }
 
-  init(device: BSDevice) {
-    self.device = device
+  /// Ajoute un abonné aux changements de vue (écran affiché, rotation de l'interface).
+  func onViewChange(_ listener: @escaping (ScreenView) -> Void) {
+    lock.withLock { viewListeners.append(listener) }
   }
 
-  /// Branche les rappels d'images ; sans eux, la capture marche encore (surface lue à la demande),
-  /// mais l'attente d'un changement d'écran se fait par sondage.
+  init(device: BSDevice) {
+    self.device = device
+    scale = Double(device.screenScale)
+  }
+
+  /// Écrans de l'appareil (au moins un), lus une fois.
+  func loadScreens() throws {
+    let found = try device.screens()
+    lock.withLock {
+      screens = found
+      currentIndex = 0
+    }
+    _ = refreshRotation()
+  }
+
+  var screenCount: Int { lock.withLock { screens.count } }
+
+  /// Noms et identifiants des écrans, dans l'ordre.
+  var screenIdentities: [(name: String, uniqueId: String)] {
+    lock.withLock { screens.map { ($0.name, $0.uniqueId) } }
+  }
+
+  /// Branche les rappels de chaque écran ; sans eux, la capture marche encore (surface lue à la
+  /// demande), l'attente d'un changement d'écran se fait par sondage, et la rotation se relit à
+  /// chaque lecture de la vue.
   func start() {
-    do {
-      token = try device.startFrames(
-        on: callbackQueue,
-        frame: { [weak self] in self?.framePresented() },
-        surface: { [weak self] fresh in self?.replace(fresh) })
-    } catch {
-      log("frame callbacks unavailable: \(error.localizedDescription)")
+    for (index, candidate) in lock.withLock({ screens }).enumerated() {
+      do {
+        let token = try candidate.startCallbacks(
+          on: callbackQueue,
+          frame: { [weak self] in self?.framePresented(index) },
+          surface: { [weak self] _ in self?.surfaceReplaced(index) },
+          properties: { [weak self] in self?.propertiesChanged(index) })
+        lock.withLock { tokens.append((candidate, token)) }
+      } catch {
+        log("screen \(index) callbacks unavailable: \(error.localizedDescription)")
+      }
     }
   }
 
   func stop() {
-    if let token { device.stopFrames(token) }
-    token = nil
+    for entry in lock.withLock({ tokens }) { entry.screen.stopCallbacks(entry.token) }
+    lock.withLock { tokens = [] }
   }
 
-  var callbacksActive: Bool { token != nil }
+  var callbacksActive: Bool { lock.withLock { !tokens.isEmpty } }
 
-  private func framePresented() {
+  private func isCurrent(_ index: Int) -> Bool { lock.withLock { index == currentIndex } }
+
+  private func framePresented(_ index: Int) {
+    guard isCurrent(index) else { return }
     frames.signal()
     for listener in lock.withLock({ frameListeners }) { listener() }
   }
 
   /// La surface a été remontée : relue auprès de l'écran à la prochaine lecture (celle que passe
   /// le rappel n'est pas toujours celle que le simulateur continue de peindre).
-  private func replace(_ fresh: IOSurfaceRef?) {
+  private func surfaceReplaced(_ index: Int) {
+    guard isCurrent(index) else { return }
     lock.withLock { surface = nil }
+    _ = refreshRotation()
+  }
+
+  private func propertiesChanged(_ index: Int) {
+    if isCurrent(index) { _ = refreshRotation() }
+    if screenCount > 1 { onDisplaysMayHaveChanged?() }
+  }
+
+  /// Affiche l'écran de rang `index` (iPhone Duo : celui qui est allumé). Sans effet s'il l'est déjà.
+  func select(index: Int) {
+    let changed: Bool = lock.withLock {
+      guard index != currentIndex, screens.indices.contains(index) else { return false }
+      currentIndex = index
+      surface = nil
+      return true
+    }
+    if changed { _ = refreshRotation(force: true) }
+  }
+
+  var selectedIndex: Int { lock.withLock { currentIndex } }
+
+  /// Écrans principaux de l'appareil (lus dans `displayinfo`, appareil à plusieurs écrans).
+  func setPrimary(_ ids: Set<String>) {
+    let changed = lock.withLock { () -> Bool in
+      defer { primaryIds = ids }
+      return primaryIds != ids
+    }
+    if changed { _ = refreshRotation(force: true) }
+  }
+
+  /// Relit l'orientation de l'interface de l'écran affiché ; prévient les abonnés si la vue a
+  /// changé. Une valeur illisible ou inconnue laisse la rotation telle quelle.
+  @discardableResult
+  private func refreshRotation(force: Bool = false) -> ScreenView? {
+    // Une relecture à la fois, de la lecture à l'annonce : deux appels croisés ne peuvent pas
+    // annoncer l'ancienne vue après la nouvelle (relecture 343, m1).
+    refreshLock.lock()
+    defer { refreshLock.unlock() }
+    let current = lock.withLock { screens.indices.contains(currentIndex) ? screens[currentIndex] : nil }
+    guard let current else { return nil }
+    let value = Int(current.uiOrientation)
+    let read = Rotation(uiOrientation: value)
+    // Orientation illisible (-1, 0…) : la dernière connue est gardée, et c'est dit une fois.
+    if read == nil { logOnce("uiOrientation-\(value)", "screen: unreadable interface orientation \(value), last one kept") }
+    lock.withLock { if let read { rotation = read } }
+    let view = makeView()
+    let notify: Bool = lock.withLock {
+      guard force || view != lastView else { return false }
+      lastView = view
+      return true
+    }
+    if notify {
+      viewSignal.lock()
+      viewSeq &+= 1
+      viewSignal.broadcast()
+      viewSignal.unlock()
+      for listener in lock.withLock({ viewListeners }) { listener(view) }
+    }
+    return view
+  }
+
+  private func makeView() -> ScreenView {
+    let (index, current, rotation) = lock.withLock {
+      (currentIndex, screens.indices.contains(currentIndex) ? screens[currentIndex] : nil, self.rotation)
+    }
+    let panel = panelPixelSize()
+    let points = (
+      width: scale > 0 ? Double(panel.width) / scale : 0, height: scale > 0 ? Double(panel.height) / scale : 0
+    )
+    let size = rotation.interfaceSize(panelWidth: points.width, panelHeight: points.height)
+    let primaryIds = lock.withLock { self.primaryIds }
+    let uniqueId = current?.uniqueId ?? ""
+    return ScreenView(
+      index: index, name: current?.name ?? "", uniqueId: uniqueId, rotation: rotation,
+      width: size.width, height: size.height, primary: primaryIds.map { $0.contains(uniqueId) })
+  }
+
+  /// Vue courante (relue si les rappels manquent).
+  func view() -> ScreenView {
+    if !callbacksActive, let fresh = refreshRotation() { return fresh }
+    return lock.withLock { lastView } ?? makeView()
+  }
+
+  /// Numéro du dernier changement de vue, pour `waitForView`.
+  var viewSequence: UInt64 {
+    viewSignal.lock()
+    defer { viewSignal.unlock() }
+    return viewSeq
+  }
+
+  /// Attend un changement de vue après `sequence`, au plus jusqu'à `deadline` (horloge monotone).
+  /// Rend vrai s'il y en a eu un.
+  func waitForView(after sequence: UInt64, until deadline: TimeInterval) -> Bool {
+    viewSignal.lock()
+    defer { viewSignal.unlock() }
+    while viewSeq == sequence {
+      let left = deadline - ProcessInfo.processInfo.systemUptime
+      if left <= 0 { return false }
+      _ = viewSignal.wait(until: Date(timeIntervalSinceNow: left))
+    }
+    return true
   }
 
   private func currentSurface() throws -> IOSurfaceRef {
     if let surface = lock.withLock({ surface }) { return surface }
+    let current = lock.withLock { screens.indices.contains(currentIndex) ? screens[currentIndex] : nil }
+    guard let current else { throw ScreenError.noSurface("no display") }
     let fresh: IOSurfaceRef
     do {
-      fresh = try device.copyMainSurface()
+      fresh = try current.copySurface()
     } catch {
       throw ScreenError.noSurface(error.localizedDescription)
     }
     lock.withLock { surface = fresh }
     return fresh
+  }
+
+  /// Taille de la surface (sens du panneau) en pixels ; à défaut, celle du type d'appareil.
+  private func panelPixelSize() -> (width: Int, height: Int) {
+    if let surface = try? currentSurface() {
+      let width = IOSurfaceGetWidth(surface)
+      let height = IOSurfaceGetHeight(surface)
+      if width > 0, height > 0 { return (width, height) }
+    }
+    let pixels = device.screenPixels
+    return (Int(pixels.width), Int(pixels.height))
+  }
+
+  /// Taille de la surface (sens du panneau) en pixels et rotation, lues ensemble (toucher).
+  func panelGeometry() -> (width: Double, height: Double, rotation: Rotation) {
+    let panel = panelPixelSize()
+    return (Double(panel.width), Double(panel.height), lock.withLock { rotation })
   }
 
   /// Empreinte de l'écran : 64 × 64 pixels répartis sur la surface. Quelques microsecondes.
@@ -115,57 +310,97 @@ final class Screen: @unchecked Sendable {
     HelperCore.waitForChange(from: before, timeout: timeout, frames: frames) { fingerprint() }
   }
 
-  /// Taille de l'écran en pixels (surface courante) ; `nil` si elle ne se lit pas.
+  /// Attend le repos de l'écran (aucune image pendant `quiet`), au plus `timeout` (`HelperCore`).
+  func waitForQuiet(quiet: TimeInterval, timeout: TimeInterval) -> (quiet: Bool, waited: TimeInterval) {
+    HelperCore.waitForQuiet(quiet: quiet, timeout: timeout, frames: frames)
+  }
+
+  /// Taille de l'image vue (sens de l'interface) en pixels ; `nil` si elle ne se lit pas.
   func pixelSize() -> (width: Int, height: Int)? {
     guard let surface = try? currentSurface() else { return nil }
     let width = IOSurfaceGetWidth(surface)
     let height = IOSurfaceGetHeight(surface)
-    return width > 0 && height > 0 ? (width, height) : nil
+    guard width > 0, height > 0 else { return nil }
+    return lock.withLock { rotation }.swapsAxes ? (height, width) : (width, height)
   }
 
-  /// Copie l'image courante (BGRA) dans `buffer` (BGRA, enregistrement, fiche 342) : la partie
-  /// commune aux deux tailles ; le reste du tampon est mis à noir (surface remontée à une autre
-  /// taille en cours d'enregistrement).
+  /// Copie l'image courante, droite, dans `buffer` (BGRA, enregistrement, fiche 342). Même taille
+  /// et interface droite : copie directe, ligne à ligne. Sinon (interface tournée, autre écran,
+  /// surface remontée à une autre taille) : l'image droite est ajustée **entière** dans le tampon,
+  /// avec des bandes noires, et c'est dit une fois au journal (fiche 343).
   func copy(into buffer: CVPixelBuffer) throws {
     let surface = try currentSurface()
+    let rotation = lock.withLock { self.rotation }
+    let width = IOSurfaceGetWidth(surface)
+    let height = IOSurfaceGetHeight(surface)
+    let destinationWidth = CVPixelBufferGetWidth(buffer)
+    let destinationHeight = CVPixelBufferGetHeight(buffer)
+    guard width > 0, height > 0 else {
+      lock.withLock { self.surface = nil }
+      throw ScreenError.noSurface("empty surface")
+    }
+    // Taille paire de la vidéo : une colonne ou une ligne de bord de moins (fiche 342), copie
+    // directe quand même.
+    let sameSize = width - destinationWidth <= 1 && height - destinationHeight <= 1 && width >= destinationWidth
+      && height >= destinationHeight
+    if rotation == .upright && sameSize {
+      try copyDirect(surface, width: width, height: height, into: buffer)
+      return
+    }
+    let first = lock.withLock { () -> Bool in
+      defer { fittedLogged = true }
+      return !fittedLogged
+    }
+    if first {
+      log("recording: screen \(width)×\(height) turned \(rotation.rawValue)° fitted into the video \(destinationWidth)×\(destinationHeight)")
+    }
+    let image = try image(of: surface)
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    guard let base = CVPixelBufferGetBaseAddress(buffer),
+      let context = CGContext(
+        data: base, width: destinationWidth, height: destinationHeight, bitsPerComponent: 8,
+        bytesPerRow: CVPixelBufferGetBytesPerRow(buffer), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+    else { throw ScreenError.encoding }
+    context.setFillColor(CGColor(gray: 0, alpha: 1))
+    context.fill(CGRect(x: 0, y: 0, width: destinationWidth, height: destinationHeight))
+    Self.draw(image, rotation: rotation, into: context, width: destinationWidth, height: destinationHeight, fit: true)
+  }
+
+  private func copyDirect(_ surface: IOSurfaceRef, width: Int, height: Int, into buffer: CVPixelBuffer) throws {
     IOSurfaceLock(surface, .readOnly, nil)
     defer { IOSurfaceUnlock(surface, .readOnly, nil) }
     CVPixelBufferLockBaseAddress(buffer, [])
     defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-    let width = IOSurfaceGetWidth(surface)
-    let height = IOSurfaceGetHeight(surface)
     let source = IOSurfaceGetBaseAddress(surface)
     let sourceRow = IOSurfaceGetBytesPerRow(surface)
-    guard width > 0, height > 0, let destination = CVPixelBufferGetBaseAddress(buffer) else {
-      lock.withLock { self.surface = nil }
-      throw ScreenError.noSurface("empty surface")
-    }
+    guard let destination = CVPixelBufferGetBaseAddress(buffer) else { throw ScreenError.noSurface("no buffer") }
     let destinationRow = CVPixelBufferGetBytesPerRow(buffer)
-    let destinationWidth = CVPixelBufferGetWidth(buffer)
-    let destinationHeight = CVPixelBufferGetHeight(buffer)
-    let rows = min(height, destinationHeight)
-    let bytes = min(width, destinationWidth) * 4
-    // Surface plus grande que la vidéo (écran agrandi en route) : coupée à la taille de la vidéo,
-    // dit une fois au journal.
-    if width > destinationWidth || height > destinationHeight {
-      let first = lock.withLock { () -> Bool in
-        defer { croppedLogged = true }
-        return !croppedLogged
-      }
-      if first { log("recording: screen \(width)×\(height) larger than the video \(destinationWidth)×\(destinationHeight), cropped") }
-    }
-    // Surface plus petite que la vidéo : le reste est noir (jamais une image d'avant).
-    if width < destinationWidth || height < destinationHeight {
-      memset(destination, 0, destinationRow * destinationHeight)
-    }
+    let rows = min(height, CVPixelBufferGetHeight(buffer))
+    let bytes = min(width, CVPixelBufferGetWidth(buffer)) * 4
     for row in 0..<rows {
       memcpy(destination.advanced(by: row * destinationRow), source.advanced(by: row * sourceRow), bytes)
     }
   }
 
-  /// Copie l'image courante (BGRA) dans un CGImage.
-  func image() throws -> CGImage {
-    let surface = try currentSurface()
+  /// Dessine `image` (sens du panneau) tournée de `rotation` dans `context` de `width` × `height`
+  /// pixels : à pleine taille, ou ajustée entière et centrée (`fit`).
+  private static func draw(
+    _ image: CGImage, rotation: Rotation, into context: CGContext, width: Int, height: Int, fit: Bool
+  ) {
+    let turned = rotation.interfaceSize(panelWidth: Double(image.width), panelHeight: Double(image.height))
+    let factor = fit ? min(Double(width) / turned.width, Double(height) / turned.height) : Double(width) / turned.width
+    let drawn = (width: Double(image.width) * factor, height: Double(image.height) * factor)
+    context.interpolationQuality = .medium
+    context.translateBy(x: CGFloat(width) / 2, y: CGFloat(height) / 2)
+    // CoreGraphics compte les angles dans le sens inverse des aiguilles d'une montre (y vers le
+    // haut) : un quart horaire à l'écran est un angle négatif.
+    context.rotate(by: -CGFloat(rotation.rawValue) * .pi / 180)
+    context.draw(image, in: CGRect(x: -drawn.width / 2, y: -drawn.height / 2, width: drawn.width, height: drawn.height))
+  }
+
+  private func image(of surface: IOSurfaceRef) throws -> CGImage {
     IOSurfaceLock(surface, .readOnly, nil)
     defer { IOSurfaceUnlock(surface, .readOnly, nil) }
     let width = IOSurfaceGetWidth(surface)
@@ -188,22 +423,24 @@ final class Screen: @unchecked Sendable {
     return image
   }
 
-  /// Image encodée ; `scale` < 1 réduit l'image (flux du panneau).
+  /// Image droite (sens de l'interface) encodée ; `scale` < 1 réduit l'image (flux du panneau).
   func encoded(format: String, quality: Double, scale: Double = 1) throws -> Data {
-    var image = try image()
-    if scale < 1 {
-      let width = max(Int(Double(image.width) * scale), 1)
-      let height = max(Int(Double(image.height) * scale), 1)
+    let rotation = lock.withLock { self.rotation }
+    var image = try image(of: try currentSurface())
+    if scale < 1 || rotation != .upright {
+      let turned = rotation.interfaceSize(panelWidth: Double(image.width), panelHeight: Double(image.height))
+      let factor = min(scale, 1)
+      let width = max(Int(turned.width * factor), 1)
+      let height = max(Int(turned.height * factor), 1)
       guard
         let context = CGContext(
           data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
           space: CGColorSpace(name: CGColorSpace.sRGB)!,
           bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
       else { throw ScreenError.encoding }
-      context.interpolationQuality = .medium
-      context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-      guard let scaled = context.makeImage() else { throw ScreenError.encoding }
-      image = scaled
+      Self.draw(image, rotation: rotation, into: context, width: width, height: height, fit: false)
+      guard let drawn = context.makeImage() else { throw ScreenError.encoding }
+      image = drawn
     }
     let data = NSMutableData()
     let type = format == "png" ? UTType.png : UTType.jpeg

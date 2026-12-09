@@ -32,14 +32,15 @@ struct DeviceAccessibility: AccessibilitySource {
 final class ScreenReader {
   let queue = DispatchQueue(label: "bobine.accessibility", qos: .userInitiated)
   private let device: BSDevice
-  private let screen: ScreenSize?
+  private let screen: () -> ScreenSize?
   private var source: DeviceAccessibility?
   /// Sur `queue` : mise en route de l'accessibilité (bornée à 60 s, fiche 340).
   private var startup = AccessibilityStartup()
   private let clock = { ProcessInfo.processInfo.systemUptime }
 
-  /// `screen` : taille de l'écran en points annoncée par `hello` (la racine lue doit la couvrir).
-  init(device: BSDevice, screen: ScreenSize?) {
+  /// `screen` : taille de l'écran affiché en points, lue à chaque lecture (la racine lue doit la
+  /// couvrir ; l'écran du Duo peut changer, fiche 343).
+  init(device: BSDevice, screen: @escaping () -> ScreenSize?) {
     self.device = device
     self.screen = screen
   }
@@ -68,7 +69,7 @@ final class ScreenReader {
   func describe() throws -> (elements: [[String: Any]], truncated: Int) {
     startup.asked(at: clock())
     var limits = AccessibilityLimits()
-    limits.screen = screen
+    limits.screen = screen()
     var tree = AccessibilityTree(source: try ready(), limits: limits, now: clock)
     do {
       let elements = try tree.read()

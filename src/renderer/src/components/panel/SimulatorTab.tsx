@@ -11,6 +11,7 @@ import {
 import { DeviceNameMenu, LiveBadge } from './DeviceNameMenu'
 import { SimulatorBarStatus } from './SimulatorBarStatus'
 import { RecordingNotice, SimulatorRecordButton } from './SimulatorRecordButton'
+import { PostureControl, RotateButtons, RotationNotice } from './SimulatorOrientationControls'
 import { OtherDeviceNotice, useSwitchBack } from './OtherDeviceNotice'
 import type { SimulatorState } from '@shared/simulator'
 import { deviceChassis } from '../../device-chassis'
@@ -227,7 +228,12 @@ export function SimulatorTab({
   }, [conversationId, booted, streaming, state])
 
   const screen = state?.screen ?? (shot ? { width: shot.width, height: shot.height } : null)
-  const chassis = screen ? deviceChassis(state?.device?.deviceType, screen) : null
+  // Écran couché (fiche 343) : le châssis d'un appareil debout, tourné d'un quart.
+  const landscape = !!screen && screen.width > screen.height
+  const upright = screen && landscape ? { width: screen.height } : screen
+  const standing = upright ? deviceChassis(state?.device?.deviceType, upright) : null
+  const chassis =
+    standing && landscape ? { ...standing, side: standing.top, top: standing.side } : standing
   // Échelle (pixels de l'écran de l'utilisateur par point) pour que le châssis tienne dans le panneau.
   const outer =
     screen && chassis
@@ -380,6 +386,7 @@ export function SimulatorTab({
             onError={setError}
           />
         )}
+        <RotationNotice state={state} />
         {!state.touch && (
           <div className="simulator-hint" data-testid="simulator-axe-hint">
             {state.axe?.error ?? t('simulator.noAxe')}
@@ -430,12 +437,17 @@ export function SimulatorTab({
                 {chassis.homeButton && (
                   <button
                     type="button"
-                    className="simulator-home"
+                    className={`simulator-home${landscape ? ' sideways' : ''}`}
                     aria-label={t('panel.device.home')}
                     style={{
                       width: homeSize * scale,
                       height: homeSize * scale,
-                      bottom: ((chassis.top - homeSize) / 2) * scale
+                      ...(landscape
+                        ? homeSide(
+                            state.orientation?.rotation,
+                            ((chassis.side - homeSize) / 2) * scale
+                          )
+                        : { bottom: ((chassis.top - homeSize) / 2) * scale })
                     }}
                     onClick={() => press('home')}
                   />
@@ -466,6 +478,8 @@ export function SimulatorTab({
                     <Lock size={16} />
                   </button>
                 </Tip>
+                <ControlSeparator />
+                <RotateButtons conversationId={conversationId} state={state} onError={setError} />
               </>
             )}
             {onAttach && (
@@ -486,8 +500,24 @@ export function SimulatorTab({
               </>
             )}
           </DeviceControls>
+          {state.touch && (
+            <PostureControl conversationId={conversationId} state={state} onError={setError} />
+          )}
         </div>
       </div>
     </>
   )
+}
+
+/**
+ * Bouton d'accueil d'un appareil couché (fiche 343) : sur le côté, au milieu. Appareil tourné à
+ * gauche (`landscapeLeft`, interface à 270°, relevé à l'essai réel) : le bas de l'appareil, donc le
+ * bouton, passe à droite ; tourné à droite (90°) : à gauche.
+ */
+export function homeSide(rotation: number | undefined, gap: number) {
+  return {
+    top: '50%',
+    transform: 'translateY(-50%)',
+    ...(rotation === 90 ? { left: gap } : { right: gap })
+  }
 }

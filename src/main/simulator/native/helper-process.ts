@@ -11,12 +11,14 @@ import { trackChild } from '../../process-registry'
 import {
   HELPER_PROTOCOL,
   parseHelperLine,
+  screenViewOf,
   type HelperArgs,
   type HelperFrame,
   type HelperHello,
   type HelperOp,
   type HelperRecordEnded,
-  type HelperReplyOk
+  type HelperReplyOk,
+  type HelperScreenView
 } from './protocol'
 
 /** Délai laissé à l'aide pour dire `hello` (ouverture de CoreSimulator, du service tactile…). */
@@ -59,6 +61,8 @@ export interface HelperProcessOptions {
   onFrame?: (frame: HelperFrame) => void
   /** Enregistrement arrêté par l'aide d'elle-même (limite, encodeur), fiche 342. */
   onRecordEnded?: (ended: HelperRecordEnded) => void
+  /** L'écran montré a changé (rotation, écran allumé du Duo), fiche 343. */
+  onScreen?: (screen: HelperScreenView) => void
   /** L'aide est sortie (d'elle-même, tuée, ou arrêtée par `stop`) ; `reason` en anglais. */
   onExit?: (reason: string, expected: boolean) => void
   /** Arrêt du groupe (remplacé dans les essais). */
@@ -77,6 +81,8 @@ export class HelperProcess {
   private child: ChildProcess | undefined
   private started: Promise<HelperHello> | undefined
   private hello: HelperHello | undefined
+  /** Écran montré, relu à chaque message `screen` (fiche 343). */
+  private view: HelperScreenView | undefined
   private readonly pending = new Map<number, Pending>()
   /** Réponses tardives encore attendues (requêtes `stalls: false` expirées). */
   private readonly late = new Set<Promise<void>>()
@@ -100,8 +106,11 @@ export class HelperProcess {
     return this.started
   }
 
+  /** Écran montré : celui de `hello`, mis à jour par les messages `screen` (fiche 343). */
   get screen(): HelperHello['screen'] | undefined {
-    return this.hello?.screen
+    const hello = this.hello?.screen
+    if (!hello) return undefined
+    return this.view ? { ...this.view, scale: hello.scale, ...displaysOf(hello) } : hello
   }
 
   /** L'aide est-elle sortie (ou en train d'être arrêtée) ? */
@@ -188,6 +197,12 @@ export class HelperProcess {
               this.options.onFrame?.(message)
             } else if (message.type === 'recordEnded') {
               this.options.onRecordEnded?.(message)
+            } else if (message.type === 'screen') {
+              const view = screenViewOf(message)
+              if (view && this.hello) {
+                this.view = view
+                this.options.onScreen?.(view)
+              }
             }
             return
           }
@@ -323,3 +338,6 @@ export class HelperProcess {
     ;(this.options.terminate ?? terminateGroup)(pid)
   }
 }
+
+const displaysOf = (screen: HelperHello['screen']) =>
+  screen.displays !== undefined ? { displays: screen.displays } : {}

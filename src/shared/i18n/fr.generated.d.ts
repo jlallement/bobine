@@ -2891,6 +2891,51 @@ export type FrResources = {
         readonly failed: 'L’enregistrement n’a pas pu démarrer : {{detail}}'
       }
     }
+    readonly rotation: {
+      readonly left: 'Tourner à gauche'
+      readonly right: 'Tourner à droite'
+      readonly blocked: {
+        readonly needsNative: 'La rotation demande le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS'
+        readonly recording: 'Impossible de tourner pendant un enregistrement : arrêtez-le d’abord.'
+        readonly nativeFailed: 'Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine, et AXe ne sait pas tourner l’appareil.'
+        readonly turning: 'Rotation ou changement de posture en cours…'
+      }
+      readonly notFollowed: 'Cette app reste en {{app}} ; l’appareil, lui, est en {{device}}.'
+      readonly words: {
+        readonly portrait: 'portrait'
+        readonly landscape: 'paysage'
+        readonly portraitUpsideDown: 'portrait à l’envers'
+      }
+      readonly refused: {
+        readonly needsNative: 'La rotation et la posture demandent le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS.'
+        readonly nativeFailed: 'Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine, et AXe ne sait pas tourner l’appareil.'
+        readonly recording: 'Un enregistrement est en cours sur ce simulateur : arrêtez-le pour tourner l’appareil ou changer de posture.'
+        readonly turning: 'Une rotation ou un changement de posture est déjà en cours : réessayez une fois fini.'
+        readonly touching: 'Un doigt est posé sur l’écran du simulateur : relâchez-le, puis réessayez.'
+        readonly noHinge: 'Ce simulateur n’a qu’un écran, sans charnière : la posture ne vaut que pour un appareil pliable.'
+      }
+    }
+    readonly posture: {
+      readonly label: 'Posture'
+      readonly closed: 'Fermé'
+      readonly half_open: 'Entrouvert'
+      readonly open: 'Ouvert'
+      readonly lit: 'Écran allumé :'
+      readonly screens: {
+        readonly outer: 'extérieur'
+        readonly inner: 'intérieur'
+        readonly unknown: 'inconnu'
+      }
+      readonly chosenByIos: '(choisi par iOS)'
+      readonly changing: 'Changement d’écran…'
+      readonly notChanged: 'L’appareil n’a pas changé d’écran : la posture « {{posture}} » n’a pas pris effet.'
+      readonly blocked: {
+        readonly needsNative: 'La posture demande le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS'
+        readonly recording: 'Arrêtez l’enregistrement pour changer de posture.'
+        readonly nativeFailed: 'Le moteur natif n’a pas démarré : la posture reviendra au prochain lancement de Bobine.'
+        readonly turning: 'Rotation en cours…'
+      }
+    }
   }
   readonly annotator: {
     readonly textPlaceholder: 'Texte…'

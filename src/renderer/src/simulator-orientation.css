@@ -1,0 +1,101 @@
+/* Rotation et posture du simulateur (fiche 343, maquette variante A). Le choix de posture se lit au
+   gras, au cadre et à l'ombre, jamais à une teinte seule (protanopie). */
+
+.simulator-home.sideways {
+  left: auto;
+}
+
+.simulator-posture {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.simulator-posture-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+
+.simulator-posture-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px 3px 6px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.simulator-posture-seg button:hover:not([aria-disabled='true']) {
+  background: var(--surface-3);
+}
+
+.simulator-posture-seg button[aria-checked='true'] {
+  font-weight: 600;
+  background: var(--surface);
+  border-color: var(--border-strong);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.simulator-posture-seg button[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.simulator-posture-seg button[aria-checked='true'][aria-disabled='true'] {
+  color: var(--text);
+}
+
+.simulator-posture-seg button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+.simulator-lit {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.simulator-lit b {
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Bouton grisé de la pastille : l'icône seule s'atténue, l'anneau de focus garde son contraste
+   (boutons grisés mais focalisables, la raison au focus clavier ; relecture UI 343, M2). */
+.device-controls .icon-button[aria-disabled='true'] {
+  opacity: 1;
+  color: var(--muted);
+}
+
+.device-controls .icon-button[aria-disabled='true'] > svg {
+  opacity: 0.45;
+}
+
+/* Information (pas une erreur) : l'app au premier plan n'a pas suivi la rotation. */
+.simulator-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  color: var(--text);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.simulator-info svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}

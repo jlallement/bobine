@@ -160,4 +160,6 @@ final class LockedBox<Value>: @unchecked Sendable {
     get { lock.withLock { stored } }
     set { lock.withLock { stored = newValue } }
   }
+  /// Modifie la valeur sous le verrou (lire puis écrire sans course).
+  func update(_ change: (inout Value) -> Void) { lock.withLock { change(&stored) } }
 }

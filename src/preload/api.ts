@@ -826,6 +826,11 @@ export function createApi(
       /** Geste réussi de l'agent (fiche 341). */
       onGesture: (listener: (gesture: IpcEventContract['simulator:gesture']) => void) =>
         subscribe('simulator:gesture', listener),
+      /** Rotation et posture de la charnière (fiche 343). */
+      rotate: (id: string, direction: 'left' | 'right') =>
+        invoke('simulator:rotate', id, direction),
+      posture: (id: string, posture: 'closed' | 'half_open' | 'open') =>
+        invoke('simulator:posture', id, posture),
       /** Enregistrement vidéo (fiche 342). */
       record: (id: string, action: 'start' | 'stop' | 'dismiss') =>
         invoke('simulator:record', id, action),

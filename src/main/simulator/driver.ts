@@ -15,7 +15,7 @@
  * - Les processus lancés par un moteur sont dans leur propre groupe et notés au registre des
  *   processus (`trackChild`, fiche 138) : jamais de SIGKILL au pid seul.
  */
-import type { SimulatorDriverId } from '@shared/simulator'
+import type { SimulatorDriverId, SimulatorPosture, SimulatorTurnRefusal } from '@shared/simulator'
 
 export type Point = { x: number; y: number }
 export type Size = { width: number; height: number }
@@ -63,6 +63,52 @@ export interface KeyStroke {
 /** Forme du protocole de l'aide native (`usage:modificateurs`, Maj = 1, Option = 2). */
 export const strokeToken = (stroke: KeyStroke): string =>
   `${stroke.usage}:${(stroke.shift ? 1 : 0) | (stroke.option ? 2 : 0)}`
+
+/**
+ * Écran montré par le moteur (fiche 343) : taille en points dans le sens de l'interface (celle des
+ * touchers), rotation de l'interface (0, 90, 180, 270), nombre d'écrans de l'appareil (2 : iPhone
+ * Duo) et, s'il en a plusieurs, si c'est l'écran principal (extérieur).
+ */
+export interface DriverScreen {
+  width: number
+  height: number
+  rotation: number
+  displays: number
+  primary?: boolean
+}
+
+/** Résultat d'une rotation (fiche 343). */
+export interface RotationResult {
+  /** Orientation de l'appareil (`portrait`, `landscapeLeft`, `landscapeRight`, `portraitUpsideDown`). */
+  orientation: string
+  /** L'interface a tourné (sinon : l'app au premier plan ne suit pas cette orientation). */
+  changed: boolean
+  screen: DriverScreen
+}
+
+/**
+ * Rotation ou posture refusée pour une raison connue (fiche 343) : `message` en anglais pour
+ * l'agent, `reason` pour le panneau, qui le dit dans sa langue.
+ */
+export class TurnRefused extends Error {
+  readonly reason: SimulatorTurnRefusal
+
+  constructor(reason: SimulatorTurnRefusal, message: string) {
+    super(message)
+    this.name = 'TurnRefused'
+    this.reason = reason
+  }
+}
+
+/** Résultat d'un changement de posture de la charnière (fiche 343). */
+export interface PostureResult {
+  posture: SimulatorPosture
+  /** L'écran allumé a changé (sinon : il l'était déjà, ou n'a pas changé dans l'attente bornée). */
+  changed: boolean
+  /** Écran allumé : l'extérieur (principal), l'intérieur, ou inconnu (écrans illisibles). */
+  lit: 'outer' | 'inner' | 'unknown'
+  screen: DriverScreen
+}
 
 export type HardwareButton = 'home' | 'lock' | 'siri' | 'side-button' | 'apple-pay'
 
@@ -239,6 +285,24 @@ export interface SimulatorDriver {
    * gestionnaire le refuse en proposant le moteur natif.
    */
   record?: (udid: string, options: RecordingOptions) => Promise<Recording>
+
+  /**
+   * Facultatif (fiche 343) : tourne l'appareil d'un quart de tour. Rend quand l'interface a tourné
+   * (ou au bout d'une attente bornée, `changed` faux). Absent : le moteur ne tourne pas (AXe).
+   */
+  rotate?: (udid: string, direction: 'left' | 'right') => Promise<RotationResult>
+  /**
+   * Facultatif (fiche 343) : pose la charnière d'un appareil pliable (iPhone Duo). Rejette sur un
+   * appareil sans charnière. Absent : le moteur ne le sait pas (AXe).
+   */
+  posture?: (udid: string, posture: SimulatorPosture) => Promise<PostureResult>
+  /** Facultatif (fiche 343) : écran montré, déjà connu du moteur (rien n'est lancé ni demandé). */
+  screenView?: (udid: string) => DriverScreen | undefined
+  /**
+   * Facultatif (fiche 343) : l'abonné (unique : le gestionnaire) est prévenu quand l'écran montré
+   * change, quelle qu'en soit la cause (rotation, app qui tourne d'elle-même, charnière).
+   */
+  onScreenChange?: (listener: ((udid: string) => void) | undefined) => void
 
   /**
    * L'appareil s'arrête ou redémarre : le doigt posé se relève d'abord (au dernier point reçu,
