@@ -20,6 +20,9 @@ import { AxeDriver } from './axe-driver'
 import { DriverRegistry, type DriverEntry } from './drivers'
 import { helperLocator, nativeDriverEntry } from './native/native-entry'
 import { helperKeymap, KeyboardLayouts } from './keyboard-layout'
+import { MAX_RECORDING_SECONDS, RecordingRefused } from './recording'
+import { recordingsDir } from './recording-file'
+import { messageOf } from '@shared/errors'
 
 export interface SimulatorSetupOptions {
   /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
@@ -46,7 +49,12 @@ export interface SimulatorSetupOptions {
    * Moteur natif (fiche 337) : dossiers où chercher son aide (app packagée, puis
    * `vendor/sim-helper`) et son dossier temporaire. Absent : « Natif » reste « pas encore ».
    */
-  native?: { helperDirs: string[]; tempDir: string; packaged?: boolean }
+  native?: { helperDirs: string[]; tempDir: string; packaged?: boolean; recordingsDir?: string }
+  /**
+   * Ouvrir une vidéo enregistrée, ou la montrer dans le Finder (fiche 342, Electron `shell`) ; sans
+   * lui, l'onglet n'a pas ces boutons (canal refusé).
+   */
+  files?: { open: (path: string) => Promise<string>; reveal: (path: string) => void }
 }
 
 export interface SimulatorSetup {
@@ -69,7 +77,13 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     resize: options.resize,
     encodeBgra: options.encodeBgra,
     emitState: (state) => options.send('simulator:state', state),
-    emitDrivers: (view) => options.send('simulator:driversChanged', view)
+    emitDrivers: (view) => options.send('simulator:driversChanged', view),
+    // Enregistrement vidéo (fiche 342) : seulement avec le moteur natif, qui écrit dans ce dossier.
+    ...(options.native?.recordingsDir
+      ? {
+          recordingsDir: () => options.native?.recordingsDir ?? ''
+        }
+      : {})
   })
   const bootTimeout = bootTimeoutFromEnv()
   const boot = new SimulatorBoot({
@@ -93,6 +107,9 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
     }),
     controller: {
       ...simulatorController(manager, options.send),
+      ...(process.platform === 'darwin' && options.files
+        ? { record: recordController(manager, options.files) }
+        : {}),
       // Simulateur iOS : macOS seulement ; ailleurs, aucun moteur à choisir.
       ...(process.platform === 'darwin' ? { drivers: () => manager.driversView() } : {}),
       // Simulateur iOS : macOS seulement (fiche 145) ; ailleurs, les canaux sont refusés.
@@ -130,13 +147,57 @@ export function keyboardLayouts(
  * dossier temporaire. App installée : `BOBINE_SIM_HELPER` n'y désigne pas l'aide.
  */
 export function nativeHelperOptions(
-  app: { getAppPath: () => string; getPath: (name: 'temp') => string; isPackaged: boolean },
-  resourcesPath: string
+  app: {
+    getAppPath: () => string
+    getPath: (name: 'temp' | 'videos') => string
+    isPackaged: boolean
+  },
+  resourcesPath: string,
+  env: NodeJS.ProcessEnv = process.env
 ): NonNullable<SimulatorSetupOptions['native']> {
   return {
     helperDirs: [join(resourcesPath, 'sim-helper'), join(app.getAppPath(), 'vendor', 'sim-helper')],
     tempDir: join(app.getPath('temp'), 'bobine-sim-helper'),
-    packaged: app.isPackaged
+    packaged: app.isPackaged,
+    // Vidéos (fiche 342) : `~/Movies/Bobine`, ou `BOBINE_RECORDINGS_DIR` (essais).
+    recordingsDir: recordingsDir(app.getPath('videos'), env, app.isPackaged)
+  }
+}
+
+/**
+ * Bouton d'enregistrement de l'onglet (fiche 342) : un refus est rendu avec sa raison (traduite
+ * par l'onglet) ; seules les vidéos écrites par Bobine s'ouvrent.
+ */
+export function recordController(
+  manager: Pick<
+    SimulatorManager,
+    'startRecording' | 'stopRecording' | 'dismissRecording' | 'recordings'
+  >,
+  files: NonNullable<SimulatorSetupOptions['files']>
+): NonNullable<SimulatorController['record']> {
+  return {
+    start: async (id) => {
+      try {
+        await manager.startRecording(id, 'user', MAX_RECORDING_SECONDS)
+        return {}
+      } catch (error) {
+        return error instanceof RecordingRefused
+          ? { refused: error.reason, detail: error.message }
+          : { refused: 'failed', detail: messageOf(error) }
+      }
+    },
+    // La fin (fichier ou échec) arrive dans l'état (`lastRecording`), gardée par le main ; un arrêt
+    // impossible (plus rien en cours) est dit à l'onglet, jamais tu.
+    stop: async (id) => {
+      await manager.stopRecording(id, 'user')
+    },
+    dismiss: (id) => manager.dismissRecording(id),
+    open: async (path, how) => {
+      if (!manager.recordings?.owns(path)) throw new Error('Not a recording made by Bobine')
+      if (how === 'reveal') return files.reveal(path)
+      const failure = await files.open(path)
+      if (failure) throw new Error(failure)
+    }
   }
 }
 
@@ -151,11 +212,12 @@ export function simulatorDrivers(
     create: () => new AxeDriver(runCommand, options.axeBinary)
   })
   if (options.native) {
-    const { helperDirs, tempDir, packaged } = options.native
+    const { helperDirs, tempDir, packaged, recordingsDir: videos } = options.native
     registry.register(
       nativeDriverEntry({
         helperDirs,
         tempDir,
+        ...(videos ? { recordingsDir: videos } : {}),
         ...(packaged === undefined ? {} : { packaged }),
         run: runCommand,
         // Repli par capacité (fiche 340) : AXe lit l'écran d'un appareil dont l'accessibilité ne

@@ -2869,6 +2869,28 @@ export type FrResources = {
       readonly tooOld: 'L’aide du moteur natif est trop ancienne pour cette version de Bobine ({{version}}) : elle est à reconstruire (en développement : ./scripts/build-sim-helper), ou Bobine à réinstaller. En attendant, choisissez AXe dans Réglages › Général.'
       readonly unusable: 'Le moteur natif ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général.'
     }
+    readonly record: {
+      readonly start: 'Enregistrer une vidéo de l’écran'
+      readonly needsNative: 'Enregistrement vidéo : il faut le moteur natif (Xcode 27). Réglages › Général › Moteur du simulateur iOS'
+      readonly rec: 'REC'
+      readonly agent: 'Agent'
+      readonly stop: 'Arrêter'
+      readonly stopLabel: 'Arrêter l’enregistrement ({{time}})'
+      readonly byUserTitle: 'Enregistrement en cours : {{time}} (s’arrête seul à {{limit}})'
+      readonly byAgentTitle: 'Enregistrement lancé par l’agent : {{time}} (s’arrête seul à {{limit}})'
+      readonly saved: 'Vidéo enregistrée ({{duration}}, {{size}} Mo)'
+      readonly interrupted: 'Vidéo interrompue, gardée jusqu’à ≈ {{duration}} ({{size}} Mo)'
+      readonly lost: 'La vidéo n’a pas pu être gardée.'
+      readonly open: 'Ouvrir'
+      readonly reveal: 'Afficher dans le Finder'
+      readonly dismiss: 'Fermer'
+      readonly refused: {
+        readonly busy: 'Un enregistrement est déjà en cours sur ce simulateur.'
+        readonly engine: 'Enregistrement vidéo : il faut le moteur natif (Xcode 27).'
+        readonly disk: 'Pas assez de place sur le disque pour enregistrer (1 Go nécessaire).'
+        readonly failed: 'L’enregistrement n’a pas pu démarrer : {{detail}}'
+      }
+    }
   }
   readonly annotator: {
     readonly textPlaceholder: 'Texte…'

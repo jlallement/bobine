@@ -14,28 +14,39 @@ import { XcodeBuilds } from './xcode'
 
 /** Registre et choix du moteur (fiche 336), avec le faux moteur. */
 
-driverContractSuite('faux moteur', () => {
-  const driver = new FakeDriver()
-  return {
-    driver,
-    udid: 'FAUX-1',
-    touches: () => driver.touches,
-    failNextDown: () => void (driver.failNextDown = true),
-    keys: () => driver.strokes
-  }
-})
+let fakePaths = 0
+driverContractSuite(
+  'faux moteur',
+  () => {
+    const driver = new FakeDriver()
+    return {
+      driver,
+      udid: 'FAUX-1',
+      touches: () => driver.touches,
+      failNextDown: () => void (driver.failNextDown = true),
+      keys: () => driver.strokes,
+      recordingPath: () => `/tmp/faux-${++fakePaths}.mp4`
+    }
+  },
+  { recording: true }
+)
 
-driverContractSuite('faux moteur lent (déplacements fondus)', () => {
-  const driver = new FakeDriver()
-  driver.touchDelayMs = 5
-  return {
-    driver,
-    udid: 'FAUX-1',
-    touches: () => driver.touches,
-    failNextDown: () => void (driver.failNextDown = true),
-    keys: () => driver.strokes
-  }
-})
+driverContractSuite(
+  'faux moteur lent (déplacements fondus)',
+  () => {
+    const driver = new FakeDriver()
+    driver.touchDelayMs = 5
+    return {
+      driver,
+      udid: 'FAUX-1',
+      touches: () => driver.touches,
+      failNextDown: () => void (driver.failNextDown = true),
+      keys: () => driver.strokes,
+      recordingPath: () => `/tmp/faux-${++fakePaths}.mp4`
+    }
+  },
+  { recording: true }
+)
 
 const registry = (native: DriverAvailability = { available: false, reason: 'notYet' }) => {
   const axe = new FakeDriver('axe', '/vendor/axe')

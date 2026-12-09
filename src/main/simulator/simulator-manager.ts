@@ -7,6 +7,7 @@ import type {
   SimDevice,
   SimulatorDriverChoice,
   SimulatorDriversView,
+  SimulatorRecordingFile,
   SimulatorState
 } from '@shared/simulator'
 import type { DeviceBoot } from '@shared/device-boot'
@@ -29,6 +30,7 @@ import type { FilmFrame } from '../filmstrip/sheet'
 import { messageOf } from '@shared/errors'
 import { FrameKeeper } from './stream-capture'
 import { delay } from '../delay'
+import { SimulatorRecordings } from './recording'
 
 export type { EncodeBgra } from './driver'
 
@@ -81,6 +83,10 @@ export interface SimulatorManagerOptions {
   keyboard?: KeyboardLayouts
   /** « Automatique » a basculé sur AXe : les Réglages ouverts se mettent à jour (fiche 339). */
   emitDrivers?: (view: SimulatorDriversView) => void
+  /** Dossier des vidéos enregistrées (fiche 342) ; absent : pas d'enregistrement. */
+  recordingsDir?: () => string
+  /** Place libre du disque (essais). */
+  freeBytes?: (dir: string) => Promise<number | undefined>
   /** Horloge monotone (essais) ; `performance.now` par défaut (revue 324-onglets-2, m-2). */
   monotonic?: () => number
   /**
@@ -165,6 +171,8 @@ export class SimulatorManager {
   private readonly choice: DriverChoice
 
   private readonly keyboard: KeyboardLayouts
+  /** Enregistrements vidéo, par conversation (fiche 342). */
+  readonly recordings: SimulatorRecordings | undefined
 
   constructor(options: SimulatorManagerOptions) {
     this.options = options
@@ -173,6 +181,60 @@ export class SimulatorManager {
     this.keyboard =
       options.keyboard ?? new KeyboardLayouts({ run: options.run, xcrun: options.xcrun ?? 'xcrun' })
     this.choice = new DriverChoice(this.drivers, options.driverChoice)
+    const dir = options.recordingsDir
+    this.recordings = dir
+      ? new SimulatorRecordings({
+          dir,
+          changed: (id) => this.changed(id),
+          ...(options.freeBytes ? { free: options.freeBytes } : {})
+        })
+      : undefined
+  }
+
+  /**
+   * Enregistre l'écran de l'appareil de la conversation (fiche 342) ; rejette en disant pourquoi
+   * (pas d'appareil, moteur qui n'enregistre pas, déjà en cours, disque plein).
+   */
+  async startRecording(
+    conversationId: string,
+    by: 'user' | 'agent',
+    maxSeconds: number
+  ): Promise<void> {
+    if (!this.recordings) throw new Error('Video recording is not available in this build.')
+    const device = await this.bootedDevice(conversationId)
+    const driver = await this.requireDriver()
+    await this.recordings.start(conversationId, device, driver, by, maxSeconds)
+  }
+
+  /** Ce que l'onglet montre de l'enregistrement (bouton possible, enregistrement en cours). */
+  private recordingState(
+    conversationId: string,
+    engineRecords: boolean
+  ): Pick<SimulatorState, 'canRecord' | 'recording' | 'lastRecording'> {
+    const recording = this.recordings?.view(conversationId)
+    const lastRecording = this.recordings?.lastEnded(conversationId)
+    return {
+      ...(engineRecords && this.recordings ? { canRecord: true as const } : {}),
+      ...(recording ? { recording } : {}),
+      ...(lastRecording ? { lastRecording } : {})
+    }
+  }
+
+  /**
+   * Arrête l'enregistrement de la conversation et rend son fichier. `by` : qui demande ; l'agent
+   * reçoit aussi la vidéo de son enregistrement fini sans lui (limite, arrêt par l'utilisateur).
+   */
+  async stopRecording(
+    conversationId: string,
+    by: 'user' | 'agent'
+  ): Promise<SimulatorRecordingFile> {
+    if (!this.recordings) throw new Error('No recording in progress on this simulator.')
+    return this.recordings.stop(conversationId, by)
+  }
+
+  /** L'onglet ferme le bandeau de fin du dernier enregistrement. */
+  dismissRecording(conversationId: string): void {
+    this.recordings?.dismiss(conversationId)
   }
 
   /**
@@ -621,6 +683,7 @@ export class SimulatorManager {
       ...(shown ? { boot: shown } : {}),
       touch: check.ok,
       ...(check.ok && driver.liveTouch ? { liveTouch: true as const } : {}),
+      ...this.recordingState(conversationId, check.ok && !!driver.record),
       driver: driver.id,
       axe: {
         ...(version ? { version } : {}),
@@ -654,8 +717,8 @@ export class SimulatorManager {
   }
 
   /**
-   * Film de l'écran pendant `run` (planche contact, fiche 075) : les images du flux d'AXe, celui de
-   * l'onglet s'il tourne, sinon un flux démarré le temps du film. Dure au moins `durationMs` après
+   * Film de l'écran pendant `run` (planche contact, fiche 075) : les images du flux du moteur (le
+   * natif ou AXe, fiche 342), celui de l'onglet s'il tourne, sinon un flux démarré le temps du film. Dure au moins `durationMs` après
    * la première image, et jusqu'à la fin de `run`.
    */
   async film(
@@ -667,11 +730,11 @@ export class SimulatorManager {
     await this.requireDriver().catch((error: unknown) => {
       const reason = messageOf(error)
       throw new Error(
-        `${reason} Without AXe there is no video stream to film: take ios_screenshot captures instead.`
+        `${reason} Without a working simulator engine there is no video stream to film: take ios_screenshot captures instead.`
       )
     })
     const stream = await this.openStream(conversationId)
-    if (!stream) throw new Error('No video stream from the simulator (AXe). Use ios_screenshot.')
+    if (!stream) throw new Error('No video stream from the simulator engine. Use ios_screenshot.')
     const received: { time: number; jpeg: Buffer }[] = []
     let firstFrame = () => {}
     const first = new Promise<void>((resolve) => (firstFrame = resolve))

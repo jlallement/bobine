@@ -24,8 +24,10 @@ export interface NativeEntryOptions {
   /** Dossiers où chercher l'aide, dans l'ordre (app packagée, puis `vendor/sim-helper`). */
   helperDirs: string[]
   run: Run
-  /** Dossier temporaire de l'aide (le seul où elle peut écrire). */
+  /** Dossier temporaire de l'aide (où elle peut écrire). */
   tempDir: string
+  /** Dossier des vidéos (fiche 342), l'autre où elle peut écrire. */
+  recordingsDir?: string
   /** AXe, pour lire l'écran d'un appareil dont l'accessibilité ne démarre pas (repli, fiche 340). */
   accessibilityFallback?: () => FallbackReader | undefined
   env?: NodeJS.ProcessEnv
@@ -79,6 +81,7 @@ export function nativeDriverEntry(options: NativeEntryOptions): DriverEntry {
         platform,
         run: options.run,
         tempDir: options.tempDir,
+        ...(options.recordingsDir ? { recordingsDir: options.recordingsDir } : {}),
         ...(forced ? {} : { developerDir: () => selectedXcode(options.run) }),
         ...(options.accessibilityFallback
           ? { accessibilityFallback: options.accessibilityFallback }

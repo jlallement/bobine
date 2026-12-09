@@ -11,6 +11,9 @@ import {
   type HardwareButton,
   type KeyStroke,
   type Point,
+  type Recording,
+  type RecordingOptions,
+  type RecordingResult,
   type SimulatorDriver,
   type UiElement,
   type VideoHandle,
@@ -55,6 +58,20 @@ export class FakeDriver implements SimulatorDriver {
   /** Capture rapide du moteur, si donnée. */
   screenshot?: (udid: string) => Promise<Buffer>
 
+  /**
+   * Enregistrement vidéo (fiche 342) : présent pour le moteur `native`, absent pour `axe` (qui
+   * n'enregistre pas). Chaque enregistrement est noté ; `stop` le finit (2,5 s, 4 Kio).
+   */
+  record?: (udid: string, options: RecordingOptions) => Promise<Recording>
+  readonly recordings: Array<{
+    udid: string
+    options: RecordingOptions
+    finish: (outcome: RecordingResult | Error) => void
+    settled: boolean
+  }> = []
+  /** Le prochain démarrage d'enregistrement échoue avec ce texte. */
+  failRecordStart?: string
+
   private chain: Promise<void> = Promise.resolve()
   private contact: { udid: string; failed: boolean; last: Point } | undefined
   private nextMove: Point | undefined
@@ -62,6 +79,7 @@ export class FakeDriver implements SimulatorDriver {
 
   constructor(id: SimulatorDriverId = 'native', path?: string) {
     this.id = id
+    if (id === 'native') this.record = (udid, options) => this.startRecording(udid, options)
     if (path) this.path = path
   }
 
@@ -216,6 +234,46 @@ export class FakeDriver implements SimulatorDriver {
     return { stop: () => void (entry.stopped = true) }
   }
 
+  private startRecording(udid: string, options: RecordingOptions): Promise<Recording> {
+    this.calls.push(`record ${udid}`)
+    if (this.failRecordStart) return Promise.reject(new Error(this.failRecordStart))
+    if (this.recordings.some((r) => r.udid === udid && !r.settled))
+      return Promise.reject(new Error('A recording is already in progress on this simulator.'))
+    let finish: (outcome: RecordingResult | Error) => void = () => {}
+    const done = new Promise<RecordingResult>((resolve, reject) => {
+      finish = (outcome) => (outcome instanceof Error ? reject(outcome) : resolve(outcome))
+    })
+    const entry = {
+      udid,
+      options,
+      finish: (_outcome: RecordingResult | Error) => {},
+      settled: false
+    }
+    entry.finish = (outcome) => {
+      if (entry.settled) return
+      entry.settled = true
+      finish(outcome)
+    }
+    this.recordings.push(entry)
+    return Promise.resolve({
+      done,
+      stop: () => {
+        this.calls.push(`recordStop ${udid}`)
+        entry.finish(this.recorded(entry.options.path, 'stopped', 2500))
+      }
+    })
+  }
+
+  /** Résultat d'un enregistrement fini, de la forme que rend un moteur. */
+  recorded(path: string, ending: RecordingResult['ending'], durationMs: number): RecordingResult {
+    return { path, ending, durationMs, bytes: 4096, frames: 75, width: 1206, height: 2622 }
+  }
+
+  /** Le dernier enregistrement finit sans arrêt demandé (limite, coupure), ou se perd. */
+  endRecording(outcome: RecordingResult | Error): void {
+    this.recordings.at(-1)?.finish(outcome)
+  }
+
   /** Le dernier flux ouvert envoie une image. */
   emitFrame(jpeg: Buffer): void {
     const video = this.videos.at(-1)
@@ -224,12 +282,18 @@ export class FakeDriver implements SimulatorDriver {
 
   forget(udid: string): void {
     this.calls.push(`forget ${udid}`)
+    // Comme le moteur natif : l'enregistrement en cours est fini avant d'oublier l'appareil.
+    for (const recording of this.recordings)
+      if (recording.udid === udid)
+        recording.finish(this.recorded(recording.options.path, 'stopped', 1800))
     const contact = this.contact
     if (contact?.udid === udid) void this.touchUp(udid, contact.last)
   }
 
   dispose(): void {
     this.disposed++
+    for (const recording of this.recordings)
+      recording.finish(this.recorded(recording.options.path, 'stopped', 1800))
     this.contact = undefined
     for (const video of this.videos) video.stopped = true
   }

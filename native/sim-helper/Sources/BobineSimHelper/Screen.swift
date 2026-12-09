@@ -3,6 +3,7 @@
 // l'écran a changé après un geste, et flux d'images JPEG pour le panneau.
 import CSimBridge
 import CoreGraphics
+import CoreVideo
 import HelperCore
 import Foundation
 import ImageIO
@@ -29,8 +30,17 @@ final class Screen: @unchecked Sendable {
   private let frames = FrameSignal()
   private let callbackQueue = DispatchQueue(label: "bobine.screen.callbacks", qos: .userInteractive)
   private var token: UUID?
-  /// Appelé à chaque image présentée (flux), hors du verrou.
-  var onFrame: (() -> Void)?
+  /// Appelés à chaque image présentée (flux du panneau, enregistrement), hors du verrou.
+  private var frameListeners: [() -> Void] = []
+  /// Surface plus grande que la vidéo déjà dite au journal (une fois).
+  private var croppedLogged = false
+
+  /// Ajoute un abonné aux images présentées. Appelé à chaque image, sur la file des rappels, hors
+  /// du verrou, que l'abonné en ait l'usage ou non : à lui d'écarter vite ce qui ne le concerne pas
+  /// (le flux sans spectateur, l'enregistrement à l'arrêt).
+  func onEachFrame(_ listener: @escaping () -> Void) {
+    lock.withLock { frameListeners.append(listener) }
+  }
 
   init(device: BSDevice) {
     self.device = device
@@ -58,7 +68,7 @@ final class Screen: @unchecked Sendable {
 
   private func framePresented() {
     frames.signal()
-    onFrame?()
+    for listener in lock.withLock({ frameListeners }) { listener() }
   }
 
   /// La surface a été remontée : relue auprès de l'écran à la prochaine lecture (celle que passe
@@ -103,6 +113,54 @@ final class Screen: @unchecked Sendable {
   /// Attend que l'écran diffère de `before`, au plus `timeout` secondes (`HelperCore`).
   func waitForChange(from before: UInt64?, timeout: TimeInterval) -> (changed: Bool, waited: TimeInterval) {
     HelperCore.waitForChange(from: before, timeout: timeout, frames: frames) { fingerprint() }
+  }
+
+  /// Taille de l'écran en pixels (surface courante) ; `nil` si elle ne se lit pas.
+  func pixelSize() -> (width: Int, height: Int)? {
+    guard let surface = try? currentSurface() else { return nil }
+    let width = IOSurfaceGetWidth(surface)
+    let height = IOSurfaceGetHeight(surface)
+    return width > 0 && height > 0 ? (width, height) : nil
+  }
+
+  /// Copie l'image courante (BGRA) dans `buffer` (BGRA, enregistrement, fiche 342) : la partie
+  /// commune aux deux tailles ; le reste du tampon est mis à noir (surface remontée à une autre
+  /// taille en cours d'enregistrement).
+  func copy(into buffer: CVPixelBuffer) throws {
+    let surface = try currentSurface()
+    IOSurfaceLock(surface, .readOnly, nil)
+    defer { IOSurfaceUnlock(surface, .readOnly, nil) }
+    CVPixelBufferLockBaseAddress(buffer, [])
+    defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
+    let width = IOSurfaceGetWidth(surface)
+    let height = IOSurfaceGetHeight(surface)
+    let source = IOSurfaceGetBaseAddress(surface)
+    let sourceRow = IOSurfaceGetBytesPerRow(surface)
+    guard width > 0, height > 0, let destination = CVPixelBufferGetBaseAddress(buffer) else {
+      lock.withLock { self.surface = nil }
+      throw ScreenError.noSurface("empty surface")
+    }
+    let destinationRow = CVPixelBufferGetBytesPerRow(buffer)
+    let destinationWidth = CVPixelBufferGetWidth(buffer)
+    let destinationHeight = CVPixelBufferGetHeight(buffer)
+    let rows = min(height, destinationHeight)
+    let bytes = min(width, destinationWidth) * 4
+    // Surface plus grande que la vidéo (écran agrandi en route) : coupée à la taille de la vidéo,
+    // dit une fois au journal.
+    if width > destinationWidth || height > destinationHeight {
+      let first = lock.withLock { () -> Bool in
+        defer { croppedLogged = true }
+        return !croppedLogged
+      }
+      if first { log("recording: screen \(width)×\(height) larger than the video \(destinationWidth)×\(destinationHeight), cropped") }
+    }
+    // Surface plus petite que la vidéo : le reste est noir (jamais une image d'avant).
+    if width < destinationWidth || height < destinationHeight {
+      memset(destination, 0, destinationRow * destinationHeight)
+    }
+    for row in 0..<rows {
+      memcpy(destination.advanced(by: row * destinationRow), source.advanced(by: row * sourceRow), bytes)
+    }
   }
 
   /// Copie l'image courante (BGRA) dans un CGImage.
@@ -174,7 +232,7 @@ final class FrameStream: @unchecked Sendable {
 
   init(screen: Screen) {
     self.screen = screen
-    screen.onFrame = { [weak self] in self?.request() }
+    screen.onEachFrame { [weak self] in self?.request() }
   }
 
   func start(id: Int, fps: Double, scale: Double, quality: Double) {

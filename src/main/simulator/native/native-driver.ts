@@ -22,6 +22,8 @@ import {
   type HardwareButton,
   type KeyStroke,
   type Point,
+  type Recording,
+  type RecordingOptions,
   type SimulatorDriver,
   type UiElement,
   type VideoHandle,
@@ -30,8 +32,14 @@ import {
 } from '../driver'
 import type { Run } from '../run'
 import { HelperError, HelperProcess, type SpawnHelper } from './helper-process'
-import { nativeUnavailable, type HelperLocation, type NativeUnavailable } from './helper-path'
+import {
+  nativeUnavailable,
+  sandboxArgs,
+  type HelperLocation,
+  type NativeUnavailable
+} from './helper-path'
 import { HELPER_PROTOCOL, type HelperArgs, type HelperOp, type HelperReplyOk } from './protocol'
+import { HelperRecordings } from './native-recording'
 import { labelRefusal, labelTarget, uiElements, withNote } from './screen-reading'
 
 /** Sans requête ni flux pendant ce temps, l'aide s'arrête (relancée au besoin, ≈ 0,2 s). */
@@ -68,8 +76,13 @@ export interface NativeDriverOptions {
   platform?: NodeJS.Platform
   /** Lancement de `--version` (`check`). */
   run: Run
-  /** Dossier temporaire de l'aide (le seul où le bac à sable la laisse écrire). */
+  /** Dossier temporaire de l'aide (où le bac à sable la laisse écrire). */
   tempDir: string
+  /**
+   * Dossier des vidéos (fiche 342), le seul autre où le bac à sable la laisse écrire ; absent : les
+   * enregistrements ne peuvent aller que dans le dossier temporaire.
+   */
+  recordingsDir?: string
   /** Dossier d'Xcode choisi (`xcode-select -p`), passé à l'aide. */
   developerDir?: () => Promise<string | undefined>
   /**
@@ -142,7 +155,8 @@ export function helperCommand(
   helper: HelperLocation,
   udid: string,
   developerDir: string | undefined,
-  tempDir: string
+  tempDir: string,
+  recordingsDir?: string
 ): string[] {
   const command = [
     helper.binary,
@@ -151,7 +165,7 @@ export function helperCommand(
     ...(developerDir ? ['--developer-dir', developerDir] : [])
   ]
   if (!helper.sandbox) return command
-  return ['/usr/bin/sandbox-exec', '-f', helper.sandbox, '-D', `TMP=${tempDir}`, ...command]
+  return [...sandboxArgs(helper.sandbox, tempDir, recordingsDir), ...command]
 }
 
 export class NativeDriver implements SimulatorDriver {
@@ -163,6 +177,8 @@ export class NativeDriver implements SimulatorDriver {
   /** AXe, créé au premier repli de lecture de l'écran (fiche 340). */
   private fallbackReader: FallbackReader | undefined
   private nextStream = 1
+  /** Enregistrements vidéo en cours, par appareil (fiche 342). */
+  private readonly recordings = new HelperRecordings((udid) => this.touchIdle(udid))
   private chain: Promise<void> = Promise.resolve()
   private contact: Contact | undefined
   private nextMove: Point | undefined
@@ -249,7 +265,13 @@ export class NativeDriver implements SimulatorDriver {
     return (udid) => {
       if (!helper) throw new Error('no helper')
       if (helper.sandbox) mkdirSync(this.options.tempDir, { recursive: true })
-      const command = helperCommand(helper, udid, developerDir, this.options.tempDir)
+      const command = helperCommand(
+        helper,
+        udid,
+        developerDir,
+        this.options.tempDir,
+        this.options.recordingsDir
+      )
       const [file, ...rest] = command as [string, ...string[]]
       // Son propre groupe (arrêté entier), noté au registre par `HelperProcess` (fiche 138).
       const child = spawnProcess(file, rest, {
@@ -337,7 +359,10 @@ export class NativeDriver implements SimulatorDriver {
         const stream = slot.streams.get(frame.stream)
         if (stream && !stream.done) stream.sink.frame(Buffer.from(frame.jpeg, 'base64'))
       },
+      onRecordEnded: (ended) => this.recordings.ended(udid, helperProcess, ended),
       onExit: (reason, expected) => {
+        // Aide sortie pendant un enregistrement : le fichier est gardé s'il se lit (fiche 342).
+        this.recordings.exited(udid, helperProcess, reason)
         if (slot.process !== helperProcess) return
         clearTimeout(slot.idle)
         if (!expected) slot.crashes.push((this.options.now ?? Date.now)())
@@ -358,7 +383,8 @@ export class NativeDriver implements SimulatorDriver {
     clearTimeout(slot.idle)
     const process = slot.process
     slot.idle = setTimeout(() => {
-      if (slot.process === process && slot.streams.size === 0) process.stop()
+      if (slot.process === process && slot.streams.size === 0 && !this.recordings.active(udid))
+        process.stop()
     }, this.options.idleStopMs ?? IDLE_STOP_MS)
     slot.idle.unref?.()
   }
@@ -647,6 +673,17 @@ export class NativeDriver implements SimulatorDriver {
     return Buffer.from(reply.data, 'base64')
   }
 
+  // MARK: - Enregistrement vidéo (fiche 342, ADR-0091)
+
+  async record(udid: string, options: RecordingOptions): Promise<Recording> {
+    // Réservé tout de suite par `recordings.start` (avant d'attendre l'aide) ; l'arrêt
+    // d'inactivité ne vise pas un appareil qui enregistre ou démarre un enregistrement.
+    clearTimeout(this.slot(udid).idle)
+    const recording = await this.recordings.start(udid, () => this.helper(udid), options)
+    clearTimeout(this.slots.get(udid)?.idle)
+    return recording
+  }
+
   // MARK: - Fin
 
   /**
@@ -676,7 +713,10 @@ export class NativeDriver implements SimulatorDriver {
     this.slots.delete(udid)
     clearTimeout(slot.idle)
     for (const stream of slot.streams.values()) stream.done = true
-    if (lifted) void lifted.finally(() => slot.process?.stop())
+    // Enregistrement en cours : le fichier est fini avant d'arrêter l'aide (fiche 342).
+    const finished = this.recordings.finish(udid)
+    const before = [lifted, finished].filter((p): p is Promise<void> => !!p)
+    if (before.length > 0) void Promise.allSettled(before).finally(() => slot.process?.stop())
     else slot.process?.stop()
   }
 

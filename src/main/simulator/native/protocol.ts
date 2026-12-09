@@ -2,10 +2,11 @@
  * Protocole de l'aide native du simulateur (fiche 337, ADR-0087) : JSON, un message par ligne.
  * stdin : requêtes `{"id":1,"op":"tap",...}` ; stdout : `hello` (ou `fatal`), puis réponses par
  * identifiant et images du flux ; stderr : journal de l'aide. Version 2 : lecture de l'écran
- * (`describe`, fiche 340).
+ * (`describe`, fiche 340). Version 3 : enregistrement vidéo (`recordStart`, `recordStop`, message
+ * `recordEnded`, fiche 342).
  */
 
-export const HELPER_PROTOCOL = 2
+export const HELPER_PROTOCOL = 3
 
 /** Premier message de l'aide quand elle est prête. */
 export interface HelperHello {
@@ -35,6 +36,34 @@ export interface HelperFrame {
   jpeg: string
 }
 
+/**
+ * Fin d'un enregistrement (réponse à `recordStop`, ou message `recordEnded` quand l'aide l'arrête
+ * d'elle-même : limite de durée, encodeur en échec).
+ */
+export interface HelperRecording {
+  path: string
+  /** `stopped` (demandé), `limit`, `error` (encodeur), `exit` (aide qui sort). */
+  reason: string
+  durationMs: number
+  /** Images de la vidéo, à cadence fixe de 30/s (répétitions comprises). */
+  frames: number
+  bytes: number
+  width: number
+  height: number
+  /** Images copies de l'écran (les autres répètent la précédente). */
+  copies?: number
+  /** Battements où l'encodeur n'était pas prêt, rattrapés par des images répétées. */
+  late?: number
+  /** Le fichier n'a pas pu être fini proprement (il peut rester lisible jusqu'au dernier fragment). */
+  failure?: string
+}
+
+/** Enregistrement arrêté par l'aide d'elle-même (fiche 342). */
+export interface HelperRecordEnded extends HelperRecording {
+  type: 'recordEnded'
+  message?: string
+}
+
 export interface HelperReplyOk {
   id: number
   ok: true
@@ -48,6 +77,15 @@ export interface HelperReplyOk {
   elements?: unknown
   /** `describe` : éléments laissés de côté (arbre tronqué), 0 sinon. */
   truncated?: unknown
+  /** `recordStop` : le fichier fini (champs de `HelperRecording`, à vérifier avant usage). */
+  path?: unknown
+  reason?: unknown
+  durationMs?: unknown
+  frames?: unknown
+  bytes?: unknown
+  width?: unknown
+  height?: unknown
+  failure?: unknown
 }
 
 export interface HelperReplyError {
@@ -57,7 +95,8 @@ export interface HelperReplyError {
 }
 
 export type HelperReply = HelperReplyOk | HelperReplyError
-export type HelperMessage = HelperHello | HelperFatal | HelperFrame | HelperReply
+export type HelperMessage =
+  HelperHello | HelperFatal | HelperFrame | HelperRecordEnded | HelperReply
 
 export type HelperOp =
   | 'ping'
@@ -65,6 +104,8 @@ export type HelperOp =
   | 'screenshot'
   | 'videoStart'
   | 'videoStop'
+  | 'recordStart'
+  | 'recordStop'
   | 'tap'
   | 'swipe'
   | 'touchDown'
@@ -113,6 +154,8 @@ export function parseHelperLine(line: string): HelperMessage | undefined {
       return typeof value['stream'] === 'number' && typeof value['jpeg'] === 'string'
         ? (value as unknown as HelperFrame)
         : undefined
+    case 'recordEnded':
+      return recordingOf(value) ? (value as unknown as HelperRecordEnded) : undefined
     case undefined:
       break
     default:
@@ -132,4 +175,15 @@ export function parseHelperLine(line: string): HelperMessage | undefined {
       return value as unknown as HelperReplyError
   }
   return undefined
+}
+
+/** Un enregistrement fini tel que l'aide le décrit ; `undefined` s'il n'en a pas la forme. */
+export function recordingOf(value: unknown): HelperRecording | undefined {
+  if (!isObject(value)) return undefined
+  const numbers = ['durationMs', 'frames', 'bytes', 'width', 'height'] as const
+  if (typeof value['path'] !== 'string' || typeof value['reason'] !== 'string') return undefined
+  if (!numbers.every((key) => typeof value[key] === 'number' && Number.isFinite(value[key])))
+    return undefined
+  if (value['failure'] !== undefined && typeof value['failure'] !== 'string') return undefined
+  return value as unknown as HelperRecording
 }

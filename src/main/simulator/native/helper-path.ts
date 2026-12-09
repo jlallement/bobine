@@ -84,3 +84,19 @@ export function nativeUnavailable(
     return 'needsXcode27'
   return undefined
 }
+
+/**
+ * Arguments de `sandbox-exec` (fiches 337, 342) : profil, dossier temporaire (`TMP`) et dossier
+ * des vidéos (`REC`, le seul autre où l'aide écrit ; le dossier temporaire s'il n'y en a pas).
+ */
+export function sandboxArgs(profile: string, tempDir: string, recordingsDir?: string): string[] {
+  return [
+    '/usr/bin/sandbox-exec',
+    '-f',
+    profile,
+    '-D',
+    `TMP=${tempDir}`,
+    '-D',
+    `REC=${recordingsDir ?? tempDir}`
+  ]
+}

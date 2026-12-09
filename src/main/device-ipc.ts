@@ -9,6 +9,7 @@ import type { IpcHandlers } from '@shared/ipc'
 import {
   FALLBACK_SIMULATOR_DRIVER,
   type SimulatorDriversView,
+  type SimulatorRecordStart,
   type SimulatorState
 } from '@shared/simulator'
 
@@ -77,6 +78,15 @@ export interface SimulatorController {
   drivers?: () => SimulatorDriversView
   startStream: (conversationId: string) => Promise<boolean>
   stopStream: () => void
+  /** Enregistrement vidéo (fiche 342) ; absent (hors macOS) : canaux refusés. */
+  record?: {
+    start: (conversationId: string) => Promise<SimulatorRecordStart>
+    stop: (conversationId: string) => Promise<void>
+    /** Ferme le bandeau de fin (la dernière fin est gardée par le main jusque-là). */
+    dismiss: (conversationId: string) => void
+    /** Ouvre ou montre dans le Finder une vidéo écrite par Bobine ; refuse tout autre chemin. */
+    open: (path: string, how: 'open' | 'reveal') => Promise<void>
+  }
 }
 
 export type TouchPhase = 'down' | 'move' | 'up'
@@ -208,6 +218,23 @@ export function deviceHandlers(
       }
       if (!simulator.touch) throw new Error('Indisponible : simulator:touch')
       await simulator.touch(str(id, 'id'), phase, { x, y })
+      return undefined
+    },
+    'simulator:record': async (id, action) => {
+      if (!simulator.record) throw new Error('Indisponible : simulator:record')
+      if (action === 'start') return simulator.record.start(str(id, 'id'))
+      if (action === 'dismiss') {
+        simulator.record.dismiss(str(id, 'id'))
+        return {}
+      }
+      if (action !== 'stop') throw new Error('Paramètre invalide : action')
+      await simulator.record.stop(str(id, 'id'))
+      return {}
+    },
+    'simulator:openRecording': async (path, how) => {
+      if (!simulator.record) throw new Error('Indisponible : simulator:openRecording')
+      if (how !== 'open' && how !== 'reveal') throw new Error('Paramètre invalide : how')
+      await simulator.record.open(str(path, 'path'), how)
       return undefined
     },
     'simulator:drivers': async () =>

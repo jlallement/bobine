@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Nouveau
+
+- **Vidéo du simulateur iOS** : avec le moteur natif, le bouton ⏺ de la barre du panneau Simulateur enregistre l’écran du simulateur en vidéo (MP4), jusqu’à 5 minutes. Pendant l’enregistrement, la barre affiche « REC » et la durée écoulée, avec un bouton ■ pour arrêter. À la fin, Bobine propose d’ouvrir la vidéo ou de la montrer dans le Finder. Les vidéos vont dans le dossier Vidéos (Movies), sous « Bobine ». L’agent peut aussi filmer (`ios_record` : il démarre, puis s’arrête et reçoit le chemin du fichier ; « Agent » s’affiche alors à côté de « REC »). Si le simulateur s’arrête en route, la vidéo est gardée jusqu’à l’interruption. Avec AXe, le bouton est grisé, et une infobulle dit qu’il faut le moteur natif.
+
 ## 1.5.0-beta.5 — 8 décembre 2026
 
 ### Amélioré

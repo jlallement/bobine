@@ -28,6 +28,7 @@ import {
 import { t } from 'i18next'
 import { delay } from '../delay'
 import { withAgentNote } from '../device-agent-notes'
+import { AGENT_RECORDING_SECONDS, MAX_RECORDING_SECONDS, recordingText } from './recording'
 
 /** Attente maximale dans un appel d'outil (Bob abandonne au bout d'environ 60 s). */
 export const SIM_TOOL_BUDGET_MS = 40_000
@@ -458,6 +459,36 @@ function createTools(
         return textResult(`Opened ${args['url']}.`)
       },
       ['url']
+    ),
+    // Enregistrement vidéo (fiche 342) : démarrer, puis arrêter pour avoir le fichier. Le même que
+    // le bouton du panneau (un seul par appareil, visible et arrêtable par l'utilisateur).
+    tool(
+      'ios_record',
+      `Record a video (H.264 MP4) of the simulator screen into a file the user can open and share. action "start" begins recording and returns at once: then do what should be filmed (ios_launch, gestures, waits, other tools), and call action "stop" to finish the file and get its path, duration and size. A recording stops by itself after max_seconds (default ${AGENT_RECORDING_SECONDS}, at most ${MAX_RECORDING_SECONDS}); "stop" then returns that file. One recording per simulator; the user sees it in the Simulator panel and can stop it. Needs the native simulator engine (Xcode 27). To look at frames yourself, use ios_filmstrip.`,
+      {
+        action: { type: 'string', enum: ['start', 'stop'] },
+        max_seconds: {
+          type: 'number',
+          description: `start: stop by itself after this many seconds. Default ${AGENT_RECORDING_SECONDS}, 1–${MAX_RECORDING_SECONDS}.`
+        }
+      },
+      async (args) => {
+        if (args['action'] === 'start') {
+          const requested = args['max_seconds']
+          const seconds =
+            typeof requested === 'number' && Number.isFinite(requested)
+              ? Math.min(Math.max(Math.round(requested), 1), MAX_RECORDING_SECONDS)
+              : AGENT_RECORDING_SECONDS
+          await manager.startRecording(id, 'agent', seconds)
+          return textResult(
+            `Recording started (stops by itself after ${seconds} s). Do what should be filmed, then call ios_record with action "stop" to get the file.`
+          )
+        }
+        if (args['action'] === 'stop')
+          return textResult(recordingText(await manager.stopRecording(id, 'agent')))
+        return textResult('`action`: "start" or "stop".', true)
+      },
+      ['action']
     )
   ]
   const codec = options.imageCodec
@@ -466,7 +497,7 @@ function createTools(
       deviceFilmstripTool({
         name: 'ios_filmstrip',
         description:
-          'Film the simulator screen while running gestures, then get ONE contact-sheet image: frames from the live video stream, numbered in reading order, with their times. Use it to see what happens DURING a gesture or a transition (scroll, pull to refresh, navigation push, keyboard appearing, animation glitches), which separate screenshots cannot show. `actions`: items { "tool": "ios_tap" | "ios_swipe" | "ios_type" | "ios_button" | "ios_open_url", "args": { … } }, run in order while filming; omit them to just watch (loading, animation). Needs AXe.',
+          'Film the simulator screen while running gestures, then get ONE contact-sheet image: frames from the live video stream, numbered in reading order, with their times. Use it to see what happens DURING a gesture or a transition (scroll, pull to refresh, navigation push, keyboard appearing, animation glitches), which separate screenshots cannot show. `actions`: items { "tool": "ios_tap" | "ios_swipe" | "ios_type" | "ios_button" | "ios_open_url", "args": { … } }, run in order while filming; omit them to just watch (loading, animation). Frames come from the live stream of the simulator engine (native engine or AXe). To get a real video file to keep or share, use ios_record instead.',
         panel: 'simulator',
         filmable: FILMABLE,
         tools,

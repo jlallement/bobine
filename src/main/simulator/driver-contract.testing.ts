@@ -26,12 +26,23 @@ export interface DriverHarness {
     taps: () => string[]
     refuse: (reason: 'starting' | 'screen-changed' | undefined) => void
   }
+  /** Banc qui sait enregistrer (fiche 342 ; capacité `recording`) : un chemin neuf à chaque appel. */
+  recordingPath?: () => string
 }
 
 /** Ce que le banc sait simuler, dit avant les essais (`it.skipIf`). */
 export interface DriverCapabilities {
   /** Lecture de l'écran et toucher par libellé (`DriverHarness.screen`). */
   screen?: boolean
+  /** Enregistrement vidéo (`SimulatorDriver.record`, `DriverHarness.recordingPath`), fiche 342. */
+  recording?: boolean
+}
+
+function recordingOf(h: DriverHarness) {
+  const record = h.driver.record?.bind(h.driver)
+  if (!record || !h.recordingPath)
+    throw new Error('banc sans enregistrement alors que la capacité est déclarée')
+  return { record, path: h.recordingPath }
 }
 
 const SCREEN: UiElement[] = [
@@ -229,6 +240,76 @@ export function driverContractSuite(
         expect(screen.taps()).toEqual([])
         screen.refuse(undefined)
         await expect(h.driver.describe(h.udid)).resolves.toHaveLength(1)
+      }
+    )
+
+    it('enregistrement : la capacité déclarée par le banc est celle du moteur', () => {
+      const h = make()
+      expect(typeof h.driver.record === 'function').toBe(!!capabilities.recording)
+    })
+
+    it.skipIf(!capabilities.recording)(
+      'enregistrement : démarrer puis arrêter rend le fichier demandé, une fois',
+      async () => {
+        const h = make()
+        const { record, path } = recordingOf(h)
+        const file = path()
+        const recording = await record(h.udid, { path: file, maxSeconds: 30 })
+        recording.stop()
+        const result = await recording.done
+        expect(result.path).toBe(file)
+        expect(result.ending).toBe('stopped')
+        expect(result.durationMs).toBeGreaterThan(0)
+        // Un second arrêt ne change rien.
+        recording.stop()
+        await expect(recording.done).resolves.toBe(result)
+      }
+    )
+
+    it.skipIf(!capabilities.recording)(
+      'enregistrement : un seul à la fois par appareil ; un autre possible après',
+      async () => {
+        const h = make()
+        const { record, path } = recordingOf(h)
+        const first = await record(h.udid, { path: path(), maxSeconds: 30 })
+        await expect(record(h.udid, { path: path(), maxSeconds: 30 })).rejects.toThrow(
+          /already in progress/
+        )
+        first.stop()
+        await first.done
+        const second = await record(h.udid, { path: path(), maxSeconds: 30 })
+        second.stop()
+        await expect(second.done).resolves.toMatchObject({ ending: 'stopped' })
+      }
+    )
+
+    it.skipIf(!capabilities.recording)(
+      'enregistrement : deux départs au même instant, un seul passe',
+      async () => {
+        const h = make()
+        const { record, path } = recordingOf(h)
+        const results = await Promise.allSettled([
+          record(h.udid, { path: path(), maxSeconds: 30 }),
+          record(h.udid, { path: path(), maxSeconds: 30 })
+        ])
+        const started = results.flatMap((r) => (r.status === 'fulfilled' ? [r.value] : []))
+        expect(started).toHaveLength(1)
+        expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+          reason: expect.objectContaining({ message: expect.stringMatching(/already in progress/) })
+        })
+        started[0]?.stop()
+        await expect(started[0]?.done).resolves.toMatchObject({ ending: 'stopped' })
+      }
+    )
+
+    it.skipIf(!capabilities.recording)(
+      'enregistrement : oublier l’appareil le finit (jamais d’attente sans fin)',
+      async () => {
+        const h = make()
+        const { record, path } = recordingOf(h)
+        const recording = await record(h.udid, { path: path(), maxSeconds: 30 })
+        h.driver.forget(h.udid)
+        await expect(recording.done).resolves.toMatchObject({ ending: 'stopped' })
       }
     )
 

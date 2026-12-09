@@ -2800,6 +2800,28 @@
       "needsXcode27": "The native engine requires Xcode 27. AXe still works.",
       "tooOld": "The native engine’s helper is too old for this version of Bobine ({{version}}): it must be rebuilt (in development: ./scripts/build-sim-helper), or Bobine reinstalled. Meanwhile, choose AXe in Settings › General.",
       "unusable": "The native engine does not respond ({{detail}}). Choose AXe in Settings › General."
+    },
+    "record": {
+      "start": "Record a video of the screen",
+      "needsNative": "Video recording needs the native engine (Xcode 27). Settings › General › iOS Simulator engine",
+      "rec": "REC",
+      "agent": "Agent",
+      "stop": "Stop",
+      "stopLabel": "Stop recording ({{time}})",
+      "byUserTitle": "Recording: {{time}} (stops by itself at {{limit}})",
+      "byAgentTitle": "Recording started by the agent: {{time}} (stops by itself at {{limit}})",
+      "saved": "Video saved ({{duration}}, {{size}} MB)",
+      "interrupted": "Video interrupted, kept up to ≈ {{duration}} ({{size}} MB)",
+      "lost": "The video could not be kept.",
+      "open": "Open",
+      "reveal": "Show in Finder",
+      "dismiss": "Close",
+      "refused": {
+        "busy": "A recording is already in progress on this simulator.",
+        "engine": "Video recording needs the native engine (Xcode 27).",
+        "disk": "Not enough disk space to record (1 GB needed).",
+        "failed": "The recording could not start: {{detail}}"
+      }
     }
   },
   "annotator": {

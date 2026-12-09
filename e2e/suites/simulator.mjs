@@ -1,4 +1,12 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, root, sleep, check, withApp } from '../lib.mjs'
@@ -505,6 +513,7 @@ exit 0
     // aide (même protocole que `bobine-sim-helper`) touche, filme et lit l'écran (fiche 340) : AXe
     // n'est plus appelé du tout. Aucun réglage enregistré : c'est le cas d'une installation neuve.
     const nativeData = mkdtempSync(join(tmpdir(), 'bob-e2e-natif-'))
+    const recordings = mkdtempSync(join(tmpdir(), 'bob-e2e-videos-'))
     const helperLog = join(bin, 'aide.log')
     writeFileSync(
       join(bin, 'sim-helper'),
@@ -614,6 +623,79 @@ exit 0
             ),
             'moteur natif : la barre ne dit jamais « AXe <version de l’aide> »'
           )
+
+          // Enregistrement vidéo (fiche 342) : ⏺ dans la barre, puis « REC », la durée et ■
+          // « Arrêter » ; à la fin, le bandeau et le fichier dans le dossier des vidéos.
+          const record = ui.$('simulator-record')
+          check(
+            await ui.ev(
+              `!!${record} && ${record}.getAttribute('aria-disabled') === null && ${record}.getAttribute('aria-label') === ${JSON.stringify(L('simulator.record.start'))}`
+            ),
+            'enregistrement : ⏺ dans la barre, actif avec le moteur natif'
+          )
+          const barHeight = `document.querySelector('.simulator-bar').getBoundingClientRect().height`
+          const idleHeight = await ui.ev(barHeight)
+          after = since()
+          await ui.click(record)
+          await ui.waitFor(`!!${ui.$('simulator-recording')}`)
+          check(/^recordStart$/m.test(after()), 'enregistrement : démarré par l’aide native')
+          await ui.waitFor(`${ui.$('simulator-recording-time')}.textContent === '0:01'`, 5000)
+          // Panneau étroit (largeur par défaut) : le texte « Arrêter » cède la place, ■ garde son nom.
+          const recordingBar = await ui.ev(`${ui.$('simulator-recording')}.innerText`)
+          const stopLabel = await ui.ev(
+            `${ui.$('simulator-record-stop')}.getAttribute('aria-label')`
+          )
+          check(
+            recordingBar.includes(L('simulator.record.rec')) &&
+              /\d:\d\d/.test(recordingBar) &&
+              stopLabel === L('simulator.record.stopLabel', { time: '0:01' }),
+            `enregistrement : « REC », la durée et ■ nommé « ${stopLabel} » (${recordingBar.replace(/\s+/g, ' ')})`
+          )
+          check(
+            await ui.ev(
+              `(() => { const bar = document.querySelector('.simulator-bar'); const rec = ${ui.$('simulator-recording')}.getBoundingClientRect(); const b = bar.getBoundingClientRect(); return rec.right <= b.right + 1 && rec.left >= b.left - 1 && bar.scrollWidth <= bar.clientWidth + 1 })()`
+            ),
+            'enregistrement, panneau étroit : le repère tient dans la barre'
+          )
+          const recordingHeight = await ui.ev(barHeight)
+          const nameWidth = await ui.ev(`${ui.$('device-name')}.getBoundingClientRect().width`)
+          check(
+            recordingHeight === idleHeight && nameWidth >= 96,
+            `enregistrement : barre de même hauteur (${idleHeight} → ${recordingHeight} px), nom de l’appareil gardé (${Math.round(nameWidth)} px)`
+          )
+          await ui.shot('28g2-enregistrement-en-cours')
+          after = since()
+          await ui.click(ui.$('simulator-record-stop'))
+          await ui.waitFor(`!!${ui.$('simulator-recording-notice')}`)
+          check(/^recordStop$/m.test(after()), 'enregistrement : arrêté par l’aide native')
+          const notice = await ui.ev(`${ui.$('simulator-recording-notice')}.innerText`)
+          check(
+            notice.includes(L('simulator.record.open')) &&
+              notice.includes(L('simulator.record.reveal')) &&
+              /\d:\d\d/.test(notice),
+            `enregistrement : bandeau de fin avec durée, « Ouvrir » et « Afficher dans le Finder » (${notice.replace(/\s+/g, ' ')})`
+          )
+          const saved = readdirSync(recordings)
+          check(
+            saved.length === 1 &&
+              /^Bobine .+ \d{4}-\d\d-\d\d \d\d\.\d\d\.\d\d\.mp4$/.test(saved[0] ?? ''),
+            `enregistrement : un fichier daté dans le dossier des vidéos (${saved.join(', ')})`
+          )
+          // L'état du panneau arrive après le bandeau : attendre, sans pause fixe.
+          const back = `!!${ui.$('simulator-record')} && !${ui.$('simulator-recording')} && ${ui.$('simulator-engine')}?.offsetParent != null`
+          const returned = await ui
+            .waitFor(back, 5000)
+            .then(() => true)
+            .catch(() => false)
+          check(
+            returned,
+            `enregistrement : ⏺ et le nom du moteur reviennent (${await ui.ev(`document.querySelector('.simulator-bar')?.innerText.replace(/\\s+/g, ' ')`)})`
+          )
+          check(
+            (await ui.ev(barHeight)) === idleHeight,
+            'enregistrement : la barre garde sa hauteur après l’arrêt'
+          )
+          await ui.shot('28g3-video-enregistree')
         },
         nativeData,
         'simulateur',
@@ -624,11 +706,14 @@ exit 0
           BOBINE_SIM_HELPER: join(bin, 'sim-helper'),
           FAUX_SIM_HELPER_LOG: helperLog,
           FAUX_SIM_HELPER_JPEG: jpeg,
-          FAUX_SIM_HELPER_SCREEN: screen
+          FAUX_SIM_HELPER_SCREEN: screen,
+          // Vidéos de l'essai (fiche 342) : jamais dans ~/Movies de l'utilisateur.
+          BOBINE_RECORDINGS_DIR: recordings
         }
       )
     } finally {
       rmSync(nativeData, { recursive: true, force: true })
+      rmSync(recordings, { recursive: true, force: true })
     }
 
     // « Automatique » et une aide native qui ne démarre pas (fiche 339) : AXe prend le relais, une

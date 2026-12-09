@@ -16,7 +16,7 @@
  * - Un caractère que la disposition ne sait pas taper est **refusé avec son nom**, jamais remplacé.
  */
 import type { KeyStroke } from './driver'
-import type { HelperLocation } from './native/helper-path'
+import { sandboxArgs, type HelperLocation } from './native/helper-path'
 import type { Run } from './run'
 import { messageOf } from '@shared/errors'
 import { log } from '../log'
@@ -531,7 +531,7 @@ export function helperKeymap(
     const helper = locate()
     if (!helper) throw new Error('the native simulator helper is not installed')
     const command = helper.sandbox
-      ? ['/usr/bin/sandbox-exec', '-f', helper.sandbox, '-D', `TMP=${tempDir}`, helper.binary]
+      ? [...sandboxArgs(helper.sandbox, tempDir), helper.binary]
       : [helper.binary]
     const [file = helper.binary, ...args] = command
     const result = await run(file, [...args, '--keymap', sourceId], { timeoutMs: 10_000 })

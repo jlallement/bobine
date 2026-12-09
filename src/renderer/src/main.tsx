@@ -22,6 +22,7 @@ import './onboarding.css'
 import './roles.css'
 import './discussion.css'
 import './office-skills.css'
+import './simulator-record.css'
 import './a11y.css'
 
 // Fenêtre d'aide (fiche 186) : son code, son style et le guide restent hors du morceau principal.

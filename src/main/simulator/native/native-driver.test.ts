@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { driverContractSuite } from '../driver-contract.testing'
 import { DriverStartError } from '../driver'
@@ -6,13 +9,15 @@ import { FakeHelper, HELPER_REFUSALS } from './fake-helper.testing'
 import { helperCommand, NativeDriver, type NativeDriverOptions } from './native-driver'
 
 const UDID = 'FAUX-337'
+const recordings = mkdtempSync(join(tmpdir(), 'bobine-342-contrat-'))
+let recordingCount = 0
 const helper = {
   binary: '/vendor/sim-helper/bobine-sim-helper',
   sandbox: '/vendor/sim-helper/sandbox.sb'
 }
 
 const versionRun: Run = () =>
-  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.2.0","protocol":2}\n'), stderr: '' })
+  Promise.resolve({ code: 0, stdout: Buffer.from('{"helper":"0.3.0","protocol":3}\n'), stderr: '' })
 
 function make(fake = new FakeHelper(), options: Partial<NativeDriverOptions> = {}) {
   const driver = new NativeDriver({
@@ -42,10 +47,11 @@ driverContractSuite(
         show: (roots) => void (fake.uiScreen = roots),
         taps: () => fake.taps,
         refuse: (reason) => void (fake.describeError = reason && HELPER_REFUSALS[reason])
-      }
+      },
+      recordingPath: () => join(recordings, `video-${++recordingCount}.mp4`)
     }
   },
-  { screen: true }
+  { screen: true, recording: true }
 )
 
 describe('moteur natif : disponibilité', () => {
@@ -214,19 +220,31 @@ describe('moteur natif : vie de l’aide', () => {
     await vi.waitFor(() => expect(fake.children[0]?.exitCode).not.toBeNull())
   })
 
-  it('commande : sous sandbox-exec avec son profil et TMP, Xcode choisi passé (revue 337, M2b)', () => {
+  it('commande : sous sandbox-exec avec son profil, TMP et REC, Xcode choisi passé (revue 337, M2b ; fiche 342)', () => {
     const xcode = '/Applications/Xcode.app/Contents/Developer'
-    expect(helperCommand(helper, UDID, xcode, '/tmp/aide')).toEqual([
+    expect(helperCommand(helper, UDID, xcode, '/tmp/aide', '/Users/u/Movies/Bobine')).toEqual([
       '/usr/bin/sandbox-exec',
       '-f',
       '/vendor/sim-helper/sandbox.sb',
       '-D',
       'TMP=/tmp/aide',
+      '-D',
+      'REC=/Users/u/Movies/Bobine',
       '/vendor/sim-helper/bobine-sim-helper',
       '--udid',
       UDID,
       '--developer-dir',
       xcode
+    ])
+    // Sans dossier des vidéos : REC est le dossier temporaire (le profil exige le paramètre).
+    expect(helperCommand(helper, UDID, undefined, '/tmp/aide').slice(0, 7)).toEqual([
+      '/usr/bin/sandbox-exec',
+      '-f',
+      '/vendor/sim-helper/sandbox.sb',
+      '-D',
+      'TMP=/tmp/aide',
+      '-D',
+      'REC=/tmp/aide'
     ])
     // Sans profil (aide imposée par BOBINE_SIM_HELPER), ni Xcode connu : l'aide seule.
     expect(
