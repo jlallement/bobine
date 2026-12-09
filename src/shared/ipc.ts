@@ -23,12 +23,7 @@ import type { BrowserCommand, BrowserDownload, BrowserState } from './browser'
 import type { DevServersChange, DevServerView } from './launch'
 import type { SentEntry } from './sent-history'
 import type { PageLayerEvent } from './page-notes'
-import type {
-  SimulatorAgentGesture,
-  SimulatorDriversView,
-  SimulatorRecordStart,
-  SimulatorState
-} from './simulator'
+import type { SimulatorAgentGesture, SimulatorRecordStart, SimulatorState } from './simulator'
 import type { AndroidState } from './android'
 import type { CommandLineStatus, LaunchPrefill } from './command-line'
 import type { TerminalsChange, TerminalTabInfo } from './terminal'
@@ -680,8 +675,6 @@ export interface IpcInvokeContract
    * ne le permet pas (`SimulatorState.liveTouch` absent).
    */
   'simulator:touch': { args: [id: string, phase: string, x: number, y: number]; result: undefined }
-  /** Moteurs du simulateur et leur disponibilité, pour le réglage (fiche 336). */
-  'simulator:drivers': { args: []; result: SimulatorDriversView }
   /** Flux vidéo de l'appareil (fiche 009) ; `false` : rester aux captures successives. */
   'simulator:startStream': { args: [id: string]; result: boolean }
   'simulator:stopStream': { args: []; result: undefined }
@@ -765,8 +758,6 @@ export interface IpcEventContract {
   'simulator:frame': { conversationId: string; data: Uint8Array }
   /** Fin du flux (erreur, appareil arrêté) : l'onglet repasse aux captures. */
   'simulator:streamEnded': { conversationId: string; reason: string }
-  /** Moteurs changés sans geste des Réglages : « Automatique » a basculé sur AXe (fiche 339). */
-  'simulator:driversChanged': SimulatorDriversView
   /** Geste réussi de l'agent, montré un instant dans l'onglet Simulateur (fiche 341). */
   'simulator:gesture': SimulatorAgentGesture
   /** Fin d'un enregistrement vidéo, avec son fichier ou l'échec (fiche 342). */
@@ -1030,7 +1021,6 @@ export const IPC_CHANNELS = [
   'simulator:rotate',
   'simulator:posture',
   'simulator:touch',
-  'simulator:drivers',
   'simulator:startStream',
   'simulator:stopStream',
   'simulator:record',

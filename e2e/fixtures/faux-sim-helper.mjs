@@ -7,6 +7,10 @@
 // Rotation et posture (fiche 343, protocole 4) : `FAUX_SIM_HELPER_DEVICE=duo` imite un iPhone Duo
 // (deux écrans) ; tant que le fichier `FAUX_SIM_HELPER_REFUSE` existe, l'app ne suit pas les
 // rotations. Les images couchées ou du Duo sont les voisines de `FAUX_SIM_HELPER_JPEG`.
+// Fond imposé (fiche 341, captures du pointeur ; fiche 344 : remplace celui du faux AXe) : le
+// fichier `FAUX_SIM_HELPER_FOND`, relu à chaque image, contient `noir`, `clair` (images voisines
+// `simulateur-noir.jpg`, `simulateur-clair.jpg`) ou `alterne` (l'image de l'appareil et le fond
+// clair, cinq images chacune : un écran qui change, pour la planche contact, fiche 075).
 // Lancée par l'app via `BOBINE_SIM_HELPER`.
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -46,7 +50,16 @@ const view = () => {
   }
 }
 const images = {}
-const image = () => {
+const fond = () => {
+  const file = process.env.FAUX_SIM_HELPER_FOND
+  return file && existsSync(file) ? readFileSync(file, 'utf8').trim() : ''
+}
+const solid = {}
+const image = (seq = 0) => {
+  const choice = fond()
+  const pick = choice === 'alterne' ? (Math.floor(seq / 5) % 2 ? 'clair' : '') : choice
+  if (pick === 'noir' || pick === 'clair')
+    return (solid[pick] ??= sibling(`simulateur-${pick}.jpg`))
   const key = duo ? device.lit : device.rotation % 180 !== 0 ? 'landscape' : 'upright'
   images[key] ??= {
     upright: () => upright,
@@ -61,6 +74,17 @@ const out = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const note = (line) => log && appendFileSync(log, `${line}\n`)
 
 note(`start ${udid} pid ${process.pid}`)
+// Refus au démarrage (fiche 344) : `--version` a répondu, mais l'aide ne sert pas cet appareil.
+// Variante par fichier : les lancements suivants refusent dès que le fichier existe (aide tombée en
+// plein flux, puis qui ne repart pas).
+const fatalFile = process.env.FAUX_SIM_HELPER_FATAL_FILE
+const fatal =
+  process.env.FAUX_SIM_HELPER_FATAL ||
+  (fatalFile && existsSync(fatalFile) ? readFileSync(fatalFile, 'utf8').trim() : '')
+if (fatal) {
+  out({ type: 'fatal', code: fatal, message: `faux refus : ${fatal}` })
+  process.exit(1)
+}
 out({
   type: 'hello',
   protocol: 4,
@@ -109,7 +133,7 @@ createInterface({ input: process.stdin })
       case 'videoStart': {
         let seq = 0
         const timer = setInterval(
-          () => out({ type: 'frame', stream: request.stream, seq: ++seq, jpeg: image() }),
+          () => out({ type: 'frame', stream: request.stream, seq: ++seq, jpeg: image(seq) }),
           50
         )
         streams.set(request.stream, timer)

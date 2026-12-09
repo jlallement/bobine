@@ -95,7 +95,7 @@ export interface HelperReplyOk {
   /** Capture. */
   format?: string
   data?: string
-  /** Lecture de l'écran (`describe`) : éléments d'`axe describe-ui`, à vérifier avant usage. */
+  /** Lecture de l'écran (`describe`) : éléments de la forme `UiElement`, à vérifier avant usage. */
   elements?: unknown
   /** `describe` : éléments laissés de côté (arbre tronqué), 0 sinon. */
   truncated?: unknown

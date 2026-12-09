@@ -2,7 +2,7 @@
  * Assemblage des avis de licence (fiche 217) : inventaire (du build ou versionné) → textes lus
  * dans `node_modules` et dans le dépôt → `THIRD-PARTY-NOTICES.md`.
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { comparePackages, type BundledPackage } from './bundled-plugin.mts'
 import { packageLicense, productionPackages, type Inventory } from './packages.mts'
@@ -92,18 +92,6 @@ export function idbRevision(root: string): string {
   const revision = /^([0-9a-f]{40})\b/m.exec(text)?.[1]
   if (!revision) throw new Error('native/sim-helper/IDB_REVISION : révision introuvable')
   return revision
-}
-
-/** Version d'AXe d'après le texte de licence versionné (`vendor/archives/AXe-<v>-LICENSES.txt`). */
-export function axeVersion(root: string): string {
-  const versions = readdirSync(join(root, 'vendor', 'archives'))
-    .map((f) => /^AXe-(.+)-LICENSES\.txt$/.exec(f)?.[1])
-    .filter((v): v is string => Boolean(v))
-  const [version] = versions
-  if (!version || versions.length !== 1) {
-    throw new Error(`Une seule licence d'AXe attendue : ${versions.join(', ')}`)
-  }
-  return version
 }
 
 /**
@@ -208,7 +196,6 @@ export function noticesFor(
       ...packageLicense(root, { name: 'electron', version: inventory.electron }),
       version: electronRuntime
     },
-    axeVersion: axeVersion(root),
     idbRevision: idbRevision(root),
     officeSkills: officeSkillsNotices(root),
     font: fontNotices(root)

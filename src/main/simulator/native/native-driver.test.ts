@@ -55,12 +55,14 @@ driverContractSuite(
 )
 
 describe('moteur natif : disponibilité', () => {
-  it('Xcode < 27 : pas disponible, avec la raison, et AXe intact (rien n’est lancé)', async () => {
+  it('Xcode < 27 : pas disponible, avec la raison (rien n’est lancé)', async () => {
     const { driver, fake } = make(undefined, { coreSimulator: '1051.17' })
     expect(driver.unavailable()).toBe('needsXcode27')
     const check = await driver.check()
     expect(check).toEqual({ ok: false, problem: 'unavailable', detail: 'needsXcode27' })
     expect(driver.problemForAgent(check)).toContain('Xcode 27')
+    // Le panneau dit quoi faire, dans la langue de l'app (fiche 344).
+    expect(driver.problemText(check)).toMatch(/Installez Xcode 27 et ouvrez-le une fois/)
     await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/Xcode 27/)
     expect(fake.children).toHaveLength(0)
   })
@@ -79,9 +81,15 @@ describe('moteur natif : disponibilité', () => {
     fake.options.greeting = { fatal: 'needs-xcode-27' }
     const { driver } = make(fake, { coreSimulator: undefined })
     expect(driver.unavailable()).toBeUndefined()
-    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/needs-xcode-27/)
-    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/Xcode 27/)
+    // L'aide elle-même dit qu'il faut Xcode 27 : l'agent sait quoi dire, l'onglet aussi (fiche
+    // 344).
+    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/install Xcode 27/)
+    await expect(driver.tap(UDID, { x: 1, y: 1 })).rejects.toThrow(/install Xcode 27/)
     expect(fake.children).toHaveLength(1)
+    const problem = driver.problemFor(UDID)
+    if (!problem) throw new Error('problème attendu pour l’appareil')
+    expect(problem).toEqual({ ok: false, problem: 'unavailable', detail: 'needsXcode27' })
+    expect(driver.problemText(problem)).toMatch(/Installez Xcode 27 et ouvrez-le une fois/)
   })
 
   it('version du protocole inconnue : `too-old`', async () => {
@@ -102,9 +110,9 @@ describe('moteur natif : disponibilité', () => {
     const { driver } = make()
     const check = { ok: false, problem: 'too-old', version: '0.1.0' } as const
     expect(driver.problemForAgent(check)).toMatch(
-      /helper is too old.*0\.1\.0.*rebuilt \(\.\/scripts\/build-sim-helper/
+      /helper is too old.*0\.1\.0.*reinstall Bobine \(in development: \.\/scripts\/build-sim-helper/
     )
-    expect(driver.problemText(check)).toMatch(/simulator\.native\.tooOld|rebuilt|reconstruire/)
+    expect(driver.problemText(check)).toMatch(/trop ancienne.*\(0\.1\.0\).*Réinstallez Bobine/)
   })
 })
 
@@ -176,11 +184,7 @@ describe('moteur natif : vie de l’aide', () => {
     const xcode = slowXcode()
     const { driver, fake } = make(undefined, { developerDir: xcode.developerDir })
     const ends: string[] = []
-    const video = driver.video(
-      UDID,
-      { pixels: null },
-      { frame: () => {}, end: (r) => ends.push(r) }
-    )
+    const video = driver.video(UDID, { frame: () => {}, end: (r) => ends.push(r) })
     const down = driver.touchDown(UDID, { x: 5, y: 5 })
     await new Promise((r) => setImmediate(r))
     xcode.release()
@@ -204,7 +208,7 @@ describe('moteur natif : vie de l’aide', () => {
     driver.forget(UDID)
     xcode.release()
     await expect(tap).rejects.toThrow(/forgotten/)
-    // Pas un échec de démarrage du moteur : « Automatique » ne bascule pas pour si peu (fiche 339).
+    // Pas un échec de démarrage du moteur : l'appareil est seulement oublié (fiche 339).
     await expect(tap).rejects.not.toBeInstanceOf(DriverStartError)
     await new Promise((r) => setImmediate(r))
     expect(fake.children.filter((c) => c.exitCode === null)).toHaveLength(0)
@@ -213,7 +217,7 @@ describe('moteur natif : vie de l’aide', () => {
   it('flux arrêté pendant le lancement : l’aide lancée s’arrête quand même à l’inactivité (revue 337, M1)', async () => {
     const xcode = slowXcode()
     const { driver, fake } = make(undefined, { developerDir: xcode.developerDir, idleStopMs: 20 })
-    const video = driver.video(UDID, { pixels: null }, { frame: () => {}, end: () => {} })
+    const video = driver.video(UDID, { frame: () => {}, end: () => {} })
     await new Promise((r) => setImmediate(r))
     video?.stop()
     xcode.release()
@@ -353,7 +357,7 @@ describe('moteur natif : vie de l’aide', () => {
       fake.screen = { mode: 'changed', afterMs: 0 }
       const { driver } = make(fake, { idleStopMs: 1000 })
       await driver.tap(UDID, { x: 1, y: 1 })
-      const video = driver.video(UDID, { pixels: null }, { frame: () => {}, end: () => {} })
+      const video = driver.video(UDID, { frame: () => {}, end: () => {} })
       await vi.advanceTimersByTimeAsync(5000)
       expect(fake.current?.exitCode).toBeNull()
       video?.stop()
@@ -428,11 +432,11 @@ describe('moteur natif : écran', () => {
   it('second flux du même appareil : le premier finit avec sa raison (revue 337)', async () => {
     const { driver, fake } = make()
     const ends: string[] = []
-    driver.video(UDID, { pixels: null }, { frame: () => {}, end: (r) => ends.push(`1 ${r}`) })
+    driver.video(UDID, { frame: () => {}, end: (r) => ends.push(`1 ${r}`) })
     await vi.waitFor(() =>
       expect(fake.requests.filter((r) => r.op === 'videoStart')).toHaveLength(1)
     )
-    driver.video(UDID, { pixels: null }, { frame: () => {}, end: (r) => ends.push(`2 ${r}`) })
+    driver.video(UDID, { frame: () => {}, end: (r) => ends.push(`2 ${r}`) })
     await vi.waitFor(() =>
       expect(fake.requests.filter((r) => r.op === 'videoStart')).toHaveLength(2)
     )
@@ -443,7 +447,7 @@ describe('moteur natif : écran', () => {
     const { driver, fake } = make()
     const frames: Buffer[] = []
     const ends: string[] = []
-    driver.video(UDID, { pixels: null }, { frame: (j) => frames.push(j), end: (r) => ends.push(r) })
+    driver.video(UDID, { frame: (j) => frames.push(j), end: (r) => ends.push(r) })
     await vi.waitFor(() => expect(fake.requests.some((r) => r.op === 'videoStart')).toBe(true))
     const start = fake.requests.find((r) => r.op === 'videoStart')
     expect(start).toMatchObject({ fps: 30, scale: 0.5, quality: 0.7 })
@@ -459,11 +463,7 @@ describe('moteur natif : écran', () => {
     const { driver, fake } = make()
     const frames: Buffer[] = []
     const ends: string[] = []
-    const handle = driver.video(
-      UDID,
-      { pixels: null },
-      { frame: (j) => frames.push(j), end: (r) => ends.push(r) }
-    )
+    const handle = driver.video(UDID, { frame: (j) => frames.push(j), end: (r) => ends.push(r) })
     await vi.waitFor(() => expect(fake.requests.some((r) => r.op === 'videoStart')).toBe(true))
     handle?.stop()
     fake.frame(1, Buffer.from('TARD'))
@@ -548,6 +548,41 @@ describe('moteur natif : échec de démarrage, distingué d’un geste raté (fi
     }
     const error = await driver.tap(UDID, { x: 1, y: 1 }).catch((e: unknown) => e)
     expect(error).toBeInstanceOf(DriverStartError)
+    // L'onglet le dit, traduit ; l'appareil redémarré (`forget`), plus rien n'est retenu.
+    const problem = driver.problemFor(UDID)
+    if (!problem) throw new Error('problème attendu pour l’appareil')
+    expect(problem).toEqual({ ok: false, problem: 'stopped' })
+    expect(driver.problemText(problem)).toMatch(
+      /arrêté 3 fois en une minute.*Redémarrez l’appareil/
+    )
+    expect(driver.problemForAgent(problem)).toMatch(
+      /3 times in a minute.*ios_shutdown then ios_boot/
+    )
+    driver.forget(UDID)
+    expect(driver.problemFor(UDID)).toBeUndefined()
+  })
+
+  it('aide qui ne démarre pas : problème retenu pour l’appareil, effacé au démarrage suivant réussi (fiche 344)', async () => {
+    const fake = new FakeHelper()
+    fake.options.greeting = 'garbage'
+    const { driver } = make(fake)
+    expect(driver.problemFor(UDID)).toBeUndefined()
+    const error = await driver.tap(UDID, { x: 1, y: 1 }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(DriverStartError)
+    const problem = driver.problemFor(UDID)
+    if (!problem) throw new Error('problème attendu pour l’appareil')
+    expect(problem).toMatchObject({
+      ok: false,
+      problem: 'unusable',
+      detail: expect.stringMatching(/unreadable/)
+    })
+    expect(driver.problemText(problem)).toMatch(
+      /ne fonctionne pas \(.*unreadable.*\)\. Relancez Bobine/
+    )
+    expect(driver.problemFor('AUTRE')).toBeUndefined()
+    fake.options.greeting = undefined
+    await driver.tap(UDID, { x: 1, y: 1 })
+    expect(driver.problemFor(UDID)).toBeUndefined()
   })
 
   it('aide tombée pendant le geste : erreur ordinaire (le geste a pu partir)', async () => {
@@ -563,19 +598,14 @@ describe('moteur natif : échec de démarrage, distingué d’un geste raté (fi
     expect(error).not.toBeInstanceOf(DriverStartError)
   })
 
-  it('flux dont l’aide ne démarre pas : la fin porte la DriverStartError', async () => {
+  it('flux dont l’aide ne démarre pas : la fin dit pourquoi, une seule fois (fiche 344)', async () => {
     const fake = new FakeHelper()
     fake.options.greeting = 'garbage'
     const { driver } = make(fake)
-    const ends: Array<{ reason: string; cause: unknown }> = []
-    driver.video(
-      UDID,
-      { pixels: null },
-      { frame: () => {}, end: (reason, cause) => ends.push({ reason, cause }) }
-    )
+    const ends: string[] = []
+    driver.video(UDID, { frame: () => {}, end: (reason) => ends.push(reason) })
     await vi.waitFor(() => expect(ends).toHaveLength(1))
-    expect(ends[0]?.cause).toBeInstanceOf(DriverStartError)
-    expect(ends[0]?.reason).toMatch(/unreadable/)
+    expect(ends[0]).toMatch(/unreadable/)
   })
 })
 

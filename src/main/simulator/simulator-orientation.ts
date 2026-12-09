@@ -19,14 +19,6 @@ import {
   type SimulatorDriver
 } from './driver'
 
-/** Refus quand le moteur ne tourne pas l'appareil (AXe), pour l'agent et le panneau. */
-export const NO_ROTATION =
-  'Rotating the simulator needs the native simulator engine (Xcode 27); AXe cannot rotate it. Ask the user to choose the native engine in Settings › General › iOS Simulator engine.'
-export const NO_POSTURE =
-  'Changing the hinge posture needs the native simulator engine (Xcode 27); AXe cannot do it. Ask the user to choose the native engine in Settings › General › iOS Simulator engine.'
-/** « Automatique » a quitté le natif, qui n'a pas démarré (fiche 339) : choisir ne suffit pas. */
-export const NATIVE_FAILED =
-  'Rotation and hinge posture need the native simulator engine, but it failed to start: Bobine uses AXe until its next launch, and AXe cannot rotate the simulator. Tell the user; restarting Bobine retries the native engine.'
 export const BUSY_RECORDING =
   'A video recording is in progress on this simulator: rotation and posture are refused until it stops (ios_record with action "stop", or the Stop button in the Simulator panel).'
 export const BUSY_TURNING =
@@ -43,12 +35,6 @@ export const SCREEN_CHANGED_WHILE_READING =
 export const RECORDING_WHILE_TURNING =
   'A rotation or hinge posture change is in progress on this simulator: start the recording once it is done.'
 
-/** Refus d'un moteur qui ne sait pas tourner ; `fellBack` : le natif voulu n'a pas démarré. */
-export function unsupported(capability: 'rotate' | 'posture', fellBack = false): TurnRefused {
-  if (fellBack) return new TurnRefused('nativeFailed', NATIVE_FAILED)
-  return new TurnRefused('needsNative', capability === 'rotate' ? NO_ROTATION : NO_POSTURE)
-}
-
 /** L'interface (rotation) montre-t-elle l'orientation de l'appareil ? */
 function sameShape(orientation: string, rotation: number): boolean {
   if (orientation.startsWith('landscape')) return rotation % 180 !== 0
@@ -62,26 +48,20 @@ interface Remembered {
   posture?: SimulatorPosture
 }
 
-/** Ce que l'orientation lit du gestionnaire (enregistrements, choix du moteur). */
+/** Ce que l'orientation lit du gestionnaire (enregistrements). */
 export interface OrientationHost {
   /** Un enregistrement tourne ou démarre sur l'appareil (toute conversation). */
   recording: (udid: string) => boolean
-  /** « Automatique » a quitté le natif, qui n'a pas démarré. */
-  fellBack: () => boolean
 }
 
 export class SimulatorOrientation {
   private readonly devices = new Map<string, Remembered>()
   private readonly host: OrientationHost
 
-  constructor(host: OrientationHost = { recording: () => false, fellBack: () => false }) {
+  constructor(host: OrientationHost = { recording: () => false }) {
     this.host = host
   }
 
-  /** Refus d'un moteur qui ne sait pas tourner, selon que le natif voulu a démarré ou non. */
-  unsupported(capability: 'rotate' | 'posture'): TurnRefused {
-    return unsupported(capability, this.host.fellBack())
-  }
   /** Rotation ou posture en cours, par appareil : une seule à la fois (relecture 343, M2). */
   private readonly turning = new Map<string, SimulatorTurningView>()
   /**
@@ -140,7 +120,6 @@ export class SimulatorOrientation {
     udid: string,
     direction: SimulatorRotation
   ): Promise<RotationResult> {
-    if (!driver.rotate) throw unsupported('rotate')
     const result = await driver.rotate(udid, direction)
     this.rotated(udid, result)
     return result
@@ -152,7 +131,6 @@ export class SimulatorOrientation {
     udid: string,
     posture: SimulatorPosture
   ): Promise<PostureResult> {
-    if (!driver.posture) throw unsupported('posture')
     const result = await driver.posture(udid, posture)
     this.postured(udid, result)
     return result
@@ -165,14 +143,13 @@ export class SimulatorOrientation {
     canRotate: boolean
   ): Pick<
     SimulatorState,
-    'canRotate' | 'orientation' | 'displays' | 'turning' | 'deviceRecording' | 'nativeFellBack'
+    'canRotate' | 'orientation' | 'displays' | 'turning' | 'deviceRecording'
   > {
     const turning = udid ? this.turning.get(udid) : undefined
     const can = {
       ...(canRotate ? { canRotate: true as const } : {}),
       ...(turning ? { turning } : {}),
-      ...(udid && this.host.recording(udid) ? { deviceRecording: true as const } : {}),
-      ...(!canRotate && this.host.fellBack() ? { nativeFellBack: true as const } : {})
+      ...(udid && this.host.recording(udid) ? { deviceRecording: true as const } : {})
     }
     if (!udid || !view) return can
     const displays = this.displaysView(udid, view)

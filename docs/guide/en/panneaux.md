@@ -178,9 +178,10 @@ The terminal font is set in Settings › Appearance.
 The **iOS** tab shows the simulator live: the agent can boot it, install and run the app, tap the
 screen, take screenshots and record a gesture. You can also tap and scroll the app yourself.
 
-You need the full Xcode (not just the command line tools), an iOS runtime and a simulator
-(Xcode › Window › Devices and Simulators). Touch input and video go through AXe, which comes with
-Bobine. Settings › Diagnostics checks all of this.
+You need the full Xcode 27 (not just the command line tools), an iOS runtime and a simulator
+(Xcode › Window › Devices and Simulators). Touch input, screen reading and video go through the
+simulator engine, which comes with Bobine. Without Xcode 27, the tab says so and what to do.
+Settings › Diagnostics checks all of this.
 
 - At the top: **Zoom out**, **Fit to panel** (the default), **Actual size** (1:1), **Zoom in**.
   When zoomed in, the scroll wheel moves the view.

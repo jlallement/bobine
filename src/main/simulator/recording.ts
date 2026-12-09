@@ -22,10 +22,6 @@ import { freeBytes, MIN_FREE_BYTES, recordingFileName } from './recording-file'
 export const MAX_RECORDING_SECONDS = 300
 export const AGENT_RECORDING_SECONDS = 60
 
-/** Refus d'un moteur qui n'enregistre pas (AXe), pour l'agent (anglais). */
-export const RECORDING_NEEDS_NATIVE =
-  'Video recording needs the native simulator engine (Xcode 27); the engine in use is AXe. Ask the user to choose "Automatic" or "Native" in Settings › General › iOS Simulator engine. Meanwhile, ios_filmstrip shows what happens during gestures.'
-
 export interface SimulatorRecordingsOptions {
   /** Dossier des vidéos (créé au premier enregistrement). */
   dir: () => string
@@ -50,7 +46,7 @@ interface Running {
  * l'agent. `failed` : le moteur n'a pas pu démarrer l'encodeur ou écrire le fichier.
  */
 export class RecordingRefused extends Error {
-  readonly reason: 'busy' | 'engine' | 'disk' | 'failed'
+  readonly reason: 'busy' | 'disk' | 'failed'
   constructor(reason: RecordingRefused['reason'], message: string) {
     super(message)
     this.name = 'RecordingRefused'
@@ -115,7 +111,6 @@ export class SimulatorRecordings {
       this.busy(device.udid)
     )
       throw new RecordingRefused('busy', 'A recording is already in progress on this simulator.')
-    if (!driver.record) throw new RecordingRefused('engine', RECORDING_NEEDS_NATIVE)
     // Réservé avant la première attente : un second départ simultané est refusé ici.
     this.starting.set(conversationId, device.udid)
     let path: string | undefined
@@ -155,7 +150,6 @@ export class SimulatorRecordings {
     maxSeconds: number,
     path: string
   ): Promise<SimulatorRecordingView> {
-    if (!driver.record) throw new RecordingRefused('engine', RECORDING_NEEDS_NATIVE)
     const seconds = Math.min(Math.max(Math.round(maxSeconds), 1), MAX_RECORDING_SECONDS)
     let recording: Recording
     try {

@@ -4,11 +4,10 @@
  * dans `Contents/Resources/sim-helper/` (app packagée), avec son profil de bac à sable.
  *
  * Elle ne parle qu'au service tactile `dtuhidd` d'Xcode 27 (CoreSimulator 1155.4 ou plus) : avant,
- * le moteur natif n'est pas disponible (AXe reste le moteur, intact).
+ * le simulateur iOS n'a pas de moteur, et le panneau dit quoi faire (fiche 344).
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import type { SimulatorDriverReason } from '@shared/simulator'
 
 export const HELPER_BINARY = 'bobine-sim-helper'
 export const HELPER_SANDBOX = 'sandbox.sb'
@@ -71,7 +70,7 @@ export function coreSimulatorVersion(
  * (hors Mac, ou aide pas construite ni livrée), `needsXcode27` (CoreSimulator trop ancien). Un CoreSimulator
  * illisible n'est pas un refus : l'aide le vérifie elle-même au lancement (`needs-xcode-27`).
  */
-export type NativeUnavailable = Extract<SimulatorDriverReason, 'missing' | 'needsXcode27'>
+export type NativeUnavailable = 'missing' | 'needsXcode27'
 
 export function nativeUnavailable(
   platform: NodeJS.Platform,

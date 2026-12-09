@@ -13,6 +13,7 @@ import {
   type AgentCheck,
   type SystemFacts
 } from './diagnostics'
+import type { DriverCheck } from './simulator/driver'
 import type { Run } from './simulator/run'
 
 const home = '/Users/essai'
@@ -42,6 +43,16 @@ const devices = JSON.stringify({
   }
 })
 
+/** Moteur du simulateur (fiche 344) dont la vérification rend `result`. */
+function engine(result: DriverCheck): NonNullable<SystemFacts['simulatorEngine']> {
+  return {
+    check: () => Promise.resolve(result),
+    problemText: (c) =>
+      c.ok ? undefined : `texte du moteur : ${c.problem} ${c.detail ?? ''}`.trim(),
+    path: () => `${home}/Applications/Bobine.app/Contents/Resources/sim-helper/bobine-sim-helper`
+  }
+}
+
 function facts(overrides: Partial<SystemFacts> = {}): SystemFacts {
   return {
     app: { version: '0.1.1', electron: '38.2.0', os: 'macOS 26.0', packaged: true },
@@ -52,11 +63,10 @@ function facts(overrides: Partial<SystemFacts> = {}): SystemFacts {
       'xcode-select -p': { stdout: '/Applications/Xcode.app/Contents/Developer\n' },
       'xcrun xcodebuild': { stdout: 'Xcode 26.0\nBuild version 17A324\n' },
       'xcrun simctl': { stdout: devices },
-      'axe --version': { stdout: '1.8.0\n' },
       'xattr -p': { code: 1 }
     }),
     xcrun: 'xcrun',
-    axe: `${home}/Applications/Bobine.app/Contents/Resources/axe/axe`,
+    simulatorEngine: engine({ ok: true, version: '0.4.0' }),
     androidSdk: `${home}/Library/Android/sdk`,
     ...overrides
   }
@@ -66,7 +76,7 @@ const check = (groups: { id: string; checks: DiagnosticCheck[] }[], group: strin
   groups.find((g) => g.id === group)?.checks.find((c) => c.id === id)
 
 describe('diagnostic — l’app et son environnement (fiche 061)', () => {
-  it('tout va bien : versions, dossier, PATH, Xcode, simulateurs, AXe, SDK Android', async () => {
+  it('tout va bien : versions, dossier, PATH, Xcode, simulateurs, moteur du simulateur, SDK Android', async () => {
     const groups = await systemGroups(facts())
     expect(groups.map((g) => g.id)).toEqual(['app', 'environment', 'ios', 'android'])
     expect(groups.flatMap((g) => g.checks).every((c) => c.level === 'ok')).toBe(true)
@@ -77,8 +87,8 @@ describe('diagnostic — l’app et son environnement (fiche 061)', () => {
       'Xcode 26.0 · /Applications/Xcode.app/Contents/Developer'
     )
     expect(check(groups, 'ios', 'simulators')?.detail).toBe('2 disponibles, 1 démarré')
-    expect(check(groups, 'ios', 'axe')?.detail).toBe(
-      '1.8.0 · ~/Applications/Bobine.app/Contents/Resources/axe/axe'
+    expect(check(groups, 'ios', 'simulatorEngine')?.detail).toBe(
+      '0.4.0 · ~/Applications/Bobine.app/Contents/Resources/sim-helper/bobine-sim-helper'
     )
     expect(check(groups, 'android', 'sdk')?.detail).toBe('~/Library/Android/sdk')
   })
@@ -109,9 +119,9 @@ describe('diagnostic — l’app et son environnement (fiche 061)', () => {
         shell: { path: '/bin/zsh', problem: '/bin/zsh n’a pas répondu en 10 s' },
         run: fakeRun({
           'xcode-select -p': { stdout: '/Library/Developer/CommandLineTools\n' },
-          'axe --version': { stdout: '1.8.0' },
           'xattr -p': { stdout: '0083;…' }
         }),
+        simulatorEngine: engine({ ok: false, problem: 'unavailable', detail: 'needsXcode27' }),
         androidSdk: undefined
       })
     )
@@ -124,15 +134,36 @@ describe('diagnostic — l’app et son environnement (fiche 061)', () => {
       level: 'warning',
       command: 'sudo xcode-select -s /Applications/Xcode.app'
     })
-    // Sans Xcode complet, pas de simulateurs à lister.
+    // Sans Xcode complet, pas de simulateurs à lister, ni de moteur (relecture 344, m6) : la ligne
+    // Xcode dit quoi faire.
     expect(check(groups, 'ios', 'simulators')).toBeUndefined()
-    expect(check(groups, 'ios', 'axe')).toMatchObject({
-      level: 'warning',
-      detail: expect.stringContaining('en quarantaine'),
-      command:
-        'xattr -dr com.apple.quarantine "$HOME/Applications/Bobine.app/Contents/Resources/axe"'
-    })
+    expect(check(groups, 'ios', 'simulatorEngine')).toBeUndefined()
     expect(check(groups, 'android', 'sdk')?.level).toBe('optional')
+  })
+
+  it('Xcode présent mais pas Xcode 27 (fiche 344) : le moteur avertit, avec sa marche à suivre', async () => {
+    const groups = await systemGroups(
+      facts({
+        simulatorEngine: engine({ ok: false, problem: 'unavailable', detail: 'needsXcode27' })
+      })
+    )
+    expect(check(groups, 'ios', 'xcode')?.level).toBe('ok')
+    expect(check(groups, 'ios', 'simulatorEngine')).toMatchObject({
+      level: 'warning',
+      detail: 'indisponible',
+      fix: 'texte du moteur : unavailable needsXcode27'
+    })
+  })
+
+  it('moteur prêt mais aucun Xcode : pas de ligne « prêt » trompeuse (relecture 344, m6)', async () => {
+    const groups = await systemGroups(
+      facts({
+        run: fakeRun({ 'xcode-select -p': { code: 2 } }),
+        simulatorEngine: engine({ ok: true, version: '0.4.0' })
+      })
+    )
+    expect(check(groups, 'ios', 'xcode')?.level).not.toBe('ok')
+    expect(check(groups, 'ios', 'simulatorEngine')).toBeUndefined()
   })
 
   it('aucun dossier choisi (fiche 093) : dit tel quel, pas « introuvable »', async () => {
@@ -143,12 +174,25 @@ describe('diagnostic — l’app et son environnement (fiche 061)', () => {
     })
   })
 
-  it('facultatifs : ni Xcode ni AXe', async () => {
+  it('facultatif : ni Xcode ni moteur du simulateur (simulateur absent de cette version)', async () => {
     const groups = await systemGroups(
-      facts({ run: fakeRun({ 'xcode-select -p': { code: 2 } }), axe: undefined })
+      facts({ run: fakeRun({ 'xcode-select -p': { code: 2 } }), simulatorEngine: undefined })
     )
     expect(check(groups, 'ios', 'xcode')?.level).toBe('optional')
-    expect(check(groups, 'ios', 'axe')).toMatchObject({ level: 'optional' })
+    expect(check(groups, 'ios', 'simulatorEngine')).toBeUndefined()
+  })
+
+  it('moteur du simulateur dont la vérification échoue : avertissement, jamais une exception (fiche 344)', async () => {
+    const failing = {
+      check: () => Promise.reject(new Error('helper crashed')),
+      problemText: (c: DriverCheck) => (c.ok ? undefined : `texte : ${c.detail ?? ''}`),
+      path: () => undefined
+    }
+    const groups = await systemGroups(facts({ simulatorEngine: failing }))
+    expect(check(groups, 'ios', 'simulatorEngine')).toMatchObject({
+      level: 'warning',
+      fix: 'texte : helper crashed'
+    })
   })
 
   it('enregistrement de l’écran (captures, fiche 062) : autorisé, à demander, refusé', async () => {

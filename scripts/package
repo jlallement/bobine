@@ -27,7 +27,7 @@ if [[ " $* " == *" --win "* || " $* " == *" --windows "* ]]; then
 fi
 
 # Linux (fiche 145, ADR-0032) : demandé explicitement (`--linux`), jamais deviné d'après la
-# machine. Ni signature ni notarisation, ni AXe (simulateur iOS absent). node-pty n'a pas de binaire
+# machine. Ni signature ni notarisation, ni aide du simulateur (simulateur iOS absent). node-pty n'a pas de binaire
 # précompilé pour Linux : compilé s'il manque, comme dans ci.yml (build-essential, python3) ; N-API,
 # valable pour l'Electron de l'app.
 if [[ " $* " == *" --linux "* ]]; then
@@ -101,8 +101,6 @@ if [[ -n "$electron_runtime" && "$electron_runtime" != "$electron_project" ]]; t
   floor_dir="$(mktemp -d "${TMPDIR:-/tmp}/bobine-floor.XXXXXX")"
   echo "▶ Construction sur le plancher : Electron $electron_runtime (version du projet : $electron_project)"
 fi
-# AXe livré avec l'app (ADR-0009) : téléchargé et vérifié s'il manque.
-./scripts/fetch-axe
 # Aide native du simulateur (fiche 337) : construite depuis les sources, obligatoire dans l'app.
 ./scripts/build-sim-helper --require
 pnpm -s build

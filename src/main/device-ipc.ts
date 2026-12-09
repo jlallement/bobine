@@ -8,10 +8,8 @@ import { DEVICE_OPEN_TARGETS, type DeviceCatalog, type DeviceOpenTarget } from '
 import type { IpcHandlers } from '@shared/ipc'
 import { TurnRefused } from './simulator/driver'
 import {
-  FALLBACK_SIMULATOR_DRIVER,
   SIMULATOR_TURN_REFUSED,
   isSimulatorPosture,
-  type SimulatorDriversView,
   type SimulatorPosture,
   type SimulatorRecordStart,
   type SimulatorRotation,
@@ -60,8 +58,6 @@ export interface SimulatorController {
   /** Démarrage depuis le panneau (fiche 324) ; absent (hors macOS) : canaux refusés. */
   boot?: DeviceBootController
   state: (conversationId: string) => Promise<SimulatorState>
-  /** Moteur changé dans les Réglages : bascule immédiate, onglet rafraîchi (fiche 337). */
-  driverChanged?: () => void
   screenshot: (
     conversationId: string
   ) => Promise<{ data: string; width: number; height: number } | null>
@@ -79,8 +75,6 @@ export interface SimulatorController {
     phase: TouchPhase,
     point: { x: number; y: number }
   ) => Promise<void>
-  /** Moteurs pour le réglage (fiche 336) ; absent (hors macOS) : liste vide. */
-  drivers?: () => SimulatorDriversView
   startStream: (conversationId: string) => Promise<boolean>
   stopStream: () => void
   /** Rotation (fiche 343) ; absent : canal refusé. */
@@ -249,8 +243,6 @@ export function deviceHandlers(
       await simulator.record.open(str(path, 'path'), how)
       return undefined
     },
-    'simulator:drivers': async () =>
-      simulator.drivers?.() ?? { drivers: [], auto: FALLBACK_SIMULATOR_DRIVER },
     'simulator:rotate': async (id, direction) => {
       if (!simulator.rotate) throw new Error('Indisponible : simulator:rotate')
       if (direction !== 'left' && direction !== 'right')

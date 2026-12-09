@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Improved
+
+- **One engine for the iOS Simulator**: the native engine now does everything (taps, screen reading, keyboard, video, rotation, iPhone Duo); AXe is no longer shipped with Bobine, and the “iOS Simulator engine” setting is gone (a choice you made before is simply forgotten). It needs Xcode 27: without it, or if the engine does not answer, the Simulator panel says why and what to do (install Xcode 27, reinstall or restart Bobine), and the agent is told too; screenshots, launching the app and builds still work. Settings › Diagnostics has a “Simulator engine” line instead of the AXe one.
+
 ## 1.5.0-beta.7 — December 9, 2026
 
 ### New

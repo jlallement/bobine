@@ -1,17 +1,20 @@
 /**
- * Inscription du moteur natif au registre des moteurs (fiche 337) : disponible sur un Mac où l'aide
- * est construite (ou livrée) et Xcode 27 installé ; sinon grisé dans les Réglages avec sa raison
- * (`missing`, `needsXcode27`). Le moteur est créé au premier usage.
+ * Le moteur du simulateur iOS dans l'app (fiches 337, 344) : le moteur natif, disponible sur un Mac
+ * où l'aide est construite (ou livrée) et Xcode 27 installé ; sinon sa vérification dit pourquoi
+ * (`missing`, `needsXcode27`), au panneau et à l'agent. Le moteur est créé au premier usage, et
+ * recréé s'il devient disponible pendant que l'app tourne (`SimulatorEngine`).
  *
  * `BOBINE_SIM_HELPER` (essais de bout en bout) : chemin d'une aide imposée, lancée sans bac à sable
- * ; la version de CoreSimulator n'est alors pas lue (l'aide décide). Vide (comme `BOBINE_AXE`) :
- * aucune aide, même construite — les essais restent sur AXe en « Automatique » (fiche 339).
- * Dans l'app installée, la variable est ignorée (l'aide livrée sert, jamais un programme désigné par
- * l'environnement), sans exception.
+ * ; la version de CoreSimulator n'est alors pas lue (l'aide décide). Vide : aucune aide, même
+ * construite (essais sans moteur). Dans l'app installée, la variable est ignorée (l'aide livrée
+ * sert, jamais un programme désigné par l'environnement), sans exception.
+ *
+ * `BOBINE_CORESIMULATOR_VERSION` (essais de bout en bout, fiche 344) : version de CoreSimulator
+ * imposée, pour montrer le panneau d'un Mac sans Xcode 27 ; ignorée elle aussi dans l'app
+ * installée.
  */
-import type { DriverEntry } from '../drivers'
+import type { EngineSource } from '../engine'
 import type { Run } from '../run'
-import type { FallbackReader } from './native-driver'
 import { NativeDriver } from './native-driver'
 import {
   coreSimulatorVersion,
@@ -28,8 +31,6 @@ export interface NativeEntryOptions {
   tempDir: string
   /** Dossier des vidéos (fiche 342), l'autre où elle peut écrire. */
   recordingsDir?: string
-  /** AXe, pour lire l'écran d'un appareil dont l'accessibilité ne démarre pas (repli, fiche 340). */
-  accessibilityFallback?: () => FallbackReader | undefined
   env?: NodeJS.ProcessEnv
   platform?: NodeJS.Platform
   /** App installée (`app.isPackaged`) : `BOBINE_SIM_HELPER` toujours ignorée. */
@@ -61,19 +62,17 @@ export function helperLocator(
         : findHelper(helperDirs)
 }
 
-export function nativeDriverEntry(options: NativeEntryOptions): DriverEntry {
+export function nativeEngineSource(options: NativeEntryOptions): EngineSource {
   const env = options.env ?? process.env
   const platform = options.platform ?? process.platform
   // App installée : jamais d'aide désignée par l'environnement (elle tournerait hors bac à sable).
   const forced = options.packaged ? undefined : env['BOBINE_SIM_HELPER']
   const locate = helperLocator(options.helperDirs, env, options.packaged)
-  const coreSimulator = () => (forced || platform !== 'darwin' ? undefined : coreSimulatorVersion())
+  const forcedVersion = options.packaged ? undefined : env['BOBINE_CORESIMULATOR_VERSION']
+  const coreSimulator = () =>
+    forcedVersion || (forced || platform !== 'darwin' ? undefined : coreSimulatorVersion())
   return {
-    id: 'native',
-    availability: () => {
-      const reason = nativeUnavailable(platform, locate(), coreSimulator())
-      return reason ? { available: false, reason } : { available: true }
-    },
+    unavailable: () => nativeUnavailable(platform, locate(), coreSimulator()),
     create: () =>
       new NativeDriver({
         helper: locate(),
@@ -82,10 +81,7 @@ export function nativeDriverEntry(options: NativeEntryOptions): DriverEntry {
         run: options.run,
         tempDir: options.tempDir,
         ...(options.recordingsDir ? { recordingsDir: options.recordingsDir } : {}),
-        ...(forced ? {} : { developerDir: () => selectedXcode(options.run) }),
-        ...(options.accessibilityFallback
-          ? { accessibilityFallback: options.accessibilityFallback }
-          : {})
+        ...(forced ? {} : { developerDir: () => selectedXcode(options.run) })
       })
   }
 }

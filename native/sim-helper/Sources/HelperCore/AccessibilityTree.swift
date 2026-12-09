@@ -100,8 +100,8 @@ public struct AccessibilityStartup {
   public private(set) var askedAt: TimeInterval?
   public private(set) var ready = false
 
-  /// 120 s : mises en route mesurées de 35 à 51 s (fiche 340) ; une marge large, car le repli qui
-  /// suit (AXe) vaut jusqu'à la relance de l'aide.
+  /// 120 s : mises en route mesurées de 35 à 51 s (fiche 340) ; une marge large, car le refus qui
+  /// suit (lecture indisponible, fiche 344) vaut jusqu'à la relance de l'aide.
   public init(limit: TimeInterval = 120) { self.limit = limit }
 
   /// La première question est posée (lancement de l'aide).

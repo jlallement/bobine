@@ -221,7 +221,7 @@ final class AccessibilityTreeTests: XCTestCase {
   }
 
   /// Revue MA1 : une application rendue puis une lecture trop lente, c'est un délai dépassé — pas
-  /// une mise en route (qui finirait en repli sur AXe).
+  /// une mise en route (qui finirait en lecture indisponible).
   func testAnApplicationFoundThenTooSlowIsATimeoutNotAStartup() throws {
     let fake = FakeAccessibility()
     fake.step = 4

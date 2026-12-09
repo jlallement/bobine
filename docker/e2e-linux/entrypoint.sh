@@ -11,7 +11,7 @@ mkdir -p "$work"
 rsync -a --delete \
   --exclude=/.git --exclude=/node_modules --exclude=/out --exclude=/dist --exclude=/coverage \
   --exclude=/e2e/captures --exclude=/e2e/.last-green.json --exclude=/e2e/.durations.json \
-  --exclude=/.pilote --exclude=/vendor/axe --exclude=/.claude \
+  --exclude=/.pilote --exclude=/.claude \
   /src/ "$work/"
 cd "$work"
 ln -sfn /captures e2e/captures

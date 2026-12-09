@@ -1,6 +1,6 @@
 # ADR-0010 — Archive d'AXe versionnée dans le dépôt
 
-- **Statut** : accepté
+- **Statut** : remplacé par ADR-0093 (AXe retiré, 2026-12-09) ; avant : accepté
 - **Date** : 2026-10-14
 
 ## Contexte

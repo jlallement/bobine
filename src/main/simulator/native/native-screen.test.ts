@@ -1,9 +1,9 @@
 /**
  * Moteur natif : lecture de l'écran par l'aide (fiche 340, ADR-0090) — réponse vérifiée, toucher
- * par libellé, refus de l'aide, repli sur AXe, arbre tronqué, lectures en file.
+ * par libellé, refus de l'aide, accessibilité indisponible, arbre tronqué, lectures en file.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { formatScreen } from '../axe'
+import { formatScreen } from '../screen-format'
 import { DriverStartError, SCREEN_NOTE, type UiElement } from '../driver'
 import type { Run } from '../run'
 import { FakeHelper, HELPER_REFUSALS } from './fake-helper.testing'
@@ -46,7 +46,7 @@ const notes = (roots: UiElement[]) =>
   (roots[0]?.children ?? []).filter((c) => c.type === SCREEN_NOTE).map((c) => c.AXLabel)
 
 describe('moteur natif : lecture de l’écran par l’aide (fiche 340)', () => {
-  it('describe : l’arbre rendu par l’aide, sans AXe', async () => {
+  it('describe : l’arbre rendu par l’aide', async () => {
     const { driver, fake } = make()
     fake.uiScreen = [
       {
@@ -135,61 +135,39 @@ describe('moteur natif : lecture de l’écran par l’aide (fiche 340)', () => 
   })
 })
 
-describe('moteur natif : repli de lecture sur AXe (fiche 340, revue M2)', () => {
-  it('accessibilité jamais démarrée : AXe lit l’écran de cet appareil, l’agent le sait, l’aide n’est plus sollicitée', async () => {
+describe('moteur natif : accessibilité indisponible (fiche 344, sans repli)', () => {
+  it('accessibilité jamais démarrée : erreur claire pour l’agent, avec quoi faire, sans arbre', async () => {
     const fake = new FakeHelper()
     fake.describeError = HELPER_REFUSALS.unavailable
-    const axe = { describe: vi.fn(() => Promise.resolve(APP)), dispose: vi.fn() }
-    const { driver } = make(fake, { accessibilityFallback: () => axe })
-    const roots = await driver.describe(UDID)
-    expect(notes(roots)).toEqual([expect.stringMatching(/^Read by AXe/)])
-    expect(roots[0]?.children?.at(-1)?.AXLabel).toBe('OK')
-    // Toucher par libellé : lu par AXe, touché par l'aide, mêmes règles.
-    await driver.tapLabel(UDID, 'OK')
-    expect(fake.taps).toEqual(['tap 60,40'])
-    expect(axe.describe).toHaveBeenCalledTimes(2)
-    expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(1)
-    driver.dispose()
-    expect(axe.dispose).toHaveBeenCalled()
+    const { driver } = make(fake)
+    await expect(driver.describe(UDID)).rejects.toThrow(
+      /not available on this simulator.*Use ios_screenshot and taps by x\/y meanwhile\./
+    )
+    // Toucher par libellé : même erreur, rien n'est touché.
+    await expect(driver.tapLabel(UDID, 'OK')).rejects.toThrow(/ios_screenshot/)
+    expect(fake.taps).toEqual([])
   })
 
-  it('repli sur AXe, puis aide relancée : elle repose la question, lecture native de nouveau (revue MA2)', async () => {
+  it('aide relancée : elle repose la question, lecture de nouveau possible', async () => {
     const fake = new FakeHelper()
     fake.uiScreen = APP
     fake.describeError = HELPER_REFUSALS.unavailable
-    const axe = { describe: vi.fn(() => Promise.resolve(APP)) }
-    const { driver } = make(fake, { accessibilityFallback: () => axe, idleStopMs: 20 })
-    expect(notes(await driver.describe(UDID))).toEqual([expect.stringMatching(/^Read by AXe/)])
-    expect(notes(await driver.describe(UDID))).toEqual([expect.stringMatching(/^Read by AXe/)])
-    expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(1)
-    // L'aide s'arrête (inactivité) ; l'accessibilité de l'appareil a fini par démarrer.
+    const { driver } = make(fake, { idleStopMs: 20 })
+    await expect(driver.describe(UDID)).rejects.toThrow(/not available/)
     await vi.waitFor(() => expect(fake.children[0]?.exitCode).not.toBeNull())
     fake.describeError = undefined
     const roots = await driver.describe(UDID)
     expect(notes(roots)).toEqual([])
-    expect(fake.children).toHaveLength(2)
-    expect(fake.requests.filter((r) => r.op === 'describe')).toHaveLength(2)
-    expect(axe.describe).toHaveBeenCalledTimes(2)
+    expect(roots[0]?.children?.at(-1)?.AXLabel).toBe('OK')
   })
 
-  it('sans AXe : erreur claire, sans arbre', async () => {
+  it('« démarre encore » et « écran changé » gardent leur propre message', async () => {
     const fake = new FakeHelper()
-    fake.describeError = HELPER_REFUSALS.unavailable
-    const { driver } = make(fake, { accessibilityFallback: () => undefined })
-    await expect(driver.describe(UDID)).rejects.toThrow(
-      /not available on this simulator.*AXe.*not available: use ios_screenshot/
-    )
-  })
-
-  it('« démarre encore » et « écran changé » ne basculent pas sur AXe', async () => {
-    const fake = new FakeHelper()
-    const axe = { describe: vi.fn(() => Promise.resolve(APP)) }
-    const { driver } = make(fake, { accessibilityFallback: () => axe })
+    const { driver } = make(fake)
     fake.describeError = HELPER_REFUSALS.starting
     await expect(driver.describe(UDID)).rejects.toThrow(/still starting/)
     fake.describeError = HELPER_REFUSALS['screen-changed']
     await expect(driver.describe(UDID)).rejects.toThrow(/screen changed/)
-    expect(axe.describe).not.toHaveBeenCalled()
   })
 })
 

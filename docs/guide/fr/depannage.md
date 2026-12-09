@@ -20,7 +20,7 @@ Ici, vous pouvez :
 
 Réglages › Diagnostic (ou Aide › Diagnostic…) vérifie tout d'un coup : les agents trouvés et leur
 version, une session d'essai dans le dossier courant (dossier approuvé, connexion, licence), les
-serveurs MCP, les fournisseurs de modèles, Xcode, les simulateurs et AXe, le SDK Android. Chaque
+serveurs MCP, les fournisseurs de modèles, Xcode, les simulateurs et leur moteur, le SDK Android. Chaque
 problème vient avec sa marche à suivre.
 
 - **Relancer** refait les vérifications.

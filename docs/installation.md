@@ -12,7 +12,7 @@ servent que pour les sources.
 
 **Quelque chose ne marche pas ?** Réglages › Diagnostic (aussi Aide › Diagnostic…) vérifie tout
 d'un coup : agents trouvés et leur version, session d'essai dans le dossier courant (dossier
-approuvé, connexion, licence), serveurs MCP, Xcode, simulateurs et AXe, SDK Android. Chaque
+approuvé, connexion, licence), serveurs MCP, Xcode, simulateurs et moteur du simulateur iOS, SDK Android. Chaque
 problème vient avec sa marche à suivre ; « Copier le rapport » donne le tout en texte. Rien n'est
 envoyé à un modèle (0 Bobcoin).
 
@@ -20,7 +20,7 @@ envoyé à un modèle (0 Bobcoin).
 
 Avec `git clone` de préférence : `git pull` suffit ensuite pour se mettre à jour. Une archive zip
 téléchargée par un navigateur marche aussi (voir « Sans réseau vers GitHub » plus bas) : macOS la
-met en quarantaine, mais l'app ne reporte plus cet attribut sur AXe ni sur Electron.
+met en quarantaine, mais l'app ne reporte plus cet attribut sur Electron.
 
 Derrière un proxy :
 
@@ -44,11 +44,10 @@ ELECTRON_MIRROR=https://<miroir>/electron/ pnpm dev
 **Sans accès à GitHub** : le téléchargement échoue, et `pnpm dev` donne le nom exact de l'archive
 à récupérer. Voir « Sans réseau vers GitHub » : `pnpm electron-local <archive>`.
 
-**AXe (simulateur iOS).** `pnpm dev` et `pnpm preview` l'extraient de l'archive versionnée dans le
-dépôt, sans réseau. `fetch-axe` vérifie son empreinte SHA-256 et sa signature, et recopie
-l'archive sans son attribut de quarantaine avant de l'extraire : un dépôt récupéré en zip par un
-navigateur ne bloque plus AXe. Un AXe qui marche déjà ailleurs sert aussi : dans le `PATH`, ou
-`BOBINE_AXE=/chemin/vers/axe pnpm dev`. Réglages › Diagnostic dit lequel l'app utilise.
+**Simulateur iOS.** Son moteur est une aide native construite depuis les sources du dépôt par
+`pnpm dev`, `pnpm preview` et `pnpm build` (`./scripts/build-sim-helper`, Swift 6.2 d'Xcode 26 ou
+plus récent), sans réseau. Elle demande **Xcode 27** pour piloter un simulateur ; sans lui, le
+panneau Simulateur le dit (fiche 344). Réglages › Diagnostic dit si le moteur est prêt.
 
 ## Sans réseau vers GitHub (zip des sources)
 
@@ -159,7 +158,7 @@ fournisseurs connus sont proposés, modèles gratuits compris.
 ## Construire l'app sur place
 
 Quand le `.dmg` ne se télécharge pas, l'app se construit depuis les sources, sans réseau (Electron
-repris de `node_modules`, AXe de l'archive du dépôt) :
+repris de `node_modules`, aide du simulateur construite depuis les sources) :
 
 ```bash
 pnpm package --dir

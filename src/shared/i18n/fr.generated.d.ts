@@ -1301,23 +1301,6 @@ export type FrResources = {
         }
         readonly preview: 'Aperçu, pour un nouveau fichier dans composer/ :'
       }
-      readonly simulatorDriver: {
-        readonly label: 'Moteur du simulateur iOS'
-        readonly hint: 'Ce qui touche l’écran du simulateur, dans le panneau et pour l’agent.'
-        readonly options: {
-          readonly auto: 'Automatique ({{engine}})'
-          readonly axe: 'AXe'
-          readonly native: 'Natif'
-        }
-        readonly engine: { readonly axe: 'AXe'; readonly native: 'natif' }
-        readonly autoFellBack: 'Le moteur natif n’a pas démarré : AXe le remplace. Pour réessayer le natif, choisissez Natif, ou relancez Bobine.'
-        readonly unavailable: '{{name}} : {{reason}}.'
-        readonly reason: {
-          readonly notYet: 'pas encore disponible dans cette version'
-          readonly missing: 'programme introuvable'
-          readonly needsXcode27: 'nécessite Xcode 27'
-        }
-      }
     }
     readonly fontSize: { readonly smaller: 'Plus petit'; readonly larger: 'Plus grand' }
     readonly conversation: {
@@ -1925,7 +1908,7 @@ export type FrResources = {
     readonly shortcut: 'raccourci clavier touche'
     readonly diagnostics: 'problème panne vérifier installation agents version electron système path connexion licence dossier approuvé rapport signaler issue github'
     readonly environment: 'path shell variables'
-    readonly ios: 'xcode axe simctl iphone'
+    readonly ios: 'xcode simctl iphone'
     readonly android: 'sdk adb android studio'
     readonly about: 'application nouveautés'
     readonly log: 'journal log logs trace débogage détaillé main.log agents.log console finder ouvrir'
@@ -1981,7 +1964,6 @@ export type FrResources = {
     readonly discussion: 'discussion chat espace documents'
     readonly officeSkills: 'skills office word excel powerpoint pdf docx xlsx pptx documents python libreoffice outils anthropic'
     readonly commitMessage: 'commit message git conventional commits gitmoji émoji type portée format'
-    readonly simulatorDriver: 'moteur simulateur iOS AXe natif automatique toucher iPhone Xcode'
   }
   readonly diagnostics: {
     readonly group: {
@@ -2098,13 +2080,8 @@ export type FrResources = {
       readonly noSimulator: 'aucun simulateur disponible'
       readonly noSimulatorFix: 'Installez un runtime iOS dans Xcode (Réglages › Components), puis créez un simulateur (Window › Devices and Simulators).'
       readonly simulatorsFix: 'Ouvrez Xcode une fois (il finit d’installer ses composants), puis relancez le diagnostic.'
-      readonly axe: 'AXe (touchers, vidéo)'
-      readonly axeMissing: 'pas trouvé : touchers et vidéo du simulateur indisponibles'
-      readonly axeMissingFix: 'AXe est livré avec l’app : réinstallez-la, ou installez AXe (github.com/cameroncooke/AXe).'
-      readonly axeTooOld: 'version {{version}} trop ancienne'
-      readonly axeTooOldFix: 'Réinstallez l’app, ou mettez AXe à jour (github.com/cameroncooke/AXe).'
-      readonly axeQuarantine: '{{version}}{{where}}, en quarantaine'
-      readonly axeQuarantineFix: 'macOS peut le bloquer. Retirez l’attribut (sans droits administrateur pour vos fichiers), puis relancez l’app.'
+      readonly simulatorEngine: 'Moteur du simulateur (touchers, lecture, vidéo)'
+      readonly simulatorEngineUnusable: 'indisponible'
       readonly androidSdk: 'SDK Android'
       readonly androidSdkMissing: 'pas trouvé'
       readonly androidSdkMissingFix: 'Seulement pour les apps Android : installez Android Studio (l’app trouve son SDK même hors du PATH).'
@@ -2117,8 +2094,6 @@ export type FrResources = {
       readonly simulatorsBooted_other: '{{count}} disponibles, {{booted}}'
       readonly booted_one: '{{count}} démarré'
       readonly booted_other: '{{count}} démarrés'
-      readonly axeSilent: 'ne répond pas'
-      readonly axeSilentDetail: 'ne répond pas ({{detail}})'
       readonly simulatorsAvailable_many: '{{count}} disponibles'
       readonly simulatorsBooted_many: '{{count}} disponibles, {{booted}}'
       readonly booted_many: '{{count}} démarrés'
@@ -2852,26 +2827,20 @@ export type FrResources = {
     readonly title: 'Simulateur {{name}}'
     readonly lock: 'Verrouiller'
     readonly agentGesture: 'Agent'
-    readonly noAxe: 'Touchers et vidéo indisponibles : installez AXe (github.com/cameroncooke/AXe).'
+    readonly noEngine: 'Touchers, lecture de l’écran et vidéo indisponibles : le moteur du simulateur ne répond pas. Réglages › Diagnostic dit pourquoi.'
     readonly fps: 'Images dessinées par seconde'
-    readonly fpsWithAxe: 'Images dessinées par seconde (AXe {{version}})'
-    readonly fpsWithEngine: 'Images dessinées par seconde ({{name}} {{version}})'
-    readonly axeVersion: 'Version d’AXe (touchers, lecture, vidéo)'
-    readonly axeVersionAt: 'Version d’AXe (touchers, lecture, vidéo) : {{path}}'
-    readonly axe: 'AXe {{version}}'
-    readonly engineTitle: 'Moteur du simulateur : {{name}}'
-    readonly engineTitleVersion: 'Moteur du simulateur : {{name}}, version {{version}}'
-    readonly axeInstallHint: 'Lancez « pnpm fetch-axe » dans le dépôt (sans réseau : archive versionnée), puis relancez l’app.'
-    readonly streamStopped: 'flux arrêté (code {{code}})'
-    readonly native: {
-      readonly missing: 'Le moteur natif n’est pas livré avec cette version de Bobine. Choisissez AXe dans Réglages › Général.'
-      readonly needsXcode27: 'Le moteur natif nécessite Xcode 27. AXe reste utilisable.'
-      readonly tooOld: 'L’aide du moteur natif est trop ancienne pour cette version de Bobine ({{version}}) : elle est à reconstruire (en développement : ./scripts/build-sim-helper), ou Bobine à réinstaller. En attendant, choisissez AXe dans Réglages › Général.'
-      readonly unusable: 'Le moteur natif ne répond pas ({{detail}}). Choisissez AXe dans Réglages › Général.'
+    readonly fpsWithEngine: 'Images dessinées par seconde (moteur du simulateur {{version}})'
+    readonly streamStopped: 'le moteur du simulateur s’est arrêté ; le journal dit pourquoi'
+    readonly engineProblem: {
+      readonly missing: 'Touchers, lecture de l’écran et vidéo indisponibles : le moteur du simulateur n’est pas livré avec cette version de Bobine. Réinstallez Bobine (en développement : ./scripts/build-sim-helper). Les captures restent possibles.'
+      readonly needsXcode27: 'Touchers, lecture de l’écran et vidéo indisponibles : ils demandent Xcode 27. Installez Xcode 27 et ouvrez-le une fois, puis revenez ici. Les captures restent possibles.'
+      readonly stopped: 'Touchers, lecture de l’écran et vidéo indisponibles pour cet appareil : le moteur du simulateur s’est arrêté {{count}} fois en une minute. Redémarrez l’appareil ou relancez Bobine. Les captures restent possibles.'
+      readonly tooOld: 'Touchers, lecture de l’écran et vidéo indisponibles : l’aide du moteur du simulateur est trop ancienne pour cette version de Bobine ({{version}}). Réinstallez Bobine (en développement : ./scripts/build-sim-helper).'
+      readonly unusable: 'Touchers, lecture de l’écran et vidéo indisponibles : le moteur du simulateur ne fonctionne pas ({{detail}}). Relancez Bobine ; si cela continue, voyez Réglages › Diagnostic. Les captures restent possibles.'
     }
     readonly record: {
       readonly start: 'Enregistrer une vidéo de l’écran'
-      readonly needsNative: 'Enregistrement vidéo : il faut le moteur natif (Xcode 27). Réglages › Général › Moteur du simulateur iOS'
+      readonly unavailable: 'Enregistrement vidéo indisponible : le moteur du simulateur ne sert pas (voir le message de l’onglet).'
       readonly rec: 'REC'
       readonly agent: 'Agent'
       readonly stop: 'Arrêter'
@@ -2886,7 +2855,6 @@ export type FrResources = {
       readonly dismiss: 'Fermer'
       readonly refused: {
         readonly busy: 'Un enregistrement est déjà en cours sur ce simulateur.'
-        readonly engine: 'Enregistrement vidéo : il faut le moteur natif (Xcode 27).'
         readonly disk: 'Pas assez de place sur le disque pour enregistrer (1 Go nécessaire).'
         readonly failed: 'L’enregistrement n’a pas pu démarrer : {{detail}}'
       }
@@ -2895,9 +2863,8 @@ export type FrResources = {
       readonly left: 'Tourner à gauche'
       readonly right: 'Tourner à droite'
       readonly blocked: {
-        readonly needsNative: 'La rotation demande le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS'
+        readonly noEngine: 'Rotation indisponible : le moteur du simulateur ne sert pas (voir le message de l’onglet).'
         readonly recording: 'Impossible de tourner pendant un enregistrement : arrêtez-le d’abord.'
-        readonly nativeFailed: 'Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine, et AXe ne sait pas tourner l’appareil.'
         readonly turning: 'Rotation ou changement de posture en cours…'
       }
       readonly notFollowed: 'Cette app reste en {{app}} ; l’appareil, lui, est en {{device}}.'
@@ -2907,8 +2874,6 @@ export type FrResources = {
         readonly portraitUpsideDown: 'portrait à l’envers'
       }
       readonly refused: {
-        readonly needsNative: 'La rotation et la posture demandent le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS.'
-        readonly nativeFailed: 'Le moteur natif n’a pas démarré : AXe le remplace jusqu’au prochain lancement de Bobine, et AXe ne sait pas tourner l’appareil.'
         readonly recording: 'Un enregistrement est en cours sur ce simulateur : arrêtez-le pour tourner l’appareil ou changer de posture.'
         readonly turning: 'Une rotation ou un changement de posture est déjà en cours : réessayez une fois fini.'
         readonly touching: 'Un doigt est posé sur l’écran du simulateur : relâchez-le, puis réessayez.'
@@ -2930,9 +2895,8 @@ export type FrResources = {
       readonly changing: 'Changement d’écran…'
       readonly notChanged: 'L’appareil n’a pas changé d’écran : la posture « {{posture}} » n’a pas pris effet.'
       readonly blocked: {
-        readonly needsNative: 'La posture demande le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS'
+        readonly noEngine: 'Posture indisponible : le moteur du simulateur ne sert pas (voir le message de l’onglet).'
         readonly recording: 'Arrêtez l’enregistrement pour changer de posture.'
-        readonly nativeFailed: 'Le moteur natif n’a pas démarré : la posture reviendra au prochain lancement de Bobine.'
         readonly turning: 'Rotation en cours…'
       }
     }
@@ -4081,12 +4045,6 @@ export type FrResources = {
     readonly exited: 'Le serveur s’est arrêté ({{status}}).'
     readonly closed: 'Fermé.'
     readonly noAnswer: '{{step}} : pas de réponse.'
-  }
-  readonly axe: {
-    readonly missingHint: 'Touchers et vidéo indisponibles : AXe n’est pas installé. {{hint}}'
-    readonly missing: 'Touchers et vidéo indisponibles : AXe n’est pas installé (github.com/cameroncooke/AXe).'
-    readonly tooOld: 'Touchers et vidéo indisponibles : AXe {{version}} est trop ancien, version {{minimum}} au moins (github.com/cameroncooke/AXe).'
-    readonly silent: 'Touchers et vidéo indisponibles : AXe ne répond pas à « --version »{{detail}}.'
   }
   readonly requests: {
     readonly unknownPermission: 'Demande de permission inconnue ou déjà traitée'

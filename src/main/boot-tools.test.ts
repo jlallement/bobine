@@ -9,6 +9,8 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from './mcp/tools'
 import type { Run } from './simulator/run'
+import { fixedEngine } from './simulator/engine'
+import { FakeDriver } from './simulator/fake-driver'
 import { SimulatorManager } from './simulator/simulator-manager'
 import { simulatorToolsModule, SIM_TOOL_BUDGET_MS } from './simulator/simulator-tools'
 import { XcodeBuilds } from './simulator/xcode'
@@ -94,7 +96,12 @@ function ios(options: {
   }
   const workspace = mkdtempSync(join(tmpdir(), 'ios-boot-'))
   mkdirSync(join(workspace, 'Demo.xcodeproj'))
-  const manager = new SimulatorManager({ run, axeBinary: undefined, resize, emitState: () => {} })
+  const manager = new SimulatorManager({
+    run,
+    engine: fixedEngine(new FakeDriver()),
+    resize,
+    emitState: () => {}
+  })
   const boot = options.queue
     ? new SimulatorBoot({
         manager,

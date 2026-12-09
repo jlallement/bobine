@@ -7,7 +7,7 @@ import type { ImageCodec } from '../filmstrip/sheet'
 import type { SendEvent, SimulatorController } from '../ipc'
 import type { AppToolModule } from '../mcp/tools'
 import { runCommand } from './run'
-import { SimulatorManager, type EncodeBgra, type ResizeJpeg } from './simulator-manager'
+import { SimulatorManager, type ResizeJpeg } from './simulator-manager'
 import { simulatorToolsModule } from './simulator-tools'
 import { XcodeBuilds } from './xcode'
 import { homedir } from 'node:os'
@@ -15,39 +15,26 @@ import { join } from 'node:path'
 import type { DeviceBootController } from '../device-ipc'
 import { SimulatorBoot } from './simulator-boot'
 import { bootTimeoutFromEnv } from '../device-boot-queue'
-import type { SimulatorDriverChoice } from '@shared/simulator'
-import { AxeDriver } from './axe-driver'
-import { DriverRegistry, type DriverEntry } from './drivers'
-import { helperLocator, nativeDriverEntry } from './native/native-entry'
+import { SimulatorEngine, type EngineSource } from './engine'
+import { helperLocator, nativeEngineSource } from './native/native-entry'
 import { helperKeymap, KeyboardLayouts } from './keyboard-layout'
 import { MAX_RECORDING_SECONDS, RecordingRefused } from './recording'
 import { recordingsDir } from './recording-file'
 import { messageOf } from '@shared/errors'
 
 export interface SimulatorSetupOptions {
-  /** Chemin d'AXe, `undefined` s'il n'est pas installé (pas de touchers). */
-  axeBinary: string | undefined
-  /** Marche à suivre quand AXe manque (en développement). */
-  axeInstallHint?: string | undefined
   xcrun: string
   /** Dossier des compilations Xcode gardées d'un lancement à l'autre. */
   cacheDir: string
   resize: ResizeJpeg
-  encodeBgra: EncodeBgra
   /** Commandes « toujours autorisées » (fiche 072). */
   always: CommandMemory
   imageCodec: ImageCodec
   send: SendEvent
-  /** Moteur choisi dans les Réglages (fiche 336), relu à chaque usage. */
-  driverChoice?: () => SimulatorDriverChoice
   /**
-   * Autres moteurs que AXe (fiche 337 : le moteur natif s'inscrit ici). Sans eux, « Natif » est
-   * montré indisponible (« pas encore »).
-   */
-  extraDrivers?: DriverEntry[]
-  /**
-   * Moteur natif (fiche 337) : dossiers où chercher son aide (app packagée, puis
-   * `vendor/sim-helper`) et son dossier temporaire. Absent : « Natif » reste « pas encore ».
+   * Le moteur (fiches 337, 344) : dossiers où chercher son aide (app packagée, puis
+   * `vendor/sim-helper`) et son dossier temporaire. Absent (hors macOS) : pas de moteur, le
+   * simulateur le dit.
    */
   native?: { helperDirs: string[]; tempDir: string; packaged?: boolean; recordingsDir?: string }
   /**
@@ -65,19 +52,13 @@ export interface SimulatorSetup {
 }
 
 export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
-  const drivers = simulatorDrivers(options)
   const manager = new SimulatorManager({
     run: runCommand,
-    axeBinary: options.axeBinary,
-    drivers,
-    ...(options.driverChoice ? { driverChoice: options.driverChoice } : {}),
-    ...(options.axeInstallHint ? { axeInstallHint: options.axeInstallHint } : {}),
+    engine: new SimulatorEngine(simulatorEngineSource(options)),
     xcrun: options.xcrun,
     keyboard: keyboardLayouts(options),
     resize: options.resize,
-    encodeBgra: options.encodeBgra,
     emitState: (state) => options.send('simulator:state', state),
-    emitDrivers: (view) => options.send('simulator:driversChanged', view),
     // Enregistrement vidéo (fiche 342) : seulement avec le moteur natif, qui écrit dans ce dossier.
     ...(options.native?.recordingsDir
       ? {
@@ -110,8 +91,6 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
       ...(process.platform === 'darwin' && options.files
         ? { record: recordController(manager, options.files) }
         : {}),
-      // Simulateur iOS : macOS seulement ; ailleurs, aucun moteur à choisir.
-      ...(process.platform === 'darwin' ? { drivers: () => manager.driversView() } : {}),
       // Simulateur iOS : macOS seulement (fiche 145) ; ailleurs, les canaux sont refusés.
       ...(process.platform === 'darwin' ? { boot: simulatorBootController(boot) } : {})
     }
@@ -119,8 +98,8 @@ export function setupSimulator(options: SimulatorSetupOptions): SimulatorSetup {
 }
 
 /**
- * Disposition du clavier du simulateur (fiche 338) : tables par l'aide native quand elle est là,
- * pour les deux moteurs ; sans elle, seule la disposition américaine se tape touche par touche.
+ * Disposition du clavier du simulateur (fiche 338) : tables par l'aide native quand elle est là ;
+ * sans elle, seule la disposition américaine se tape touche par touche.
  */
 export function keyboardLayouts(
   options: Pick<SimulatorSetupOptions, 'xcrun' | 'native'>
@@ -201,34 +180,21 @@ export function recordController(
   }
 }
 
-/** Registre des moteurs (fiche 336) : AXe toujours, puis ceux donnés (moteur natif, fiche 337). */
-export function simulatorDrivers(
-  options: Pick<SimulatorSetupOptions, 'axeBinary' | 'extraDrivers' | 'native'>
-): DriverRegistry {
-  const registry = new DriverRegistry()
-  registry.register({
-    id: 'axe',
-    availability: () => ({ available: true }),
-    create: () => new AxeDriver(runCommand, options.axeBinary)
+/**
+ * Le moteur du simulateur (fiche 344, ADR-0093) : le moteur natif, seul. Sans ses dossiers (hors
+ * macOS), un moteur qui se dit introuvable.
+ */
+export function simulatorEngineSource(
+  options: Pick<SimulatorSetupOptions, 'native'>
+): EngineSource {
+  const { helperDirs = [], tempDir = '', packaged, recordingsDir: videos } = options.native ?? {}
+  return nativeEngineSource({
+    helperDirs,
+    tempDir,
+    ...(videos ? { recordingsDir: videos } : {}),
+    ...(packaged === undefined ? {} : { packaged }),
+    run: runCommand
   })
-  if (options.native) {
-    const { helperDirs, tempDir, packaged, recordingsDir: videos } = options.native
-    registry.register(
-      nativeDriverEntry({
-        helperDirs,
-        tempDir,
-        ...(videos ? { recordingsDir: videos } : {}),
-        ...(packaged === undefined ? {} : { packaged }),
-        run: runCommand,
-        // Repli par capacité (fiche 340) : AXe lit l'écran d'un appareil dont l'accessibilité ne
-        // démarre pas, s'il est là.
-        accessibilityFallback: () =>
-          options.axeBinary ? new AxeDriver(runCommand, options.axeBinary) : undefined
-      })
-    )
-  }
-  for (const entry of options.extraDrivers ?? []) registry.register(entry)
-  return registry
 }
 
 /** Démarrage depuis le panneau (fiche 324). */
@@ -254,29 +220,31 @@ export function simulatorController(
     | 'swipe'
     | 'button'
     | 'touch'
+    | 'forPanel'
     | 'rotate'
     | 'setPosture'
     | 'startStream'
     | 'stopStream'
-    | 'driverChanged'
   >,
   send: SendEvent
 ): SimulatorController {
   return {
     state: (id) => manager.state(id),
-    driverChanged: () => void manager.driverChanged(),
     screenshot: async (id) => {
       const device = await manager.device(id).catch(() => null)
       if (device?.state !== 'Booted') return null
       return manager.screenshot(id)
     },
-    tap: (id, point) => manager.tap(id, point),
-    swipe: (id, from, to, duration) => manager.swipe(id, from, to, duration),
-    button: (id, button) => manager.button(id, button),
-    touch: (id, phase, point) => manager.touch(id, phase, point),
-    rotate: async (id, direction) => void (await manager.rotate(id, direction)),
+    // Gestes du panneau : un moteur qui n'a pas démarré est dit traduit (fiche 344).
+    tap: (id, point) => manager.forPanel(id, () => manager.tap(id, point)),
+    swipe: (id, from, to, duration) =>
+      manager.forPanel(id, () => manager.swipe(id, from, to, duration)),
+    button: (id, button) => manager.forPanel(id, () => manager.button(id, button)),
+    touch: (id, phase, point) => manager.forPanel(id, () => manager.touch(id, phase, point)),
+    rotate: async (id, direction) =>
+      void (await manager.forPanel(id, () => manager.rotate(id, direction))),
     posture: async (id, posture) => {
-      const { lit, changed } = await manager.setPosture(id, posture)
+      const { lit, changed } = await manager.forPanel(id, () => manager.setPosture(id, posture))
       return { lit, changed }
     },
     startStream: (id) =>

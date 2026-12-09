@@ -9,7 +9,7 @@ out/
 *.tsbuildinfo
 e2e/captures/
 .idea/
-# AXe extrait (ADR-0010) ; son archive, vendor/archives/, est versionnée.
+# Ancienne extraction d'AXe (avant la fiche 344, ADR-0093), supprimable.
 vendor/axe/
 coverage/
 

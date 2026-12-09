@@ -1,8 +1,8 @@
 /**
  * Essais communs du contrat `SimulatorDriver` (fiche 336) : chaque moteur les rejoue avec son
- * propre banc (AXe avec un faux `axe`, le faux moteur, le moteur natif de la fiche 337 avec un faux
- * service). Le banc dit ce que l'appareil a reçu du doigt en direct, sous la forme
- * `down x,y` / `move x,y` / `up x,y`, dans l'ordre.
+ * propre banc (le faux moteur, le moteur natif de la fiche 337 avec un faux service ; AXe, retiré
+ * par la fiche 344, les rejouait aussi). Le banc dit ce que l'appareil a reçu du doigt en direct,
+ * sous la forme `down x,y` / `move x,y` / `up x,y`, dans l'ordre.
  */
 import { describe, expect, it } from 'vitest'
 import type { SimulatorDriver, UiElement } from './driver'

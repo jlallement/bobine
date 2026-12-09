@@ -1,6 +1,6 @@
 /**
  * Capture servie depuis le flux d'écran déjà ouvert (fiche 336) : `simctl io screenshot` coûte
- * ≈ 0,47 s, une image du flux BGRA d'AXe (≈ 30 images/s, même écran immobile) est déjà là.
+ * ≈ 0,47 s, une image du flux du moteur (≈ 30 images/s, même écran immobile) est déjà là.
  *
  * Une image n'est servie que si elle est **arrivée après le dernier geste**, avec une marge pour
  * la latence du flux (une image prise avant le geste peut arriver juste après) : jamais d'écran

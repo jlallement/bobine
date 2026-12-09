@@ -86,7 +86,7 @@ describe('plancher d’Electron (fiche 288, ADR-0074)', () => {
 
   it('avis de licence du plancher : ceux du dépôt, nommant l’Electron livré', () => {
     // Partie Electron isolée : sans paquets npm, la génération ne lit que le paquet `electron`,
-    // AXe et les polices (millisecondes, au lieu de 183 paquets cherchés dans le magasin pnpm :
+    // et les polices (millisecondes, au lieu de 183 paquets cherchés dans le magasin pnpm :
     // plus de 15 s sur un runner Windows arm64). Les paquets ne dépendent pas de la version
     // d'Electron livrée ; que les avis du dépôt soient exactement ceux du générateur pour la
     // version du projet est prouvé par third-party-notices.test.ts.

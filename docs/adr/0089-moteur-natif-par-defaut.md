@@ -1,6 +1,6 @@
 # ADR-0089 — Moteur natif du simulateur iOS par défaut (« Automatique »)
 
-- **Statut** : proposé
+- **Statut** : remplacé par ADR-0093 (AXe retiré, 2026-12-09) ; avant : proposé
 - **Date** : 2026-12-08
 - **Remplace** : la partie « bêta derrière le réglage, AXe reste le moteur par défaut » de l'ADR-0087
   (point 2 de sa décision, sans sa délégation de la lecture de l'écran à AXe), et son alternative

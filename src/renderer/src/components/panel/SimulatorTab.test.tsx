@@ -1,10 +1,10 @@
 /**
- * Onglet « Simulateur » rendu sans l'app ni AXe (fiches 008, 009, 044, 066, 084) : remplaçant des
- * vérifications de composant de la suite e2e `simulator` (inventaire B, #5, #7 à #9, #11, #14 côté
- * onglet, #15, #16, #19, #20). Le main est simulé par `window.api.simulator`. jsdom n'a ni mise en
- * page ni décodage d'image : la place de l'onglet et la boîte de l'écran sont données
+ * Onglet « Simulateur » rendu sans l'app ni moteur (fiches 008, 009, 044, 066, 084) : remplaçant
+ * des vérifications de composant de la suite e2e `simulator` (inventaire B, #5, #7 à #9, #11, #14
+ * côté onglet, #15, #16, #19, #20). Le main est simulé par `window.api.simulator`. jsdom n'a ni
+ * mise en page ni décodage d'image : la place de l'onglet et la boîte de l'écran sont données
  * (`clientWidth`, `getBoundingClientRect`), `createImageBitmap` et le canevas sont simulés. Le vrai
- * flux (AXe → main → canevas), le châssis dessiné et la barre sous l'appareil restent à l'e2e et
+ * flux (moteur → main → canevas), le châssis dessiné et la barre sous l'appareil restent à l'e2e et
  * aux captures.
  */
 import * as Tooltip from '@radix-ui/react-tooltip'
@@ -64,7 +64,7 @@ const STATE: SimulatorState = {
   device: DEVICE,
   screen: { width: 402, height: 874 },
   touch: true,
-  axe: { version: '1.8.0', path: '/app/axe' }
+  engine: { version: '0.4.0', path: '/app/sim-helper/bobine-sim-helper' }
 }
 
 /** Le main simulé : état, flux (démarré ou non), captures, gestes. */
@@ -176,7 +176,7 @@ const click = (element: HTMLElement, x: number, y: number) => {
 }
 
 describe('onglet « Simulateur » (fiches 008, 009)', () => {
-  it('appareil démarré : son nom, sa capture ; version d’AXe avant le direct', async () => {
+  it('appareil démarré : son nom, sa capture ; rien sur le moteur quand il sert (fiche 344)', async () => {
     main()
     show()
     expect(await screen.findByTestId('simulator-screen')).toBeTruthy()
@@ -186,40 +186,25 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     expect(screen.getByAltText('Écran d’iPhone 17').getAttribute('src')).toBe(
       'data:image/jpeg;base64,U0hPVA=='
     )
-    const axe = screen.getByText('AXe 1.8.0')
-    expect(axe.parentElement?.getAttribute('title')).toContain('/app/axe')
     expect(screen.queryByTestId('simulator-fps')).toBeNull()
+    expect(screen.queryByTestId('simulator-engine-hint')).toBeNull()
+    expect(screen.getByTestId('simulator-tab').textContent).not.toMatch(/AXe|Natif/)
   })
 
-  const NATIVE: SimulatorState = {
-    ...STATE,
-    driver: 'native',
-    axe: { version: '0.1.0', path: '/app/sim-helper/bobine-sim-helper' }
-  }
-
-  it('moteur natif : son nom seul (il lit l’écran lui-même, fiche 340) ; jamais « AXe <version de l’aide> » (revue 337)', async () => {
-    main({ state: NATIVE })
+  it('moteur inutilisable : sa raison sous la barre, telle que le main la traduit (fiche 344)', async () => {
+    const reason = i18next.t('simulator.engineProblem.needsXcode27')
+    main({ state: { ...STATE, touch: false, engine: { error: reason } } })
     show()
-    const engine = await screen.findByTestId('simulator-engine')
-    expect(engine.textContent).toBe('Natif')
-    expect(engine.getAttribute('title')).toMatch(
-      /^Moteur du simulateur\s:\sNatif, version 0\.1\.0$/
-    )
-    expect(screen.queryByText(/AXe 0\.1\.0/)).toBeNull()
+    const hint = await screen.findByTestId('simulator-engine-hint')
+    expect(hint.textContent).toBe(reason)
+    expect(hint.textContent).toMatch(/Installez Xcode 27/)
   })
 
-  it('moteur natif en direct : l’infobulle du débit nomme le moteur natif, pas AXe (revue 337)', async () => {
-    const app = main({ stream: true, state: NATIVE })
+  it('moteur inutilisable sans raison connue : le texte générique, jamais vide (fiche 344)', async () => {
+    main({ state: { ...STATE, touch: false, engine: {} } })
     show()
-    await waitFor(() => expect(screen.getByTestId('simulator-live')).toBeTruthy())
-    const pump = setInterval(() => app.frame(), 50)
-    try {
-      const fps = await screen.findByTestId('simulator-fps', {}, { timeout: 2500 })
-      expect(fps.getAttribute('title')).toBe('Images dessinées par seconde (Natif 0.1.0)')
-      expect(screen.getByTestId('simulator-engine').textContent).toMatch(/^Natif/)
-    } finally {
-      clearInterval(pump)
-    }
+    const hint = await screen.findByTestId('simulator-engine-hint')
+    expect(hint.textContent).toBe(i18next.t('simulator.noEngine'))
   })
 
   it('appareil de la conversation arrêté : c’est dit, sans écran, avec « Démarrer » (fiche 324)', async () => {
@@ -232,7 +217,7 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     expect(screen.queryByTestId('simulator-screen')).toBeNull()
   })
 
-  it('en direct : débit affiché à la place de la version d’AXe, qui passe en infobulle', async () => {
+  it('en direct : débit affiché, la version du moteur en infobulle', async () => {
     const app = main({ stream: true })
     show()
     await waitFor(() => expect(screen.getByTestId('simulator-live')).toBeTruthy())
@@ -241,8 +226,9 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     try {
       const fps = await screen.findByTestId('simulator-fps', {}, { timeout: 2500 })
       expect(fps.textContent).toMatch(/^\d+ fps$/)
-      expect(fps.getAttribute('title')).toBe('Images dessinées par seconde (AXe 1.8.0)')
-      expect(screen.queryByText('AXe 1.8.0')).toBeNull()
+      expect(fps.getAttribute('title')).toBe(
+        'Images dessinées par seconde (moteur du simulateur 0.4.0)'
+      )
       expect(screen.getByTestId('simulator-video').classList.contains('hidden')).toBe(false)
     } finally {
       clearInterval(pump)
@@ -283,6 +269,18 @@ describe('onglet « Simulateur » (fiches 008, 009)', () => {
     ).toBeTruthy()
     await waitFor(() => expect(app.simulator.screenshot.mock.calls.length).toBeGreaterThan(before))
     expect(await screen.findByTestId('simulator-screen')).toBeTruthy()
+  })
+
+  it('moteur qui ne démarre pas pour l’appareil : sa raison une seule fois, sous la barre (fiche 344)', async () => {
+    const app = main({ stream: true })
+    show()
+    await waitFor(() => expect(screen.getByTestId('simulator-live')).toBeTruthy())
+    const reason = 'Touchers, lecture de l’écran et vidéo indisponibles : ils demandent Xcode 27.'
+    app.end(reason)
+    app.state({ ...STATE, touch: false, engine: { ...STATE.engine, error: reason } })
+    expect(screen.getByTestId('simulator-engine-hint').textContent).toBe(reason)
+    expect(screen.getAllByText(reason, { exact: false })).toHaveLength(1)
+    expect(screen.queryByText(/Flux vidéo interrompu/)).toBeNull()
   })
 
   it('« Joindre au message » : l’écran part dans la zone de saisie', async () => {
@@ -344,6 +342,23 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
     const display = placeDisplay(0.5)
     click(display, 100.5, 218.5)
     await waitFor(() => expect(app.simulator.tap).toHaveBeenCalledWith('c1', 201, 437))
+  })
+
+  it('toucher dont le moteur ne démarre pas : la raison traduite, une seule fois (relecture 344)', async () => {
+    const app = main()
+    const reason = 'Touchers, lecture de l’écran et vidéo indisponibles : ils demandent Xcode 27.'
+    app.simulator.tap.mockRejectedValueOnce(
+      new Error(`Error invoking remote method 'simulator:tap': Error: ${reason}`)
+    )
+    show()
+    await screen.findByTestId('simulator-device')
+    click(placeDisplay(0.5), 100.5, 218.5)
+    // Avant le nouvel état : l'alerte dit la raison traduite (le main a traduit l'erreur).
+    await waitFor(() => expect(screen.getByTestId('simulator-error').textContent).toBe(reason))
+    // L'état arrive : la raison est sous la barre, l'alerte ne la répète pas.
+    app.state({ ...STATE, touch: false, engine: { ...STATE.engine, error: reason } })
+    expect(screen.getByTestId('simulator-engine-hint').textContent).toBe(reason)
+    expect(screen.queryByTestId('simulator-error')).toBeNull()
   })
 
   it('zoomé et défilé : un clic touche le point vu ; la molette ne fait pas défiler l’app', async () => {
@@ -423,18 +438,18 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
 })
 
 describe('enregistrement vidéo (fiche 342)', () => {
-  it('moteur AXe : ⏺ grisé avec la raison, un clic ne démarre rien', async () => {
-    const app = main()
+  it('moteur inutilisable (pas d’Xcode 27) : ⏺ grisé avec la raison, un clic ne démarre rien', async () => {
+    const app = main({ state: { ...STATE, touch: false, engine: { error: 'Xcode 27' } } })
     show()
     const button = await screen.findByTestId('simulator-record')
     expect(button.getAttribute('aria-disabled')).toBe('true')
-    expect(button.getAttribute('aria-label')).toBe(i18next.t('simulator.record.needsNative'))
+    expect(button.getAttribute('aria-label')).toBe(i18next.t('simulator.record.unavailable'))
     fireEvent.click(button)
     expect(app.simulator.record).not.toHaveBeenCalled()
   })
 
   it('moteur natif : ⏺ démarre ; un refus est dit sous la barre, traduit', async () => {
-    const app = main({ state: { ...STATE, driver: 'native', canRecord: true } })
+    const app = main({ state: { ...STATE, canRecord: true } })
     app.simulator.record.mockResolvedValueOnce({
       refused: 'disk',
       detail: 'Not enough free disk space'
@@ -458,7 +473,6 @@ describe('enregistrement vidéo (fiche 342)', () => {
       const app = main({
         state: {
           ...STATE,
-          driver: 'native',
           canRecord: true,
           recording: { startedAt, by: 'agent', maxSeconds: 60 }
         }
@@ -497,7 +511,7 @@ describe('enregistrement vidéo (fiche 342)', () => {
 
   it('fin arrivée onglet fermé : le bandeau est là à l’ouverture (gardé par le main)', async () => {
     const ended = { conversationId: 'c1', by: 'user' as const, file: FILE }
-    main({ state: { ...STATE, driver: 'native', canRecord: true, lastRecording: ended } })
+    main({ state: { ...STATE, canRecord: true, lastRecording: ended } })
     show()
     const notice = await screen.findByTestId('simulator-recording-notice')
     expect(notice.getAttribute('role')).toBe('status')
@@ -507,7 +521,7 @@ describe('enregistrement vidéo (fiche 342)', () => {
   })
 
   it('fin : Ouvrir, Afficher dans le Finder ; Fermer la retire du main', async () => {
-    const base = { ...STATE, driver: 'native' as const, canRecord: true as const }
+    const base = { ...STATE, canRecord: true as const }
     const app = main({ state: base })
     show()
     await screen.findByTestId('simulator-record')
@@ -527,7 +541,7 @@ describe('enregistrement vidéo (fiche 342)', () => {
   })
 
   it('fin interrompue : « gardée jusqu’à ≈ » ; perdue : une alerte sans boutons', async () => {
-    const base = { ...STATE, driver: 'native' as const, canRecord: true as const }
+    const base = { ...STATE, canRecord: true as const }
     const app = main({ state: base })
     show()
     await screen.findByTestId('simulator-record')

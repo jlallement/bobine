@@ -16,8 +16,6 @@ export interface NoticesInput {
   /** Paquets npm livrés, avec l'endroit où ils servent. */
   packages: (PackageLicense & { where: string })[]
   electron: PackageLicense
-  /** Version d'AXe livrée avec l'app macOS. */
-  axeVersion: string
   /** Révision d'idb dont l'aide native du simulateur reprend du code (fiche 337, IDB_REVISION). */
   idbRevision: string
   /** Skills Office livrés avec l'app macOS (fiche 296) : source, commit, licence. */
@@ -136,24 +134,10 @@ function choicesSection(packages: PackageLicense[]): string {
 ${lines.join('\n')}`
 }
 
-function axeSection(version: string): string {
-  return `## AXe and idb (macOS app only)
-
-[AXe](https://github.com/cameroncooke/AXe) ${version} (iOS Simulator automation: taps, screen
-reading, video), MIT — Copyright (c) 2025 Cameron Cooke, ships in \`Contents/Resources/axe\` with
-the [idb](https://github.com/facebook/idb) frameworks it bundles (FBControlCore,
-FBSimulatorControl), MIT — Copyright (c) Meta Platforms, Inc. and affiliates. Their full license
-texts ship with them: \`Contents/Resources/axe/LICENSES.txt\` (in the repository:
-\`vendor/archives/AXe-${version}-LICENSES.txt\`). AXe adapts a keyboard detector from
-[sim-use](https://github.com/lycorp-jp/sim-use), Apache-2.0 — Copyright 2026 LY Corporation; its
-license and NOTICE ship unchanged in
-\`Contents/Resources/axe/AXe_AXe.bundle/Contents/Resources/licenses/sim-use/\`.`
-}
-
 function simHelperSection(revision: string): string {
   return `## Native simulator helper (macOS app only)
 
-\`bobine-sim-helper\` (the native iOS Simulator engine, beta) ships in
+\`bobine-sim-helper\` (the iOS Simulator engine) ships in
 \`Contents/Resources/sim-helper\`. It includes source code from [idb](https://github.com/facebook/idb)
 (FBSimulatorControl: XPC encoder, DTUHID message models, simulator XPC connection), commit
 \`${revision}\`, MIT — Copyright (c) Meta Platforms, Inc. and affiliates, modified for Bobine; its
@@ -327,7 +311,6 @@ export function renderNotices(input: NoticesInput): string {
       electronSection(input.electron, textIds),
       packagesSection(input, textIds),
       choicesSection(input.packages),
-      axeSection(input.axeVersion),
       simHelperSection(input.idbRevision),
       officeSkillsSection(input, textIds),
       fontSection(input, textIds),

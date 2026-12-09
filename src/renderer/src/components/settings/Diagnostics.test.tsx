@@ -46,7 +46,7 @@ const SYSTEM: DiagnosticGroup[] = [
     title: 'Environnement',
     checks: [
       { id: 'path', label: 'PATH', level: 'ok', detail: '/usr/bin' },
-      { id: 'axe', label: 'AXe', level: 'optional', detail: 'absent' }
+      { id: 'android', label: 'SDK Android', level: 'optional', detail: 'absent' }
     ]
   }
 ]
@@ -198,7 +198,7 @@ describe('Réglages › Diagnostic (fiche 061)', () => {
     const lines = report.split('\n')
     expect(lines.filter((l) => /^ {2}✓ Version/.test(l))).toHaveLength(1)
     expect(lines.filter((l) => /^ {2}✓ PATH/.test(l))).toHaveLength(1)
-    expect(lines.filter((l) => /^ {2}– AXe/.test(l))).toHaveLength(1)
+    expect(lines.filter((l) => /^ {2}– SDK Android/.test(l))).toHaveLength(1)
     expect(lines.filter((l) => /^ {2}✗ Connexion/.test(l))).toHaveLength(1)
     expect(report).toContain('→ Saisissez la clé d’API.')
   })

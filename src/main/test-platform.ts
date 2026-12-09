@@ -63,8 +63,9 @@ export const POSIX_PROCESSES = !ON_WINDOWS
 
 /**
  * Fonctions propres à macOS (DMG, signature et notarisation, installation par l'app elle-même,
- * Xcode, AXe) : essayées sous macOS et Linux avec de faux outils en `sh` ; absentes de Windows
- * (capacités `selfInstall` et `simulator`, fiche 145 ; paquet Windows : `pnpm package --windows`).
+ * Xcode, aide du simulateur) : essayées sous macOS et Linux avec de faux outils en `sh` ; absentes
+ * de Windows (capacités `selfInstall` et `simulator`, fiche 145 ; paquet Windows : `pnpm package
+ * --windows`).
  */
 export const MACOS_FEATURES = !ON_WINDOWS
 

@@ -29,9 +29,9 @@ import { ipcErrorText } from '../../ipc-errors'
 const REFRESH_MS = 1000
 
 /**
- * Onglet « Simulateur » : l'écran de l'appareil de la conversation dans un châssis (fiche 044),
- * en vidéo (fiche 009, avec AXe) ou par captures successives. Un clic est un toucher, un glisser
- * un balayage, la molette un défilement.
+ * Onglet « Simulateur » : l'écran de l'appareil de la conversation dans un châssis (fiche 044), en
+ * vidéo (fiche 009 ; le moteur du simulateur, fiche 344) ou par captures successives. Un clic est
+ * un toucher, un glisser un balayage, la molette un défilement.
  */
 // eslint-disable-next-line max-lines-per-function, complexity -- onglet pas encore découpé (fiche 089) : à faire comme Composer si on y retouche
 export function SimulatorTab({
@@ -370,7 +370,8 @@ export function SimulatorTab({
         {otherFailed && (
           <OtherDeviceNotice kind="ios" boot={otherFailed} onDismiss={switchBack.dismiss} />
         )}
-        {error && (
+        {/* Raison déjà dite sous la barre (moteur qui n'a pas démarré, fiche 344) : pas deux fois. */}
+        {error && error !== state.engine?.error && (
           <div className="browser-error" role="alert" data-testid="simulator-error">
             {error}
           </div>
@@ -388,11 +389,14 @@ export function SimulatorTab({
         )}
         <RotationNotice state={state} />
         {!state.touch && (
-          <div className="simulator-hint" data-testid="simulator-axe-hint">
-            {state.axe?.error ?? t('simulator.noAxe')}
+          <div className="simulator-hint" data-testid="simulator-engine-hint">
+            {state.engine?.error ?? t('simulator.noEngine')}
           </div>
         )}
-        {streamNote && !streaming && <div className="simulator-hint">{streamNote}</div>}
+        {/* Sans touchers, la raison est déjà dite au-dessus (fiche 344) : pas deux fois. */}
+        {streamNote && !streaming && state.touch && (
+          <div className="simulator-hint">{streamNote}</div>
+        )}
         <div className="simulator-screen" ref={area}>
           <div
             className={`device-stage${screen && chassis && outer && scale > 0 ? (zoom === 'fit' ? '' : ' zoomed') : ' fill'}`}

@@ -1,6 +1,6 @@
 # ADR-0092 — Rotation, écrans et charnière du simulateur par l'aide native
 
-- **Statut** : accepté (2026-12-09)
+- **Statut** : accepté (2026-12-09) — point « AXe refuse » caduc, ADR-0093
 - **Date** : 2026-12-09
 
 ## Contexte

@@ -8,12 +8,13 @@
  * Crée son propre simulateur (« Bobine Keyboard Smoke », jamais celui de l'utilisateur). Ouvre dans
  * Safari une page servie ici (le champ renvoie sa valeur à ce serveur), y tape le texte touche par
  * touche par le vrai code de Bobine (disposition lue sur l'appareil, table de l'aide), avec le
- * moteur natif puis avec AXe, compare, capture l'écran :
+ * moteur du simulateur (le seul depuis la fiche 344), capture l'écran :
  * 1. appareil **neuf**, liste des claviers jamais réglée : la disposition de la langue du Mac ;
  * 2. pour chaque mode de `--dispositions` : réglé comme mode en cours (ses seuls réglages),
  *    appareil redémarré ;
- * 3. **bascule sans redémarrage** : deux claviers (premier et dernier de `--dispositions`), puis
- *    ⌃Espace au clavier matériel ; Bobine relit la disposition avant de taper.
+ * La bascule à chaud (⌃Espace au clavier matériel) n'est plus essayée ici : elle passait par AXe,
+ * retiré (fiche 344) ; la relecture de la disposition avant chaque saisie reste couverte par les
+ * tests de `keyboard-layout.ts`.
  * Supprime le simulateur à la fin (sauf --keep).
  */
 import { execFileSync } from 'node:child_process'
@@ -51,8 +52,7 @@ const { values } = parseArgs({
     keep: { type: 'boolean' },
     captures: { type: 'string' },
     texte: { type: 'string' },
-    dispositions: { type: 'string' },
-    'bascule-seule': { type: 'boolean' }
+    dispositions: { type: 'string' }
   }
 })
 const TEXT = values.texte ?? 'Zoé a 12 € @home #1'
@@ -135,8 +135,6 @@ fetch('/value',{method:'POST',body:JSON.stringify([++n,t.value])})};let n=0</scr
 
 async function main(): Promise<void> {
   const { runCommand } = await import('../src/main/simulator/run.ts')
-  const { AxeDriver } = await import('../src/main/simulator/axe-driver.ts')
-  const { findAxe } = await import('../src/main/simulator/axe.ts')
   const { findHelper } = await import('../src/main/simulator/native/helper-path.ts')
   const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
   const { NativeDriver } = await import('../src/main/simulator/native/native-driver.ts')
@@ -144,9 +142,8 @@ async function main(): Promise<void> {
     await import('../src/main/simulator/keyboard-layout.ts')
 
   const helper = findHelper([join(root, 'vendor', 'sim-helper')])
-  const axeBinary = findAxe(process.env, [join(root, 'vendor', 'axe', 'axe')])
-  if (!helper?.sandbox || !axeBinary) {
-    console.log('✗ aide native ou AXe absents : ./scripts/build-sim-helper, pnpm fetch-axe')
+  if (!helper?.sandbox) {
+    console.log('✗ aide du moteur absente : ./scripts/build-sim-helper')
     process.exit(1)
   }
   mkdirSync(CAPTURES, { recursive: true })
@@ -156,7 +153,6 @@ async function main(): Promise<void> {
     xcrun: 'xcrun',
     keymap: helperKeymap(runCommand, () => helper, tempDir)
   })
-  const axe = new AxeDriver(runCommand, axeBinary)
   const native = new NativeDriver({
     helper,
     run: runCommand,
@@ -200,10 +196,9 @@ async function main(): Promise<void> {
   /**
    * Ses seuls réglages, ceux d'un utilisateur qui a réglé sa liste de claviers : la liste, marquée
    * réglée ; le mode en cours est celui qu'iOS note lui-même (au démarrage : le premier de la
-   * liste). `noted` : écrit aussi le mode en cours et ses compagnons comme le faisait l'essai
-   * d'avant (contre-relecture 338 : état fabriqué ?), pour comparer.
+   * liste).
    */
-  const setKeyboards = (modes: string[], noted = false) => {
+  const setKeyboards = (modes: string[]) => {
     spawnDefaults('-g', 'AppleKeyboardsExpanded', '-int', '1')
     spawnDefaults('-g', 'AppleKeyboards', '-array', ...modes)
     for (const key of [
@@ -213,12 +208,6 @@ async function main(): Promise<void> {
       'KeyboardLastUsedForLanguage'
     ])
       deleteDefault(KEYBOARD, key)
-    const [current = ''] = modes
-    if (noted) {
-      spawnDefaults(KEYBOARD, 'KeyboardLastUsed', current)
-      spawnDefaults(KEYBOARD, 'KeyboardLastChosen', current)
-      spawnDefaults(KEYBOARD, 'KeyboardsCurrentAndNext', '-array', current, current)
-    }
   }
   /** Exports réels gardés pour les fixtures des tests (même appareil, même instant). */
   const saveExports = (name: string) => {
@@ -237,7 +226,7 @@ async function main(): Promise<void> {
       .join(' ; ')
   }
   /** Page ouverte, champ au point par le moteur qui tape ensuite. */
-  const openField = async (label: string, driver: typeof native | typeof axe) => {
+  const openField = async (label: string, driver: typeof native) => {
     page.reset()
     xcrun('simctl', 'openurl', udid, `${page.url}?${Date.now()}`)
     // Essai manuel : on attend ce que la page signale (chargée, champ au point), borné.
@@ -250,41 +239,29 @@ async function main(): Promise<void> {
     await sleep(1500) // clavier affiché : une frappe pendant son animation se perd
   }
   /**
-   * `refusalAllowed` : réglages fabriqués par l'essai (comparaison) ; un refus de Bobine y est une
-   * issue juste, une saisie aussi si le texte arrive tel qu'écrit.
+   * Le texte tapé touche par touche dans le champ de la page ; un échec est rouge, sans relance.
    */
-  const typeAndCheck = async (step: string, expectedLayout: string, refusalAllowed = false) => {
-    for (const [label, driver] of [
-      ['moteur natif', native],
-      ['AXe 2.0.4', axe]
-    ] as const) {
-      // Un moteur en échec est rouge et n'empêche pas l'autre (ni relance ni contournement).
-      try {
-        await openField(label, driver)
-        const plan = await keyboard.plan(udid, TEXT).catch((error: unknown) => {
-          if (!refusalAllowed) throw error
-          check(true, `${label} : refusé`, String(error))
-          return undefined
-        })
-        if (!plan) continue
-        check(
-          plan.note === `Typed for the simulator's ${expectedLayout} keyboard layout.`,
-          `${label} : disposition lue`,
-          plan.note
-        )
-        await driver.typeStrokes(udid, plan.strokes)
-        for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)
-        const shot = join(CAPTURES, `338-${step}-${label.startsWith('AXe') ? 'axe' : 'natif'}.png`)
-        // Par un fichier : avec Xcode 27, `screenshot -` écrit un fichier nommé « - » (simctl.ts).
-        execFileSync('xcrun', ['simctl', 'io', udid, 'screenshot', shot], { stdio: 'ignore' })
-        check(
-          page.value() === TEXT,
-          `${label} : « ${page.value()} »`,
-          `${plan.strokes.length} frappes ; ${shot}`
-        )
-      } catch (error) {
-        check(false, `${label} : échec`, String(error).split('\n')[0])
-      }
+  const typeAndCheck = async (step: string, expectedLayout: string) => {
+    try {
+      await openField('moteur', native)
+      const plan = await keyboard.plan(udid, TEXT)
+      check(
+        plan.note === `Typed for the simulator's ${expectedLayout} keyboard layout.`,
+        'disposition lue',
+        plan.note
+      )
+      await native.typeStrokes(udid, plan.strokes)
+      for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)
+      const shot = join(CAPTURES, `338-${step}.png`)
+      // Par un fichier : avec Xcode 27, `screenshot -` écrit un fichier nommé « - » (simctl.ts).
+      execFileSync('xcrun', ['simctl', 'io', udid, 'screenshot', shot], { stdio: 'ignore' })
+      check(
+        page.value() === TEXT,
+        `« ${page.value()} »`,
+        `${plan.strokes.length} frappes ; ${shot}`
+      )
+    } catch (error) {
+      check(false, 'échec', String(error).split('\n')[0])
     }
   }
   const layoutName = (mode: string) => {
@@ -297,10 +274,8 @@ async function main(): Promise<void> {
    * Condition attendue avant le premier geste : l'appareil démarré (`bootstatus -b`), Safari lancé
    * (`simctl launch` rend la main une fois l'app lancée : un `openurl` juste après un démarrage a
    * échoué à chaque fois, « Operation timed out »), puis la page qui signale « chargée » et
-   * « champ au point » (états réels, relevés par la page). Pas de
-   * lecture d'écran par AXe ici : juste après un démarrage, `axe describe-ui` a échoué à chaque
-   * essai (« Timed out creating the simulator remote automation session », défaut connu hors fiche
-   * 338) alors que toucher et taper marchaient. Un geste en échec est rouge, sans relance.
+   * « champ au point » (états réels, relevés par la page), sans lecture de l'écran. Un geste en
+   * échec est rouge, sans relance.
    */
   const screenReady = () => {
     xcrun('simctl', 'bootstatus', udid, '-b')
@@ -310,58 +285,27 @@ async function main(): Promise<void> {
   try {
     // 1. Appareil neuf : liste jamais réglée, la disposition suit la langue (celle du Mac).
     screenReady()
-    if (!values['bascule-seule']) {
-      const global = exported('-g')
-      const language = /<key>AppleLanguages<\/key>\s*<array>\s*<string>([^<]+)</.exec(global)?.[1]
-      console.log(`— appareil neuf, langue ${language}`)
-      check(
-        !global.includes('AppleKeyboards') && !exported(KEYBOARD).includes('Keyboard'),
-        'appareil neuf : aucune liste de claviers ni mode noté'
-      )
-      if (!language) throw new Error('appareil neuf sans langue')
-      saveExports('neuf-demarrage')
-      await typeAndCheck(`neuf-${language}`, layoutName(language.replace('-', '_')))
-      // Après le premier affichage du clavier : ce qu'iOS a noté de lui-même (contre-relecture, M1).
-      saveExports('neuf-apres-clavier')
-      console.log(`  après le premier clavier : ${keyboardKeys()}`)
+    const global = exported('-g')
+    const language = /<key>AppleLanguages<\/key>\s*<array>\s*<string>([^<]+)</.exec(global)?.[1]
+    console.log(`— appareil neuf, langue ${language}`)
+    check(
+      !global.includes('AppleKeyboards') && !exported(KEYBOARD).includes('Keyboard'),
+      'appareil neuf : aucune liste de claviers ni mode noté'
+    )
+    if (!language) throw new Error('appareil neuf sans langue')
+    saveExports('neuf-demarrage')
+    await typeAndCheck(`neuf-${language}`, layoutName(language.replace('-', '_')))
+    // Après le premier affichage du clavier : ce qu'iOS a noté de lui-même (contre-relecture, M1).
+    saveExports('neuf-apres-clavier')
+    console.log(`  après le premier clavier : ${keyboardKeys()}`)
 
-      // 2. Chaque mode, seul dans la liste, appareil redémarré.
-      for (const mode of MODES) {
-        const input = inputMode(mode)
-        console.log(`— ${input}`)
-        setKeyboards([input])
-        reboot()
-        await typeAndCheck(mode, layoutName(mode))
-      }
-    }
-
-    // 3. Deux claviers, puis bascule à chaud (⌃Espace au clavier matériel), sans redémarrage ;
-    // deux fois : réglages d'un utilisateur, puis ceux qu'écrivait l'essai d'avant (comparaison).
-    const [first = 'fr_FR', second = 'en_US'] = [MODES[0], MODES.at(-1)]
-    for (const noted of [false, true]) {
-      if (first === second) break
-      const tag = noted ? '-mode-ecrit' : ''
-      console.log(
-        `— bascule ${first} → ${second} sans redémarrage${noted ? ' (mode écrit par l’essai)' : ''}`
-      )
-      setKeyboards([inputMode(first), inputMode(second)], noted)
+    // 2. Chaque mode, seul dans la liste, appareil redémarré.
+    for (const mode of MODES) {
+      const input = inputMode(mode)
+      console.log(`— ${input}`)
+      setKeyboards([input])
       reboot()
-      console.log(`  au démarrage : ${keyboardKeys()}`)
-      await typeAndCheck(`bascule${tag}-avant-${first}`, layoutName(first))
-      await openField('bascule', native)
-      // ⌃Espace : clavier suivant (Contrôle gauche 224, Espace 44).
-      execFileSync(axeBinary, ['key-combo', '--modifiers', '224', '--key', '44', '--udid', udid])
-      // Lecture bornée de ce qu'iOS note du mode en cours (aucun seuil de temps jugé).
-      for (
-        let i = 0;
-        i < 20 && !keyboardKeys().includes(`KeyboardLastUsed=${inputMode(second)}`);
-        i++
-      )
-        await sleep(250)
-      console.log(`  après ⌃Espace : ${keyboardKeys()}`)
-      saveExports(`bascule${tag}`)
-      await typeAndCheck(`bascule${tag}-apres-${second}`, layoutName(second), noted)
-      console.log(`  après la saisie : ${keyboardKeys()}`)
+      await typeAndCheck(mode, layoutName(mode))
     }
   } finally {
     native.dispose()

@@ -5,12 +5,11 @@
  * commandes à taper.
  */
 import { existsSync } from 'node:fs'
-import { dirname } from 'node:path'
 import type { AgentSnapshot } from '@shared/agent'
 import type { DiagnosticCheck, DiagnosticGroup } from '@shared/diagnostics'
 import type { AgentAnnouncement } from './agent/capabilities'
 import type { AgentProfile } from './agent/profiles'
-import { checkAxe } from './simulator/axe'
+import type { DriverCheck } from './simulator/driver'
 import type { Run } from './simulator/run'
 import { SCREEN_RECORDING_SETTINGS, type ScreenAccess } from './screen-capture'
 import { Simctl } from './simulator/simctl'
@@ -58,10 +57,15 @@ export interface SystemFacts {
   run: Run
   /** `xcrun` du simulateur iOS ; absent : pas de groupe iOS (simulateur absent, fiche 145). */
   xcrun?: string
-  /** Binaire d'AXe retenu par l'app ; absent : introuvable. */
-  axe?: string
-  /** Comment l'obtenir quand il manque (développement : `pnpm fetch-axe`). */
-  axeInstallHint?: string
+  /**
+   * Moteur du simulateur iOS (fiche 344) : sa vérification, l'explication d'un problème (traduite,
+   * avec la marche à suivre) et le chemin de son aide ; absent : pas de ligne.
+   */
+  simulatorEngine?: {
+    check: () => Promise<DriverCheck>
+    problemText: (check: DriverCheck) => string | undefined
+    path: () => string | undefined
+  }
   /** Racine du SDK Android trouvée ; absente : introuvable. */
   androidSdk?: string
   /** Autorisation « Enregistrement de l'écran » (captures, fiche 062), selon macOS. */
@@ -73,12 +77,6 @@ export function tildify(path: string, home: string): string {
   return home && (path === home || path.startsWith(`${home}/`))
     ? `~${path.slice(home.length)}`
     : path
-}
-
-/** Chemin dans une commande à taper : entre guillemets, `$HOME` pour le dossier personnel. */
-function shellPath(path: string, home: string): string {
-  const shown = home && path.startsWith(`${home}/`) ? `$HOME${path.slice(home.length)}` : path
-  return `"${shown}"`
 }
 
 /** Où en savoir plus quand une vérification échoue. */
@@ -205,8 +203,11 @@ async function iosGroup(facts: SystemFacts & { xcrun: string }): Promise<Diagnos
       detail: `${name || 'Xcode'} · ${tildify(developer, home)}`
     })
   }
+  // Sans Xcode complet, la ligne Xcode dit déjà quoi faire : ni simulateurs à lister, ni moteur
+  // (qui se dirait prêt sans rien à piloter).
   if (xcode) checks.push(await simulatorsCheck(facts))
-  checks.push(await axeCheck(facts))
+  if (xcode && facts.simulatorEngine)
+    checks.push(await engineCheck(facts.simulatorEngine, facts.home))
   return { id: 'ios', title: t('diagnostics.group.ios'), checks }
 }
 
@@ -245,46 +246,26 @@ async function simulatorsCheck(facts: SystemFacts & { xcrun: string }): Promise<
   }
 }
 
-async function axeCheck(facts: SystemFacts): Promise<DiagnosticCheck> {
-  const { run, home, axe } = facts
-  const base = { id: 'axe', label: t('diagnostics.check.axe') }
-  const check = await checkAxe(run, axe || undefined)
-  if (!check.ok) {
-    if (check.problem === 'missing') {
-      return {
-        ...base,
-        level: 'optional',
-        detail: t('diagnostics.check.axeMissing'),
-        fix: facts.axeInstallHint ?? t('diagnostics.check.axeMissingFix')
-      }
-    }
-    return {
-      ...base,
-      level: 'warning',
-      detail:
-        check.problem === 'too-old'
-          ? t('diagnostics.check.axeTooOld', { version: check.version ?? '?' })
-          : check.detail
-            ? t('diagnostics.check.axeSilentDetail', { detail: check.detail })
-            : t('diagnostics.check.axeSilent'),
-      fix: facts.axeInstallHint ?? t('diagnostics.check.axeTooOldFix')
-    }
+/** Moteur du simulateur (fiche 344) : prêt, ou ce qui manque et quoi faire (sans repli). */
+async function engineCheck(
+  engine: NonNullable<SystemFacts['simulatorEngine']>,
+  home: string
+): Promise<DiagnosticCheck> {
+  const base = { id: 'simulatorEngine', label: t('diagnostics.check.simulatorEngine') }
+  const check = await engine.check().catch((error: unknown): DriverCheck => ({
+    ok: false,
+    problem: 'unusable',
+    detail: messageOf(error)
+  }))
+  const path = engine.path()
+  const where = path ? ` · ${tildify(path, home)}` : ''
+  if (check.ok) return { ...base, level: 'ok', detail: `${check.version}${where}` }
+  return {
+    ...base,
+    level: 'warning',
+    detail: t('diagnostics.check.simulatorEngineUnusable'),
+    fix: engine.problemText(check) ?? ''
   }
-  const where = axe ? ` · ${tildify(axe, home)}` : ''
-  // Attribut posé par un téléchargement dans un navigateur : macOS peut bloquer le binaire.
-  const quarantined =
-    !!axe &&
-    (await run('xattr', ['-p', 'com.apple.quarantine', axe], { timeoutMs: 5_000 })).code === 0
-  if (quarantined && axe) {
-    return {
-      ...base,
-      level: 'warning',
-      detail: t('diagnostics.check.axeQuarantine', { version: check.version, where }),
-      fix: t('diagnostics.check.axeQuarantineFix'),
-      command: `xattr -dr com.apple.quarantine ${shellPath(dirname(axe), home)}`
-    }
-  }
-  return { ...base, level: 'ok', detail: `${check.version}${where}` }
 }
 
 function androidGroup(facts: SystemFacts): DiagnosticGroup {

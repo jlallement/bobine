@@ -3,12 +3,12 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { ToolContext } from '../mcp/tools'
-import type { SimDevice, SimulatorDriverId, SimulatorRecordingEnded } from '@shared/simulator'
-import { DriverRegistry } from './drivers'
+import type { SimDevice, SimulatorRecordingEnded } from '@shared/simulator'
+import { fixedEngine } from './engine'
 import { FakeDriver } from './fake-driver'
 import { FakeHelper } from './native/fake-helper.testing'
 import { NativeDriver } from './native/native-driver'
-import { RecordingRefused, RECORDING_NEEDS_NATIVE, SimulatorRecordings } from './recording'
+import { RecordingRefused, SimulatorRecordings } from './recording'
 import type { Run } from './run'
 import { SimulatorManager } from './simulator-manager'
 import { recordController } from './simulator-setup'
@@ -30,24 +30,22 @@ const run: Run = async (_file, args) => ({
   stderr: ''
 })
 
-function setup(
-  options: { engine?: SimulatorDriverId; free?: number; native?: FakeDriver | NativeDriver } = {}
-) {
-  const axe = new FakeDriver('axe', '/vendor/axe')
-  const native = options.native ?? new FakeDriver('native')
-  const registry = new DriverRegistry()
-  registry.register({ id: 'axe', availability: () => ({ available: true }), create: () => axe })
-  registry.register({
-    id: 'native',
-    availability: () => ({ available: true }),
-    create: () => native
+/** Moteur natif sur un Mac sans Xcode 27 : il ne démarre rien et dit pourquoi (fiche 344). */
+const withoutXcode27 = () =>
+  new NativeDriver({
+    helper: { binary: '/faux/aide', sandbox: undefined },
+    coreSimulator: '1051.17',
+    platform: 'darwin',
+    run,
+    tempDir: '/tmp/bobine-344'
   })
+
+function setup(options: { free?: number; native?: FakeDriver | NativeDriver } = {}) {
+  const native = options.native ?? new FakeDriver()
   const dir = join(mkdtempSync(join(tmpdir(), 'bobine-342-rec-')), 'Bobine')
   const manager = new SimulatorManager({
     run,
-    axeBinary: undefined,
-    drivers: registry,
-    driverChoice: () => options.engine ?? 'native',
+    engine: fixedEngine(native),
     resize: () => ({ data: '', width: 1, height: 1, sourceWidth: 1, sourceHeight: 1 }),
     emitState: () => {},
     recordingsDir: () => dir,
@@ -71,7 +69,7 @@ function setup(
   /** Dernière fin de la conversation, gardée par le main pour l'onglet (`lastRecording`). */
   const ended = (id = 'c1'): SimulatorRecordingEnded | undefined =>
     manager.recordings?.lastEnded(id)
-  return { manager, axe, native, dir, ended, call }
+  return { manager, native, dir, ended, call }
 }
 
 describe('enregistrements par conversation (fiche 342)', () => {
@@ -107,13 +105,13 @@ describe('enregistrements par conversation (fiche 342)', () => {
     }
   })
 
-  it('moteur AXe : refus « engine » qui propose le natif ; bouton impossible', async () => {
-    const { manager } = setup({ engine: 'axe' })
+  it('sans Xcode 27 : bouton impossible, refus qui dit quoi faire, rien ne démarre (fiche 344)', async () => {
+    const { manager } = setup({ native: withoutXcode27() })
     expect((await manager.state('c1')).canRecord).toBeUndefined()
     const refusal = await manager.startRecording('c1', 'user', 10).catch((e: unknown) => e)
-    expect(refusal).toBeInstanceOf(RecordingRefused)
-    expect((refusal as RecordingRefused).reason).toBe('engine')
-    expect((refusal as Error).message).toBe(RECORDING_NEEDS_NATIVE)
+    expect(refusal).toBeInstanceOf(Error)
+    expect(refusal).not.toBeInstanceOf(RecordingRefused)
+    expect((refusal as Error).message).toMatch(/install Xcode 27/)
   })
 
   it('disque presque plein : refus « disk », rien ne démarre', async () => {
@@ -145,7 +143,7 @@ describe('enregistrements par conversation (fiche 342)', () => {
       free: async () => 50 * 1024 ** 3,
       now: () => new Date(2026, 11, 9, 10, 0, 0).getTime()
     })
-    const driver = new FakeDriver('native')
+    const driver = new FakeDriver()
     await Promise.all([
       recordings.start('c1', { udid: 'U1', name: 'iPhone 17' } as SimDevice, driver, 'user', 10),
       recordings.start('c2', { udid: 'U2', name: 'iPhone 17' } as SimDevice, driver, 'user', 10)
@@ -234,10 +232,10 @@ describe('outil ios_record (fiche 342)', () => {
     await expect(call('ios_record', { action: 'stop' })).rejects.toThrow(/recording was lost/)
   })
 
-  it('moteur AXe : refus clair qui propose le natif', async () => {
-    const { call } = setup({ engine: 'axe' })
+  it('sans Xcode 27 : refus clair pour l’agent, avec quoi faire (fiche 344)', async () => {
+    const { call } = setup({ native: withoutXcode27() })
     await expect(call('ios_record', { action: 'start' })).rejects.toThrow(
-      /needs the native simulator engine.*Settings/
+      /needs Xcode 27: tell the user to install Xcode 27/
     )
   })
 

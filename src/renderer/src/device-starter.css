@@ -478,35 +478,16 @@
   text-wrap: balance;
 }
 
-/* Moteur autre que celui par défaut (fiche 337) : son nom (« Natif (bêta) ») toujours lisible,
-   suivi de « · lecture de l'écran : AXe », cédée la première quand la barre manque de place,
-   puis masquée en panneau étroit, plutôt que de rogner le nom de l'appareil. */
-.simulator-bar .simulator-engine {
-  display: flex;
-  min-width: 0;
-  flex-shrink: 1;
-  white-space: nowrap;
-}
-
-/* Panneau étroit avec un autre moteur : le nom de l'appareil (au moins le début) et celui du moteur
-   restent ; la cadence, le niveau de zoom et « 1:1 » leur cèdent la place (dézoomer, ajuster et
-   zoomer restent). */
+/* Panneau étroit (fiche 337, sans repère de moteur depuis la fiche 344) : le nom de l'appareil
+   garde au moins « iPhone 18… » ; la cadence et le niveau de zoom lui cèdent la place (dézoomer,
+   ajuster, « 1:1 » et zoomer restent ; les deux reviennent en panneau large). */
 @container (max-width: 460px) {
-  .simulator-bar .simulator-engine {
-    flex-shrink: 0;
+  .simulator-bar .ds-name {
+    min-width: 96px;
   }
 
-  .simulator-bar:has(.simulator-engine) .ds-name {
-    min-width: 72px;
-  }
-
-  .simulator-bar:has(.simulator-engine) .simulator-fps,
-  .simulator-bar:has(.simulator-engine) .device-zoom-level,
-  .simulator-bar:has(.simulator-engine) .device-zoom button:has(.device-zoom-actual) {
+  .simulator-bar .simulator-fps,
+  .simulator-bar .device-zoom-level {
     display: none;
   }
-}
-
-.simulator-bar .simulator-engine > span:first-child {
-  flex-shrink: 0;
 }

@@ -185,9 +185,10 @@ L'onglet **iOS** montre le simulateur en direct : l'agent peut le démarrer, ins
 l'app, toucher l'écran, faire des captures et filmer un geste. Vous pouvez aussi toucher et faire
 défiler l'app vous-même.
 
-Il faut Xcode complet (pas seulement les outils en ligne de commande), un runtime iOS et un
-simulateur (Xcode › Window › Devices and Simulators). Les touchers et la vidéo passent par AXe,
-livré avec Bobine. Réglages › Diagnostic vérifie le tout.
+Il faut Xcode 27 complet (pas seulement les outils en ligne de commande), un runtime iOS et un
+simulateur (Xcode › Window › Devices and Simulators). Les touchers, la lecture de l'écran et la
+vidéo passent par le moteur du simulateur, livré avec Bobine. Sans Xcode 27, l'onglet le dit et
+explique quoi faire. Réglages › Diagnostic vérifie le tout.
 
 - En haut : **Dézoomer**, **Ajuster au panneau** (par défaut), **Taille réelle** (1:1),
   **Zoomer**. Zoomé, la molette déplace la vue.

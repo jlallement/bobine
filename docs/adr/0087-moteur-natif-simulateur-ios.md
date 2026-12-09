@@ -1,6 +1,6 @@
 # ADR-0087 — Moteur natif du simulateur iOS, en bêta à côté d'AXe
 
-- **Statut** : accepté (2026-12-08)
+- **Statut** : accepté (2026-12-08) ; parties AXe (moteur par défaut, retour à AXe par le réglage) remplacées par ADR-0093
 - **Date** : 2026-12-08
 
 ## Contexte

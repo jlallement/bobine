@@ -66,8 +66,6 @@ export interface Settings {
   maxChildren?: number
   /** Proposer des conversations filles (fiche 118) ; « Quand ça s'y prête » si absent. */
   childProposals?: Preferences['childProposals']
-  /** Moteur du simulateur iOS (fiche 336) ; AXe si absent. */
-  simulatorDriver?: Preferences['simulatorDriver']
   /** Conversations gardées actives au plus (fiche 102) ; 6 si absent. */
   maxLive?: number
   /** Éditeur de « Ouvrir dans… » (fiche 156) ; absent : le premier installé. */
@@ -159,7 +157,6 @@ const KNOWN: Record<keyof Settings, true> = {
   browserKeepCookies: true,
   maxChildren: true,
   childProposals: true,
-  simulatorDriver: true,
   maxLive: true,
   editor: true,
   stalledCommandMinutes: true,
@@ -193,9 +190,18 @@ const KNOWN: Record<keyof Settings, true> = {
   extra: true
 }
 
+/**
+ * Champs retirés par Bobine elle-même : ni lus ni gardés, donc effacés du fichier à la prochaine
+ * écriture. `simulatorDriver` : le moteur du simulateur iOS (fiche 344, ADR-0093), il n'y en a plus
+ * qu'un.
+ */
+const RETIRED: ReadonlySet<string> = new Set(['simulatorDriver'])
+
 /** Champs d'une version plus récente, gardés pour la prochaine écriture. */
 function unknownFields(obj: Record<string, unknown>): Record<string, unknown> | undefined {
-  const extra = Object.fromEntries(Object.entries(obj).filter(([key]) => !(key in KNOWN)))
+  const extra = Object.fromEntries(
+    Object.entries(obj).filter(([key]) => !(key in KNOWN) && !RETIRED.has(key))
+  )
   return Object.keys(extra).length ? extra : undefined
 }
 

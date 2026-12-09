@@ -83,9 +83,9 @@ export function SimulatorRecordButton({
     return (
       <RecordingIndicator recording={recording} elapsed={elapsed} pending={pending} onStop={stop} />
     )
-  // Moteur qui n'enregistre pas (AXe) : grisé avec sa raison, plutôt qu'absent.
+  // Moteur indisponible (fiche 344) : grisé avec sa raison, plutôt qu'absent.
   const unavailable = !state.canRecord
-  const label = unavailable ? t('simulator.record.needsNative') : t('simulator.record.start')
+  const label = unavailable ? t('simulator.record.unavailable') : t('simulator.record.start')
   return (
     <Tip label={label}>
       <button

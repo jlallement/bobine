@@ -199,7 +199,6 @@ export const READ_ONLY_SAFE = [
   'simulator:swipe',
   'simulator:button',
   'simulator:touch',
-  'simulator:drivers',
   'simulator:startStream',
   'simulator:stopStream',
   // Enregistrer une vidéo (fiche 342) : le fichier va dans ~/Movies/Bobine, jamais dans le profil ;

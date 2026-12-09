@@ -65,7 +65,7 @@ export interface SimulatorRecordingEnded {
 
 /** Réponse de `simulator:record` : `refused` quand l'enregistrement n'a pas démarré. */
 export interface SimulatorRecordStart {
-  refused?: 'busy' | 'engine' | 'disk' | 'failed'
+  refused?: 'busy' | 'disk' | 'failed'
   /** Détail du refus (anglais, message du main), montré en bulle. */
   detail?: string
 }
@@ -114,14 +114,7 @@ export type SimulatorTurningView =
  * Refus d'une rotation ou d'une posture (fiche 343), dits au panneau dans sa langue : le main les
  * rend sous la forme `SIMULATOR_TURN_REFUSED:<raison>` (le texte anglais reste pour l'agent).
  */
-export const SIMULATOR_TURN_REFUSALS = [
-  'needsNative',
-  'nativeFailed',
-  'recording',
-  'turning',
-  'touching',
-  'noHinge'
-] as const
+export const SIMULATOR_TURN_REFUSALS = ['recording', 'turning', 'touching', 'noHinge'] as const
 export type SimulatorTurnRefusal = (typeof SIMULATOR_TURN_REFUSALS)[number]
 export const SIMULATOR_TURN_REFUSED = 'SIMULATOR_TURN_REFUSED'
 
@@ -144,18 +137,18 @@ export interface SimulatorState {
   screenUnreadable?: boolean
   /** Taille de l'écran en points (coordonnées des touchers), si connue. */
   screen: { width: number; height: number } | null
-  /** AXe utilisable (présent, version suffisante) : touchers, glisser, saisie, lecture, vidéo. */
+  /**
+   * Moteur utilisable (Xcode 27, aide présente et qui répond) : touchers, saisie, lecture, vidéo.
+   */
   touch: boolean
   /**
-   * Moteur en service (fiche 336) : version, problème, et chemin de son programme. Le nom du champ
-   * date d'avant les moteurs (AXe seul) ; `driver` dit lequel il décrit.
+   * Moteur du simulateur (fiche 344 : le moteur natif, seul) : version de son aide, problème dit à
+   * l'utilisateur (traduit), et chemin de son programme.
    */
-  axe?: { version?: string; error?: string; path?: string }
-  /** Moteur qui pilote l'appareil (fiche 336) ; absent : AXe (états d'avant la fiche). */
-  driver?: SimulatorDriverId
+  engine?: { version?: string; error?: string; path?: string }
   /** Le doigt peut suivre le pointeur (`simulator:touch` : appui, déplacements, relâchement). */
   liveTouch?: true
-  /** Le moteur sait enregistrer une vidéo (fiche 342 : le moteur natif). */
+  /** Enregistrement vidéo possible (fiche 342) : moteur utilisable, dossier des vidéos connu. */
   canRecord?: true
   /** Enregistrement vidéo en cours sur l'appareil de la conversation. */
   recording?: SimulatorRecordingView
@@ -164,7 +157,7 @@ export interface SimulatorState {
    * ferme : vue même si l'onglet était fermé ou sur une autre conversation à ce moment-là.
    */
   lastRecording?: SimulatorRecordingEnded
-  /** Le moteur sait tourner l'appareil (fiche 343 : le moteur natif). */
+  /** Rotation et posture possibles (fiche 343) : moteur utilisable. */
   canRotate?: true
   /** Orientation de l'écran, quand le moteur la connaît (fiche 343). */
   orientation?: SimulatorOrientationView
@@ -177,54 +170,4 @@ export interface SimulatorState {
    * rotation et posture refusées.
    */
   deviceRecording?: true
-  /** « Automatique » a quitté le natif, qui n'a pas démarré : AXe sert (fiche 343, m6). */
-  nativeFellBack?: true
-}
-
-/**
- * Moteurs du simulateur iOS (fiche 336) : `axe` (AXe 2.0.4, livré) et `native` (aide persistante
- * écrite pour Bobine, fiche 337). L'ordre est celui du réglage.
- */
-export const SIMULATOR_DRIVERS = ['axe', 'native'] as const
-export type SimulatorDriverId = (typeof SIMULATOR_DRIVERS)[number]
-
-/** Moteur de repli, toujours inscrit : sert quand le moteur voulu ne peut pas servir. */
-export const FALLBACK_SIMULATOR_DRIVER: SimulatorDriverId = 'axe'
-
-export function isSimulatorDriverId(value: unknown): value is SimulatorDriverId {
-  return SIMULATOR_DRIVERS.includes(value as SimulatorDriverId)
-}
-
-/**
- * Choix du réglage « Moteur du simulateur iOS » (fiche 339, ADR-0089) : `auto` (par défaut : le
- * natif s'il est disponible, sinon AXe), ou un moteur choisi à la main.
- */
-export const SIMULATOR_DRIVER_CHOICES = ['auto', ...SIMULATOR_DRIVERS] as const
-export type SimulatorDriverChoice = (typeof SIMULATOR_DRIVER_CHOICES)[number]
-export const DEFAULT_SIMULATOR_DRIVER_CHOICE: SimulatorDriverChoice = 'auto'
-/** Moteur voulu par « Automatique », quand il est disponible. */
-export const AUTO_SIMULATOR_DRIVER: SimulatorDriverId = 'native'
-
-export function isSimulatorDriverChoice(value: unknown): value is SimulatorDriverChoice {
-  return SIMULATOR_DRIVER_CHOICES.includes(value as SimulatorDriverChoice)
-}
-
-/** Pourquoi un moteur ne peut pas être choisi ; une clé de texte par raison (i18n). */
-export const SIMULATOR_DRIVER_REASONS = ['notYet', 'missing', 'needsXcode27'] as const
-export type SimulatorDriverReason = (typeof SIMULATOR_DRIVER_REASONS)[number]
-
-/** Un moteur tel que le montre le réglage. */
-export interface SimulatorDriverInfo {
-  id: SimulatorDriverId
-  available: boolean
-  /** Raison, quand il n'est pas disponible. */
-  reason?: SimulatorDriverReason
-}
-
-/** Canal `simulator:drivers` (fiche 339) : les moteurs, et celui que « Automatique » emploie. */
-export interface SimulatorDriversView {
-  drivers: SimulatorDriverInfo[]
-  auto: SimulatorDriverId
-  /** « Automatique » a quitté le natif, qui n'a pas démarré (jusqu'au prochain lancement). */
-  autoFellBack?: true
 }

@@ -7,7 +7,7 @@ import type { AppTool, AppToolModule, ToolContext, ToolResult } from '../mcp/too
 import { panelToolFactory, pointArg, textResult } from '../mcp/tools'
 import type { CommandMemory } from '../approvals'
 import { approveCommand } from '../mcp/command-approval'
-import type { HardwareButton } from './axe'
+import type { HardwareButton } from './driver'
 import type { Run } from './run'
 import type { SimulatorManager } from './simulator-manager'
 import type { SimulatorBoot } from './simulator-boot'
@@ -527,7 +527,7 @@ function createTools(
       deviceFilmstripTool({
         name: 'ios_filmstrip',
         description:
-          'Film the simulator screen while running gestures, then get ONE contact-sheet image: frames from the live video stream, numbered in reading order, with their times. Use it to see what happens DURING a gesture or a transition (scroll, pull to refresh, navigation push, keyboard appearing, animation glitches), which separate screenshots cannot show. `actions`: items { "tool": "ios_tap" | "ios_swipe" | "ios_type" | "ios_button" | "ios_open_url", "args": { … } }, run in order while filming; omit them to just watch (loading, animation). Frames come from the live stream of the simulator engine (native engine or AXe). To get a real video file to keep or share, use ios_record instead.',
+          'Film the simulator screen while running gestures, then get ONE contact-sheet image: frames from the live video stream, numbered in reading order, with their times. Use it to see what happens DURING a gesture or a transition (scroll, pull to refresh, navigation push, keyboard appearing, animation glitches), which separate screenshots cannot show. `actions`: items { "tool": "ios_tap" | "ios_swipe" | "ios_type" | "ios_button" | "ios_open_url", "args": { … } }, run in order while filming; omit them to just watch (loading, animation). Frames come from the live stream of the simulator engine. To get a real video file to keep or share, use ios_record instead.',
         panel: 'simulator',
         filmable: FILMABLE,
         tools,

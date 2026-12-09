@@ -159,6 +159,41 @@ describe('settings', () => {
   })
 })
 
+describe('moteur du simulateur iOS retiré (fiche 344, ADR-0093)', () => {
+  for (const value of ['auto', 'axe', 'native', 'inconnu', 1, null]) {
+    it(`simulatorDriver ${JSON.stringify(value)} : ignoré au chargement, effacé à l’écriture suivante, le reste gardé`, () => {
+      const file = join(mkdtempSync(join(tmpdir(), 'bobine-344-')), 'settings.json')
+      writeFileSync(
+        file,
+        JSON.stringify({
+          recentWorkspaces: ['/p'],
+          simulatorDriver: value,
+          theme: 'dark',
+          champDuFutur: { garde: true }
+        })
+      )
+      const loaded = loadSettings(file)
+      expect(loaded).not.toHaveProperty('simulatorDriver')
+      expect(loaded.extra).toEqual({ champDuFutur: { garde: true } })
+      const store = new SettingsStore({
+        initial: loaded,
+        save: (next) => saveSettings(file, next),
+        profiles: []
+      })
+      expect(store.preferences()).not.toHaveProperty('simulatorDriver')
+      store.setPreferences({ maxLive: 2 })
+      const written = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
+      expect(written).not.toHaveProperty('simulatorDriver')
+      expect(written).toMatchObject({
+        recentWorkspaces: ['/p'],
+        theme: 'dark',
+        maxLive: 2,
+        champDuFutur: { garde: true }
+      })
+    })
+  }
+})
+
 describe('avis de version déjà montrés : réglages abîmés (fiche 198)', () => {
   it('versionNotices mal formé : ignoré sans planter, le reste relu', () => {
     const dir = mkdtempSync(join(tmpdir(), 'reglages-avis-'))

@@ -11,7 +11,7 @@
  * Electron : l'archive Windows officielle de la version installée, téléchargée par @electron/get
  * (cache partagé) et vérifiée par les sommes SHA-256 livrées avec le paquet `electron`
  * (`checksums.json`) ; jamais l'Electron du système qui construit (`electronDist`, fiche 065, est
- * celui du Mac). Ni signature (D3) ni AXe.
+ * celui du Mac). Ni signature (D3) ni aide du simulateur iOS.
  *
  * Fichiers : la liste `files` de la racine d'electron-builder.yml, reprise et adaptée à Windows
  * (`windowsFiles`) dans une configuration temporaire : electron-builder ne garde que les exclusions
@@ -223,8 +223,8 @@ export function windowsPackageProblems(
     }
     if (f.endsWith('.pdb')) problems.push(`symboles de débogage livrés : ${f}`)
     if (/(^|\/)(winpty\.dll|winpty-agent\.exe)$/.test(f)) problems.push(`winpty livré : ${f}`)
-    // Agent factice et AXe : jamais dans l'app livrée (fiche 012, macOS seulement pour AXe).
-    if (/mock-agent|(^|\/)axe\//.test(f)) problems.push(`fichier de développement livré : ${f}`)
+    // Agent factice : jamais dans l'app livrée (fiche 012).
+    if (/mock-agent/.test(f)) problems.push(`fichier de développement livré : ${f}`)
   }
   return problems
 }

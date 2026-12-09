@@ -217,21 +217,9 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 - **dompurify 3.5.1** is offered under `(MPL-2.0 OR Apache-2.0)`; Bobine distributes it under **Apache-2.0**. It is not modified. Source code: https://github.com/cure53/DOMPurify (version 3.5.1).
 - **elkjs 0.12.1** is offered under `EPL-2.0 OR GPL-3.0-or-later`; Bobine distributes it under **EPL-2.0**. It is not modified. Source code: https://github.com/kieler/elkjs (version 0.12.1).
 
-## AXe and idb (macOS app only)
-
-[AXe](https://github.com/cameroncooke/AXe) 2.0.4 (iOS Simulator automation: taps, screen
-reading, video), MIT — Copyright (c) 2025 Cameron Cooke, ships in `Contents/Resources/axe` with
-the [idb](https://github.com/facebook/idb) frameworks it bundles (FBControlCore,
-FBSimulatorControl), MIT — Copyright (c) Meta Platforms, Inc. and affiliates. Their full license
-texts ship with them: `Contents/Resources/axe/LICENSES.txt` (in the repository:
-`vendor/archives/AXe-2.0.4-LICENSES.txt`). AXe adapts a keyboard detector from
-[sim-use](https://github.com/lycorp-jp/sim-use), Apache-2.0 — Copyright 2026 LY Corporation; its
-license and NOTICE ship unchanged in
-`Contents/Resources/axe/AXe_AXe.bundle/Contents/Resources/licenses/sim-use/`.
-
 ## Native simulator helper (macOS app only)
 
-`bobine-sim-helper` (the native iOS Simulator engine, beta) ships in
+`bobine-sim-helper` (the iOS Simulator engine) ships in
 `Contents/Resources/sim-helper`. It includes source code from [idb](https://github.com/facebook/idb)
 (FBSimulatorControl: XPC encoder, DTUHID message models, simulator XPC connection), commit
 `5e8e86ba90d5f210fd3834429c823797d3edda07`, MIT — Copyright (c) Meta Platforms, Inc. and affiliates, modified for Bobine; its
