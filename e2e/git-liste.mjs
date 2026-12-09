@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { L, check, withApp } from './lib.mjs'
-import { watchTasks } from './app-tasks.mjs'
+import { cpuBudget, noSyncBlock, wallBudget, watchTasks } from './app-tasks.mjs'
 
 /**
  * Étapes de l'e2e `git` propres à la liste de la maquette A (fiche 327, inc. 2 et sa revue), hors
@@ -208,10 +208,11 @@ export async function listOfMockupA(ui, { workspace, git, longue, files, row }) 
  * 497 fichiers, la limite de la liste (500) moins de quoi rester en deçà (revue de l'inc. 2, m5) :
  * plus rien n'est replié d'office. Les fichiers sont là avant l'ouverture de la vue (sinon ils
  * seraient « apparus depuis », que « Tout cocher » laisse de côté). Le premier rendu, « Tout cocher »
- * puis 20 × ↓ sont jugés en temps processeur de l'app (fil de la page et main, `app-tasks.mjs`),
- * aux bornes d'avant converties à 60 images par seconde (120 images : 2 000 ms, 30 : 500, 60 :
- * 1 000). Les images (`requestAnimationFrame`) restent écrites : elles comptaient aussi l'attente
- * de `git status` dans le main, qui s'étire avec la charge (135 images en suite complète, fiche 345).
+ * puis 20 × ↓ sont comptés en images (`requestAnimationFrame`, attente de `git status` dans le
+ * main comprise ; la suite `git` tourne seule, et une machine surchargée donne un rouge « non
+ * mesuré », fiche 345) et en temps processeur de l'app (fil de la page et main, `app-tasks.mjs`),
+ * aux mêmes bornes converties à 60 images par seconde (120 images : 2 000 ms, 30 : 500, 60 :
+ * 1 000) ; plus le garde-fou de blocage synchrone du main.
  */
 export async function fiveHundred(scheme) {
   const dir = mkdtempSync(join(tmpdir(), 'bob-e2e-git-500-'))
@@ -260,10 +261,24 @@ export async function fiveHundred(scheme) {
         const tips = await ui.ev(
           `document.querySelectorAll('[data-testid=git-row-actions]').length`
         )
-        check(
-          renderCpu.spent <= 2000 && allCpu.spent <= 500 && downCpu.spent <= 1000 && tips <= 1,
-          `fiche 327 : 497 fichiers, rendu en ${renderCpu.spent} ms de processeur (${render} images), « Tout cocher » en ${allCpu.spent} ms (${all}), 20 × ↓ en ${downCpu.spent} ms (${down}) ; ${tips} groupe de boutons monté`
+        const said = `rendu en ${render} images (${renderCpu.spent} ms de processeur), « Tout cocher » en ${all} (${allCpu.spent} ms), 20 × ↓ en ${down} (${downCpu.spent} ms)`
+        check(tips <= 1, `fiche 327 : 497 fichiers, ${tips} groupe de boutons monté`)
+        // La machine surchargée pendant l'une des trois mesures : celle-là compte.
+        const steps = [renderCpu, allCpu, downCpu]
+        const measured = steps.find((t) => t.machine.busy) ?? renderCpu
+        wallBudget(
+          render <= 120 && all <= 30 && down <= 60,
+          `fiche 327 : 497 fichiers en images (≤ 120, 30, 60) : ${said}`,
+          measured
         )
+        cpuBudget(
+          renderCpu.spent <= 2000 && allCpu.spent <= 500 && downCpu.spent <= 1000,
+          `fiche 327 : 497 fichiers en processeur (≤ 2 000, 500, 1 000 ms) : ${said}`,
+          measured
+        )
+        noSyncBlock(renderCpu, 2000, 'fiche 327 : rendu des 497 fichiers')
+        noSyncBlock(allCpu, 500, 'fiche 327 : « Tout cocher »')
+        noSyncBlock(downCpu, 1000, 'fiche 327 : 20 × ↓')
         await ui.shot('327-cinq-cents')
         // Défilé jusqu'au bout : la dernière ligne entière au-dessus du pupitre (lot de la fiche 327).
         await ui.ev(

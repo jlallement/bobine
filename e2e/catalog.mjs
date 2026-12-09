@@ -1028,6 +1028,8 @@ export const SUITES = [
     file: 'git.mjs',
     run: 'gitSuite',
     themes: BOTH,
+    // Liste à 497 fichiers jugée aussi en durée réelle (`git-liste.mjs`, fiche 345) : seule.
+    alone: true,
     sources: [
       `${C}sidebar/ConversationTitle.tsx`,
       `${C}sidebar/ConversationMenu.tsx`,
