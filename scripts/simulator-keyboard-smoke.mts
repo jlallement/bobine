@@ -139,7 +139,7 @@ async function main(): Promise<void> {
   const { findHelper } = await import('../src/main/simulator/native/helper-path.ts')
   const { selectedXcode } = await import('../src/main/simulator/native/native-entry.ts')
   const { NativeDriver } = await import('../src/main/simulator/native/native-driver.ts')
-  const { toMacRoman } = await import('../src/main/simulator/simctl.ts')
+  const { clipboardHolds, toMacRoman } = await import('../src/main/simulator/simctl.ts')
   const { DEFAULT_HW_LAYOUTS, helperKeymap, KeyboardLayouts } =
     await import('../src/main/simulator/keyboard-layout.ts')
 
@@ -277,11 +277,23 @@ async function main(): Promise<void> {
       if ('missing' in encoded)
         throw new Error(`texte hors MacRoman : ${encoded.missing.join(' ')}`)
       execFileSync('xcrun', ['simctl', 'pbcopy', udid], { input: encoded.bytes })
-      await native.paste(udid)
+      // Relu comme le fait Bobine (fiche 346) : pas pris, Bobine refuse (rien collé) et l'agent
+      // recommence touche par touche.
+      const read = execFileSync('xcrun', ['simctl', 'pbpaste', udid])
+      const taken = clipboardHolds(read, TEXT, encoded.bytes)
+      console.log(
+        `  presse-papiers relu : ${taken ? 'pris' : `pas pris (« ${read.toString('utf8')} »), refus puis frappe`}`
+      )
+      if (taken) await native.paste(udid)
+      else await native.typeStrokes(udid, (await keyboard.plan(udid, TEXT)).strokes)
       for (let i = 0; i < 20 && page.value() !== TEXT; i++) await sleep(250)
       const shot = join(CAPTURES, `346-colle-${step}.png`)
       execFileSync('xcrun', ['simctl', 'io', udid, 'screenshot', shot], { stdio: 'ignore' })
-      check(page.value() === TEXT, `collé « ${page.value()} »`, shot)
+      check(
+        page.value() === TEXT,
+        `${taken ? 'collé' : 'refusé puis tapé'} « ${page.value()} »`,
+        shot
+      )
     } catch (error) {
       check(false, 'échec du collage', String(error).split('\n')[0])
     }

@@ -1,7 +1,14 @@
 import { existsSync, writeFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Run } from './run'
-import { parseDevices, parseRuntimes, runtimeName, Simctl, toMacRoman } from './simctl'
+import {
+  clipboardHolds,
+  parseDevices,
+  parseRuntimes,
+  runtimeName,
+  Simctl,
+  toMacRoman
+} from './simctl'
 
 const LIST = JSON.stringify({
   devices: {
@@ -106,6 +113,15 @@ describe('simctl', () => {
       stderr: 'Unable to boot device in current state: Booted'
     })
     await expect(new Simctl(run).boot('A')).resolves.toBeUndefined()
+  })
+
+  it('presse-papiers relu : MacRoman ou UTF-8, saut de ligne final toléré, vide ou ancien refusé', () => {
+    const sent = Buffer.from('Zo\u008e', 'latin1')
+    expect(clipboardHolds(sent, 'Zoé', sent)).toBe(true)
+    expect(clipboardHolds(Buffer.from('Zoé\n'), 'Zoé', sent)).toBe(true)
+    expect(clipboardHolds(Buffer.alloc(0), 'Zoé', sent)).toBe(false)
+    expect(clipboardHolds(Buffer.from('opencode mcp auth figma'), 'Zoé', sent)).toBe(false)
+    expect(clipboardHolds(undefined, 'Zoé', sent)).toBe(false)
   })
 
   it('texte encodé en MacRoman pour le presse-papiers (ce que lit simctl pbcopy)', () => {
