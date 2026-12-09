@@ -2938,6 +2938,38 @@
         "disk": "Pas assez de place sur le disque pour enregistrer (1 Go nécessaire).",
         "failed": "L’enregistrement n’a pas pu démarrer : {{detail}}"
       }
+    },
+    "rotation": {
+      "left": "Tourner à gauche",
+      "right": "Tourner à droite",
+      "blocked": {
+        "needsNative": "La rotation demande le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS",
+        "recording": "Impossible de tourner pendant un enregistrement : arrêtez-le d’abord."
+      },
+      "notFollowed": "Cette app reste en {{app}} ; l’appareil, lui, est en {{device}}.",
+      "words": {
+        "portrait": "portrait",
+        "landscape": "paysage",
+        "portraitUpsideDown": "portrait à l’envers"
+      }
+    },
+    "posture": {
+      "label": "Posture",
+      "closed": "Fermé",
+      "half_open": "Entrouvert",
+      "open": "Ouvert",
+      "lit": "Écran allumé :",
+      "screens": {
+        "outer": "extérieur",
+        "inner": "intérieur"
+      },
+      "chosenByIos": "(choisi par iOS)",
+      "changing": "Changement d’écran…",
+      "notChanged": "L’appareil n’a pas changé d’écran : la posture « {{posture}} » n’a pas pris effet.",
+      "blocked": {
+        "needsNative": "La posture demande le moteur natif (Xcode 27) : Réglages › Général › Moteur du simulateur iOS",
+        "recording": "Arrêtez l’enregistrement pour changer de posture."
+      }
     }
   },
   "annotator": {

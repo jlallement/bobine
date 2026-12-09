@@ -2822,6 +2822,38 @@
         "disk": "Not enough disk space to record (1 GB needed).",
         "failed": "The recording could not start: {{detail}}"
       }
+    },
+    "rotation": {
+      "left": "Rotate left",
+      "right": "Rotate right",
+      "blocked": {
+        "needsNative": "Rotation needs the native engine (Xcode 27): Settings › General › iOS Simulator engine",
+        "recording": "Can’t rotate while recording: stop the recording first."
+      },
+      "notFollowed": "This app stays in {{app}}; the device itself is in {{device}}.",
+      "words": {
+        "portrait": "portrait",
+        "landscape": "landscape",
+        "portraitUpsideDown": "upside-down portrait"
+      }
+    },
+    "posture": {
+      "label": "Posture",
+      "closed": "Closed",
+      "half_open": "Half open",
+      "open": "Open",
+      "lit": "Lit screen:",
+      "screens": {
+        "outer": "outer",
+        "inner": "inner"
+      },
+      "chosenByIos": "(chosen by iOS)",
+      "changing": "Switching screens…",
+      "notChanged": "The device did not switch screens: the “{{posture}}” posture did not take effect.",
+      "blocked": {
+        "needsNative": "Posture needs the native engine (Xcode 27): Settings › General › iOS Simulator engine",
+        "recording": "Stop the recording to change the posture."
+      }
     }
   },
   "annotator": {

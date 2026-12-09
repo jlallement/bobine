@@ -314,6 +314,20 @@ describe('onglet « Simulateur » : châssis, zoom et gestes (fiches 044, 084)',
     expect(screen.getByTestId('simulator-stage').classList.contains('zoomed')).toBe(false)
   })
 
+  it('écran couché (fiche 343) : châssis en paysage, plus large que haut', async () => {
+    main({ state: { ...STATE, screen: { width: 874, height: 402 }, canRotate: true } })
+    show()
+    const device = await screen.findByTestId('simulator-device')
+    const width = parseFloat(device.style.width)
+    const height = parseFloat(device.style.height)
+    expect(width).toBeGreaterThan(height)
+    const display = screen.getByTestId('simulator-display')
+    expect(parseFloat(display.style.width) / parseFloat(display.style.height)).toBeCloseTo(
+      874 / 402
+    )
+    expect(screen.getByTestId('simulator-rotate-left')).toBeTruthy()
+  })
+
   it('clic sur l’écran : toucher au point correspondant, à l’échelle affichée', async () => {
     const app = main()
     show()

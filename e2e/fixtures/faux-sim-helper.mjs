@@ -4,16 +4,58 @@
 // Image : `FAUX_SIM_HELPER_JPEG` ; écran lu (`describe`, fiche 340) : `FAUX_SIM_HELPER_SCREEN`, JSON.
 // Enregistrement (fiche 342) : `recordStart` écrit un MP4 de synthèse (structure d'un fichier fini,
 // sans image) au chemin demandé, `recordStop` le finit et rend sa durée.
+// Rotation et posture (fiche 343, protocole 4) : `FAUX_SIM_HELPER_DEVICE=duo` imite un iPhone Duo
+// (deux écrans) ; tant que le fichier `FAUX_SIM_HELPER_REFUSE` existe, l'app ne suit pas les
+// rotations. Les images couchées ou du Duo sont les voisines de `FAUX_SIM_HELPER_JPEG`.
 // Lancée par l'app via `BOBINE_SIM_HELPER`.
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
 
 if (process.argv.includes('--version')) {
-  process.stdout.write('{"helper":"0.3.0","protocol":3}\n')
+  process.stdout.write('{"helper":"0.4.0","protocol":4}\n')
   process.exit(0)
 }
 const log = process.env.FAUX_SIM_HELPER_LOG
-const jpeg = readFileSync(process.env.FAUX_SIM_HELPER_JPEG).toString('base64')
+const upright = readFileSync(process.env.FAUX_SIM_HELPER_JPEG).toString('base64')
+const sibling = (name) =>
+  readFileSync(join(dirname(process.env.FAUX_SIM_HELPER_JPEG), name)).toString('base64')
+const duo = process.env.FAUX_SIM_HELPER_DEVICE === 'duo'
+const ORIENTATIONS = ['portrait', 'landscapeLeft', 'portraitUpsideDown', 'landscapeRight']
+/** Appareil : orientation (index, gauche = +1), rotation de l'interface, écran allumé du Duo. */
+const device = { orientation: 0, rotation: 0, lit: 'outer' }
+const view = () => {
+  if (duo && device.lit === 'inner')
+    return {
+      width: 951,
+      height: 669,
+      rotation: 90,
+      display: 'LCD-1',
+      displayIndex: 0,
+      primary: false
+    }
+  const [w, h] = duo ? [466, 678] : [402, 874]
+  const swap = device.rotation % 180 !== 0
+  return {
+    width: swap ? h : w,
+    height: swap ? w : h,
+    rotation: device.rotation,
+    display: 'LCD',
+    displayIndex: duo ? 1 : 0,
+    ...(duo ? { primary: true } : {})
+  }
+}
+const images = {}
+const image = () => {
+  const key = duo ? device.lit : device.rotation % 180 !== 0 ? 'landscape' : 'upright'
+  images[key] ??= {
+    upright: () => upright,
+    landscape: () => sibling('simulateur-paysage.jpg'),
+    outer: () => sibling('simulateur-duo-exterieur.jpg'),
+    inner: () => sibling('simulateur-duo-interieur.jpg')
+  }[key]()
+  return images[key]
+}
 const udid = process.argv[process.argv.indexOf('--udid') + 1]
 const out = (message) => process.stdout.write(`${JSON.stringify(message)}\n`)
 const note = (line) => log && appendFileSync(log, `${line}\n`)
@@ -21,12 +63,12 @@ const note = (line) => log && appendFileSync(log, `${line}\n`)
 note(`start ${udid} pid ${process.pid}`)
 out({
   type: 'hello',
-  protocol: 3,
-  helper: '0.2.0',
+  protocol: 4,
+  helper: '0.4.0',
   coreSimulator: '1174.21',
   hid: 'dtuhid',
   frames: true,
-  screen: { width: 402, height: 874, scale: 3 }
+  screen: { ...view(), scale: 3, displays: duo ? 2 : 1 }
 })
 
 const streams = new Map()
@@ -63,11 +105,11 @@ createInterface({ input: process.stdin })
           elements: JSON.parse(process.env.FAUX_SIM_HELPER_SCREEN ?? '[]')
         })
       case 'screenshot':
-        return out({ id, ok: true, format: 'jpeg', data: jpeg })
+        return out({ id, ok: true, format: 'jpeg', data: image() })
       case 'videoStart': {
         let seq = 0
         const timer = setInterval(
-          () => out({ type: 'frame', stream: request.stream, seq: ++seq, jpeg }),
+          () => out({ type: 'frame', stream: request.stream, seq: ++seq, jpeg: image() }),
           50
         )
         streams.set(request.stream, timer)
@@ -102,6 +144,55 @@ createInterface({ input: process.stdin })
           width: 1206,
           height: 2622
         })
+      }
+      case 'rotate': {
+        if (recording)
+          return out({ id, ok: false, error: { code: 'recording', message: 'recording' } })
+        const step = request.direction === 'left' ? 1 : 3
+        device.orientation = (device.orientation + step) % 4
+        const follows = !existsSync(process.env.FAUX_SIM_HELPER_REFUSE ?? '/nonexistent')
+        // L'écran intérieur ouvert du Duo reste comme il est dans la fausse aide.
+        const changed = follows && !(duo && device.lit === 'inner')
+        if (changed) {
+          device.rotation = (device.rotation + step * 90) % 360
+          out({ type: 'screen', ...view() })
+        }
+        return out({
+          id,
+          ok: true,
+          orientation: ORIENTATIONS[device.orientation],
+          changed,
+          settled: true,
+          settleMs: 0,
+          screen: view()
+        })
+      }
+      case 'posture': {
+        if (!duo) return out({ id, ok: false, error: { code: 'no-hinge', message: 'no hinge' } })
+        const wanted =
+          request.posture === 'closed' ? 'outer' : request.posture === 'open' ? 'inner' : device.lit
+        const changed = wanted !== device.lit
+        // Changement d'écran : quelques dixièmes de seconde, comme un vrai (en plus court).
+        setTimeout(
+          () => {
+            if (changed) {
+              device.lit = wanted
+              device.rotation = 0
+              out({ type: 'screen', ...view() })
+            }
+            out({
+              id,
+              ok: true,
+              posture: request.posture,
+              changed,
+              waited: changed,
+              lit: wanted === 'outer' ? 'LCD' : 'LCD-1',
+              screen: view()
+            })
+          },
+          changed ? 600 : 0
+        )
+        return
       }
       case 'tap':
       case 'swipe':
