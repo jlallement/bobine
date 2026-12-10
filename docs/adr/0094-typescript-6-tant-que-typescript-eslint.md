@@ -1,6 +1,6 @@
 # ADR-0094 — TypeScript reste en 6.0 tant que typescript-eslint ne prend pas TypeScript 7
 
-- **Statut** : proposé
+- **Statut** : accepté (Jérôme, 2026-12-10)
 - **Date** : 2026-12-10
 
 ## Contexte
