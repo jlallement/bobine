@@ -97,6 +97,7 @@ describe('capacités des agents (fiche 054)', () => {
       'ignore-files',
       'mcp-files',
       'approval-rules',
+      'agent-hooks',
       'role-export',
       'api-key',
       'auth-method-labels',

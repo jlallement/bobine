@@ -3927,6 +3927,10 @@
       "bob": "The folder’s `AGENTS.md`, `.bob/rules/` and `.bob/rules-<mode>/` in the folder and in `~/.bob` (plugins included), as Bob reads them.",
       "opencode": "`~/.config/opencode/AGENTS.md`, the `AGENTS.md` files from the folder up to the home folder (outside it: up to the repository root) and the `instructions` key, as OpenCode 2 reads them; with OpenCode 1, up to the repository root, falling back to `CLAUDE.md`."
     },
+    "agentHooks": {
+      "label": "Bob hooks, read-only",
+      "bob": "The `hooks` section of `~/.bob/settings/settings.json` and of the open folder’s `.bob/settings.json`, plus hooks enforced by your organization (`EnforcedHooks`) when readable: shown further down this page, never run or changed by Bobine."
+    },
     "approvalRules": {
       "label": "Bob IDE and Bob Shell approval rules",
       "bob": "`~/.bob/settings/settings.json` (`approval` section): commands allowed and denied everywhere, groups approved for all tasks, access outside the folder. Read and written like Bob IDE does, only when you ask; they apply in Bob IDE and Bob Shell, and from the next conversation."
@@ -5635,6 +5639,55 @@
     "backup": {
       "insideProfile": "Choose a folder outside Bobine’s data folder.",
       "failed": "The backup couldn’t be made: {{reason}}. Nothing was kept half done."
+    }
+  },
+  "agentHooks": {
+    "title": "Hooks",
+    "intro": "Actions {{agent}} triggers on its own at set moments (before a tool, when a session ends…): a command or a call to a web address, from its settings.",
+    "none": "No active hooks.",
+    "readOnly": "Read-only: Bobine neither runs nor changes these hooks.",
+    "editWith": "To change them: the <code>{{command}}</code> command in {{agent}}, or its settings files.",
+    "editFiles": "To change them: {{agent}}’s settings files.",
+    "reload": "Reload",
+    "reloading": "Reading…",
+    "reloaded": "Read at {{time}}.",
+    "failed": "Couldn’t read them: {{message}}. The list is hidden, it could be out of date.",
+    "count_one": "{{count}} hook",
+    "count_other": "{{count}} hooks",
+    "ignored": "ignored",
+    "matcher": "Filter: ",
+    "timeout": "{{seconds}} s timeout",
+    "kind": {
+      "command": "Command",
+      "http": "Web address (HTTPS)"
+    },
+    "event": {
+      "SessionStart": "When a session starts",
+      "UserPromptSubmit": "When a message is sent",
+      "PreToolUse": "Before each tool",
+      "PostToolUse": "After each tool",
+      "PreCompact": "Before the context is compacted",
+      "PostCompact": "After the context is compacted",
+      "Stop": "When a reply ends",
+      "SessionEnd": "When a session ends"
+    },
+    "scope": {
+      "enforced": "Enforced by your organization",
+      "global": "Your settings, all folders",
+      "folder": "This folder"
+    },
+    "state": {
+      "enforcedRead": "Its hooks run before yours and can’t be turned off. Read from",
+      "enforcedAbsent": "No organization policy on this machine.",
+      "enforcedUnreadable": "Organization policy unreadable: its hooks can’t be shown.",
+      "enforcedInvalid": "Organization policy malformed: ignored.",
+      "globalRead": "Read from",
+      "globalAbsent": "No settings file:",
+      "folderRead": "Run only if you trust this folder. Read from",
+      "folderAbsent": "No settings file in this folder:",
+      "folderNone": "No folder open.",
+      "unreadable": "File unreadable:",
+      "invalid": "File malformed, ignored:"
     }
   },
   "approvalRules": {

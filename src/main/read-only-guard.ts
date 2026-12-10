@@ -65,6 +65,7 @@ export const READ_ONLY_SAFE = [
   'schedule:list',
   'mcp:list',
   'approvalRules:get',
+  'agentHooks:get',
   'approvalRules:open',
   'mcp:test',
   'mcp:appTools',

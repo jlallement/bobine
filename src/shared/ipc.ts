@@ -90,6 +90,7 @@ import type { AgentReadiness, CheckRequest, FolderHints, OnboardingState } from 
 import type { ProfileStatus } from './profile'
 import { PROFILE_CHANNELS, type ProfileIpcContract } from './profile-ipc'
 import { APPROVAL_RULES_CHANNELS, type ApprovalRulesIpcContract } from './approval-rules-ipc'
+import { AGENT_HOOKS_CHANNELS, type AgentHooksIpcContract } from './agent-hooks-ipc'
 import type {
   AgentConfigureRequest,
   AgentSessionView,
@@ -118,6 +119,7 @@ export interface IpcInvokeContract
     MemoryIpcContract,
     ProfileIpcContract,
     ApprovalRulesIpcContract,
+    AgentHooksIpcContract,
     RolesIpcContract,
     RoundtableIpcContract,
     WorktreeOrphansIpcContract,
@@ -1041,6 +1043,7 @@ export const IPC_CHANNELS = [
   ...MEMORY_CHANNELS,
   ...PROFILE_CHANNELS,
   ...APPROVAL_RULES_CHANNELS,
+  ...AGENT_HOOKS_CHANNELS,
   ...ROLES_CHANNELS,
   ...ROUNDTABLE_CHANNELS,
   ...WORKTREE_ORPHANS_CHANNELS,
