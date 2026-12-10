@@ -41,8 +41,11 @@ const BUDGET = {
   openLongNodes: 50_000,
   /** Plus long arrêt de la boucle d'évènements pendant « Afficher tout » (par paquets). */
   showAllGapMs: 1000,
-  /** Tâche la plus longue pendant le streaming du bloc de code, sur ce fil. */
-  streamTaskMs: 400,
+  /**
+   * Tâche la plus longue pendant le streaming du bloc de code, sur ce fil (400 ms jusqu'à la 1.5 ;
+   * 300 ms décidés avant la finale, appliqués en 1.6 : fiches 347, 349).
+   */
+  streamTaskMs: 300,
   /**
    * Sommaire vers le premier message (avant : 17 s figées, une mise en page forcée par ligne
    * d'outil de fichier ; 60 s et plus sous charge). Depuis la fiche 319, une tranche autour de lui
