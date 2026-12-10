@@ -102,6 +102,7 @@ Un terme se traduit toujours de la même façon. Quand un mot français a plusie
 | Bobine | Bobine | Nom propre, jamais traduit. |
 | projet indépendant, non affilié à IBM | independent project, not affiliated with IBM | Fenêtre À propos (fiche 216). Toujours « non affilié à », jamais « non officiel ». |
 | agent | agent | |
+| objectif (de l’agent) ; tour (d’objectif) | goal ; turn | Fiche 351. « Objectif en cours / en pause / atteint » → « Goal in progress / paused / achieved ». Tour = turn comme ailleurs dans l’app ; jamais « relance » ni « follow-up » (déjà pris : la suite envoyée à la fin d’une réponse). |
 | discussion (espace Discussion) | chat (Chat space) | Fiche 224 : l'espace sans projet. « Nouvelle discussion » → « New chat ». |
 | documents (d'une discussion) | documents | Fiche 224 : jamais « dossier » ni « fichiers » dans l'espace Discussion. |
 | espace Code | Code space | Fiche 224. |

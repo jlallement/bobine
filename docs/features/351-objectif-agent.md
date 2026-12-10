@@ -1,0 +1,121 @@
+# 351 — Objectif de session de l'agent
+
+- **Statut** : en cours — maquette à valider (phase 1 faite, interface pas encore codée)
+- **Dépend de** : 275 (lecture de `session_info_update` / `opencode/retry`, même modèle)
+- **Agents** : OpenCode (signal `opencode/goal`, à partir de 2.4.6) ; générique côté interface.
+  Bob : rien de documenté ni d'observé, l'interface n'affiche rien (ADR-0011, `docs/agents.md`)
+
+## Pourquoi
+
+OpenCode a une commande `/goal <objectif>` : l'agent poursuit un but sur plusieurs tours, jugé
+après chaque tour par un relecteur, jusqu'à ce qu'il soit atteint, mis en pause ou effacé. Depuis
+2.4.6 (PR anomalyco/opencode#68394), il transmet cet état aux clients ACP. Bobine l'ignore :
+l'utilisateur tape `/goal …`, le tour se termine aussitôt, et rien ne dit qu'un objectif court,
+ni s'il est atteint. On l'affiche sous le titre de la conversation, et il disparaît une fois
+atteint.
+
+## Contrat établi (PR #68394 + traces réelles OpenCode 2.5.1, 2026-12-10)
+
+Traces : `src/main/agent/__traces__/opencode-2.5.1/objectif-*.ndjson` (`HOME`/`XDG_*` jetables,
+`opencode/big-pickle` gratuit, quota disponible).
+
+- Porteur : `session/update` → `{ sessionUpdate: "session_info_update", _meta: { "opencode/goal": … } }`,
+  seul dans la mise à jour (le titre arrive dans une autre `session_info_update`).
+- Valeur : l'état complet (`Goal.State` d'OpenCode), ou **`null`** quand l'objectif est effacé
+  (`/goal clear`, ou session supprimée).
+  ```
+  { id: string, objective: string (≤ 4000 car.), status: "active" | "paused" | "complete",
+    reason?: string, rounds: number, maxRounds: number (50), stalls?: number,
+    boot: string, updatedAt: number (ms) }
+  ```
+- `reason` (anglais, texte libre d'OpenCode) : pourquoi l'état a changé. Relevés :
+  « Paused by the user », « Stopped by the user », « The session failed: … »,
+  « Reached the limit of 50 rounds », « Not making progress: … », « The server restarted while
+  the goal was active », et à `complete` la justification du relecteur.
+- **Atteint n'efface pas** : `complete` reste l'état de la session jusqu'à `/goal clear` ou un
+  nouvel objectif (nouvel `id`).
+- `/goal …` rend `end_turn` en moins d'une seconde ; l'objectif est posé **après** la réponse
+  (`active`, `rounds: 0`), et OpenCode renomme la session d'après l'objectif si elle n'avait pas
+  de titre. Reprise : `active`, `rounds: 1`, `reason` retiré.
+- **Le travail mené pour l'objectif n'est pas relayé par ACP** (2.5.1) : aucun message ni outil
+  entre la pose et `complete` (11 s plus tard, fichier bien écrit). Seul ce signal dit qu'il se
+  passe quelque chose.
+- Seuls les **changements** sont envoyés : une session rechargée (`session/load`) avec un objectif
+  ne le transmet qu'au changement suivant (limite assumée par la PR).
+- Erreurs : `/goal pause` sans objectif actif → `-32603` « Internal error: No active goal to
+  pause. » (idem `resume`) ; affichées comme toute erreur de commande.
+
+## Conception
+
+- **Main** : `opencode-goal.ts` lit `_meta["opencode/goal"]` (seul endroit, ADR-0011) et le traduit
+  en état neutre `SessionGoal = { objective, status: 'active' | 'paused' | 'achieved', reason?,
+  rounds?, maxRounds? }`, ou `null` (effacé). Forme inattendue → `undefined` (rien ne change,
+  comme `opencode/retry`). Déclaré dans le profil d'OpenCode : `goalStatus` (comme `retryStatus`),
+  repère `session-goal` dans `specificItems` (Réglages › Agents) et la matrice de `docs/agents.md`.
+- **État** : tenu par conversation dans le main, poussé au renderer par l'IPC typé ; pas gardé sur
+  disque (au rechargement, OpenCode ne le redonne pas, et un serveur relancé met en pause les
+  objectifs actifs : un état gardé serait faux).
+- **Interface** (générique, ne voit que `SessionGoal`) — maquette v2
+  `docs/maquettes/351-objectif-agent.html`, captures `docs/maquettes/351/` :
+  - bandeau d'une ligne sous la barre de titre, au-dessus du fil, **hors de la zone qui défile**
+    (dans `App.tsx`, pas dans le composant Transcript), famille des bandeaux existants
+    (`--surface-2`, `--radius-md`) avec un filet de couleur en simple redondance ;
+  - état = icône de forme distincte + mot : Lucide `Goal` « Objectif en cours », `CirclePause`
+    « Objectif en pause » ; région nommée « Objectif » ;
+  - en cours : l'objectif élidé (bulle et clic sur le texte = « Détails ») et « tour n/max » dès le
+    1ᵉʳ tour (seul signe de vie, le travail n'étant pas relayé) ; en pause : la **raison** de l'agent
+    à la place de l'objectif (`lang="en"`) ; « Détails » (`aria-expanded`, `aria-controls`) déplie
+    l'objectif complet (défilant au-delà de 6 lignes), la raison et « Tours (limite) : n sur max » (le détail reste dans le DOM, `hidden`, cible de
+    `aria-controls` ; « tour n/max » masqué une fois déplié ; bulle du texte tronquée à 300 car.) ;
+  - **atteint : le bandeau disparaît** (demande de Jérôme) ; une ligne d'évènement reste dans le fil
+    à sa place (coche + « Objectif atteint », l'objectif, « Avis du relecteur : … »), gardée avec la
+    conversation (elle survit au rechargement, contrairement au bandeau) ;
+  - effacé, aucun objectif, agent sans objectif, après redémarrage : rien ;
+  - une seule zone `role="status"` hors du bandeau annonce les changements (« Objectif en cours »,
+    « Objectif en pause : <raison> », « Objectif atteint », « Objectif effacé »), jamais le texte
+    entier de l'objectif ; ni le passage d'un tour au suivant ; seulement pour la conversation
+    affichée ; raison balisée `lang="en"` ;
+  - sous 600 px, « Détails » ne garde que son chevron.
+  - vocabulaire : « tour (d'objectif) / turn » au glossaire de `docs/traduction.md` (« relance » et
+    « follow-up » sont déjà pris).
+- **Questions ouvertes pour la validation** : un repère dans la barre latérale pour une
+  conversation dont l'objectif court en arrière-plan ? La ligne « atteint » dans le fil passe par le
+  mécanisme des avis du fil : à confirmer sans toucher Transcript (fiche 349 le découpe).
+- **Hors champ** : boutons Pause / Reprendre / Effacer (ce seraient des commandes propres à
+  OpenCode) ; afficher le travail non relayé (à voir avec OpenCode).
+
+## Critères d'acceptation
+
+- [x] Contrat de `opencode/goal` établi sur traces réelles (2.5.1)
+- [x] `docs/acp.md` : contrat OpenCode et « Compatibilité Bob » à jour
+- [ ] Maquette validée par Jérôme
+- [ ] Adaptateur testé en rejouant les traces réelles
+- [ ] Bandeau : en cours (tour), en pause (raison), atteint → disparu + ligne dans le fil, effacé → disparu ; texte long élidé
+      et complet accessible ; lisible sans la couleur ; clair, sombre, anglais
+- [ ] Testé contre l'agent factice (scénario `objectif` : pose, change, efface)
+- [ ] e2e avec captures (clair et sombre) ; CHANGELOG fr/en
+
+## Plan
+
+Phase 1 (faite) : contrat, conception, maquette `docs/maquettes/351-objectif-agent.html`.
+
+Phase 2 (après « maquette validée ») :
+1. `src/shared/agent.ts` : type `SessionGoal` ; évènement IPC typé (preload).
+2. `src/main/agent/opencode-goal.ts` (+ tests sur les traces) ; `adapters.ts` : `GoalStatusSource` ;
+   `profiles.ts` : `goalStatus` sur OpenCode ; `capabilities.ts` : repère `session-goal`.
+3. Main : état par conversation, émis au renderer ; effacé à la fermeture de session.
+4. Renderer : `SessionGoalBanner.tsx` + CSS, inséré dans `App.tsx` sous `main-header` ;
+   clés i18n fr/en.
+5. Agent factice : scénario `objectif` (`docs/mock-agent.md`).
+6. e2e (captures) ; `docs/agents.md`, CHANGELOG fr/en ; index des fiches.
+
+## Journal
+
+- 2026-12-10 — Contrat relevé (PR #68394, schéma `packages/schema/src/goal.ts`, plugin
+  `packages/core/src/plugin/goal.ts`) puis deux traces réelles 2.5.1 : posé → atteint → effacé ;
+  posé → pause → reprise → effacé. Écart à la demande : un 4ᵉ état, « en pause », existe et
+  porte une raison ; il est dans la maquette. Maquette v1 relue par un expert UI
+  indépendant : « pas prête » (17 défauts : fil inventé, « atteint » gardé contre la demande, raison
+  de pause cachée, `aria-live` absent, « Relances » en conflit de vocabulaire…). Tous corrigés en v2 ; contre-relecture :
+  « prête à montrer », 11 mineurs (dont « round » → « turn » comme ailleurs dans l'app, survol
+  peu visible, tours affichés deux fois), corrigés en v3.

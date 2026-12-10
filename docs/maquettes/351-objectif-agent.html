@@ -1,0 +1,886 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Objectif de l’agent — maquette 351</title>
+    <style>
+      /*
+       * Jetons : thèmes réels de Bobine (src/renderer/src/themes.generated.css), accent par défaut.
+       * Clair par défaut, sombre selon le système, et forçables (bascule en haut, ou .force-*).
+       */
+      :root,
+      .force-light {
+        --bg: #faf9f5;
+        --sidebar: #f3f1ea;
+        --surface: #ffffff;
+        --surface-2: #f0eee6;
+        --surface-3: #e8e5db;
+        --border: #e3e0d6;
+        --border-strong: #8f8b81;
+        --text: #2b2a26;
+        --text-2: #4d4b45;
+        --muted: #6d6b64;
+        --accent: #b75534;
+        --accent-hover: #a34c2e;
+        --on-accent: #ffffff;
+        --ok: #22683a;
+        --ok-soft: #e6f4ea;
+        --warn: #905f18;
+        --warn-soft: #fbf1df;
+        --err: #b3261e;
+        --err-soft: #fbe7e4;
+        --code-bg: #f4f2ec;
+        --syn-keyword: #b3261e;
+        --syn-string: #22683a;
+        --syn-comment: #6d6b64;
+        --syn-function: #7041c4;
+        --syn-type: #8a4b08;
+        --shadow: 0 1px 3px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.04);
+        --shadow-menu: 0 4px 24px rgb(0 0 0 / 0.1), 0 1px 3px rgb(0 0 0 / 0.06);
+        --doc-bg: #ecebe5;
+        --pin: #f2c94c;
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --bg: #262624;
+          --sidebar: #1f1e1d;
+          --surface: #30302e;
+          --surface-2: #383835;
+          --surface-3: #42413d;
+          --border: #3e3d39;
+          --border-strong: #7d7b74;
+          --text: #f0eee6;
+          --text-2: #d4d1c7;
+          --muted: #a6a39a;
+          --accent: #db8062;
+          --accent-hover: #e3937a;
+          --on-accent: #1a1918;
+          --ok: #7fcb93;
+          --ok-soft: #233a2a;
+          --warn: #e0a84f;
+          --warn-soft: #3d3222;
+          --err: #f08a7a;
+          --err-soft: #432a27;
+          --code-bg: #1f1e1d;
+          --syn-keyword: #f08a7a;
+          --syn-string: #7fcb93;
+          --syn-comment: #a6a39a;
+          --syn-function: #c3a6f6;
+          --syn-type: #e0a84f;
+          --shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.2);
+          --shadow-menu: 0 4px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+          --doc-bg: #191918;
+          --pin: #f5d98a;
+          color-scheme: dark;
+        }
+      }
+      :root[data-theme='dark'],
+      .force-dark {
+        --bg: #262624;
+        --sidebar: #1f1e1d;
+        --surface: #30302e;
+        --surface-2: #383835;
+        --surface-3: #42413d;
+        --border: #3e3d39;
+        --border-strong: #7d7b74;
+        --text: #f0eee6;
+        --text-2: #d4d1c7;
+        --muted: #a6a39a;
+        --accent: #db8062;
+        --accent-hover: #e3937a;
+        --on-accent: #1a1918;
+        --ok: #7fcb93;
+        --ok-soft: #233a2a;
+        --warn: #e0a84f;
+        --warn-soft: #3d3222;
+        --err: #f08a7a;
+        --err-soft: #432a27;
+        --code-bg: #1f1e1d;
+        --syn-keyword: #f08a7a;
+        --syn-string: #7fcb93;
+        --syn-comment: #a6a39a;
+        --syn-function: #c3a6f6;
+        --syn-type: #e0a84f;
+        --shadow: 0 1px 3px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.2);
+        --shadow-menu: 0 4px 24px rgb(0 0 0 / 0.45), 0 1px 3px rgb(0 0 0 / 0.3);
+        --doc-bg: #191918;
+        --pin: #f5d98a;
+        color-scheme: dark;
+      }
+      :root {
+        --radius-xs: 4px;
+        --radius-sm: 8px;
+        --radius-md: 12px;
+        --radius-pill: 999px;
+        --font-ui: 'Bobine Inter', 'Inter', -apple-system, system-ui, sans-serif;
+        --font-mono: 'Bobine JetBrains Mono', 'JetBrains Mono', ui-monospace, Menlo, monospace;
+      }
+      /* Polices livrées avec l'app (fiche 145) : la maquette s'affiche hors ligne comme l'app. */
+      @font-face {
+        font-family: 'Bobine Inter';
+        src: url('../../src/renderer/src/assets/fonts/InterVariable.woff2') format('woff2');
+        font-weight: 100 900;
+      }
+      @font-face {
+        font-family: 'Bobine JetBrains Mono';
+        src: url('../../src/renderer/src/assets/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+      }
+      :root {
+        /* Anneau de focus de l'app (themes.generated.css) : celui de l'accent par défaut. */
+        --focus-ring: var(--accent);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--doc-bg);
+        color: var(--text);
+        font-family: var(--font-ui);
+        font-size: 13.5px;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+      .page {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 24px 24px 64px;
+      }
+      .page > h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      .lead {
+        color: var(--text-2);
+        max-width: 860px;
+        margin: 0 0 12px;
+      }
+      .switches {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 0 0 24px;
+      }
+      .switches a {
+        color: var(--text);
+        border: 1px solid var(--border-strong);
+        border-radius: var(--radius-pill);
+        padding: 3px 12px;
+        text-decoration: none;
+        font-size: 12.5px;
+      }
+      .switches a[aria-current='true'] {
+        background: var(--text);
+        color: var(--bg);
+        font-weight: 600;
+      }
+      .case {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        gap: 24px;
+        align-items: start;
+        margin: 0 0 36px;
+      }
+      .case > h2 {
+        grid-column: 1 / -1;
+        font-size: 15px;
+        margin: 0 0 -12px;
+      }
+      .notes {
+        font-size: 12.5px;
+        color: var(--text-2);
+        margin: 0;
+        padding-left: 18px;
+      }
+      .notes li + li {
+        margin-top: 6px;
+      }
+      .notes code,
+      .lead code {
+        font-family: var(--font-mono);
+        font-size: 12px;
+        background: var(--code-bg);
+        padding: 0 4px;
+        border-radius: var(--radius-xs);
+      }
+      .announce {
+        display: inline-block;
+        margin-top: 2px;
+        border: 1px dashed var(--border-strong);
+        border-radius: var(--radius-xs);
+        padding: 0 6px;
+        font-size: 12px;
+        color: var(--text);
+      }
+
+      /* ——— Fenêtre de Bobine (colonne de la conversation seulement) ——— */
+      .window {
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow);
+        overflow: hidden;
+        width: 100%;
+      }
+      .window.narrow {
+        max-width: 520px;
+      }
+      .main-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 52px;
+        padding: 0 14px 0 18px;
+      }
+      .main-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 96px;
+        max-width: min(520px, 60%);
+        padding: 5px 8px;
+        margin-left: -8px;
+        border-radius: var(--radius-sm);
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .main-title span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .grow {
+        flex: 1;
+      }
+      .hicon {
+        width: 28px;
+        height: 28px;
+        display: grid;
+        place-items: center;
+        color: var(--muted);
+        border-radius: var(--radius-sm);
+      }
+      svg.i {
+        width: 16px;
+        height: 16px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        flex: none;
+      }
+      .thread {
+        padding: 14px 24px 8px;
+        max-width: 760px;
+        margin: 0 auto;
+      }
+      .bubble {
+        margin: 6px 0 6px auto;
+        width: fit-content;
+        max-width: 80%;
+        background: var(--surface-2);
+        border-radius: 18px;
+        padding: 8px 14px;
+      }
+      .bubble code {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+      }
+      .meta-line {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 0 0 12px;
+        text-align: right;
+      }
+      .composer {
+        margin: 8px auto 16px;
+        width: calc(100% - 48px);
+        max-width: 712px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        border-radius: 16px;
+        padding: 12px 14px 10px;
+        color: var(--muted);
+      }
+      .composer-tools {
+        display: flex;
+        gap: 14px;
+        margin-top: 14px;
+        font-size: 12.5px;
+      }
+
+      /* ——— Ligne d'évènement dans le fil (objectif atteint) ——— */
+      .goal-event {
+        display: grid;
+        grid-template-columns: 16px minmax(0, 1fr);
+        column-gap: 8px;
+        margin: 4px 0 12px;
+        font-size: 12.5px;
+        color: var(--text-2);
+      }
+      .goal-event svg.i {
+        margin-top: 2px;
+        color: var(--ok);
+      }
+      .goal-event strong {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .goal-event .why {
+        grid-column: 2;
+        color: var(--muted);
+        font-size: 12px;
+        overflow-wrap: anywhere;
+      }
+
+      /* ——— Le bandeau d'objectif (ce qui est proposé) ——— */
+      .goal-slot {
+        max-width: 760px;
+        margin: 2px auto 6px;
+        padding: 0 24px;
+      }
+      .goal {
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--goal-tone);
+        background: var(--surface-2);
+        border-radius: var(--radius-md);
+        font-size: 13px;
+      }
+      .goal[data-status='active'] {
+        --goal-tone: var(--accent);
+      }
+      .goal[data-status='paused'] {
+        --goal-tone: var(--warn);
+      }
+      .goal-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 36px;
+        padding: 4px 6px 4px 10px;
+      }
+      .goal-state {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+        white-space: nowrap;
+        flex: none;
+      }
+      .goal-state svg.i {
+        color: var(--goal-tone);
+      }
+      .goal-sep {
+        color: var(--muted);
+        flex: none;
+      }
+      .goal-text {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--text-2);
+        cursor: pointer;
+      }
+      .goal-round {
+        flex: none;
+        color: var(--muted);
+        font-size: 12px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .goal[data-open='true'] .goal-text,
+      .goal[data-open='true'] .goal-round,
+      .goal[data-open='true'] .goal-sep {
+        visibility: hidden;
+      }
+      .gbtn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        flex: none;
+        height: 28px;
+        padding: 0 8px;
+        border: 0;
+        border-radius: var(--radius-sm);
+        background: none;
+        color: var(--text-2);
+        font: inherit;
+        font-size: 12.5px;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      .gbtn:hover {
+        background: var(--border);
+        color: var(--text);
+      }
+      .gbtn.icon-only {
+        width: 28px;
+        padding: 0;
+        justify-content: center;
+      }
+      .gbtn:focus-visible,
+      .gbtn.focus {
+        outline: 2px solid var(--focus-ring);
+        outline-offset: 2px;
+      }
+      .goal[data-open='true'] .chev {
+        transform: rotate(180deg);
+      }
+      .goal-detail[hidden] {
+        display: none;
+      }
+      .goal-detail {
+        border-top: 1px solid var(--border);
+        padding: 8px 12px 10px 32px;
+        display: grid;
+        gap: 8px;
+      }
+      .goal-full {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        max-height: 9.5em;
+        overflow: auto;
+      }
+      .goal-facts {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        gap: 2px 12px;
+        margin: 0;
+        color: var(--text-2);
+        font-size: 12.5px;
+      }
+      .goal-facts dt {
+        color: var(--muted);
+      }
+      .goal-facts dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      @media (max-width: 900px) {
+        .case {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <!-- Icônes Lucide (celles de l'app) : Goal, CirclePause, CircleCheck -->
+      <symbol id="ic-goal" viewBox="0 0 24 24" stroke-width="1.75">
+        <path d="M12 13V2l8 4-8 4" />
+        <path d="M20.561 10.222a9 9 0 1 1-12.55-5.29" />
+        <path d="M8.002 9.997a5 5 0 1 0 8.9 2.02" />
+      </symbol>
+      <symbol id="ic-pause" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="10" x2="10" y1="15" y2="9" />
+        <line x1="14" x2="14" y1="15" y2="9" />
+      </symbol>
+      <symbol id="ic-check" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="ic-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="ic-panel" viewBox="0 0 24 24">
+        <rect width="18" height="18" x="3" y="3" rx="2" />
+        <path d="M15 3v18" />
+      </symbol>
+      <symbol id="ic-file" viewBox="0 0 24 24">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      </symbol>
+    </svg>
+
+    <main class="page">
+      <h1 data-t="h1"></h1>
+      <p class="lead" data-t="lead"></p>
+      <nav class="switches" aria-label="Variantes" id="switches"></nav>
+
+      <!-- 1. En cours -->
+      <section class="case">
+        <h2 data-t="c1"></h2>
+        <div class="window">
+          <div data-header></div>
+          <div data-goal="active" data-obj="objShort" data-round="3"></div>
+          <div data-thread="goal"></div>
+        </div>
+        <ul class="notes">
+          <li data-t="n1a">
+            Apparaît quand l’agent annonce l’objectif, juste après <code>/goal …</code>.
+          </li>
+          <li data-t="n1b">
+            Le fil est réellement vide : OpenCode rend la main en moins d’une seconde et travaille
+            ensuite à l’objectif sans rien relayer. « tour 3/50 » est donc le seul signe de vie : il
+            avance à chaque tour de l’agent (masqué au tour 0, et une fois déplié). Le passage d’un
+            tour au suivant n’est pas annoncé.
+          </li>
+          <li data-t="n1c">
+            OpenCode renomme la conversation d’après l’objectif : le titre et le bandeau se
+            ressemblent au début. Accepté : le titre peut changer, l’objectif non.
+          </li>
+          <li>
+            <span data-t="annLbl"
+              >Annoncé (lecteur d’écran, zone <code>role="status"</code> à part) :</span
+            >
+            <span class="announce" data-t="annActive"></span>
+          </li>
+          <li data-t="n1d">
+            Seule la conversation affichée annonce ; la raison anglaise y est balisée
+            <code>lang="en"</code>.
+          </li>
+        </ul>
+      </section>
+
+      <!-- 2. Long, replié -->
+      <section class="case">
+        <h2 data-t="c2"></h2>
+        <div class="window">
+          <div data-header></div>
+          <div data-goal="active" data-obj="objLong" data-round="3" data-focus></div>
+          <div data-thread="goal"></div>
+        </div>
+        <ul class="notes">
+          <li data-t="n2a">
+            Une ligne, élidée par « … » : le bandeau ne pousse jamais le fil de plus d’une ligne.
+            Survol du texte : bulle avec l’objectif complet ; clic sur le texte : même effet que «
+            Détails ».
+          </li>
+          <li data-t="n2b">
+            Un lecteur d’écran lit le texte entier (l’élision n’est que visuelle).
+          </li>
+          <li data-t="n2c">
+            Clavier : Tab atteint « Détails » (anneau de focus de l’app montré ici), Entrée ou
+            Espace déplie.
+          </li>
+        </ul>
+      </section>
+
+      <!-- 3. Long, déplié -->
+      <section class="case">
+        <h2 data-t="c3"></h2>
+        <div class="window">
+          <div data-header></div>
+          <div data-goal="active" data-obj="objLong" data-round="3" data-open></div>
+          <div data-thread="goal"></div>
+        </div>
+        <ul class="notes">
+          <li data-t="n3a">
+            Texte complet renvoyé à la ligne ; au-delà de 6 lignes, il défile dans le bandeau (un
+            objectif peut faire 4 000 caractères).
+          </li>
+          <li data-t="n3b">
+            « Tours (limite) » : tours joués par l’agent pour l’objectif, sur sa limite ; seulement
+            si l’agent les donne et après le premier. Replié, le détail reste dans le DOM
+            (<code>hidden</code>), cible de <code>aria-controls</code>.
+          </li>
+          <li data-t="n3c">
+            Bouton relié au détail (<code>aria-expanded</code>, <code>aria-controls</code>) ; la
+            ligne élidée est masquée pour ne pas être lue deux fois.
+          </li>
+        </ul>
+      </section>
+
+      <!-- 4. En pause (utilisateur), replié -->
+      <section class="case">
+        <h2 data-t="c4"></h2>
+        <div class="window">
+          <div data-header></div>
+          <div data-goal="paused" data-obj="objShort" data-reason="Paused by the user"></div>
+          <div data-thread="pause"></div>
+        </div>
+        <ul class="notes">
+          <li data-t="n4a">
+            Icône pause (deux barres) + « Objectif en pause » ; le filet ambre ne fait que le
+            redire.
+          </li>
+          <li data-t="n4b">
+            Replié, c’est la raison qui s’affiche (elle dit quoi faire), pas l’objectif : texte de
+            l’agent tel quel, souvent en anglais (<code>lang="en"</code>). L’objectif est dans «
+            Détails ».
+          </li>
+          <li data-t="n4c">
+            Pas de bouton Reprendre : ce serait une commande propre à un agent. On reprend avec la
+            commande de l’agent (<code>/goal resume</code> chez OpenCode).
+          </li>
+          <li><span data-t="annLbl"></span> <span class="announce" data-t="annPaused"></span></li>
+        </ul>
+      </section>
+
+      <!-- 5. En pause (automatique), déplié -->
+      <section class="case">
+        <h2 data-t="c5"></h2>
+        <div class="window">
+          <div data-header></div>
+          <div
+            data-goal="paused"
+            data-obj="objShort"
+            data-reason="Reached the limit of 50 rounds"
+            data-round="50"
+            data-open
+          ></div>
+          <div data-thread="goal"></div>
+        </div>
+        <ul class="notes">
+          <li data-t="n5a">
+            Pauses décidées par l’agent, raisons relevées : limite de tours atteinte, pas de
+            progrès, session en échec, arrêt par l’utilisateur (bouton Arrêter), agent redémarré.
+          </li>
+          <li data-t="n5b">Déplié : l’objectif, la raison, les tours.</li>
+        </ul>
+      </section>
+
+      <!-- 6. Atteint -->
+      <section class="case">
+        <h2 data-t="c6"></h2>
+        <div class="window">
+          <div data-header></div>
+          <div data-thread="achieved"></div>
+        </div>
+        <ul class="notes">
+          <li data-t="n6a">
+            Le bandeau disparaît dès que l’objectif est atteint (demande de départ).
+          </li>
+          <li data-t="n6b">
+            Pour ne pas perdre l’information, une ligne d’évènement reste dans le fil, à sa place
+            dans l’historique : coche + « Objectif atteint », l’objectif, et l’avis du relecteur de
+            l’agent (seul compte rendu du travail, puisque rien d’autre n’est relayé). Pas de
+            disparition minutée. La ligne est gardée avec la conversation (elle survit au
+            rechargement), même si l’état du bandeau, lui, ne l’est pas.
+          </li>
+          <li><span data-t="annLbl"></span> <span class="announce" data-t="annAchieved"></span></li>
+        </ul>
+      </section>
+
+      <!-- 7. Effacé, ou aucun -->
+      <section class="case">
+        <h2 data-t="c7"></h2>
+        <div class="window">
+          <div data-header></div>
+          <div data-thread="cleared"></div>
+        </div>
+        <ul class="notes">
+          <li data-t="n7a">
+            Rien : la fenêtre est celle d’aujourd’hui. Le bandeau se retire sans animation de plus
+            de 150 ms (aucune si « Réduire les animations »).
+          </li>
+          <li data-t="n7b">
+            Idem pour un agent qui n’annonce pas d’objectif (Bob aujourd’hui), et après un
+            redémarrage de Bobine : l’agent ne redonne l’objectif qu’au changement suivant.
+          </li>
+          <li><span data-t="annLbl"></span> <span class="announce" data-t="annCleared"></span></li>
+        </ul>
+      </section>
+
+      <!-- 8. Étroite -->
+      <section class="case">
+        <h2 data-t="c8"></h2>
+        <div class="window narrow">
+          <div data-header></div>
+          <div data-goal="active" data-obj="objShort" data-round="3" data-compact></div>
+          <div data-thread="goal"></div>
+        </div>
+        <ul class="notes">
+          <li data-t="n8a">
+            L’état garde son mot ; c’est l’objectif qui rétrécit. Sous 600 px, « Détails » ne garde
+            que son chevron (nom accessible inchangé, bulle au survol).
+          </li>
+        </ul>
+      </section>
+
+      <!-- Questions -->
+      <section class="case">
+        <h2 data-t="cq"></h2>
+        <ul class="notes" style="grid-column: 1 / -1">
+          <li data-t="q1">
+            Barre latérale : rien de nouveau pour une conversation dont l’objectif court en
+            arrière-plan. À ajouter (petite icône Goal) ?
+          </li>
+          <li data-t="q2">
+            Saisie : inchangée. Un message envoyé pendant un objectif en cours part comme d’habitude
+            ; c’est l’agent qui décide de la suite (non vérifié chez OpenCode).
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <!-- La zone annoncée, une seule pour la fenêtre, hors du bandeau. -->
+    <span role="status" class="sr-only" id="goal-status"></span>
+
+    <script>
+      const T = {
+        fr: {
+          title: 'Corriger les essais d’import CSV',
+          region: 'Objectif',
+          h1: 'Objectif de l’agent — maquette (fiche 351, v3)',
+          lead: 'Un bandeau d’une ligne sous la barre de titre, au-dessus du fil, tant qu’un objectif est en cours ou en pause. L’état se lit par une icône de forme différente et un mot ; la couleur du filet ne fait que le redire. Atteint, il disparaît et laisse une ligne dans le fil. Rien sans objectif, ni pour un agent qui n’en annonce pas.',
+          active: 'Objectif en cours',
+          paused: 'Objectif en pause',
+          achieved: 'Objectif atteint',
+          details: 'Détails',
+          hideDetails: 'Masquer les détails',
+          round: 'tour {n}/{max}',
+          rounds: 'Tours (limite)',
+          roundsVal: '{n} sur {max}',
+          reason: 'Raison',
+          objectiveLbl: 'Objectif',
+          objShort: 'Corriger les trois essais d’import CSV qui échouent sous Windows',
+          objLong:
+            'Migrer tout le module d’import vers le nouveau lecteur de flux, garder la compatibilité avec les fichiers de l’ancien format, ajouter des essais pour chaque séparateur pris en charge et vérifier que la suite complète passe sous macOS, Linux et Windows avant de s’arrêter.',
+          reviewer: 'Avis du relecteur',
+          colon: ' :',
+          c1: '1. Objectif en cours',
+          c2: '2. Objectif long, replié',
+          c3: '3. Objectif long, déplié',
+          c4: '4. En pause à la demande de l’utilisateur (replié)',
+          c5: '5. Mis en pause automatiquement (déplié)',
+          c6: '6. Objectif atteint : le bandeau part, une ligne reste dans le fil',
+          c7: '7. Objectif effacé, ou aucun objectif',
+          c8: '8. Fenêtre étroite (520 px)',
+          cq: 'Questions ouvertes',
+          annLbl: 'Annoncé (lecteur d’écran) :',
+          annActive: '« Objectif en cours »',
+          annPaused: '« Objectif en pause : Paused by the user »',
+          annAchieved: '« Objectif atteint »',
+          annCleared: '« Objectif effacé »',
+          placeholder: 'Répondre…',
+          meta: '14:38 · < 1 s',
+          lightFr: 'Clair · français',
+          darkFr: 'Sombre · français',
+          lightEn: 'Clair · anglais',
+          darkEn: 'Sombre · anglais'
+        },
+        en: {
+          title: 'Fix the CSV import tests',
+          region: 'Goal',
+          h1: 'Agent’s goal — mockup (feature 351, v2)',
+          lead: 'A one-line banner under the title bar, above the thread, while a goal is in progress or paused. The state reads from an icon of a different shape and a word; the color of the rule only repeats it. Once achieved, it goes away and leaves a line in the thread. Nothing without a goal, nor for an agent that does not announce one.',
+          active: 'Goal in progress',
+          paused: 'Goal paused',
+          achieved: 'Goal achieved',
+          details: 'Details',
+          hideDetails: 'Hide details',
+          round: 'turn {n}/{max}',
+          rounds: 'Turns (limit)',
+          roundsVal: '{n} of {max}',
+          reason: 'Reason',
+          objectiveLbl: 'Goal',
+          objShort: 'Fix the three CSV import tests that fail on Windows',
+          objLong:
+            'Move the whole import module to the new stream reader, keep files in the old format working, add tests for every supported separator and check that the full suite passes on macOS, Linux and Windows before stopping.',
+          reviewer: 'Reviewer’s verdict',
+          colon: ':',
+          c1: '1. Goal in progress',
+          c2: '2. Long goal, collapsed',
+          c3: '3. Long goal, expanded',
+          c4: '4. Paused by the user (collapsed)',
+          c5: '5. Paused automatically (expanded)',
+          c6: '6. Goal achieved: the banner goes, a line stays in the thread',
+          c7: '7. Goal cleared, or no goal',
+          c8: '8. Narrow window (520 px)',
+          cq: 'Open questions',
+          annLbl: 'Announced (screen reader):',
+          annActive: '“Goal in progress”',
+          annPaused: '“Goal paused: Paused by the user”',
+          annAchieved: '“Goal achieved”',
+          annCleared: '“Goal cleared”',
+          placeholder: 'Reply…',
+          meta: '2:38 PM · < 1 s',
+          lightFr: 'Light · French',
+          darkFr: 'Dark · French',
+          lightEn: 'Light · English',
+          darkEn: 'Dark · English'
+        }
+      }
+      const q = new URLSearchParams(location.search)
+      const lang = q.get('lang') === 'en' ? 'en' : 'fr'
+      const theme = q.get('theme') === 'dark' ? 'dark' : 'light'
+      document.documentElement.lang = lang
+      document.documentElement.dataset.theme = theme
+      const t = T[lang]
+      const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
+      const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k])
+      const icon = (id) => `<svg class="i" aria-hidden="true"><use href="#${id}"/></svg>`
+      const header = `<header class="main-header"><span class="main-title"><span>${t.title}</span><svg class="i" style="width:14px;height:14px;color:var(--muted)" aria-hidden="true"><use href="#ic-chev"/></svg></span><span class="grow"></span><span class="hicon">${icon('ic-file')}</span><span class="hicon">${icon('ic-panel')}</span></header>`
+      const bubble = (text) => `<div class="bubble"><code>${esc(text)}</code></div>`
+      const meta = `<p class="meta-line">${t.meta}</p>`
+      const threads = {
+        goal: bubble('/goal ' + t.objShort) + meta,
+        pause: bubble('/goal ' + t.objShort) + meta + bubble('/goal pause') + meta,
+        achieved:
+          bubble('/goal ' + t.objShort) +
+          meta +
+          `<div class="goal-event">${icon('ic-check')}<span><strong>${t.achieved}</strong> · ${esc(t.objShort)}</span><span class="why">${t.reviewer}${t.colon} <span lang="en">The three tests pass on the Windows runner and the full suite is green.</span></span></div>`,
+        cleared: bubble('/goal ' + t.objShort) + meta + bubble('/goal clear') + meta
+      }
+      let n = 0
+      document.querySelectorAll('[data-goal]').forEach((el) => {
+        const id = `goal-detail-${++n}`
+        const status = el.dataset.goal
+        const obj = t[el.dataset.obj]
+        const reason = el.dataset.reason
+        const round = el.dataset.round ? Number(el.dataset.round) : 0
+        const open = el.hasAttribute('data-open')
+        const compact = el.hasAttribute('data-compact')
+        const ic = status === 'paused' ? 'ic-pause' : 'ic-goal'
+        const shown =
+          status === 'paused' && reason ? `<span lang="en">${esc(reason)}</span>` : esc(obj)
+        const cut = obj.length > 300 ? obj.slice(0, 299) + '…' : obj
+        const tip = status === 'paused' && reason ? `${t.objectiveLbl}${t.colon} ${cut}` : cut
+        const roundTxt =
+          status === 'active' && round > 0
+            ? `<span class="goal-round">${fill(t.round, { n: round, max: 50 })}</span>`
+            : ''
+        const label = open ? t.hideDetails : t.details
+        const btn = compact
+          ? `<button class="gbtn icon-only" aria-expanded="${open}" aria-controls="${id}" aria-label="${label}" title="${label}"><svg class="i chev" aria-hidden="true"><use href="#ic-chev"/></svg></button>`
+          : `<button class="gbtn${el.hasAttribute('data-focus') ? ' focus' : ''}" aria-expanded="${open}" aria-controls="${id}"><span>${label}</span><svg class="i chev" aria-hidden="true"><use href="#ic-chev"/></svg></button>`
+        const facts = [
+          status === 'paused' && reason
+            ? `<dt>${t.reason}</dt><dd lang="en">${esc(reason)}</dd>`
+            : '',
+          round > 0
+            ? `<dt>${t.rounds}</dt><dd>${fill(t.roundsVal, { n: round, max: 50 })}</dd>`
+            : ''
+        ].join('')
+        const detail = `<div class="goal-detail" id="${id}"${open ? '' : ' hidden'}><p class="goal-full">${esc(obj)}</p>${facts ? `<dl class="goal-facts">${facts}</dl>` : ''}</div>`
+        el.outerHTML = `<div class="goal-slot"><div class="goal" data-status="${status}" data-open="${open}" role="region" aria-label="${t.region}"><div class="goal-row"><span class="goal-state">${icon(ic)}<span>${t[status]}</span></span><span class="goal-sep" aria-hidden="true">·</span><span class="goal-text"${open ? ' aria-hidden="true"' : ''} title="${esc(tip)}">${shown}</span>${roundTxt}${btn}</div>${detail}</div></div>`
+      })
+      document.querySelectorAll('[data-header]').forEach((el) => (el.outerHTML = header))
+      document.querySelectorAll('[data-thread]').forEach((el) => {
+        el.outerHTML = `<div class="thread">${threads[el.dataset.thread]}</div><div class="composer">${t.placeholder}<div class="composer-tools"><span>Code</span><span>Big Pickle</span><span>OpenCode</span></div></div>`
+      })
+      document.querySelectorAll('[data-t]').forEach((el) => {
+        const v = t[el.dataset.t]
+        if (v !== undefined) el.textContent = v
+        else if (lang === 'en' && el.closest('.notes')) el.setAttribute('lang', 'fr')
+      })
+      const nav = document.getElementById('switches')
+      for (const [key, th, lg] of [
+        ['lightFr', 'light', 'fr'],
+        ['darkFr', 'dark', 'fr'],
+        ['lightEn', 'light', 'en'],
+        ['darkEn', 'dark', 'en']
+      ]) {
+        const a = document.createElement('a')
+        a.href = `?theme=${th}&lang=${lg}`
+        a.textContent = t[key]
+        a.setAttribute('aria-current', String(th === theme && lg === lang))
+        nav.append(a)
+      }
+    </script>
+  </body>
+</html>
