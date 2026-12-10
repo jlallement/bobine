@@ -34,7 +34,7 @@
 
 <p align="center"><a href="docs/images/readme/fr/demo.mp4">▶ Voir la démo de 20 secondes</a></p>
 
-> **Version 1.4.0.** Bobine sert tous les jours à son auteur, mais encore à peu de monde :
+> **Version 1.5.0.** Bobine sert tous les jours à son auteur, mais encore à peu de monde :
 > attendez-vous à des aspérités et [signalez-les](https://github.com/jlallement/bobine/issues/new/choose).
 > L'app n'est **pas notarisée par Apple** : macOS demande une étape de plus à la première
 > ouverture ([voir Installer](#installer)).
@@ -152,7 +152,7 @@ antérieures refusent de l'ouvrir), et au moins un agent installé (`bob` ou
    [Releases](https://github.com/jlallement/bobine/releases) (bêtas et versions candidates sont
    marquées « pre-release »).
 
-   **Quelle version ?** La version stable est la 1.4, marquée « Latest ». La prendre par
+   **Quelle version ?** La version stable est la 1.5, marquée « Latest ». La prendre par
    défaut. Les préversions (bêtas et versions candidates) servent à essayer ce qui arrive, avec
    plus de risque de bugs.
 2. Ouvrir le `.dmg` et double-cliquer sur Bobine dans sa fenêtre. C'est le premier lancement, et
@@ -243,7 +243,7 @@ et elle est écrite de zéro avec Electron, React et le
 
 ## Feuille de route
 
-- **1.4.x, publiée :** la ligne stable, après la 1.3.x. Corrections venues de l’usage réel et des
+- **1.5.x, publiée :** la ligne stable, après la 1.4.x. Corrections venues de l’usage réel et des
   essayeurs, [problèmes connus](https://github.com/jlallement/bobine/milestone/1), compatibilité
   avec les nouvelles versions de Bob et d'OpenCode.
 - **Nouveau dans la 1.4 depuis la 1.3 :** une vue Modifications refaite (rien de coché d'office,
@@ -253,7 +253,13 @@ et elle est écrite de zéro avec Electron, React et le
   Android depuis le panneau ; des ajouts et suppressions lisibles aussi par les daltoniens ; un fil
   regroupé quand l'agent enchaîne les commandes ; la reprise au lancement là où vous lisiez ; et
   des règles « refusé partout » qui ne passent plus par une enveloppe (`sudo`, `sh -c`…).
-- **Ensuite, la 1.5 :** en préparation.
+- **Nouveau dans la 1.5 depuis la 1.4 :** un simulateur iOS bien plus rapide, avec le moteur de
+  Bobine (AXe n'est plus livré ; Xcode 27 nécessaire) : touchers et captures plus vifs, glissé en
+  direct, lecture de l'écran environ quatre fois plus rapide ; la vidéo du simulateur, sa rotation
+  et les postures d'un iPhone Duo ; des gestes visibles sur le téléphone du panneau ; une saisie
+  qui suit la disposition du clavier du simulateur ; des longues réponses plus fluides ; et
+  Réglages › Diagnostic lisible sans les couleurs.
+- **Ensuite, la 1.6 :** en préparation.
 - **Idée, pas encore prévue :** donner la même tâche à deux agents et garder le meilleur résultat.
 
 La feuille de route détaillée : [`docs/feuille-de-route-v1.md`](docs/feuille-de-route-v1.md).
@@ -295,7 +301,8 @@ scripté, sans modèle ni donnée personnelle : `pnpm build && pnpm vitrine --la
 
 - `.dmg` pour Apple Silicon seulement : pas de version pour Mac Intel. Linux et Windows sont en
   préversion ; l'installeur Windows n'est pas signé (SmartScreen). Les outils du simulateur iOS
-  demandent un Mac avec Xcode.
+  demandent un Mac avec Xcode 27 (sans lui, seuls les captures, le lancement de l'app et les
+  compilations marchent).
 - Signature ad hoc, pas notarisée (voir plus haut) ; macOS 27 n'affiche aucune bannière de
   notification pour une app signée ad hoc (le badge et le rebond du Dock marchent).
 - Pas de mise à jour automatique : Bobine prévient quand une version plus récente existe, vous
