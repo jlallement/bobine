@@ -32,6 +32,7 @@ import { openCodeMovedSubagentScenarios } from './scenarios-opencode-2-3-deplace
 import { outilsMcpScenarios } from './scenarios-outils-mcp.mts'
 import { consumptionScenarios } from './scenarios-consommation.mts'
 import { missingModelScenarios } from './scenarios-modele-absent.mts'
+import { acp136Scenarios } from './scenarios-acp-1-36.mts'
 import { openCode23QuestionScenarios } from './scenarios-opencode-2-3-questions.mts'
 import { failureScenarios } from './scenarios-pannes.mts'
 import { turnGuardScenarios } from './scenarios-pendant-tour.mts'
@@ -3391,6 +3392,8 @@ export const scenarios: Record<string, Scenario> = {
   ...outilsMcpScenarios,
   ...consumptionScenarios,
   ...missingModelScenarios,
+  // Schéma ACP 1.36 : notification d'état de connexion, réglage de vitesse (fiche 348).
+  ...acp136Scenarios,
   ...openCode23QuestionScenarios,
   ...failureScenarios,
   // Pendant le tour (fiche 157) : commande silencieuse, coût qui monte, jetons sans coût.

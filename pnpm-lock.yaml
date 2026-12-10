@@ -191,8 +191,8 @@ importers:
         version: 2.9.1
     devDependencies:
       '@agentclientprotocol/sdk':
-        specifier: 2.12.1
-        version: 2.12.1(zod@4.6.7)
+        specifier: 2.13.2
+        version: 2.13.2(zod@4.6.7)
       '@radix-ui/react-dialog':
         specifier: 1.3.2
         version: 1.3.2(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -307,8 +307,8 @@ importers:
 
 packages:
 
-  '@agentclientprotocol/sdk@2.12.1':
-    resolution: {integrity: sha512-STHv/LxeTJaJyZkEsz0HxMxNY3Vmqflh4IZiJcmn/1XdzVRtV8Mte5AKbyNycK4eNav8/B20ThkzVxi2E8jmEg==}
+  '@agentclientprotocol/sdk@2.13.2':
+    resolution: {integrity: sha512-In+QiV+B2u5O4vC1TVTxRojsy+aFI8wdFJOUC7x9n2MdUzpRv6G2mR1O8kxAYhoIChVyTrrfTbi/cCcumWgqSQ==}
     peerDependencies:
       '@modelcontextprotocol/server': ^2.4.0
       zod: ^3.25.76 || ^4.0.0
@@ -3950,7 +3950,7 @@ packages:
 
 snapshots:
 
-  '@agentclientprotocol/sdk@2.12.1(zod@4.6.7)':
+  '@agentclientprotocol/sdk@2.13.2(zod@4.6.7)':
     dependencies:
       zod: 4.6.7
 

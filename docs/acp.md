@@ -164,6 +164,20 @@ contre l'agent factice, `initial-controls.test.ts`) et ne passe qu'un serveur MC
 `pnpm opencode-probe --offline` (OpenCode 2.3.0 local) : contrat 12/12, seul écart, comme
 avant, la commande `automation` de la référence 2.4.1. `pnpm bob-probe` : non lancée dans ce
 lot (elle lance le vrai Bob et lit `~/.bob`) ; à lancer par Jérôme.
+**SDK ACP 2.13.2** (fiche 348, 2026-12-10, 2.12.1 → 2.13.2, schéma 1.35 → 1.36.1) : rien ne
+change sur le fil pour l'app. Côté types v1 stables, deux ajouts qu'un agent peut utiliser sans
+que l'app le demande : l'état de connexion (`auth/status`, demande du client, et la notification
+`auth/status_update`, annoncés par la capacité `auth.status` de l'agent), et la catégorie de
+réglage `speed`. L'app n'appelle pas `auth/status` ; une `auth/status_update` reçue est ignorée
+sans bruit (le SDK ne répond rien à une notification sans gestionnaire) ; un réglage `speed` est
+montré comme toute catégorie qu'elle ne nomme pas, sous le nom donné par l'agent. Instable, non
+utilisé : `quota/status` et `quota/status_update`. Corrections du SDK : une seule analyse par
+`session/update`, sans construire d'erreur Zod (plus rapide sur un long fil), et, en v2 seulement
+(non utilisé), négociation d'un `initialize` répété et `data` d'une erreur gardée telle quelle.
+Scénario `acp-1-36` de l'agent factice et essai `agent-host-acp-1-36.test.ts`. Rien ne dit que Bob
+ou OpenCode envoient l'une ou l'autre : les sondes ne relèvent pas cette capacité, et l'app n'en
+dépend pas. `pnpm opencode-probe --offline` (OpenCode 2.4.5 local, sans modèle) : vert, réponses
+identiques. `pnpm bob-probe` : à lancer par Jérôme (vrai Bob).
 
 **Autres dossiers** (`additionalDirectories`, fiche 179) : Bob 2.0.9 ne l'annonce pas (sonde du
 2026-11-06) ; l'app ne lui envoie donc rien et ne propose pas d'en ajouter. Le jour où il

@@ -287,6 +287,11 @@ export type Step =
   /** Écrit une ligne qui n'est pas du JSON-RPC sur stdout (journal mal placé). */
   | { kind: 'stdout-noise'; text: string }
   /**
+   * Notification `auth/status_update` (stable depuis le schéma ACP 1.36, fiche 348) : état de
+   * connexion de l'agent, hors session. L'app ne la lit pas encore.
+   */
+  | { kind: 'auth-status'; state: string; accounts?: { label: string; active?: boolean }[] }
+  /**
    * Lance une commande dans le groupe de l'agent, sans l'attendre (fiche 195) : comme la commande
    * d'un vrai agent, qui lui survit s'il meurt (`kill -9`).
    */
@@ -737,6 +742,11 @@ async function playStep(step: Step, ctx: TurnContext): Promise<void> {
     case 'stdout-noise':
       process.stdout.write(`${step.text}\n`)
       return
+    case 'auth-status':
+      return ctx.client.notify(methods.client.auth.statusUpdate, {
+        state: step.state,
+        ...(step.accounts ? { accounts: step.accounts } : {})
+      })
     case 'spawn':
       spawnChild(step.command, step.args, {
         stdio: 'ignore',
