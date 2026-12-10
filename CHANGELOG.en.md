@@ -2,6 +2,29 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## 1.5.0 — December 10, 2026
+
+Final release of 1.5: the content of 1.5.0-rc.1, unchanged.
+
+Since 1.4.0, 1.5 brings together what its pre-releases added. The essentials:
+
+- **A much faster iOS Simulator, with its own engine**: taps respond in half the time, screenshots
+  come from the image already on screen, dragging follows the mouse live, and the agent reads the
+  screen about four times faster. Bobine’s native engine does everything and AXe is no longer
+  shipped; it needs Xcode 27, and without it the Simulator panel says what to do.
+- **Video, rotation and iPhone Duo**: record the simulator screen as an MP4 (⏺, up to 5 minutes,
+  saved in Movies › Bobine), turn the device a quarter turn, and choose an iPhone Duo’s posture;
+  the agent can do the same (`ios_record`, `ios_rotate`, `ios_posture`).
+- **Gestures you can see**: on the panel’s phone, a ring shows where a touch will land, and the
+  press, a drag and a long press show too; the agent’s gestures appear dashed, labelled “Agent”.
+  States differ by shape, not by colour; the same drawing on the Android emulator.
+- **Typing that follows the simulator’s keyboard** (AZERTY, QWERTZ…), and no more silent empty
+  paste when the simulator’s clipboard does not take the text.
+- **Smoother during long replies**, and Settings › Diagnostics readable without colours.
+- **More reliable**: long tool output bounded before it reaches the agent, safer process
+  shutdown, a required model checked for each round table participant, clearer wording, and
+  DOMPurify 3.5.1 for Mermaid diagrams.
+
 ## 1.5.0-rc.1 — December 9, 2026
 
 ### Improved

@@ -2,6 +2,31 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## 1.5.0 — 10 décembre 2026
+
+Version finale de la 1.5 : le contenu de la 1.5.0-rc.1, sans changement.
+
+Depuis la 1.4.0, la 1.5 réunit ce qu’ont apporté ses préversions. L’essentiel :
+
+- **Un simulateur iOS bien plus rapide, avec son propre moteur** : un toucher répond deux fois
+  plus vite, les captures viennent de l’image déjà à l’écran, le glissé suit la souris en direct,
+  et l’agent lit l’écran environ quatre fois plus vite. Le moteur natif de Bobine fait tout et AXe
+  n’est plus livré ; il demande Xcode 27, et sans lui le panneau Simulateur dit quoi faire.
+- **Vidéo, rotation et iPhone Duo** : enregistrer l’écran du simulateur en MP4 (⏺, jusqu’à
+  5 minutes, rangé dans Vidéos › Bobine), tourner l’appareil d’un quart de tour, choisir la
+  posture d’un iPhone Duo ; l’agent peut en faire autant (`ios_record`, `ios_rotate`,
+  `ios_posture`).
+- **Des gestes visibles** : sur le téléphone du panneau, un anneau montre où tombera le toucher,
+  et l’appui, le glissé et l’appui long se voient aussi ; les gestes de l’agent s’affichent en
+  tirets, avec l’étiquette « Agent ». Les états se distinguent par la forme, pas par la couleur ;
+  même dessin sur l’émulateur Android.
+- **Une saisie qui suit le clavier du simulateur** (AZERTY, QWERTZ…), et plus de collage vide en
+  silence quand le presse-papiers du simulateur ne prend pas le texte.
+- **Plus fluide pendant les longues réponses**, et Réglages › Diagnostic lisible sans les couleurs.
+- **Plus fiable** : longues sorties d’outils bornées avant d’arriver à l’agent, arrêt des
+  processus plus sûr, modèle imposé vérifié pour chaque participant d’un tour de table, textes
+  plus clairs, et DOMPurify 3.5.1 pour les diagrammes Mermaid.
+
 ## 1.5.0-rc.1 — 9 décembre 2026
 
 ### Amélioré
