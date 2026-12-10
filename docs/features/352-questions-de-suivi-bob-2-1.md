@@ -75,3 +75,8 @@ fait nativement.
   rejouée jusqu'à l'avis, jamais réessayé, autres tournures, budget et clé refusée inchangés) ;
   trace ajoutée à `trace-replay` (instantané) ; scénario factice `essai-expire` ; e2e `fun`
   (avis expliqué vérifié, capture `352-essai-expire` avant et après).
+- 2026-12-10 (soir) — Feu vert du tech lead (abonnement d'essai repris) : relevé refait, un
+  message. `initialize` et `session/new` normaux, `session/prompt` → toujours `-32603`
+  `TrialExpiredError` en 0,6 s ; `session/close` 5,0 s, sortie 23 ms après la fin de l'entrée.
+  Le service de Bob ne voit pas encore l'abonnement : questions toujours **non vérifiées**, rien
+  changé. Relevé à refaire quand un message passe dans `bob chat`.
