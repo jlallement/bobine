@@ -721,9 +721,11 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       // 1.19 et 2.0.31 : essais réels (fiches 056, 078) ; 2.0.32 : `scripts/opencode-probe.expected.json`.
       // 2.2.5 : `pnpm opencode-probe --offline` (fiche 198) ; 2.3.0 : sonde complète du 2026-11-16,
       // contrat vert, sous-agents toujours en arrière-plan (fiche 232) ; 2.4.1 : `--offline` en CI
-      // le 2026-11-23, contrat 12/12 (fiche 278). Pas de `minVersion` : aucune casse relevée avec
+      // le 2026-11-23, contrat 12/12 (fiche 278) ; 2.4.5 et 2.5.1 : `--offline`, contrat 12/12
+      // (fiches 335, 350 ; avec modèle, 2.5.1 vert sondage par sondage sur trois passages, aucun
+      // complet : quota du modèle gratuit). Pas de `minVersion` : aucune casse relevée avec
       // une version plus ancienne (seulement un avertissement).
-      testedVersions: ['1.19', '2.0.31', '2.0.32', '2.2.5', '2.3.0', '2.4.1', '2.4.5'],
+      testedVersions: ['1.19', '2.0.31', '2.0.32', '2.2.5', '2.3.0', '2.4.1', '2.4.5', '2.5.1'],
       subagentFormat: OPENCODE_SUBAGENT_FORMAT,
       subagentReplay: true,
       subagentStream: OPENCODE_SUBAGENT_STREAM,

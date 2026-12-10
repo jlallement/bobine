@@ -496,7 +496,9 @@ Options : `--opencode <commande>` (ex. `~/.opencode2/bin/opencode`), `--model <i
 (sans modèle), `--accept`, `--only <nom>` (seulement les sondages avec modèle dont le nom contient
 `<nom>`, ex. `--only création` ; pas avec `--accept`). À lancer après chaque mise à jour d'OpenCode. Après un écart : mettre à
 jour cette section et `docs/agents.md`, adapter l'app si le contrat est rompu, puis
-`pnpm opencode-probe --accept`. `--offline --accept` ne remplace que les réponses des sondages
+`pnpm opencode-probe --accept`. `--accept` n'enregistre qu'un passage complet : aucun sondage en
+échec (quota du modèle gratuit, délai) ni contrôle non vérifié (« ? », le modèle n'a pas fait ce
+qu'on lui demandait) ; sinon il le dit et ne touche à rien (fiche 350). `--offline --accept` ne remplace que les réponses des sondages
 gratuits et les note sous `offline` (version, date) ; la version du dernier passage avec modèle
 reste celle de `opencodeVersion`, et c'est elle que le profil compte parmi les versions testées
 (fiche 172).
@@ -514,6 +516,7 @@ Suivi des versions :
 | 2.2.6 (publiée le 2026-11-06) | **pas encore essayée** | — | première sonde hebdomadaire en CI ; correctif de la 2.2 essayée : aucun avis dans la conversation, le Diagnostic la dit non essayée |
 | 2.4.1 (sonde hebdomadaire en CI du 2026-11-23, run 45234324357) | sans modèle (`--offline`), Linux | contrat de l'app **12/12** ; `session/new.commands` gagne `automation` (commande de l'agent, fusionnée génériquement avec celles de l'app : aucun nom en commun) | référence sans modèle 2.4.1 enregistrée à la main (fiche 278 : seul ce champ change, équivalent de `--offline --accept`) ; `testedVersions` ; reste : sonde avec modèle gratuit |
 | 2.4.5 (2026-12-07, fiche 335) | sans modèle (`--offline`), Mac | contrat de l'app **12/12** ; `session/new.commands` gagne `browser`, `opencode` et `report` (commandes de l'agent, fusionnées génériquement avec celles de l'app par `mergeCommands` : aucun nom en commun avec les commandes de l'app, rien de propre à OpenCode) | `--offline --accept` (seul ce champ change) ; `testedVersions` ; reste : sonde avec modèle gratuit |
+| 2.5.1 (2026-12-10, fiche 350) | sans modèle (`--offline`), Mac : réponses identiques ; puis trois passages complets avec `opencode/big-pickle` | sans modèle : contrat de l'app **12/12**, rien de nouveau. Avec modèle, chaque contrôle a été vert au moins une fois, mais aucun passage complet : 1ᵉʳ, « question d'un sous-agent » non vérifiée (le parent a posé la question) ; 2ᵉ, `question` hors délai (`session/prompt`) ; 3ᵉ, « Free usage limit reached » sur `commande…` et `règles`. Écart vu à chaque passage : `outils de l'app.calledTools` (nouveau dans les attentes : la référence 2.3.0 ne l'avait pas, fiche 293), à accepter au prochain passage complet | `--offline --accept` ; `testedVersions` ; **référence avec modèle non enregistrée** (aucun passage complet) : à relancer avec `--accept` quand le quota gratuit le permet. `--accept` refuse désormais aussi un passage avec un contrôle non vérifié (`acceptRefusal`) |
 
 **En CI, chaque semaine** (fiche 198) : `.github/workflows/opencode-probe.yml` (lundi 06:17 UTC,
 et à la main dans l'onglet Actions) télécharge la dernière release `vX.Y.Z` d'OpenCode sur GitHub
@@ -521,6 +524,11 @@ et à la main dans l'onglet Actions) télécharge la dernière release `vX.Y.Z` 
 OpenCode 2 n'est pas sur npm) et lance
 `pnpm opencode-probe --offline`. Linux, sans secret, 10 min au plus, ≈ 1 min en pratique. Un échec
 = OpenCode a changé : lire le résumé du job, puis la procédure ci-dessus. Jamais de modèle en CI.
+Un `startup_failure` (aucun job, 2 s) n'est pas forcément le fichier : `gh run view` dit toujours
+« likely … a workflow file issue » ; l'annotation de la page du run dit la vraie raison (le
+2026-12-07, « An unexpected error has occurred » pendant un incident d'Actions sur
+githubstatus.com : rien à corriger, fiche 350). `actionlint` signale `ubuntu-26.04` comme libellé
+inconnu : il ne le connaît pas encore, GitHub si.
 
 `--traces` enregistre les échanges de chaque sondage, nettoyés,
 dans `src/main/agent/__traces__/opencode-<version>/` (fiche 139).
