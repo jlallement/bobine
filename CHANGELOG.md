@@ -2,6 +2,12 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+### Corrections
+
+- **Simulateur iOS, saisie de deux conversations à la fois** : quand deux conversations tapaient du texte en même temps sur le même simulateur, l’une pouvait coller le texte de l’autre, ou voir sa saisie refusée. Les collages passent désormais l’un après l’autre.
+
 ## 1.5.0 — 10 décembre 2026
 
 Version finale de la 1.5 : le contenu de la 1.5.0-rc.1, sans changement.
