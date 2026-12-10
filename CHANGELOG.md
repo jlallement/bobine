@@ -4,6 +4,7 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ## Prochaine version
 
+- **L’objectif de l’agent sous le titre** : quand vous donnez un objectif à OpenCode (`/goal …`), il y travaille seul, tour après tour, sans rien en dire dans le fil. Un bandeau sous le titre de la conversation montre maintenant l’objectif en cours, ou en pause avec la raison, et les tours joués ; « Détails » le déplie en entier. Une fois l’objectif atteint, le bandeau disparaît et une ligne « Objectif atteint » reste dans le fil, avec l’avis de l’agent.
 - **Les agents finissent proprement** : en fermant une conversation ou en quittant Bobine, l’agent
   a le temps de clore sa session et de lancer ses hooks de fin (comme `SessionEnd` de Bob 2.1.0)
   avant d’être arrêté ; un agent qui ne répond plus est toujours arrêté au bout de quelques

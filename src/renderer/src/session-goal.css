@@ -1,0 +1,150 @@
+/* Objectif de session de l'agent (fiche 351, maquette v3) : une ligne sous le titre, dans la
+   colonne du fil. L'état se lit par l'icône et le mot ; le filet de gauche ne fait que le redire. */
+.goal-slot {
+  width: 100%;
+  margin-top: 2px;
+  margin-bottom: 6px;
+  flex-shrink: 0;
+}
+
+.goal {
+  --goal-tone: var(--accent);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--goal-tone);
+  background: var(--surface-2);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.goal[data-status='paused'] {
+  --goal-tone: var(--warn);
+}
+
+.goal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 4px 6px 4px 10px;
+}
+
+.goal-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.goal-state > svg {
+  color: var(--goal-tone);
+  flex-shrink: 0;
+}
+
+.goal-sep {
+  flex: none;
+  color: var(--muted);
+}
+
+.goal-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  cursor: pointer;
+}
+
+.goal-round {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Déplié : la ligne élidée s'efface, le détail la redit en entier. */
+.goal[data-open='true'] .goal-text,
+.goal[data-open='true'] .goal-round,
+.goal[data-open='true'] .goal-sep {
+  visibility: hidden;
+}
+
+.goal-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  margin-left: auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 12.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.goal-button:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.goal-button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.goal-button.icon-only {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+}
+
+.goal[data-open='true'] .goal-chevron {
+  transform: rotate(180deg);
+}
+
+.goal-detail {
+  display: grid;
+  gap: 8px;
+  padding: 8px 12px 10px 32px;
+  border-top: 1px solid var(--border);
+}
+
+.goal-detail[hidden] {
+  display: none;
+}
+
+/* Un objectif peut faire 4 000 caractères : au-delà de six lignes, il défile dans le bandeau. */
+.goal-full {
+  margin: 0;
+  max-height: 9.5em;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.goal-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 12px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.goal-facts dt {
+  color: var(--muted);
+}
+
+.goal-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

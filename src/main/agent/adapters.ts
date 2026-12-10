@@ -7,7 +7,7 @@
  * Types seuls : `opencode-contract.ts`, chargé sous Node par sa sonde, en importe sans bundler.
  */
 import type { SessionUpdate } from '../../shared/acp-sdk.mts'
-import type { AgentUnreachableView } from '@shared/agent'
+import type { AgentUnreachableView, SessionGoal } from '@shared/agent'
 import type { McpServer } from '@shared/mcp'
 import type { ModelProvider } from '@shared/providers'
 import type { RuleFileView } from '@shared/rules'
@@ -162,6 +162,27 @@ export interface RetryStatusSource {
    * `undefined` : la mise à jour ne parle pas de reprise.
    */
   read(update: SessionUpdate): AgentUnreachableView | null | undefined
+}
+
+/**
+ * Objectif de session que l'agent annonce (fiche 351 ; OpenCode 2.4.6+ : `session_info_update` à
+ * `_meta["opencode/goal"]`). Lu ici seulement : l'interface ne reçoit que `SessionGoal`.
+ */
+export interface GoalStatusSource {
+  /** Repère de la fonction dans « Propre à <agent> » et `docs/agents.md`. */
+  id: 'opencode-goal'
+  /**
+   * L'objectif annoncé par la mise à jour (`status` : `active`, `paused` ou `achieved`, avec la
+   * raison de la pause ou l'avis de l'agent) ; `null` : effacé ; `undefined` : la mise à jour n'en
+   * parle pas, ou ne se lit pas.
+   */
+  read(update: SessionUpdate): GoalReading | null | undefined
+}
+
+/** Ce qu'une mise à jour dit de l'objectif (fiche 351) : `id` distingue deux objectifs. */
+export interface GoalReading {
+  id: string
+  goal: SessionGoal
 }
 
 /**

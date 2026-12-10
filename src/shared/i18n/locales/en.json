@@ -695,6 +695,26 @@
     "networkStale": "Network settings changed since {{agent}} started: restart it to apply them. The conversation is kept.",
     "restart": "Restart the agent"
   },
+  "sessionGoal": {
+    "region": "Goal",
+    "active": "Goal in progress",
+    "paused": "Goal paused",
+    "details": "Details",
+    "hideDetails": "Hide details",
+    "turn": "turn {{n}}/{{max}}",
+    "turnNoLimit": "turn {{n}}",
+    "turns": "Turns (limit)",
+    "turnsValue": "{{n}} of {{max}}",
+    "turnsNoLimit": "Turns",
+    "reason": "Reason",
+    "objectiveTip": "Goal: {{objective}}",
+    "achieved": "Goal achieved · {{objective}}",
+    "achievedWithReason": "Goal achieved · {{objective}}\nReviewer’s verdict: {{reason}}",
+    "announceActive": "Goal in progress",
+    "announcePaused": "Goal paused: {{reason}}",
+    "announceAchieved": "Goal achieved",
+    "announceCleared": "Goal cleared"
+  },
   "turnRetry": {
     "network": "Connection lost",
     "rateLimit": "Rate limit reached",
@@ -3881,6 +3901,10 @@
     "modelRefused": {
       "label": "Model refused at a message",
       "detail": "When {{agent}} refuses a message because the chosen model isn’t served (connected provider that doesn’t offer it, account that doesn’t allow it, free quota used up), the app recognizes its error messages and shows the “The … model didn’t answer” card with “Choose another model”, instead of the raw error."
+    },
+    "sessionGoal": {
+      "label": "Session goal",
+      "detail": "The `/goal` command of {{agent}} gives it a goal it pursues on its own, turn after turn, without saying anything in the thread; the app reads its state (`_meta[\"opencode/goal\"]`) and shows it under the title: in progress, paused and why, turns played; once achieved, a line in the thread."
     },
     "modelRetry": {
       "label": "Unreachable model",

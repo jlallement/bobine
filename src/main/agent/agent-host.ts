@@ -66,6 +66,7 @@ import { compactCommandOf, isCompactionRequest } from './compaction'
 import { TurnRetry } from './turn-retry'
 import { TurnLimitWatch } from './turn-limit'
 import { InFlight } from './in-flight'
+import { SessionGoalWatch } from './session-goal'
 import {
   NO_SESSION_SUPPORT,
   authMethodsOf,
@@ -190,6 +191,8 @@ export class AgentHost {
   private readonly stopWatch = new StopWatch()
   /** Reconnexion progressive après une panne réseau ou une limite de débit (fiche 142). */
   private readonly retry: TurnRetry
+  /** Objectif de session annoncé par l'agent (fiche 351). */
+  private readonly goals: SessionGoalWatch
 
   constructor(options: AgentHostOptions) {
     this.options = options
@@ -204,6 +207,11 @@ export class AgentHost {
       agentProcess: () => this.launched,
       transientError: options.profile.transientError,
       scope: () => scopeText(this.logScope())
+    })
+    this.goals = new SessionGoalWatch({
+      source: options.profile.goalStatus,
+      changed: () => this.emitSnapshot(),
+      emit: options.emit
     })
     this.requests = new PendingRequests(options.emit, options.openExternal, `h${++hostCount}-`)
     this.cost = new SessionCost(options.profile.costSource, () => this.sessionId, options.emit)
@@ -249,7 +257,8 @@ export class AgentHost {
       blocker: this.status === 'needs-action' ? this.blocker : undefined,
       retry: this.retry.view(),
       ...(this.status === 'exited' && this.stopWatch.stoppedByUser ? { stoppedByUser: true } : {}),
-      ...this.quiet.view()
+      ...this.quiet.view(),
+      ...this.goals.view()
     }
   }
 
@@ -877,6 +886,7 @@ export class AgentHost {
     this.replay.clear()
     this.retry.clear()
     this.quiet.clear()
+    this.goals.clear()
     this.turnAuth.clear()
     this.turnLimit.agentStopped()
     this.requests.cancelAll()
@@ -923,6 +933,8 @@ export class AgentHost {
         // Reprise annoncée par l'agent qui ne joint pas son modèle (fiche 275).
         this.quiet.noteUpdate(update)
       }
+      // Objectif de session (fiche 351) : il avance aussi entre les tours, hors de tout tour.
+      if (!this.replaying) this.goals.note(update)
     }
     const route = routeUpdate(params, {
       sessionId: this.sessionId,
@@ -1046,6 +1058,7 @@ export class AgentHost {
     this.stopWatch.clearCancel()
     this.retry.clear()
     this.quiet.clear()
+    this.goals.clear()
     // Sous-agents en arrière-plan : plus personne ne les suit (fiche 303), sinon relus sans fin.
     this.subagents.reset()
     this.setStatus('exited', this.stopWatch.exitReason(code, signal, this.stderrHint()))

@@ -28,6 +28,7 @@ import { commandScenarios } from './scenarios-commandes.mts'
 import { filCommandesScenarios } from './scenarios-fil-commandes.mts'
 import { overflowScenarios } from './scenarios-debordements.mts'
 import { openCode23Scenarios } from './scenarios-opencode-2-3.mts'
+import { openCode25GoalScenarios } from './scenarios-opencode-2-5.mts'
 import { openCodeMovedSubagentScenarios } from './scenarios-opencode-2-3-deplace.mts'
 import { outilsMcpScenarios } from './scenarios-outils-mcp.mts'
 import { consumptionScenarios } from './scenarios-consommation.mts'
@@ -3405,6 +3406,8 @@ export const scenarios: Record<string, Scenario> = {
   ...overflowScenarios,
   // Sous-agents d’OpenCode 2.3.0, toujours en arrière-plan.
   ...openCode23Scenarios,
+  // Objectif de session d’OpenCode 2.5.1 (`/goal`, fiche 351).
+  ...openCode25GoalScenarios,
   ...openCodeMovedSubagentScenarios,
   ...outilsMcpScenarios,
   ...consumptionScenarios,

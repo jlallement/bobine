@@ -261,6 +261,58 @@ function costAndQuotaItems(profile: AgentProfile): CapabilityItem[] {
   return items
 }
 
+/**
+ * Signaux que l'agent ne dit qu'à sa façon et que son profil lit (modèle injoignable, objectif de
+ * session, refus, erreurs et noms d'outils) : sortis de `specificItems` pour borner sa complexité.
+ */
+function agentSignalItems(profile: AgentProfile): CapabilityItem[] {
+  const items: CapabilityItem[] = []
+  const name = profile.label
+  if (profile.retryStatus?.id === 'opencode-retry') {
+    items.push({
+      id: 'model-retry',
+      label: t('capabilities.modelRetry.label'),
+      detail: t('capabilities.modelRetry.detail', { agent: name })
+    })
+  }
+  if (profile.goalStatus?.id === 'opencode-goal') {
+    items.push({
+      id: 'session-goal',
+      label: t('capabilities.sessionGoal.label'),
+      detail: t('capabilities.sessionGoal.detail', { agent: name })
+    })
+  }
+  if (profile.modelRefusedAtTurn) {
+    items.push({
+      id: 'model-refused',
+      label: t('capabilities.modelRefused.label'),
+      detail: t('capabilities.modelRefused.detail', { agent: name })
+    })
+  }
+  if (profile.toolStatus?.id === 'opencode-tool-calls') {
+    items.push({
+      id: 'execute-errors',
+      label: t('capabilities.executeErrors.label'),
+      detail: t('capabilities.executeErrors.detail', { agent: name })
+    })
+  }
+  if (profile.skillCalls?.id === 'opencode-skill') {
+    items.push({
+      id: 'skill-names',
+      label: t('capabilities.skillNames.label'),
+      detail: t('capabilities.skillNames.detail', { agent: name })
+    })
+  }
+  if (profile.calledTools?.id === 'opencode-called-tools') {
+    items.push({
+      id: 'execute-tool-names',
+      label: t('capabilities.executeToolNames.label'),
+      detail: t('capabilities.executeToolNames.detail', { agent: name })
+    })
+  }
+  return items
+}
+
 /** Ce que le profil sait de l'agent en propre (ADR-0011), fonctions d'abord. */
 export function specificItems(profile: AgentProfile): CapabilityItem[] {
   const items: CapabilityItem[] = []
@@ -301,41 +353,7 @@ export function specificItems(profile: AgentProfile): CapabilityItem[] {
       detail: t('capabilities.replayDiffs.detail', { agent: name })
     })
   }
-  if (profile.retryStatus?.id === 'opencode-retry') {
-    items.push({
-      id: 'model-retry',
-      label: t('capabilities.modelRetry.label'),
-      detail: t('capabilities.modelRetry.detail', { agent: name })
-    })
-  }
-  if (profile.modelRefusedAtTurn) {
-    items.push({
-      id: 'model-refused',
-      label: t('capabilities.modelRefused.label'),
-      detail: t('capabilities.modelRefused.detail', { agent: name })
-    })
-  }
-  if (profile.toolStatus?.id === 'opencode-tool-calls') {
-    items.push({
-      id: 'execute-errors',
-      label: t('capabilities.executeErrors.label'),
-      detail: t('capabilities.executeErrors.detail', { agent: name })
-    })
-  }
-  if (profile.skillCalls?.id === 'opencode-skill') {
-    items.push({
-      id: 'skill-names',
-      label: t('capabilities.skillNames.label'),
-      detail: t('capabilities.skillNames.detail', { agent: name })
-    })
-  }
-  if (profile.calledTools?.id === 'opencode-called-tools') {
-    items.push({
-      id: 'execute-tool-names',
-      label: t('capabilities.executeToolNames.label'),
-      detail: t('capabilities.executeToolNames.detail', { agent: name })
-    })
-  }
+  items.push(...agentSignalItems(profile))
   if (profile.childModelChoice) {
     items.push({
       id: 'child-model',

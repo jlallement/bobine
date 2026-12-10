@@ -1,6 +1,6 @@
 # 351 — Objectif de session de l'agent
 
-- **Statut** : en cours — maquette à valider (phase 1 faite, interface pas encore codée)
+- **Statut** : en cours — phase 2 codée (maquette v3 validée par Jérôme le 2026-12-10)
 - **Dépend de** : 275 (lecture de `session_info_update` / `opencode/retry`, même modèle)
 - **Agents** : OpenCode (signal `opencode/goal`, à partir de 2.4.6) ; générique côté interface.
   Bob : rien de documenté ni d'observé, l'interface n'affiche rien (ADR-0011, `docs/agents.md`)
@@ -48,8 +48,8 @@ Traces : `src/main/agent/__traces__/opencode-2.5.1/objectif-*.ndjson` (`HOME`/`X
 ## Conception
 
 - **Main** : `opencode-goal.ts` lit `_meta["opencode/goal"]` (seul endroit, ADR-0011) et le traduit
-  en état neutre `SessionGoal = { objective, status: 'active' | 'paused' | 'achieved', reason?,
-  rounds?, maxRounds? }`, ou `null` (effacé). Forme inattendue → `undefined` (rien ne change,
+  en état neutre `SessionGoal = { objective, status, reason?, rounds?, maxRounds? }` (lu :
+  `active`, `paused`, `achieved`), ou `null` (effacé). Forme inattendue → `undefined` (rien ne change,
   comme `opencode/retry`). Déclaré dans le profil d'OpenCode : `goalStatus` (comme `retryStatus`),
   repère `session-goal` dans `specificItems` (Réglages › Agents) et la matrice de `docs/agents.md`.
 - **État** : tenu par conversation dans le main, poussé au renderer par l'IPC typé ; pas gardé sur
@@ -78,9 +78,24 @@ Traces : `src/main/agent/__traces__/opencode-2.5.1/objectif-*.ndjson` (`HOME`/`X
   - sous 600 px, « Détails » ne garde que son chevron.
   - vocabulaire : « tour (d'objectif) / turn » au glossaire de `docs/traduction.md` (« relance » et
     « follow-up » sont déjà pris).
-- **Questions ouvertes pour la validation** : un repère dans la barre latérale pour une
-  conversation dont l'objectif court en arrière-plan ? La ligne « atteint » dans le fil passe par le
-  mécanisme des avis du fil : à confirmer sans toucher Transcript (fiche 349 le découpe).
+- **Décisions de la validation (2026-12-10)** : pas de repère dans la barre latérale ; la ligne
+  « atteint » passe par le mécanisme des avis du fil, sans toucher Transcript (fiche 349).
+- **Réalisé (phase 2)** :
+  - `SessionGoalWatch` (`src/main/agent/session-goal.ts`), tenu par `AgentHost` : lit chaque mise à
+    jour de la session ouverte hors rejeu, **même hors tour** (le travail de l'objectif suit
+    `end_turn`) ; l'état part dans l'instantané (`AgentSnapshot.goal`, IPC `status` déjà typé),
+    oublié à l'arrêt de l'agent. `status` y vaut aussi `achieved` ou `cleared` (avec l'objectif) :
+    le bandeau ne montre que `active` et `paused`, les deux autres servent à l'annonce.
+  - Atteint : un avis du main (`notice`, niveau `success`, message `sessionGoal.achieved` ou
+    `…WithReason`, objectif coupé à 300 caractères sur une ligne), enregistré avec la conversation
+    comme les autres avis, une fois par objectif (l'agent qui le redit n'en ajoute pas).
+    `NoticeEntry` et Transcript inchangés : coche de `success`, retour à la ligne de `pre-line`.
+  - `SessionGoalBanner.tsx` + `session-goal.css`, monté dans `App.tsx` sous `main-header` (une
+    ligne, `key` = conversation : changer de conversation n'annonce rien), dans la colonne du fil.
+    Chevron seul quand l'emplacement fait moins de 560 px (mesuré, `ResizeObserver`), au lieu des
+    600 px de fenêtre de la maquette : le panneau ouvert rétrécit aussi la colonne.
+  - Agent factice : `objectif-2-5` et `objectif-atteint-2-5` (`scenarios-opencode-2-5.mts`),
+    rejouant les traces : commandes `/goal`, erreurs `-32603`, mises à jour hors tour, titre.
 - **Hors champ** : boutons Pause / Reprendre / Effacer (ce seraient des commandes propres à
   OpenCode) ; afficher le travail non relayé (à voir avec OpenCode).
 
@@ -88,11 +103,11 @@ Traces : `src/main/agent/__traces__/opencode-2.5.1/objectif-*.ndjson` (`HOME`/`X
 
 - [x] Contrat de `opencode/goal` établi sur traces réelles (2.5.1)
 - [x] `docs/acp.md` : contrat OpenCode et « Compatibilité Bob » à jour
-- [ ] Maquette validée par Jérôme
-- [ ] Adaptateur testé en rejouant les traces réelles
+- [x] Maquette validée par Jérôme (v3, 2026-12-10)
+- [x] Adaptateur testé en rejouant les traces réelles (`session-goal.test.ts`)
 - [ ] Bandeau : en cours (tour), en pause (raison), atteint → disparu + ligne dans le fil, effacé → disparu ; texte long élidé
       et complet accessible ; lisible sans la couleur ; clair, sombre, anglais
-- [ ] Testé contre l'agent factice (scénario `objectif` : pose, change, efface)
+- [x] Testé contre l'agent factice (`agent-host-goal.test.ts` : pose, pause, reprise, efface ; atteint ; sans `goalStatus`)
 - [ ] e2e avec captures (clair et sombre) ; CHANGELOG fr/en
 
 ## Plan
