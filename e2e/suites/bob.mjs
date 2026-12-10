@@ -66,6 +66,20 @@ export async function bobSuite(scheme) {
         radio?.click()
         return !!radio
       })()`)
+      // « Envoyer » n'est jamais désactivé : pâle seulement les 400 ms où la carte s'arme
+      // (anti-clic accidentel, 0.11 M1). Capture une fois armée, comme l'utilisateur la voit.
+      const early = await ui.ev(`(() => {
+        const b = ${ui.$('elicitation-submit')}
+        return { disabled: b.disabled, armed: ${ui.$('elicitation')}.hasAttribute('data-armed') }
+      })()`)
+      check(early.disabled === false, `« Envoyer » actif dès l’apparition (armée : ${early.armed})`)
+      await ui.waitFor(`${ui.$('elicitation')}.hasAttribute('data-armed')`)
+      check(
+        (await ui.ev(
+          `getComputedStyle(${ui.$('elicitation-submit')}).opacity === '1' && !${ui.$('elicitation-submit')}.disabled`
+        )) === true,
+        'carte armée : « Envoyer » net, réponse zsh présélectionnée'
+      )
       await ui.shot('352-question-bob')
       await ui.ev(`${ui.$('elicitation-submit')}.click()`)
       await ui.waitFor(`!!${ui.$('elicitation-answer')}`)
