@@ -75,7 +75,9 @@ export function createApi(
   /** Capacités de la plateforme (fiche 145), passées par le main à la création de la fenêtre. */
   features: PlatformFeatures = ALL_FEATURES,
   /** Dossier personnel, passé de la même façon (fiche 214) : pour dire `~` dans les cartes ; '' si inconnu. */
-  home = ''
+  home = '',
+  /** Heure fixée `HH:MM` (fiche 349, captures de la vitrine) ; '' : l'horloge suit le Mac. */
+  clock = ''
 ) {
   /**
    * Conversations en cours de suppression (chasse rc.4) : le renderer les nomme avant de demander la
@@ -104,6 +106,7 @@ export function createApi(
       language,
       features,
       home,
+      clock,
       getInfo: () => invoke('app:getInfo'),
       /** Polices installées (fiche 136). */
       fonts: () => invoke('app:fonts'),
