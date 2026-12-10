@@ -88,3 +88,13 @@ Aucune dépendance nouvelle.
   Limite : un ⌘V est envoyé, iOS lit le presse-papiers juste après ; une autre saisie qui
   passerait dans cet intervalle n'est pas couverte (non observé, pas essayé sur un vrai appareil).
 
+- **Preuves** : `./scripts/verify` vert (934 fichiers d'essais ; deux passages précédents
+  rouges sur des délais dépassés d'essais sans lien, `commit-draft`, `conformance-bob`,
+  `agent-host`, machine à une charge de 29, verts une fois la charge retombée). e2e
+  `pnpm e2e --changed --base origin/1.6 --themes both --jobs 3` sous le verrou : 259/260 en
+  26 min ; seul échec, `demarrer-appareil-onglets` sombre (« capture bloquée : false », attente
+  de l'onglet), vert au rejeu aux deux thèmes (`perf` comprise, au budget de 300 ms). Captures
+  e2e regardées : `e2e/captures/277-longue-large-dark.png`,
+  `e2e/captures/276-longue-ancien-message-light.png` (fil long et sommaire inchangés).
+  Instabilité possible de `demarrer-appareil-onglets` (sombre, sous charge) : non mise en
+  quarantaine, un seul échec vu.
