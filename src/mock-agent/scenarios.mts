@@ -33,6 +33,7 @@ import { outilsMcpScenarios } from './scenarios-outils-mcp.mts'
 import { consumptionScenarios } from './scenarios-consommation.mts'
 import { missingModelScenarios } from './scenarios-modele-absent.mts'
 import { openCode23QuestionScenarios } from './scenarios-opencode-2-3-questions.mts'
+import { bob21QuestionScenarios } from './scenarios-bob-2-1-questions.mts'
 import { failureScenarios } from './scenarios-pannes.mts'
 import { turnGuardScenarios } from './scenarios-pendant-tour.mts'
 import { roundtableScenarios } from './scenarios-tour-de-table.mts'
@@ -3408,6 +3409,7 @@ export const scenarios: Record<string, Scenario> = {
   ...consumptionScenarios,
   ...missingModelScenarios,
   ...openCode23QuestionScenarios,
+  ...bob21QuestionScenarios,
   ...failureScenarios,
   // Pendant le tour (fiche 157) : commande silencieuse, coût qui monte, jetons sans coût.
   ...turnGuardScenarios,

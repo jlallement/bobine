@@ -923,7 +923,9 @@ export class ConversationManager {
   /** Outils de Bobine que reçoit la conversation : ceux de sa session, sinon ceux de son dossier. */
   appToolNames(id: string): ConversationAppTools {
     const { host, record } = this.get(id)
-    return conversationAppTools(this.toolModules, record.workspace, id, host?.appToolNames)
+    // Agent qui pose ses questions par l'élicitation (fiche 352) : pas d'`ask_user` à annoncer.
+    const askUser = !this.profileOf(id)?.nativeQuestions
+    return conversationAppTools(this.toolModules, record.workspace, id, host?.appToolNames, askUser)
   }
 
   /**

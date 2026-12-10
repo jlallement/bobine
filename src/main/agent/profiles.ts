@@ -223,6 +223,12 @@ export interface AgentProfile {
    */
   hooks?: HooksSource
   /**
+   * L'agent pose ses questions à l'utilisateur par l'élicitation ACP (`elicitation/create`, mode
+   * `form`) quand le client l'annonce : l'outil `ask_user` de l'app ne lui est pas donné, pour qu'il
+   * prenne le sien (fiche 352 ; Bob 2.1.0, relevé réel du 2026-12-10).
+   */
+  nativeQuestions?: true
+  /**
    * Format où l'agent lit des modes ou agents écrits par l'utilisateur (fiche 223, phase 4,
    * ADR-0047) : « Installer dans… » y écrit un rôle (Bob : `custom_modes.yaml` ; OpenCode :
    * `agents/<id>.md`), sur un geste explicite, après une copie de sauvegarde.
@@ -664,6 +670,8 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       approvalRules: BOB_APPROVAL_RULES,
       // Hooks actifs en lecture seule (fiche 354, doc d'IBM « Lifecycle hooks »).
       hooks: BOB_HOOKS,
+      // Questions de suivi par élicitation ACP (fiche 352, relevé réel de Bob 2.1.0).
+      nativeQuestions: true,
       // Rôles installés comme modes personnalisés (fiche 223, ADR-0047 ; 2.1.0, `pnpm bob-probe`).
       roleExport: BOB_CUSTOM_MODES,
       // Bob 2.0.6 lit BOB_API_KEY ; BOBSHELL_API_KEY (ancien nom) est retiré quand l'app pose la

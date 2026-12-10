@@ -98,6 +98,7 @@ describe('capacités des agents (fiche 054)', () => {
       'mcp-files',
       'approval-rules',
       'agent-hooks',
+      'native-questions',
       'role-export',
       'api-key',
       'auth-method-labels',

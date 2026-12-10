@@ -269,6 +269,20 @@ describe('poids des outils et familles coupées (fiche 109)', () => {
     // Agent sans MCP par HTTP : rien reçu, rien à annoncer.
     expect(conversationAppTools(modules, workspace, 'autre', []).next).toBeUndefined()
   })
+
+  it('agent aux questions natives (fiche 352) : `ask_user` ni montré ni annoncé', () => {
+    const modules = appModules()
+    const workspace = folder()
+    const native = conversationAppTools(modules, workspace, 'autre', undefined, false)
+    expect(native.names).not.toContain('ask_user')
+    expect(native.names).toEqual(
+      conversationToolNames(modules, workspace, 'autre').filter((n) => n !== 'ask_user')
+    )
+    // Session ouverte sans `ask_user` : la prochaine reçoit la même chose, rien à annoncer.
+    expect(
+      conversationAppTools(modules, workspace, 'autre', native.names, false).next
+    ).toBeUndefined()
+  })
 })
 
 describe('indices MCP des outils (fiche 165)', () => {

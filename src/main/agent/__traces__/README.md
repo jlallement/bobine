@@ -52,3 +52,7 @@ instantané (`../__snapshots__/trace-replay.test.ts.snap`).
   jetable) : `bob-2.1.0/essai-gratuit-expire-au-tour.ndjson` — `initialize`, `session/new`, puis
   `session/prompt` refusé en `-32603` avec `data.details` `TrialExpiredError` (essai gratuit du
   compte terminé). Nettoyée par `TraceRecorder` (dossier → `<dossier>`), aucun secret, 0 bobcoin.
+- **Enregistrée à la main** (fiche 352, 2026-12-10, Bob 2.1.0, même client, abonnement rétabli) :
+  `bob-2.1.0/question-de-suivi-elicitation.ndjson` — client qui annonce l'élicitation, sans
+  `mcpServers` : « Asking follow up », puis `elicitation/create` `mode: form` (`answer` + `other`,
+  sans `toolCallId`), réponse `zsh`, fin du tour, `session/close`. Nettoyée par `TraceRecorder`.

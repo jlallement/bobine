@@ -3901,6 +3901,10 @@ export type FrResources = {
       readonly bob: '`AGENTS.md` du dossier, `.bob/rules/` et `.bob/rules-<mode>/` du dossier et de `~/.bob` (greffons compris), comme les lit Bob.'
       readonly opencode: '`~/.config/opencode/AGENTS.md`, les `AGENTS.md` du dossier jusqu’au dossier personnel (hors de celui-ci : jusqu’à la racine du dépôt) et la clé `instructions`, comme les lit OpenCode 2 ; avec OpenCode 1, jusqu’à la racine du dépôt, avec repli sur `CLAUDE.md`.'
     }
+    readonly nativeQuestions: {
+      readonly label: 'Questions dans le formulaire de l’agent'
+      readonly detail: '{{name}} pose ses questions de suivi par l’élicitation ACP (formulaire) : l’outil ask_user de Bobine ne lui est pas donné.'
+    }
     readonly agentHooks: {
       readonly label: 'Hooks de Bob, en lecture seule'
       readonly bob: 'Section `hooks` de `~/.bob/settings/settings.json` et de `.bob/settings.json` du dossier ouvert, et hooks imposés par l’organisation (`EnforcedHooks`) s’ils se lisent : montrés plus bas sur cette page, jamais lancés ni modifiés par Bobine.'

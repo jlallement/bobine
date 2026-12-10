@@ -326,6 +326,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `questions` | Questions à choix au format de Claude Code (`AskUserQuestion`) : choix unique, multiple, « Autre » (aperçus en `_meta` retirés, fiche 140) |
 | `plan-a-valider` | Sortie du mode plan au format de Claude Code (`ExitPlanMode`, genre `switch_mode`) |
 | `question-bob` | Appelle l'outil `ask_user` du serveur MCP de l'app, comme Bob (carte d'outil, autorisation, `tools/call`) |
+| `question-bob-2-1` | Question de suivi de Bob 2.1.0 (**relevé réel** du 2026-12-10, fiche 352) : « Asking follow up », puis élicitation `form` sans `toolCallId` (`answer` à choix, `other` texte libre) ; réponse rendue au modèle, « Vous utilisez **…** » |
 | `question-opencode2` | Outil `question` d'OpenCode 2.0.31 : élicitation `form` (`q0`, `q0_custom`, `toolCallId`), réponse renvoyée dans le résultat de l'outil |
 | `navigateur` | Pilote le navigateur intégré sur la page `MOCK_BROWSER_URL` (saisie, clic, lecture, capture) avec les outils `browser_*` |
 | `navigateur-vue` | Ouvre `MOCK_BROWSER_URL` + `vue` : page longue avec un bouton `#cible` qui compte ses clics (fiche 129) |

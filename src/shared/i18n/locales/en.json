@@ -3927,6 +3927,10 @@
       "bob": "The folder’s `AGENTS.md`, `.bob/rules/` and `.bob/rules-<mode>/` in the folder and in `~/.bob` (plugins included), as Bob reads them.",
       "opencode": "`~/.config/opencode/AGENTS.md`, the `AGENTS.md` files from the folder up to the home folder (outside it: up to the repository root) and the `instructions` key, as OpenCode 2 reads them; with OpenCode 1, up to the repository root, falling back to `CLAUDE.md`."
     },
+    "nativeQuestions": {
+      "label": "Questions in the agent’s own form",
+      "detail": "{{name}} asks its follow-up questions through ACP elicitation (a form): Bobine’s ask_user tool isn’t given to it."
+    },
     "agentHooks": {
       "label": "Bob hooks, read-only",
       "bob": "The `hooks` section of `~/.bob/settings/settings.json` and of the open folder’s `.bob/settings.json`, plus hooks enforced by your organization (`EnforcedHooks`) when readable: shown further down this page, never run or changed by Bobine."

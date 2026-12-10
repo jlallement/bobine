@@ -106,6 +106,15 @@ exports[`traces ACP rejouées (fiche 139) > bob-2.1.0/essai-gratuit-expire-au-to
 ]
 `;
 
+exports[`traces ACP rejouées (fiche 139) > bob-2.1.0/question-de-suivi-elicitation.ndjson : le fil rejoué est celui de l’instantané, sans doublon > bob-2.1.0/question-de-suivi-elicitation.ndjson 1`] = `
+[
+  "utilisateur : Pose-moi UNE seule question de suivi à choix (bash ou zsh ?) avec ton …",
+  "outil [completed] Asking follow up (other)",
+  "elicitation",
+  "agent : Vous utilisez **zsh**.",
+]
+`;
+
 exports[`traces ACP rejouées (fiche 139) > opencode-2.0.32-reconstituee/execute-sous-agent-arriere-plan-patch.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.0.32-reconstituee/execute-sous-agent-arriere-plan-patch.ndjson 1`] = `
 [
   "utilisateur : Lance l'app et montre-moi la page d'accueil.",

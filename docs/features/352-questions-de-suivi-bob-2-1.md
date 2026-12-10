@@ -1,7 +1,7 @@
 # 352 — Questions de suivi de Bob 2.1.0
 
-- **Statut** : questions : constat documenté, rien changé — relevé réel à refaire (feu vert du
-  tech lead attendu) ; essai gratuit terminé : fait (message clair, générique)
+- **Statut** : fait — questions natives par élicitation ACP (relevé réel), `ask_user` retiré par
+  une capacité du profil ; essai gratuit terminé : message clair, générique
 - **Dépend de** : 011, 016, 028, 080
 - **Agents** : Bob — le journal des versions de Bob 2.1.0 annonce des questions de suivi en
   formulaire ; tout changement passerait par une capacité de son profil (ADR-0011), jamais par un
@@ -20,10 +20,14 @@ fait nativement.
 - [x] Ce que dit IBM, lu : journal 2.1.0, « Answer follow-up questions in a form » — « When Bob
   asks a follow-up question in the terminal UI, it now shows a form ». Il parle de **l'interface du
   terminal**, ni d'ACP ni d'élicitation, ni d'un nom d'outil.
-- [ ] Trace réelle avec Bob 2.1.0 : **impossible le 2026-12-10** (voir le journal) — aucun message
-  n'atteint le modèle.
-- [x] Rien changé au profil de Bob ni au code : sans preuve, on ne suppose rien (règle « Compatibilité
-  Bob »). `ask_user` reste fourni.
+- [x] Trace réelle avec Bob 2.1.0 (2026-12-10, troisième essai) : question par
+  `elicitation/create` `mode: form` (voir le journal) ;
+  `src/main/agent/__traces__/bob-2.1.0/question-de-suivi-elicitation.ndjson`.
+- [x] Natif : capacité `nativeQuestions` du profil de Bob (aucun test de nom d'agent) — `ask_user`
+  ne lui est plus donné ; repère `native-questions` (Réglages › Agents, `docs/agents.md`).
+- [x] Scénario factice `question-bob-2-1` qui rejoue la trace ; essais : hôte
+  (`agent-host-bob-questions.test.ts` : pas d'`ask_user`, formulaire, réponse dans le même tour,
+  profil ordinaire inchangé), `trace-replay` (instantané), e2e `bob` (capture `352-question-bob`).
 - [x] `acp.md` à jour (« Ce qui change en 2.1.0 », ligne « Questions à choix »).
 - [x] Essai gratuit terminé (demande du tech lead, après le relevé) : trace réelle gardée sans
   secret (`src/main/agent/__traces__/bob-2.1.0/essai-gratuit-expire-au-tour.ndjson`) ; ce que
@@ -80,3 +84,20 @@ fait nativement.
   `TrialExpiredError` en 0,6 s ; `session/close` 5,0 s, sortie 23 ms après la fin de l'entrée.
   Le service de Bob ne voit pas encore l'abonnement : questions toujours **non vérifiées**, rien
   changé. Relevé à refaire quand un message passe dans `bob chat`.
+- 2026-12-10 (nuit) — Un message passe dans `bob` (confirmé par l'utilisateur) : relevé refait,
+  un message, client qui annonce l'élicitation `form`, **sans** `mcpServers` (donc sans
+  `ask_user`). Bob 2.1.0 : `tool_call` « Asking follow up » (`kind: other`, `rawInput` `{ question:
+  "Quel shell utilisez-vous ?", suggestion_a: "bash", suggestion_b: "zsh" }`), `in_progress`,
+  puis **`elicitation/create`** `mode: form`, sans `toolCallId`, sans demande d'autorisation :
+  `answer` (`oneOf` bash / zsh, titre « Answer ») et `other` (« Or type your own answer »). Réponse
+  `accept` → appel `completed` « Agent asked: … User replied: zsh », texte « Vous utilisez
+  **zsh**. », `end_turn` en 3,6 s ; `session/close` 2,4 s, sortie 28 ms après la fin de l'entrée.
+  **Natif** : décision prise selon le plan — capacité `nativeQuestions` (profil de Bob) qui retire
+  `ask_user` des outils de l'app de ses sessions (`AppToolsBridge`, option `askUser`).
+- Écarts : (1) pas d'essai **avec** `ask_user` fourni (un seul message accordé) : ce que Bob choisirait
+  alors n'est pas relevé — le retirer rend le comportement sûr ; (2) le formulaire de Bob
+  (`answer` + `other`) s'affiche en **formulaire générique**, pas en carte de questions : `other`
+  n'est pas un « Autre » `<clé>_custom`, et la fiche 140 a décidé de ne pas deviner un champ libre
+  voisin (note de Codex) — aucune règle propre à Bob ajoutée ; (3) laquelle de `answer` / `other`
+  Bob garde quand les deux diffèrent : non relevé (l'agent factice prend `other`) ; (4) sous-agents
+  de Bob : non relevé.

@@ -10,6 +10,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Free trial over, said plainly**: when an agent’s free trial is over (Bob 2.1.0 then refuses
   every message), Bobine says a subscription is needed and the message wasn’t processed,
   instead of a bare error with a “Retry” button that changed nothing.
+- **Bob’s questions in its own form**: Bob 2.1.0 asks its follow-up questions in its own form,
+  which Bobine shows in the conversation; Bobine’s question tool is no longer given to it, so
+  there is one way to ask.
 - **Bob’s hooks in plain sight**: Settings › Agents › IBM Bob shows, read-only, the hooks Bob runs
   on its own — enforced by your organization, from your settings or from the open folder — with
   their event, command, filter and timeout, and says when a file is malformed.

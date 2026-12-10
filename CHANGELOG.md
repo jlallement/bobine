@@ -11,6 +11,9 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 - **Essai gratuit terminé, dit clairement** : quand l’essai gratuit d’un agent est terminé (Bob
   2.1.0 refuse alors chaque message), Bobine dit qu’un abonnement est nécessaire et que le message
   n’a pas été traité, au lieu d’une erreur brute avec un « Réessayer » qui n’y changeait rien.
+- **Questions de Bob dans son formulaire** : Bob 2.1.0 pose ses questions de suivi dans son
+  propre formulaire, que Bobine affiche dans la conversation ; l’outil de question de Bobine ne
+  lui est plus donné, pour une seule façon de demander.
 - **Les hooks de Bob en clair** : Réglages › Agents › IBM Bob montre, en lecture seule, les hooks
   que Bob lance de lui-même — imposés par votre organisation, de vos réglages ou du dossier
   ouvert — avec leur événement, leur commande, leur filtre et leur délai, et dit quand un fichier
