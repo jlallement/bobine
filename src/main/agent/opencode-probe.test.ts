@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { Expected } from './opencode-probe'
+import type { Observations } from './probe-report'
 import type { SessionUpdate } from '../../shared/acp-sdk.mts'
 import {
   acceptedExpectations,
+  acceptRefusal,
   asksUser,
   comparable,
   contractChecks,
@@ -196,6 +198,16 @@ describe('sonde de suivi d’OpenCode (fiche 078)', () => {
       observations: offline
     })
     expect(acceptedExpectations(undefined, run, offline).offline).toBeUndefined()
+  })
+
+  it('--accept refuse un passage incomplet : sondage en échec ou contrôle non vérifié (fiche 350)', () => {
+    const ok = { a: { x: 1 } } as unknown as Observations
+    expect(acceptRefusal(ok, [{ label: 'tout va bien' }])).toBeUndefined()
+    const failed = { a: { failed: 'Free usage limit reached' } } as unknown as Observations
+    expect(acceptRefusal(failed, [])).toContain('en échec (a)')
+    expect(acceptRefusal(ok, [{ label: 'question d’un sous-agent', unverified: true }])).toContain(
+      'non vérifié(s) (question d’un sous-agent)'
+    )
   })
 
   describe('OpenCode 2.3.0 : sous-agents toujours en arrière-plan (fiche 232)', () => {
