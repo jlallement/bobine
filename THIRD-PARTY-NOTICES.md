@@ -186,7 +186,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [remark-gfm](https://github.com/remarkjs/remark-gfm) | 4.0.1 | MIT | interface | [T32](#t32) |
 | [remark-parse](https://github.com/remarkjs/remark/tree/main/packages/remark-parse) | 11.0.0 | MIT | interface | [T67](#t67) |
 | [remark-rehype](https://github.com/remarkjs/remark-rehype) | 11.1.2 | MIT | interface | [T32](#t32) |
-| [rolldown](https://github.com/rolldown/rolldown) | 1.3.4 | MIT | main process, interface | [T68](#t68) |
+| [rolldown](https://github.com/rolldown/rolldown) | 1.4.0 | MIT | main process, interface | [T68](#t68) |
 | [roughjs](https://github.com/pshihn/rough) | 4.6.6 | MIT | interface | [T69](#t69) |
 | [scheduler](https://github.com/react/react) | 0.28.0 | MIT | interface | [T62](#t62) |
 | [space-separated-tokens](https://github.com/wooorm/space-separated-tokens) | 2.0.2 | MIT | interface | [T14](#t14) |
@@ -208,7 +208,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [use-sidecar](https://github.com/theKashey/use-sidecar) | 1.1.3 | MIT | interface | [T65](#t65) |
 | [vfile](https://github.com/vfile/vfile) | 6.0.3 | MIT | interface | [T76](#t76) |
 | [vfile-message](https://github.com/vfile/vfile-message) | 4.0.3 | MIT | interface | [T32](#t32) |
-| [vite](https://github.com/vitejs/vite) | 8.4.1 | MIT | interface | [T78](#t78) |
+| [vite](https://github.com/vitejs/vite) | 8.4.2 | MIT | interface | [T78](#t78) |
 | [yaml](https://github.com/eemeli/yaml) | 2.9.1 | ISC | app (production dependency) | [T79](#t79) |
 | [zod](https://github.com/colinhacks/zod) | 4.6.7 | MIT | main process | [T80](#t80) |
 
@@ -2979,7 +2979,7 @@ THE SOFTWARE.
 
 ### T68
 
-Used by: rolldown 1.3.4.
+Used by: rolldown 1.4.0.
 
 ```text
 MIT License
@@ -3257,7 +3257,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### T78
 
-Used by: vite 8.4.1.
+Used by: vite 8.4.2.
 
 ```text
 # Vite core license
