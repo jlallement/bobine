@@ -2,6 +2,13 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## Prochaine version
+
+- **Les agents finissent proprement** : en fermant une conversation ou en quittant Bobine, l’agent
+  a le temps de clore sa session et de lancer ses hooks de fin (comme `SessionEnd` de Bob 2.1.0)
+  avant d’être arrêté ; un agent qui ne répond plus est toujours arrêté au bout de quelques
+  secondes.
+
 ## 1.5.0 — 10 décembre 2026
 
 Version finale de la 1.5 : le contenu de la 1.5.0-rc.1, sans changement.

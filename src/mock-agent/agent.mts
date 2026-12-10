@@ -60,6 +60,8 @@ export interface MockAgentOptions {
   storeDir?: string
   /** Essais : une ligne par `session/prompt` reçu (son texte), pour compter les envois (D10). */
   promptLog?: string
+  /** Essais (fiche 353) : une ligne `session/close` à chaque fermeture de session reçue. */
+  endLog?: string
   /** L'agent propose un titre de conversation (`session_info_update`) après le premier message. */
   withTitles?: boolean
   /**
@@ -658,6 +660,7 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
       }
     })
     .onRequest(methods.agent.session.close, async ({ params }) => {
+      if (options.endLog) appendFileSync(options.endLog, `session/close ${Date.now()}\n`)
       await stallIf('bloque-fermeture')
       sessions.get(params.sessionId)?.turn?.abort()
       sessions.delete(params.sessionId)

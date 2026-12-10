@@ -49,6 +49,7 @@ import {
 import { MessageQueue } from './message-queue'
 import { PendingRequests } from './pending-requests'
 import { errorMessage, isDirectory, killTree, settleNotifications } from './process-utils'
+import { endTreeGently } from '../process-tree'
 import { exitedWithin, StopWatch } from './stop-watch'
 import { buildPrompt, sessionContextOf, withContext, type SessionContext } from './prompt-content'
 import { CHILDREN_REQUEST, originContext } from '@shared/children'
@@ -843,8 +844,9 @@ export class AgentHost {
    * Arrête l'agent et attend que son processus soit vraiment parti (au plus `timeoutMs`) : un agent
    * qui écrit encore ne doit pas écrire après qu'on a compté ce qu'une suppression emporterait
    * (fiche 316, revue B, P3-1). Rend `false` si le délai est passé : rien n'est alors supprimé.
+   * Le délai couvre l'arrêt progressif (fiche 353) puis SIGTERM et SIGKILL.
    */
-  stopAndWait(timeoutMs = 5000): Promise<boolean> {
+  stopAndWait(timeoutMs = this.timeout('agentExitMs') + 5000): Promise<boolean> {
     const child = this.child
     this.stop()
     return exitedWithin(child, timeoutMs)
@@ -858,7 +860,12 @@ export class AgentHost {
    */
   stop({ forGood = false } = {}): void {
     if (forGood) this.closed = true
-    const { child, connection } = this
+    const { child, connection, sessionId } = this
+    // En quittant (fiche 353) : la session est fermée d'abord, si l'agent sait le faire.
+    const closeFirst =
+      forGood && connection && sessionId && this.support.close
+        ? this.requestContext(connection, this.failed ?? NEVER)
+        : undefined
     this.launchToken = undefined
     this.child = undefined
     this.connection = undefined
@@ -877,8 +884,22 @@ export class AgentHost {
     this.appTools.clear()
     this.subagents.reset()
     this.updates.clear()
-    connection?.close()
-    if (child) killTree(child)
+    if (!closeFirst) connection?.close()
+    // Arrêt progressif (fiche 353) : `session/close` s'il y a lieu, fin de l'entrée standard, un
+    // délai borné pour que l'agent sorte de lui-même (hooks de fin), puis seulement le signal.
+    if (child) {
+      void endTreeGently(child, {
+        waitMs: this.timeout('agentExitMs'),
+        ...(closeFirst && sessionId
+          ? {
+              before: () =>
+                endSessionRequest(closeFirst, sessionId, 'close').finally(() =>
+                  closeFirst.connection.close()
+                )
+            }
+          : {})
+      })
+    } else connection?.close()
     if (this.status !== 'idle') this.setStatus('idle')
   }
 

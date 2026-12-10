@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+- **Agents shut down cleanly**: when you close a conversation or quit Bobine, the agent gets time
+  to close its session and run its end hooks (such as Bob 2.1.0’s `SessionEnd`) before it is
+  stopped; an agent that no longer responds is still stopped after a few seconds.
+
 ## 1.5.0 — December 10, 2026
 
 Final release of 1.5: the content of 1.5.0-rc.1, unchanged.

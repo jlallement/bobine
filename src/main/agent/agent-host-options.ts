@@ -11,6 +11,7 @@ import type { EnvChanges } from '../agent-config/api-keys'
 import type { NetworkSource } from '../agent-config/network-env'
 import type { AppToolModule } from '../mcp/tools'
 import type { NetworkWatch } from '../network-watch'
+import { GENTLE_EXIT_MS } from '../process-tree'
 import type { SessionDirectories } from './additional-directories'
 import type { AppToolsEndpointOptions } from './app-tools-endpoint'
 import type { AgentAnnouncement } from './capabilities'
@@ -187,7 +188,13 @@ export const TIMEOUTS = {
    * utilisateur attend gardent une borne d'ensemble plus courte autour de l'appel (20 s pour une
    * conversation, `AGENT_DELETE_TIMEOUT_MS` ; 3 s pour la rédaction du message de commit).
    */
-  sessionDeleteMs: 30_000
+  sessionDeleteMs: 30_000,
+  /**
+   * Arrêt progressif (fiche 353) : après la fin de son entrée standard, l'agent a ce délai en tout
+   * (fermeture de la session comprise, en quittant) pour sortir de lui-même — Bob 2.1.0 lance alors
+   * ses hooks `SessionEnd` — avant SIGTERM, puis SIGKILL 3 s plus tard.
+   */
+  agentExitMs: GENTLE_EXIT_MS
 }
 
 export interface PromptOptions {

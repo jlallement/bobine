@@ -4,7 +4,7 @@
  *   node src/mock-agent/main.mts [--scenario <nom>] [--delay <ms>] [--pas-morceaux <ms>]
  *
  * Variables d'environnement équivalentes : MOCK_AGENT_SCENARIO, MOCK_AGENT_DELAY_MS, MOCK_AGENT_LANG,
- * MOCK_AGENT_PANNE (`--panne`, fiche 195), MOCK_AGENT_MAX_ETAPES (`--max-etapes`, fiche 209), MOCK_AGENT_SLOW_START_MS (`--demarrage-lent`), `--verrou-fin-de-tour <fichier>` (aucun tour ne finit tant que le fichier existe), MOCK_AGENT_TENACE=1 (ignore SIGTERM et la fin de la connexion, fiche 195), MOCK_AGENT_COMMIT (scénario d'une demande de message de commit, fiche 246), MOCK_AGENT_PID_FILE (pid inscrit au lancement, essais), MOCK_AGENT_SLOW_CANCEL_MS (un tour annulé répond après ce délai)
+ * MOCK_AGENT_PANNE (`--panne`, fiche 195), MOCK_AGENT_MAX_ETAPES (`--max-etapes`, fiche 209), MOCK_AGENT_SLOW_START_MS (`--demarrage-lent`), `--verrou-fin-de-tour <fichier>` (aucun tour ne finit tant que le fichier existe), MOCK_AGENT_TENACE=1 (ignore SIGTERM et la fin de la connexion, fiche 195), MOCK_AGENT_COMMIT (scénario d'une demande de message de commit, fiche 246), MOCK_AGENT_PID_FILE (pid inscrit au lancement, essais), MOCK_AGENT_SLOW_CANCEL_MS (un tour annulé répond après ce délai), MOCK_AGENT_SLOW_EXIT_MS (`--lent-a-quitter`, fiche 353 : à la fin de son entrée standard, quitte après ce délai, comme Bob qui attend son hook `SessionEnd`), MOCK_AGENT_EXIT_LOG (fichier : `session/close`, fin de l'entrée, SIGTERM et sortie, horodatés)
  * (`--langue en` : l'agent parle anglais, fiche 167). `--modes-installes bob|opencode --perso <dossier>` :
  * modes installés comme Bob ou OpenCode, listés après les siens (fiche 223).
  * stdout est réservé au protocole : les journaux vont sur stderr.
@@ -42,6 +42,7 @@ const { values } = parseArgs({
     'demarrage-lent': { type: 'string' },
     'verrou-demarrage': { type: 'string' },
     'verrou-fin-de-tour': { type: 'string' },
+    'lent-a-quitter': { type: 'string' },
     'sans-plan': { type: 'boolean' },
     'suit-outils': { type: 'boolean' },
     'arriere-plan-ms': { type: 'string' },
@@ -140,6 +141,18 @@ const scenarioByModel = Object.fromEntries(byModelEntries)
 const refusedModels = list(values['refuser-modele'] ?? process.env['MOCK_AGENT_REFUSE_MODEL'])
 const fallbackModels = list(values['modele-retombe'] ?? process.env['MOCK_AGENT_FALLBACK_MODEL'])
 
+// Arrêt progressif (fiche 353) : journal de fin et agent lent à quitter.
+const exitLog = process.env['MOCK_AGENT_EXIT_LOG']
+const slowExitText = values['lent-a-quitter'] ?? process.env['MOCK_AGENT_SLOW_EXIT_MS']
+const slowExitMs = slowExitText === undefined ? 0 : Number(slowExitText)
+if (!Number.isFinite(slowExitMs) || slowExitMs < 0) {
+  console.error(`[mock-agent] délai de sortie invalide : ${String(slowExitText)}`)
+  process.exit(2)
+}
+const noteExit = (what: string) => {
+  if (exitLog) appendFileSync(exitLog, `${what} ${Date.now()}\n`)
+}
+
 const stream = ndJsonStream(
   Writable.toWeb(process.stdout) as WritableStream<Uint8Array>,
   Readable.toWeb(process.stdin) as ReadableStream<Uint8Array>
@@ -181,6 +194,7 @@ const connection = connectMockAgent(stream, {
   forgetControls: values['reglages-oublies'] === true,
   ...(values['bob-db'] ? { bobDb: values['bob-db'] } : {}),
   ...(values['journal-messages'] ? { promptLog: values['journal-messages'] } : {}),
+  ...(exitLog ? { endLog: exitLog } : {}),
   ...(values['cout-bob'] ? { bobCost: true } : {}),
   ...(values['cout-bob-delai'] ? { bobCostDelayMs: Number(values['cout-bob-delai']) } : {}),
   ...(values['cout-bob-verrou'] ? { bobCostLock: values['cout-bob-verrou'] } : {}),
@@ -213,6 +227,22 @@ console.error(
   `[mock-agent] prêt (scénario : ${scenario}, délai : ${delayMs} ms${chunkDelayMs !== undefined ? `, morceaux : ${chunkDelayMs} ms` : ''})`
 )
 
+if (exitLog) {
+  process.on('SIGTERM', () => {
+    noteExit('SIGTERM')
+    if (!stubborn) process.exit(143)
+  })
+}
 connection.signal.addEventListener('abort', () => {
-  if (!stubborn) process.exit(0)
+  noteExit('stdin-end')
+  if (stubborn) return
+  if (slowExitMs === 0) {
+    noteExit('exit')
+    process.exit(0)
+  }
+  // Comme Bob 2.1.0 qui attend son hook `SessionEnd` avant de quitter (fiche 353).
+  setTimeout(() => {
+    noteExit('exit')
+    process.exit(0)
+  }, slowExitMs)
 })

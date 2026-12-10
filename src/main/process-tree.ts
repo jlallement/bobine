@@ -73,13 +73,69 @@ export function treeStopper(child: ChildProcess, graceMs?: number): () => void {
   return stop
 }
 
-/** Des arbres sont en cours d'arrêt (en quittant, `will-quit` les attend). */
-export function treesStopping(): boolean {
-  return windows ? windows.stopping() > 0 : stoppingGroups().length > 0
+/**
+ * Délai laissé à un agent pour finir de lui-même (fermeture de sa session comprise) une fois
+ * l'arrêt demandé (fiche 353). Relevé sur Bob 2.1.0 : 1,7 à 2,9 s pour fermer une session ou
+ * sortir à la fin de son entrée, 4 à 8 s avec un hook `SessionEnd` d'une seconde ; 10 s est aussi
+ * le délai par défaut d'un hook d'après IBM. Passé ce délai, l'arrêt habituel (SIGTERM, puis
+ * SIGKILL 3 s plus tard). Un agent qui sort plus tôt n'attend rien.
+ */
+export const GENTLE_EXIT_MS = 10_000
+
+/** Arbres en arrêt progressif : leur fin est attendue en quittant, comme les autres arrêts. */
+const ending = new Map<ChildProcess, Promise<void>>()
+
+/**
+ * Arrêt progressif d'un agent (fiche 353), dans cet ordre : `before` (la fermeture de la session,
+ * si l'agent l'annonce), fin de son entrée standard, au plus `waitMs` en tout pour qu'il sorte de
+ * lui-même, puis `stopTree` (signal au groupe ; ce qui reste du groupe après une sortie propre est
+ * arrêté aussi, fiche 195). Jamais bloquant : le délai court dès l'appel, `before` compris.
+ */
+export function endTreeGently(
+  child: ChildProcess,
+  options: { before?: () => Promise<unknown>; waitMs?: number } = {}
+): Promise<void> {
+  const running = () => child.exitCode === null && child.signalCode === null
+  if (!running() || ending.has(child)) {
+    if (!ending.has(child)) stopTree(child)
+    return ending.get(child) ?? Promise.resolve()
+  }
+  const waitMs = options.waitMs ?? GENTLE_EXIT_MS
+  const ended = new Promise<void>((resolve) => {
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      ending.delete(child)
+      stopTree(child)
+      resolve()
+    }
+    const timer = setTimeout(finish, waitMs)
+    child.once('exit', finish)
+    const closeInput = () => {
+      if (done || !child.stdin || child.stdin.destroyed) return
+      // Écriture tardive après la fin (message en route) : sans écouteur, une erreur non gérée.
+      child.stdin.on('error', () => {})
+      child.stdin.end()
+    }
+    void (options.before?.() ?? Promise.resolve()).catch(() => {}).finally(closeInput)
+  })
+  ending.set(child, ended)
+  return ended
 }
 
-/** En quittant : attend les arbres en cours d'arrêt, puis arrête de force ceux qui restent. */
-export function settleStoppedTrees(): Promise<number> {
+/** Des arbres sont en cours d'arrêt (en quittant, `will-quit` les attend). */
+export function treesStopping(): boolean {
+  return ending.size > 0 || (windows ? windows.stopping() > 0 : stoppingGroups().length > 0)
+}
+
+/**
+ * En quittant : attend les arrêts progressifs (chacun borné, fiche 353), puis les arbres en cours
+ * d'arrêt, et arrête de force ceux qui restent.
+ */
+export async function settleStoppedTrees(): Promise<number> {
+  await Promise.all(ending.values())
   return windows ? windows.settle() : settleStoppedGroups()
 }
 

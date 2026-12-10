@@ -346,6 +346,7 @@ chaque création ou changement de statut.
 | [346](346-mineurs-simulateur-rc1.md) | Mineurs du simulateur iOS avant la rc.1 de la 1.5 : niveaux du Diagnostic lisibles sans la couleur (icône de forme et mot), suites des relectures 342, 343, 338 et 344 (fin d’enregistrement, refus pendant une rotation, clavier, « Flux interrompu » traduit), essais réels de la rotation (1.5) | fait | P2 |
 | [347](347-fluidite-streaming-long-fil.md) | Streaming fluide sur un long fil entièrement rendu : trois invalidations de style de tout le document corrigées (apparence reposée à chaque mise à jour des réglages, hauteur de la saisie héritée, sélecteur de frères universel), heures et sommaire allégés ; tâches longues max 232–247 → 146–160 ms (1.5) | fait (relecture du tech lead) | P1 |
 | [352](352-questions-de-suivi-bob-2-1.md) | Questions de suivi de Bob 2.1.0 (formulaire du terminal, journal d'IBM) : par élicitation ACP ou non ? Relevé réel impossible le 2026-12-10 (essai gratuit de Bob expiré) ; rien changé, `ask_user` reste ; protocole du relevé écrit (1.6) | constat, à refaire | P2 |
+| [353](353-arret-progressif-agent.md) | Arrêt progressif de l'agent : `session/close` en quittant, fin de l'entrée standard, 10 s au plus pour qu'il sorte seul (hook `SessionEnd` de Bob 2.1.0, relevé réel), puis signal ; l'app n'est jamais bloquée (1.6) | fait (relecture du tech lead) | P2 |
 
 **Périmètre** : les fonctionnalités clés de Claude Desktop / Codex autour de l'agent. Bobine
 n'est **pas un IDE** : la conversation est au centre. Les fichiers du dossier se regardent à la
