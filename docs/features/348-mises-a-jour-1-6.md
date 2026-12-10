@@ -84,8 +84,9 @@ complète à la fin :
   `auth-status` de l'agent factice, scénario `acp-1-36`, essai
   `src/main/agent/agent-host-acp-1-36.test.ts` (tour fini, aucun avis, réglage proposé).
   `docs/acp.md` (« Compatibilité Bob ») et `docs/mock-agent.md` à jour. `pnpm opencode-probe
-  --offline` (OpenCode 2.4.5 local, sans modèle) : vert, réponses identiques. `pnpm bob-probe` :
-  non lancée (vrai Bob), à lancer par Jérôme.
+  --offline` (OpenCode 2.4.5 local, sans modèle) : vert, réponses identiques. `pnpm bob-probe` (Bob 2.1.0, 0 bobcoin, HOME jetable, ajoutée le
+  2026-12-10 à la demande du tech lead) : contrat **12/12**, réponses identiques à la référence
+  2.1.0 du 2026-11-14.
 - **koffi 3.5.0** : `TypeError` au lieu d'un arrêt pour un entier mal typé, optimisations,
   correctifs ARM32, RISC-V, Power ; refuse une fonction variadique sans paramètre nommé (l'app
   n'en déclare aucune, `job-api-koffi.ts`). Hors des apps Mac et Linux ; non essayé sous Windows

@@ -177,7 +177,8 @@ utilisé : `quota/status` et `quota/status_update`. Corrections du SDK : une seu
 Scénario `acp-1-36` de l'agent factice et essai `agent-host-acp-1-36.test.ts`. Rien ne dit que Bob
 ou OpenCode envoient l'une ou l'autre : les sondes ne relèvent pas cette capacité, et l'app n'en
 dépend pas. `pnpm opencode-probe --offline` (OpenCode 2.4.5 local, sans modèle) : vert, réponses
-identiques. `pnpm bob-probe` : à lancer par Jérôme (vrai Bob).
+identiques. `pnpm bob-probe` (Bob 2.1.0, 0 bobcoin) :
+contrat 12/12, réponses identiques à la référence 2.1.0.
 
 **Autres dossiers** (`additionalDirectories`, fiche 179) : Bob 2.0.9 ne l'annonce pas (sonde du
 2026-11-06) ; l'app ne lui envoie donc rien et ne propose pas d'en ajouter. Le jour où il
