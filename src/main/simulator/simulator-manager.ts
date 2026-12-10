@@ -29,6 +29,7 @@ import type { SimulatorEngine } from './engine'
 import { KeyboardLayouts, KeyboardSettingsUnreadable, type TypingPlan } from './keyboard-layout'
 import type { Run } from './run'
 import { Simctl, clipboardBytes } from './simctl'
+import { OneAtATime } from './one-at-a-time'
 import type { FilmFrame } from '../filmstrip/sheet'
 import { messageOf } from '@shared/errors'
 import { t } from 'i18next'
@@ -134,6 +135,12 @@ export class SimulatorManager {
   private readonly lastGesture = new Map<string, number>()
   /** Remise au moteur des étapes du doigt, dans l'ordre, par conversation (revue 336, M2). */
   private readonly touchChains = new Map<string, Promise<void>>()
+  /**
+   * Collages en cours par appareil (fiche 349) : `pbcopy`, relecture et ⌘V d'une saisie passent
+   * d'un bloc, sans qu'une autre saisie (autre conversation, même appareil) remplace le
+   * presse-papiers entre deux.
+   */
+  private readonly pastes = new OneAtATime()
   /** Appareil démarré de chaque conversation, mémorisé pour les gestes (fiche 336). */
   private readonly booted = new Map<string, { device: SimDevice; at: number }>()
   /**
@@ -664,10 +671,12 @@ export class SimulatorManager {
       return plan.note
     }
     const bytes = clipboardBytes(text)
-    await this.gesture(conversationId, async (driver, udid) => {
-      await this.simctl.pbcopyChecked(udid, bytes, text)
-      await driver.paste(udid)
-    })
+    await this.gesture(conversationId, (driver, udid) =>
+      this.pastes.run(udid, async () => {
+        await this.simctl.pbcopyChecked(udid, bytes, text)
+        await driver.paste(udid)
+      })
+    )
     return undefined
   }
 

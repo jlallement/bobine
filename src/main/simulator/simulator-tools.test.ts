@@ -27,7 +27,11 @@ const UI = JSON.stringify([
 const HELPER = '/vendor/sim-helper/bobine-sim-helper'
 
 function fakeEnvironment(
-  options: { booted?: boolean; clipboard?: 'ok' | 'stale' | 'unreadable' } = {}
+  options: {
+    booted?: boolean
+    clipboard?: 'ok' | 'stale' | 'unreadable'
+    slowClipboard?: boolean
+  } = {}
 ) {
   let booted = options.booted ?? true
   const calls: string[] = []
@@ -62,6 +66,9 @@ function fakeEnvironment(
             ? '<plist version="1.0"><dict><key>AppleLanguages</key><array><string>en-US</string></array></dict></plist>\n'
             : '<plist version="1.0"><dict/></plist>\n'
         )
+      // Presse-papiers lent (fiche 349) : laisse deux saisies s'entrelacer.
+      if ((sub === 'pbcopy' || sub === 'pbpaste') && options.slowClipboard)
+        await new Promise((resolve) => setTimeout(resolve, 5))
       if (sub === 'pbcopy' && options.clipboard !== 'stale' && Buffer.isBuffer(opts?.input))
         clipboard = opts.input
       if (sub === 'pbpaste')
@@ -76,13 +83,14 @@ function fakeEnvironment(
     if (file === 'plutil') return ok('com.demo.app\n')
     return { code: 1, stdout: Buffer.alloc(0), stderr: 'inconnu' }
   }
-  return { run, calls }
+  return { run, calls, clipboard: () => clipboard.toString('latin1') }
 }
 
 function setup(
   options: {
     booted?: boolean
     clipboard?: 'ok' | 'stale' | 'unreadable'
+    slowClipboard?: boolean
     /** Moteur sur un Mac sans Xcode 27 (fiche 344) : il ne démarre rien et dit pourquoi. */
     noXcode27?: boolean
     answer?: string[] | null
@@ -194,6 +202,27 @@ describe('outils du simulateur iOS', () => {
     await expect(refused).rejects.toThrow('could not be read back')
     await expect(refused).rejects.not.toThrow('wrote nothing')
     expect(t.driver.calls).not.toContain('paste')
+  })
+
+  it('deux saisies collées en même temps sur un appareil : chacune colle son texte (fiche 349)', async () => {
+    const t = setup({ slowClipboard: true })
+    // ⌘V colle ce que l'appareil a dans son presse-papiers à cet instant.
+    const pasted: string[] = []
+    t.driver.paste = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      pasted.push(t.clipboard())
+    }
+    const typing = ['Ada', 'Bob', 'Cyd'].map((text, i) => t.manager.type(`c${i + 1}`, text))
+    const results = await Promise.allSettled(typing)
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled', 'fulfilled'])
+    expect([...pasted].sort()).toEqual(['Ada', 'Bob', 'Cyd'])
+    // Chaque relecture suit son `pbcopy`, sans `pbcopy` d'une autre saisie entre les deux.
+    const steps = t.calls.filter((c) => / pb(copy|paste) /.test(c))
+    expect(steps).toHaveLength(6)
+    for (let i = 0; i < steps.length; i += 2) {
+      expect(steps[i]).toMatch(/pbcopy U1 <<< /)
+      expect(steps[i + 1]).toBe('xcrun simctl pbpaste U1')
+    }
   })
 
   it('capture à l’échelle des points, puis l’image', async () => {
