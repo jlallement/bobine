@@ -1,0 +1,210 @@
+/*
+ * Hooks de l'agent (fiche 354), Réglages › Agents › <agent> : trois portées (imposés, globaux,
+ * dossier), chacune titrée en toutes lettres avec une icône de forme distincte ; rien ne repose sur
+ * la couleur seule (protanopie).
+ */
+
+.agent-hooks-empty {
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.agent-hooks-group {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.agent-hooks-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.agent-hooks-scope-row > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+/* Sous le titre de section (`settings-h3`) : moins appuyé que lui. */
+.agent-hooks-scope {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-2);
+}
+
+.agent-hooks-count {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.agent-hooks-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+  margin: 4px 0 0 21px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.agent-hooks-warn {
+  flex-shrink: 0;
+  align-self: center;
+  color: var(--warn);
+}
+
+.agent-hooks-where {
+  font-family: var(--font-mono);
+  font-variant-ligatures: var(--code-ligatures, none);
+  font-size: 11.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.agent-hooks-rows {
+  list-style: none;
+  margin: 8px 0 0 21px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agent-hook {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.agent-hook-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  font-size: 12.5px;
+  min-width: 0;
+}
+
+.agent-hook-event {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.agent-hook-id,
+.agent-hook-meta code,
+.agent-hooks-code {
+  font-family: var(--font-mono);
+  font-variant-ligatures: var(--code-ligatures, none);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.agent-hook-id {
+  color: var(--muted);
+}
+
+.agent-hook-dot {
+  color: var(--muted);
+}
+
+.agent-hook-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  font-size: 12px;
+  color: var(--muted);
+  min-width: 0;
+}
+
+.agent-hook-part {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Le type se lit comme une étiquette : bordure neutre, aucune couleur. */
+.agent-hook-kind {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
+.agent-hook-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-hook-meta code {
+  color: var(--text);
+}
+
+/* Une commande très longue (script en ligne) reste bornée : défilement dans la carte. */
+.agent-hook-target {
+  display: block;
+  max-height: 7.5em;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-variant-ligatures: var(--code-ligatures, none);
+  font-size: 12px;
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-hooks-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.agent-hooks-foot-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.agent-hooks-foot .btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.agent-hooks-spin {
+  animation: agent-hooks-spin 0.9s linear infinite;
+}
+
+@keyframes agent-hooks-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-hooks-spin {
+    animation: none;
+  }
+}

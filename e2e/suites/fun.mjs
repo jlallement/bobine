@@ -130,6 +130,19 @@ export async function funSuite(scheme) {
         await ui.send('/scenario budget-depasse')
         await ui.waitFor(`document.body.innerText.includes('Budget Exceeded')`)
         await ui.shot('e4-budget')
+
+        // Essai gratuit expiré (fiche 352, relevé réel de Bob 2.1.0) : ce que l'utilisateur lit.
+        await ui.send('/scenario essai-expire')
+        await ui.waitFor(`document.body.innerText.includes('Your Free trial has expired')`)
+        // Ce qu'il faut faire, dans la langue de l'app, et pas de « Réessayer » qui n'y ferait rien.
+        const trialLead = L('transcript.notice.errorTrial', { message: '' })
+          .split('«')[0]
+          .split('“')[0]
+        check(
+          await ui.ev(`document.body.innerText.includes(${JSON.stringify(trialLead.trim())})`),
+          'essai gratuit terminé : avis expliqué'
+        )
+        await ui.shot('352-essai-expire')
       },
       undefined,
       'demo',

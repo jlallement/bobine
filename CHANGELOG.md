@@ -4,6 +4,21 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
 
 ## Prochaine version
 
+- **Les agents finissent proprement** : en fermant une conversation ou en quittant Bobine, l’agent
+  a le temps de clore sa session et de lancer ses hooks de fin (comme `SessionEnd` de Bob 2.1.0)
+  avant d’être arrêté ; un agent qui ne répond plus est toujours arrêté au bout de quelques
+  secondes.
+- **Essai gratuit terminé, dit clairement** : quand l’essai gratuit d’un agent est terminé (Bob
+  2.1.0 refuse alors chaque message), Bobine dit qu’un abonnement est nécessaire et que le message
+  n’a pas été traité, au lieu d’une erreur brute avec un « Réessayer » qui n’y changeait rien.
+- **Questions de Bob dans son formulaire** : Bob 2.1.0 pose ses questions de suivi dans son
+  propre formulaire, que Bobine affiche dans la conversation ; l’outil de question de Bobine ne
+  lui est plus donné, pour une seule façon de demander.
+- **Les hooks de Bob en clair** : Réglages › Agents › IBM Bob montre, en lecture seule, les hooks
+  que Bob lance de lui-même — imposés par votre organisation, de vos réglages ou du dossier
+  ouvert — avec leur événement, leur commande, leur filtre et leur délai, et dit quand un fichier
+  est mal formé.
+
 ### Corrections
 
 - **Simulateur iOS, saisie de deux conversations à la fois** : quand deux conversations tapaient du texte en même temps sur le même simulateur, l’une pouvait coller le texte de l’autre, ou voir sa saisie refusée. Les collages passent désormais l’un après l’autre.

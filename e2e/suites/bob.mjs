@@ -47,6 +47,48 @@ export async function bobSuite(scheme) {
         'formulaire rempli → réponse transmise à l’agent'
       )
 
+      // Question de suivi de Bob 2.1.0 (fiche 352, relevé réel) : élicitation sans `ask_user`,
+      // `answer` à choix et `other` en texte libre → formulaire générique (fiche 140).
+      await ui.send('/scenario question-bob-2-1')
+      await ui.waitFor(`!!${ui.$('elicitation')}`)
+      check(
+        (await ui.ev(`${ui.$('elicitation')}.innerText`)).includes('Quel shell utilisez-vous ?'),
+        'question de Bob 2.1.0 montrée dans son formulaire'
+      )
+      await ui.ev(`(() => {
+        const select = document.querySelector('#f-answer')
+        if (select) {
+          Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'zsh')
+          select.dispatchEvent(new Event('change', { bubbles: true }))
+          return true
+        }
+        const radio = [...${ui.$('elicitation')}.querySelectorAll('input[type=radio]')].find((r) => r.value === 'zsh')
+        radio?.click()
+        return !!radio
+      })()`)
+      // « Envoyer » n'est jamais désactivé : pâle seulement les 400 ms où la carte s'arme
+      // (anti-clic accidentel, 0.11 M1). Capture une fois armée, comme l'utilisateur la voit.
+      const early = await ui.ev(`(() => {
+        const b = ${ui.$('elicitation-submit')}
+        return { disabled: b.disabled, armed: ${ui.$('elicitation')}.hasAttribute('data-armed') }
+      })()`)
+      check(early.disabled === false, `« Envoyer » actif dès l’apparition (armée : ${early.armed})`)
+      await ui.waitFor(`${ui.$('elicitation')}.hasAttribute('data-armed')`)
+      check(
+        (await ui.ev(
+          `getComputedStyle(${ui.$('elicitation-submit')}).opacity === '1' && !${ui.$('elicitation-submit')}.disabled`
+        )) === true,
+        'carte armée : « Envoyer » net, réponse zsh présélectionnée'
+      )
+      await ui.shot('352-question-bob')
+      await ui.ev(`${ui.$('elicitation-submit')}.click()`)
+      await ui.waitFor(`!!${ui.$('elicitation-answer')}`)
+      await ui.ready()
+      check(
+        (await ui.lastAgentText()).includes('Vous utilisez zsh'),
+        'réponse à la question de Bob transmise dans le même tour'
+      )
+
       // Page web : refusée (on n'ouvre pas le navigateur pendant les tests)
       await ui.send('/scenario elicitation-url')
       await ui.waitFor(`!!${ui.$('elicitation')}`)

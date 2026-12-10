@@ -276,6 +276,13 @@ export function createApi(
       /** « Ouvrir le fichier » des règles (désigné par le profil, jamais par un chemin). */
       open: (profileId: string) => invoke('approvalRules:open', profileId)
     },
+    /**
+     * Hooks actifs d'un agent (fiche 354), en lecture seule ; dossier de la conversation active
+     * choisi par le main.
+     */
+    agentHooks: {
+      get: (profileId: string) => invoke('agentHooks:get', profileId)
+    },
     /** Fournisseurs de modèles des agents (fiche 104). */
     providers: {
       list: () => invoke('providers:list'),

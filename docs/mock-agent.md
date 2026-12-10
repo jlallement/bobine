@@ -44,6 +44,8 @@ pnpm mock-agent --scenario permission     # parle ACP sur stdin/stdout
 | — | `MOCK_AGENT_COMMIT` | `message-commit` | Scénario joué pour une demande de message de commit (`<bobine_commit_message>`, fiche 246) : `message-commit-flux`, `-lent`, `-refus`, `-erreur`, `-ecriture` |
 | — | `MOCK_AGENT_PID_FILE` | aucun | Essais : chaque processus y inscrit son pid au lancement, pour vérifier qu'aucun ne survit (fiche 246) |
 | — | `MOCK_AGENT_TENACE=1` | non | Agent tenace (fiche 195) : ignore SIGTERM et survit à la fin de sa connexion ; seul SIGKILL l'arrête (essai « rien ne reste en quittant », orphelins après un `kill -9` de Bobine) |
+| `--lent-a-quitter <ms>` | `MOCK_AGENT_SLOW_EXIT_MS` | 0 | Une fois son entrée standard fermée, sort après ce délai (comme Bob 2.1.0 qui finit sa session et attend son hook `SessionEnd`, fiche 353) |
+| — | `MOCK_AGENT_EXIT_LOG` | aucun | Fichier où l'agent note, horodatés, `session/close`, la fin de son entrée (`stdin-end`), `SIGTERM` et sa sortie (`exit`) : l'ordre de l'arrêt progressif (fiche 353) |
 | `--demarrage-lent <ms>` | `MOCK_AGENT_SLOW_START_MS` | aucun | `initialize` répond après ce délai : démarrage lent (8000 pour la fiche 142, 1500 dans les essais ; fiche 139) |
 | — | `MOCK_AGENT_SLOW_CANCEL_MS` | aucun | un tour annulé répond après ce délai : arrêt lent, « arrêt en cours » du tour de table visible (fiche 285) |
 | `--verrou-fin-de-tour <fichier>` | `MOCK_AGENT_TURN_LOCK` (app) | aucun | Tant que ce fichier existe, aucun tour ne se termine : le scénario est joué, puis l'agent attend que le fichier disparaisse (relu toutes les 25 ms) ou un `session/cancel` avant de répondre. Chaque tour retenu s'inscrit d'une ligne (son `sessionId`) dans `<fichier>.retenus` : l'essai sait que le tour a commencé, pas seulement que l'agent a démarré. Pour montrer un état « au travail » sans le prendre au vol : l'essai pose le fichier, envoie, attend les tours retenus, regarde, puis l'enlève (e2e `roles-travail`, fiche 223). Une étape `hold` d'un scénario attend le même fichier en plein tour (`cout-qui-monte` : après la troisième lecture) |
@@ -262,6 +264,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `reseau-apres-arret` | Commence à répondre, puis à Stop échoue en panne réseau (`fetch failed`) au lieu de répondre `cancelled` : l'arrêt ne doit pas être suivi d'une nouvelle tentative (fiche 303) |
 | `limite-debit` | Limite de débit (fiche 142) : « 429 Too Many Requests » (`data: { status: 429 }`) une fois, puis répond |
 | `budget-depasse` | Échoue comme Bob quand le budget est épuisé (forme supposée, non relevée en réel) : « Internal error », cause dans `data.details` (`BudgetExceededError: {"title":…,"description":…}`) |
+| `essai-expire` | Échoue comme Bob 2.1.0 dont l’essai gratuit a expiré (**relevé réel** du 2026-12-10, fiche 352) : `-32603` « Internal error », cause dans `data.details` (`TrialExpiredError: {"title":"Your Free trial has expired",…}`) |
 | `plantage` | Lance un outil puis le processus s'arrête net (code 3, message sur stderr) — fiche 041 |
 | `muet` | Commence à répondre puis ne répond plus, même à `session/cancel` (agent figé) — fiche 041 |
 | `bavard` | Écrit une ligne hors protocole sur stdout, puis répond normalement — fiche 041 |
@@ -324,6 +327,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `questions` | Questions à choix au format de Claude Code (`AskUserQuestion`) : choix unique, multiple, « Autre » (aperçus en `_meta` retirés, fiche 140) |
 | `plan-a-valider` | Sortie du mode plan au format de Claude Code (`ExitPlanMode`, genre `switch_mode`) |
 | `question-bob` | Appelle l'outil `ask_user` du serveur MCP de l'app, comme Bob (carte d'outil, autorisation, `tools/call`) |
+| `question-bob-2-1` | Question de suivi de Bob 2.1.0 (**relevé réel** du 2026-12-10, fiche 352) : « Asking follow up », puis élicitation `form` sans `toolCallId` (`answer` à choix, `other` texte libre) ; réponse rendue au modèle, « Vous utilisez **…** » |
 | `question-opencode2` | Outil `question` d'OpenCode 2.0.31 : élicitation `form` (`q0`, `q0_custom`, `toolCallId`), réponse renvoyée dans le résultat de l'outil |
 | `navigateur` | Pilote le navigateur intégré sur la page `MOCK_BROWSER_URL` (saisie, clic, lecture, capture) avec les outils `browser_*` |
 | `navigateur-vue` | Ouvre `MOCK_BROWSER_URL` + `vue` : page longue avec un bouton `#cible` qui compte ses clics (fiche 129) |

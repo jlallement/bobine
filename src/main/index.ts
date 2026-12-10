@@ -104,6 +104,7 @@ import { createOnboarding, firstLaunchFacts, launchDecision } from './onboarding
 import { requestedModel } from './onboarding/agent-readiness'
 import { quickEntryDeps } from './quick-entry-deps'
 import { createHandlers, registerIpcHandlers, type SendEvent } from './ipc'
+import { agentHooksHandlers } from './agent-config/agent-hooks-ipc'
 import { broadcast, trustedSender } from './app-windows'
 import { ShellEnvReader } from './shell-env'
 import { oldAppStillOpen } from './old-app'
@@ -901,6 +902,11 @@ async function start(): Promise<void> {
         freshStart: freshStartIpc(() => quit.confirm(), officeSkills.toolsDir),
         mcp,
         approvalRules,
+        // Hooks de l'agent (fiche 354) : dossier de la conversation active, choisi ici.
+        agentHooks: agentHooksHandlers(
+          () => profiles,
+          () => ({ home: agentFiles.home, workspace: conversations.settingsView().workspace })
+        ),
         providers,
         network: networkController(settings),
         approvals,

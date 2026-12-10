@@ -4,6 +4,19 @@ What changes for you, version by version. Shown in Settings › What’s new.
 
 ## Next version
 
+- **Agents shut down cleanly**: when you close a conversation or quit Bobine, the agent gets time
+  to close its session and run its end hooks (such as Bob 2.1.0’s `SessionEnd`) before it is
+  stopped; an agent that no longer responds is still stopped after a few seconds.
+- **Free trial over, said plainly**: when an agent’s free trial is over (Bob 2.1.0 then refuses
+  every message), Bobine says a subscription is needed and the message wasn’t processed,
+  instead of a bare error with a “Retry” button that changed nothing.
+- **Bob’s questions in its own form**: Bob 2.1.0 asks its follow-up questions in its own form,
+  which Bobine shows in the conversation; Bobine’s question tool is no longer given to it, so
+  there is one way to ask.
+- **Bob’s hooks in plain sight**: Settings › Agents › IBM Bob shows, read-only, the hooks Bob runs
+  on its own — enforced by your organization, from your settings or from the open folder — with
+  their event, command, filter and timeout, and says when a file is malformed.
+
 ### Fixes
 
 - **iOS Simulator, two conversations typing at once**: when two conversations typed text at the same time on the same simulator, one could paste the other’s text, or have its typing refused. Pastes now go one after the other.

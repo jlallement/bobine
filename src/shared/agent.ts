@@ -432,6 +432,11 @@ export interface ProfileSummary {
    */
   approvalRules?: boolean
   /**
+   * Le profil sait lire les hooks de l'agent (fiche 354) : `agentHooks:get`, en lecture seule.
+   * `editCommand` : commande de l'agent qui les modifie (Bob : `/hooks`), si elle existe.
+   */
+  hooks?: { editCommand?: string }
+  /**
    * Un rôle peut s'installer dans cet agent, dans ce format (fiche 223, phase 4) : « Installer
    * dans… » de la page d'un rôle.
    */

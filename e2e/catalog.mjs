@@ -1812,6 +1812,22 @@ export const SUITES = [
     ]
   },
   {
+    // Hooks de Bob visibles en lecture seule (fiche 354) : Réglages › Agents › <agent>.
+    name: 'hooks-bob',
+    file: 'hooks-bob.mjs',
+    run: 'bobHooksSuite',
+    themes: BOTH,
+    sources: [
+      'src/main/agent-config/bob-hooks.ts',
+      'src/main/agent-config/agent-hooks-ipc.ts',
+      'src/shared/agent-hooks*.ts',
+      'src/main/agent/profiles.ts',
+      `${C}settings/AgentHooks.tsx`,
+      `${C}settings/AgentPage.tsx`,
+      `${R}agent-hooks.css`
+    ]
+  },
+  {
     // « Autoriser cette commande ? » : la commande entière avant d'accepter (0.11, M1) ; cartes
     // « commande » et « fichier » de la recette OpenCode (fiche 203) ; cartes à risque (fiche 211).
     name: 'autorisation-commande',

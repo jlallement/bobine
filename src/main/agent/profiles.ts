@@ -13,6 +13,7 @@ import { BOB_MCP } from '../agent-config/bob-mcp'
 import { BOB_RULES } from '../agent-config/bob-rules'
 import { BOB_EXCLUSIONS } from '../agent-config/bob-exclusions'
 import { BOB_APPROVAL_RULES } from '../agent-config/bob-approval-rules'
+import { BOB_HOOKS, BOB_HOOKS_FOR_TESTS, type HooksSource } from '../agent-config/bob-hooks'
 import type { ApprovalRulesSource } from '../agent-config/approval-rules'
 import { OPENCODE_MCP } from '../agent-config/opencode-mcp'
 import { OPENCODE_MCP_AUTH } from '../agent-config/opencode-mcp-auth'
@@ -216,6 +217,17 @@ export interface AgentProfile {
    * Bobine sur une action explicite de l'utilisateur.
    */
   approvalRules?: ApprovalRulesSource
+  /**
+   * Hooks de l'agent, montrés en lecture seule (fiche 354 ; Bob : section `hooks` de ses réglages
+   * global et du dossier, et `EnforcedHooks` de l'organisation).
+   */
+  hooks?: HooksSource
+  /**
+   * L'agent pose ses questions à l'utilisateur par l'élicitation ACP (`elicitation/create`, mode
+   * `form`) quand le client l'annonce : l'outil `ask_user` de l'app ne lui est pas donné, pour qu'il
+   * prenne le sien (fiche 352 ; Bob 2.1.0, relevé réel du 2026-12-10).
+   */
+  nativeQuestions?: true
   /**
    * Format où l'agent lit des modes ou agents écrits par l'utilisateur (fiche 223, phase 4,
    * ADR-0047) : « Installer dans… » y écrit un rôle (Bob : `custom_modes.yaml` ; OpenCode :
@@ -504,6 +516,9 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       // Règles d'approbation écrites comme Bob (fiche 215), SEULEMENT dans un dossier personnel
       // d'essai : sans `BOBINE_CONFIG_HOME` (`pnpm dev`), un clic écrirait le vrai `~/.bob`.
       ...(ctx.env['BOBINE_CONFIG_HOME'] ? { approvalRules: BOB_APPROVAL_RULES } : {}),
+      // Hooks lus comme ceux de Bob (fiche 354), aussi seulement dans un dossier personnel d'essai,
+      // politique de l'organisation comprise (`<dossier>/policy.json`, jamais celle de la machine).
+      ...(ctx.env['BOBINE_CONFIG_HOME'] ? { hooks: BOB_HOOKS_FOR_TESTS } : {}),
       // Rôles installés comme Bob ou OpenCode (`MOCK_AGENT_ROLE_EXPORT`, fiche 223), aussi
       // seulement dans un dossier personnel d'essai.
       ...mockRoleExport(ctx.env),
@@ -653,6 +668,10 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       exclusions: BOB_EXCLUSIONS,
       // Règles d'approbation globales, comme Bob IDE (fiche 215, ADR-0044).
       approvalRules: BOB_APPROVAL_RULES,
+      // Hooks actifs en lecture seule (fiche 354, doc d'IBM « Lifecycle hooks »).
+      hooks: BOB_HOOKS,
+      // Questions de suivi par élicitation ACP (fiche 352, relevé réel de Bob 2.1.0).
+      nativeQuestions: true,
       // Rôles installés comme modes personnalisés (fiche 223, ADR-0047 ; 2.1.0, `pnpm bob-probe`).
       roleExport: BOB_CUSTOM_MODES,
       // Bob 2.0.6 lit BOB_API_KEY ; BOBSHELL_API_KEY (ancien nom) est retiré quand l'app pose la
@@ -798,6 +817,11 @@ export function summarizeProfiles(
       ...(profile.childModelChoice ? { childModel: true } : {}),
       ...(profile.writesWithoutAsking ? { writesWithoutAsking: true } : {}),
       ...(profile.approvalRules ? { approvalRules: true } : {}),
+      ...(profile.hooks
+        ? {
+            hooks: profile.hooks.editCommand ? { editCommand: profile.hooks.editCommand } : {}
+          }
+        : {}),
       ...(profile.roleExport ? { roleExport: profile.roleExport.format } : {}),
       ...(profile.destination ? { destination: profile.destination } : {}),
       ...(profile.custom ? { custom: profile.custom } : {})

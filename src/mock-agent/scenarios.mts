@@ -34,6 +34,7 @@ import { consumptionScenarios } from './scenarios-consommation.mts'
 import { missingModelScenarios } from './scenarios-modele-absent.mts'
 import { acp136Scenarios } from './scenarios-acp-1-36.mts'
 import { openCode23QuestionScenarios } from './scenarios-opencode-2-3-questions.mts'
+import { bob21QuestionScenarios } from './scenarios-bob-2-1-questions.mts'
 import { failureScenarios } from './scenarios-pannes.mts'
 import { turnGuardScenarios } from './scenarios-pendant-tour.mts'
 import { roundtableScenarios } from './scenarios-tour-de-table.mts'
@@ -1502,6 +1503,22 @@ export const scenarios: Record<string, Scenario> = {
             title: 'Budget Exceeded',
             description:
               'Oh no! It looks like you’ve gone over your budget allowance of 50 Bobcoins.'
+          })}`
+        }
+      }
+    ]
+  },
+  'essai-expire': {
+    description:
+      'Échoue comme Bob 2.1.0 dont l’essai gratuit a expiré (relevé du 2026-12-10, fiche 352) : -32603, cause dans data.details',
+    steps: [
+      {
+        kind: 'fail',
+        data: {
+          details: `TrialExpiredError: ${JSON.stringify({
+            title: 'Your Free trial has expired',
+            description:
+              'You have reached the end of your free trial period. Upgrade your plan to continue.'
           })}`
         }
       }
@@ -3395,6 +3412,7 @@ export const scenarios: Record<string, Scenario> = {
   // Schéma ACP 1.36 : notification d'état de connexion, réglage de vitesse (fiche 348).
   ...acp136Scenarios,
   ...openCode23QuestionScenarios,
+  ...bob21QuestionScenarios,
   ...failureScenarios,
   // Pendant le tour (fiche 157) : commande silencieuse, coût qui monte, jetons sans coût.
   ...turnGuardScenarios,

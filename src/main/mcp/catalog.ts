@@ -23,9 +23,12 @@ function describeContext(workspace: string, conversationId: string): ToolContext
   }
 }
 
-/** Modules du serveur `bobine`, questions comprises (le pont les ajoute toujours en tête). */
-const withQuestions = (modules: readonly AppToolModule[]) => [
-  askUserModule(() => Promise.resolve({ text: '' })),
+/**
+ * Modules du serveur `bobine`, questions comprises : le pont les ajoute en tête, sauf pour un agent
+ * qui pose les siennes par l'élicitation ACP (`askUser` faux, `nativeQuestions`, fiche 352).
+ */
+const withQuestions = (modules: readonly AppToolModule[], askUser = true) => [
+  ...(askUser ? [askUserModule(() => Promise.resolve({ text: '' }))] : []),
   ...modules
 ]
 
@@ -84,11 +87,13 @@ export function appToolsCatalog(
 export function conversationTools(
   modules: readonly AppToolModule[],
   workspace: string,
-  conversationId: string
+  conversationId: string,
+  askUser = true
 ): ToolDefinition[] {
-  return moduleTools(withQuestions(modules), describeContext(workspace, conversationId)).map(
-    (tool) => tool.definition
-  )
+  return moduleTools(
+    withQuestions(modules, askUser),
+    describeContext(workspace, conversationId)
+  ).map((tool) => tool.definition)
 }
 
 /** Noms des outils qu'une conversation de ce dossier reçoit à l'ouverture de sa session. */
@@ -110,9 +115,10 @@ export function conversationAppTools(
   modules: readonly AppToolModule[],
   workspace: string,
   conversationId: string,
-  live: readonly string[] | undefined
+  live: readonly string[] | undefined,
+  askUser = true
 ): ConversationAppTools {
-  const next = conversationTools(modules, workspace, conversationId)
+  const next = conversationTools(modules, workspace, conversationId, askUser)
   if (live === undefined) return { names: next.map((t) => t.name), tokens: definitionsTokens(next) }
   // Définitions de toutes les familles, coupées comprises, pour peser les outils de la session.
   const all = new Map(

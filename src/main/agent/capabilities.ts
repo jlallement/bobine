@@ -192,6 +192,22 @@ function fileItems(profile: AgentProfile): CapabilityItem[] {
       detail: t('capabilities.approvalRules.bob')
     })
   }
+  // Hooks lus en lecture seule (fiche 354), un repère par format (`HooksSource.id`).
+  if (profile.hooks?.id === 'bob-settings') {
+    items.push({
+      id: 'agent-hooks',
+      label: t('capabilities.agentHooks.label'),
+      detail: t('capabilities.agentHooks.bob')
+    })
+  }
+  // Questions posées par l'élicitation ACP de l'agent, sans `ask_user` (fiche 352).
+  if (profile.nativeQuestions) {
+    items.push({
+      id: 'native-questions',
+      label: t('capabilities.nativeQuestions.label'),
+      detail: t('capabilities.nativeQuestions.detail', { name: profile.label })
+    })
+  }
   // Un repère par format d'installation des rôles (fiche 223, phase 4, ADR-0047).
   if (profile.roleExport?.format === 'bob-custom-modes') {
     items.push({

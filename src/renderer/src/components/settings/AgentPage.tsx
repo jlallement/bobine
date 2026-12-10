@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { AgentSettingsView, ProfileSummary } from '@shared/agent'
 import { currentLocale } from '@shared/i18n/format'
 import { CodeText } from '../common/CodeText'
+import { AgentHooks } from './AgentHooks'
 import { AgentAvatar, AgentStatus } from './AgentsSettings'
 import { ApiKeyRow } from './ApiKeys'
 import { ConfirmRow } from './ConfirmRow'
@@ -134,6 +135,8 @@ export function AgentPage({
           </li>
         ))}
       </ul>
+      {/* Hooks de l'agent, en lecture seule, si son profil sait les lire (fiche 354). */}
+      {profile.hooks && <AgentHooks profile={profile} />}
       {onRemove && <Declared agent={profile.label} onRemove={onRemove} />}
     </section>
   )

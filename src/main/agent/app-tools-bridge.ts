@@ -55,6 +55,11 @@ export interface AppToolsBridgeOptions {
   /** Demander l'autorisation même pour les outils qui n'agissent que dans l'app. */
   confirmAppTools?: boolean
   askUserWaitMs?: number
+  /**
+   * Donner `ask_user` à l'agent (défaut) ; `false` pour un agent qui pose ses questions par
+   * l'élicitation ACP (`nativeQuestions` du profil, fiche 352).
+   */
+  askUser?: boolean
   emit: (event: AgentEvent) => void
   requests: PendingRequests
   /** Une session est ouverte (sinon `ask_user` n'a personne à qui répondre). */
@@ -85,6 +90,7 @@ export function appToolsBridgeOptions(
     | 'commandRule'
     | 'askEveryCommand'
     | 'readOnly'
+    | 'profile'
   >,
   host: Pick<AppToolsBridgeOptions, 'requests' | 'connected' | 'tellAgent'>
 ): AppToolsBridgeOptions {
@@ -94,6 +100,7 @@ export function appToolsBridgeOptions(
     toolModules: options.toolModules,
     confirmAppTools: options.confirmAppTools,
     askUserWaitMs: options.askUserWaitMs,
+    ...(options.profile.nativeQuestions ? { askUser: false } : {}),
     emit: options.emit,
     ...host,
     ...(options.commandRule ? { commandRule: options.commandRule } : {}),
@@ -151,7 +158,7 @@ export class AppToolsBridge {
   /** Outils d'une nouvelle session : `ask_user` puis ceux des modules utiles dans ce dossier. */
   sessionTools(): AppTool[] {
     const modules = [
-      askUserModule((args) => this.askUser(args)),
+      ...(this.options.askUser === false ? [] : [askUserModule((args) => this.askUser(args))]),
       ...(this.options.toolModules ?? [])
     ]
     const tools = moduleTools(modules, this.toolContext())

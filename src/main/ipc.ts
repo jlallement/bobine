@@ -52,6 +52,7 @@ import { profileHandlers, type ProfileIpcDeps } from './profile-ipc'
 import { translate } from '@shared/i18n/message'
 import { plainError } from './profile-status'
 import { mcpHandlers, type McpIpcSettings } from './agent-config/mcp-ipc'
+import { agentHooksHandlers } from './agent-config/agent-hooks-ipc'
 import {
   approvalRulesHandlers,
   type ApprovalRulesSettings
@@ -277,6 +278,8 @@ export function createHandlers(
       mcp?: McpIpcSettings
       /** Règles d'approbation globales des agents (fiche 215). */
       approvalRules?: Pick<ApprovalRulesSettings, 'get' | 'change' | 'file'>
+      /** Hooks des agents, en lecture seule (fiche 354). */
+      agentHooks?: Pick<IpcHandlers, 'agentHooks:get'>
       /** Fournisseurs de modèles des agents, et réseau d'entreprise (fiche 104). */
       providers?: ProvidersController
       /** Échanges ACP en mémoire (fiche 135) ; le relevé partagé par défaut. */
@@ -494,6 +497,11 @@ export function createHandlers(
     ),
     ...mcpHandlers(deps.mcp, c, settings),
     ...approvalRulesHandlers(deps.approvalRules, deps.changes.openPath),
+    ...(deps.agentHooks ??
+      agentHooksHandlers(
+        () => [],
+        () => ({ home: '' })
+      )),
     ...providersHandlers(deps.providers, deps.network, () =>
       c
         .settingsView()

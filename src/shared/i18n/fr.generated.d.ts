@@ -173,6 +173,7 @@ export type FrResources = {
       readonly maxTurnRequests: 'Arrêt : nombre maximal d’étapes atteint.'
       readonly error: 'L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.'
       readonly stoppedUnresponsive: 'Vous avez arrêté la réponse ; l’agent ne répondait plus à « Arrêter », Bobine l’a arrêté.'
+      readonly errorTrial: 'Essai gratuit terminé chez l’agent : « {{message}} ». Un abonnement est nécessaire pour continuer ; votre message n’a pas été traité, réessayer n’y changera rien.'
       readonly errorQuota: 'Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.'
       readonly retry: 'Réessayer'
       readonly exited: 'L’agent s’est arrêté.'
@@ -3900,6 +3901,14 @@ export type FrResources = {
       readonly bob: '`AGENTS.md` du dossier, `.bob/rules/` et `.bob/rules-<mode>/` du dossier et de `~/.bob` (greffons compris), comme les lit Bob.'
       readonly opencode: '`~/.config/opencode/AGENTS.md`, les `AGENTS.md` du dossier jusqu’au dossier personnel (hors de celui-ci : jusqu’à la racine du dépôt) et la clé `instructions`, comme les lit OpenCode 2 ; avec OpenCode 1, jusqu’à la racine du dépôt, avec repli sur `CLAUDE.md`.'
     }
+    readonly nativeQuestions: {
+      readonly label: 'Questions dans le formulaire de l’agent'
+      readonly detail: '{{name}} pose ses questions de suivi par l’élicitation ACP (formulaire) : l’outil ask_user de Bobine ne lui est pas donné.'
+    }
+    readonly agentHooks: {
+      readonly label: 'Hooks de Bob, en lecture seule'
+      readonly bob: 'Section `hooks` de `~/.bob/settings/settings.json` et de `.bob/settings.json` du dossier ouvert, et hooks imposés par l’organisation (`EnforcedHooks`) s’ils se lisent : montrés plus bas sur cette page, jamais lancés ni modifiés par Bobine.'
+    }
     readonly approvalRules: {
       readonly label: 'Règles d’approbation de Bob IDE et Bob Shell'
       readonly bob: '`~/.bob/settings/settings.json` (section `approval`) : commandes autorisées et refusées partout, groupes approuvés pour toutes les tâches, accès hors du dossier. Lues et écrites comme Bob IDE, seulement quand vous le demandez ; elles valent dans Bob IDE et Bob Shell, et à la conversation suivante.'
@@ -5684,6 +5693,53 @@ export type FrResources = {
     readonly backup: {
       readonly insideProfile: 'Choisissez un dossier hors du dossier de données de Bobine.'
       readonly failed: 'La sauvegarde n’a pas pu se faire : {{reason}}. Rien n’a été gardé à moitié.'
+    }
+  }
+  readonly agentHooks: {
+    readonly title: 'Hooks'
+    readonly intro: 'Actions que {{agent}} déclenche de lui-même à certains moments (avant un outil, à la fin d’une session…) : une commande ou un appel à une adresse web, d’après ses réglages.'
+    readonly none: 'Aucun hook actif.'
+    readonly readOnly: 'Lecture seule : Bobine ne lance ni ne modifie ces hooks.'
+    readonly editWith: 'Pour les modifier : commande <code>{{command}}</code> dans {{agent}}, ou ses fichiers de réglages.'
+    readonly editFiles: 'Pour les modifier : les fichiers de réglages de {{agent}}.'
+    readonly reload: 'Relire'
+    readonly reloading: 'Lecture…'
+    readonly reloaded: 'Lu à {{time}}.'
+    readonly failed: 'Lecture impossible : {{message}}. La liste n’est plus montrée, elle pourrait être périmée.'
+    readonly count_one: '{{count}} hook'
+    readonly count_many: '{{count}} hooks'
+    readonly count_other: '{{count}} hooks'
+    readonly ignored: 'ignoré'
+    readonly matcher: 'Filtre : '
+    readonly timeout: 'Délai : {{seconds}} s'
+    readonly kind: { readonly command: 'Commande'; readonly http: 'Adresse web (HTTPS)' }
+    readonly event: {
+      readonly SessionStart: 'Au début d’une session'
+      readonly UserPromptSubmit: 'À l’envoi d’un message'
+      readonly PreToolUse: 'Avant chaque outil'
+      readonly PostToolUse: 'Après chaque outil'
+      readonly PreCompact: 'Avant le compactage du contexte'
+      readonly PostCompact: 'Après le compactage du contexte'
+      readonly Stop: 'À la fin d’une réponse'
+      readonly SessionEnd: 'À la fin d’une session'
+    }
+    readonly scope: {
+      readonly enforced: 'Imposés par l’organisation'
+      readonly global: 'Vos réglages, tous les dossiers'
+      readonly folder: 'Ce dossier'
+    }
+    readonly state: {
+      readonly enforcedRead: 'Ses hooks passent avant les vôtres et ne peuvent pas être désactivés. Lus dans'
+      readonly enforcedAbsent: 'Aucune politique de l’organisation sur cette machine.'
+      readonly enforcedUnreadable: 'Politique de l’organisation illisible : ses hooks ne peuvent pas être montrés.'
+      readonly enforcedInvalid: 'Politique de l’organisation mal formée : ignorée.'
+      readonly globalRead: 'Lus dans'
+      readonly globalAbsent: 'Aucun fichier de réglages :'
+      readonly folderRead: 'Lancés seulement si vous faites confiance à ce dossier. Lus dans'
+      readonly folderAbsent: 'Aucun fichier de réglages dans ce dossier :'
+      readonly folderNone: 'Aucun dossier ouvert.'
+      readonly unreadable: 'Fichier illisible :'
+      readonly invalid: 'Fichier mal formé, ignoré :'
     }
   }
   readonly approvalRules: {

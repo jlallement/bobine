@@ -274,8 +274,23 @@ function closing(message: Message | undefined, name: string | undefined): Messag
 const QUOTA =
   /\b(budget|quota|usage limit|rate limit exceeded for (?:your )?plan|insufficient[ _](?:credits?|funds|balance)|billing)\b/i
 
+/**
+ * Essai gratuit terminé chez l'agent (fiche 352) : Bob 2.1.0 répond `TrialExpiredError` « Your
+ * Free trial has expired » (relevé réel du 2026-12-10). Tournures anglaises courantes, rien de
+ * propre à un agent : un abonnement est nécessaire ; ni réessayer ni changer de modèle n'y fait.
+ */
+export const TRIAL_ENDED =
+  /\btrial(?: period| subscription)? (?:has |is )?(?:expired|ended|over)\b|end of (?:your|the) (?:free )?trial/i
+
 /** Avis d'une erreur de tour (chasse 1.4, n° 12) : expliquée, et « Réessayer » s'il a un sens. */
 export function turnErrorNotice(message: string): Omit<TranscriptNotice, 'id'> {
+  if (TRIAL_ENDED.test(message)) {
+    return {
+      kind: 'notice',
+      level: 'error',
+      message: { key: 'transcript.notice.errorTrial', params: { message } }
+    }
+  }
   if (QUOTA.test(message)) {
     return {
       kind: 'notice',
