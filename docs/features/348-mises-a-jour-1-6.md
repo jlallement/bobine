@@ -101,6 +101,12 @@ complète à la fin :
   (« typescript-eslint does not support TS 7.0 », pair `typescript >=4.8.4 <6.1.0`, aussi en
   `canary`) et renvoie au montage côte à côte (TypeScript 6 pour ESLint, 7 sous alias pour
   `tsc`). C'est la contorsion que la consigne exclut : **refusé**, reste en 6.0.3. ADR-0094.
+- **Vérifications** : `./scripts/verify` vert (931 fichiers, 10 598 essais, 8 sautés ; 117 s).
+  Un premier passage, sous une charge de 16 (autres sessions), avait dépassé deux délais de 20 s
+  dans `conformance-bob.test.ts` ; le fichier seul passe 14/14, le second passage entier est vert.
+  `pnpm build && pnpm e2e --jobs 2` (sous le verrou partagé) : **150/150** en 21 min 36 s, clair
+  et sombre selon le catalogue, aucun processus restant. Suites sur GitHub (`e2e.yml`) : au tech
+  lead, au moment de pousser.
 - **Reste à faire** (hors de ce lot) : SDK ACP 2.14.0 (schéma 1.37) ; `node-gyp` 13 sur la CI
   Linux ; `corepack` 0.37.0 avec une reconstruction de l'image Docker ; nommer la catégorie
   `speed` dans l'interface (« Vitesse ») si un agent l'envoie un jour ; TypeScript 7 quand
