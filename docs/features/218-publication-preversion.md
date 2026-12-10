@@ -147,6 +147,12 @@ Fichiers :
   `1.4`). `scripts/release-lines.test.ts` suit la nouvelle table (dont `v1.4.0` accepté sur un
   commit présent sur `main` et `1.4`). Non prouvé sur GitHub : tag `v1.4.0` sur `main`, premier
   tag `v1.5.*` depuis `1.5`.
+- 2026-12-10 — 1.5.0 finale (même règle, ADR-0080 point 3, sans nouvel ADR) : contenu de la
+  1.5.0-rc.1, `1.5` fusionnée dans `main` par avance rapide (`main` = 1.4.0 en est un ancêtre),
+  puis tag `v1.5.0` sur `main`. `guard` : `v1.5.*` ← `main` ; préversions `v1.6.*-<suffixe>` ←
+  `1.6` (branche à ouvrir) ; finale `v1.6.*` refusée depuis `1.6` ; `v1.0.*` à `v1.4.*` refusés
+  (lignes closes) ; toute autre ligne refusée. `ci.yml` sur les poussées de `main` et `1.6` (plus
+  `1.5`). `scripts/release-lines.test.ts` suit la nouvelle table.
 
 ## Écarts au plan
 

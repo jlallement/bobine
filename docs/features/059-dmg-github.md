@@ -108,3 +108,6 @@ sur le quota gratuit (≈ 200 minutes de Mac par mois).
 - 2026-12-06 — 1.4.0 finale (ADR-0080) : `1.4` fusionnée dans `main` ; un tag `v1.4.*` part de
   `main`, une préversion `v1.5.*` de la branche `1.5` ; `v1.3.*` est refusé (ligne close), comme
   `v1.0.*`, `v1.1.*` et `v1.2.*`. Procédure inchangée.
+- 2026-12-10 — 1.5.0 finale (ADR-0080) : `1.5` fusionnée dans `main` ; un tag `v1.5.*` part de
+  `main`, une préversion `v1.6.*` de la branche `1.6` ; `v1.4.*` est refusé (ligne close), comme
+  `v1.0.*` à `v1.3.*`. Procédure inchangée.
