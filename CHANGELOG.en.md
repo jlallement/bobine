@@ -2,6 +2,12 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## Next version
+
+### Fixes
+
+- **iOS Simulator, two conversations typing at once**: when two conversations typed text at the same time on the same simulator, one could paste the other’s text, or have its typing refused. Pastes now go one after the other.
+
 ## 1.5.0 — December 10, 2026
 
 Final release of 1.5: the content of 1.5.0-rc.1, unchanged.

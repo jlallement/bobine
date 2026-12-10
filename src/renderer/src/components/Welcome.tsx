@@ -21,10 +21,11 @@ import { SpoolMark } from './common/SpoolMark'
 import { useSuggestionGrid } from '../useSuggestionGrid'
 import { openHelp } from './help/HelpLink'
 import { Onboarding } from './onboarding/Onboarding'
+import { appNow } from '../clock'
 import type { OnboardingController } from './onboarding/useOnboarding'
 
 /** Salutation selon l'heure, avec le prénom choisi dans les réglages. */
-export function greeting(name: string, hour = new Date().getHours(), discussion = false): string {
+export function greeting(name: string, hour = appNow().getHours(), discussion = false): string {
   const hello = i18next.t(
     hour >= 5 && hour < 12
       ? 'home.hello.morning'

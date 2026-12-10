@@ -73,6 +73,22 @@ export function acceptedExpectations(
 }
 
 /**
+ * Pourquoi `--accept` n'enregistre pas ce passage (fiche 350) ; `undefined` s'il peut. Un sondage
+ * en échec (quota du modèle gratuit épuisé, délai…) ou un contrôle non vérifié (le modèle n'a pas
+ * fait ce qu'on lui demandait) donnerait des attentes incomplètes : on relance plutôt.
+ */
+export function acceptRefusal(
+  observations: Observations,
+  checks: readonly Pick<ContractCheck, 'label' | 'unverified'>[]
+): string | undefined {
+  const failed = Object.entries(observations).flatMap(([name, o]) => ('failed' in o ? [name] : []))
+  if (failed.length > 0) return `sondage(s) en échec (${failed.join(', ')})`
+  const unverified = checks.filter((c) => c.unverified).map((c) => c.label)
+  if (unverified.length > 0) return `contrôle(s) non vérifié(s) (${unverified.join(' ; ')})`
+  return undefined
+}
+
+/**
  * Carte d'outil qui pose une question par l'outil `ask_user` de l'app : appel MCP direct, titré
  * `bobine_ask_user` (OpenCode 1), `mcp__bobine__ask_user` ou « Running Ask User (bobine) » (formats
  * de `matchAppTool`, fiche 071), ou code d'`execute` qui le cite (OpenCode 2, Code Mode). Large à

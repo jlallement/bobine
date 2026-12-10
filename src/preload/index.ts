@@ -4,6 +4,7 @@ import { viewFromArgv } from '@shared/window-view'
 import { languageFromArgv } from '@shared/i18n/language'
 import { featuresFromArgv } from '@shared/platform'
 import { homeFromArgv } from '@shared/path-display'
+import { clockFromArgv } from '@shared/clock'
 
 const invoke: Invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args)
 
@@ -24,7 +25,9 @@ const api = createApi(
   // Capacités de la plateforme (fiche 145), passées de la même façon.
   featuresFromArgv(process.argv),
   // Dossier personnel (fiche 214), passé de la même façon.
-  homeFromArgv(process.argv)
+  homeFromArgv(process.argv),
+  // Heure fixée pour les captures de la vitrine (fiche 349), passée de la même façon.
+  clockFromArgv(process.argv)
 )
 
 // Fenêtre d'aide (fiche 186) : seulement ce dont elle a besoin.

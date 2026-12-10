@@ -113,6 +113,15 @@ describe('createApi', () => {
     )
   })
 
+  it('horloge : l’heure fixée passée par le main, vide sinon (fiche 349)', () => {
+    const { invoke } = setup()
+    const subscribe = (() => () => {}) as Subscribe
+    expect(createApi(invoke, subscribe).app.clock).toBe('')
+    expect(createApi(invoke, subscribe, () => '', 'fr', undefined, '', '15:00').app.clock).toBe(
+      '15:00'
+    )
+  })
+
   it('préparation des filles : relaie la révision et permet de se désabonner', () => {
     const { api, listeners, unsubscribe } = setup()
     const receive = vi.fn()

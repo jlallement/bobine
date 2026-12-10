@@ -5,6 +5,7 @@ import { localDay } from '@shared/tips'
 import { homeTipOfDay } from '../../home-tips'
 import { AwayLine, awayGroups } from './AwayLine'
 import { HomeTipLine } from './HomeTip'
+import { appNow } from '../../clock'
 
 /**
  * Lignes de l'accueil propres à la fiche 306, sorties d'`App.tsx` (plafond de lignes) :
@@ -39,7 +40,7 @@ export function useHomeExtras(c: {
               quickShortcut: settings.preferences.quickEntryShortcut,
               quickStatus: settings.quickEntry
             },
-            localDay(new Date())
+            localDay(appNow())
           )
         : undefined,
     [enabled, firstConversation, settings, space, list]

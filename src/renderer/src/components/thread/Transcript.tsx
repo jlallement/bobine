@@ -44,6 +44,7 @@ import { TurnLimitCard } from './TurnLimitCard'
 import { entryKey, entryKind, ItemBoundary } from '../common/SafeBoundary'
 import { Compaction, HandoverDivider } from './ThreadMarkers'
 import { useRoundtableThread } from './RoundtableTurn'
+import { paginate, TranscriptPage } from './TranscriptPages'
 
 import { useEntryWindow, useSliceSignals, type RevealRequest } from './useEntryWindow'
 import { FindQueryContext } from './CappedText'
@@ -148,34 +149,8 @@ export function Transcript({
   /** La tranche rendue s'arrête avant la fin du fil (repère du bas) : dit à l'app (fiche 319). */
   onBounded?: (bounded: boolean) => void
 }) {
-  // Fonctions stables pour les éléments du fil (fiche 047) : les parents les recréent à chaque
-  // rendu, et un élément inchangé ne doit pas refaire son rendu à chaque morceau de réponse.
-  const latest = useRef({
-    onRespondPermission,
-    onRespondElicitation,
-    messageActions,
-    onOpenChanges
-  })
-  useLayoutEffect(() => {
-    latest.current = { onRespondPermission, onRespondElicitation, messageActions, onOpenChanges }
-  })
-  const respondPermission = useCallback<RespondPermission>(
-    (requestId, optionId) => latest.current.onRespondPermission(requestId, optionId),
-    []
-  )
-  const respondElicitation = useCallback<RespondElicitation>(
-    (requestId, answer) => latest.current.onRespondElicitation(requestId, answer),
-    []
-  )
-  const editMessage = useCallback(
-    (itemId: number, text: string) => latest.current.messageActions?.onEdit(itemId, text),
-    []
-  )
-  const openChanges = useCallback(() => latest.current.onOpenChanges?.(), [])
-  const openConversation = useCallback(
-    (id: string) => latest.current.messageActions?.onOpenConversation(id),
-    []
-  )
+  const { respondPermission, respondElicitation, editMessage, openChanges, openConversation } =
+    useStableActions({ onRespondPermission, onRespondElicitation, messageActions, onOpenChanges })
   // Plans des tours en mode plan : une carte à la fin du tour, ou à la place de la réponse.
   const plans = useMemo(() => planVersions(items), [items])
   // Durée de chaque tour, sous sa dernière réponse (fiche 156) : temps de travail (fiche 255).
@@ -404,10 +379,16 @@ export function Transcript({
           <WorkLayoutContext.Provider value={layout}>
             <div className="thread" data-testid="thread" ref={thread}>
               {start > 0 && <div ref={sentinel} className="thread-older" aria-hidden />}
-              {entries.slice(start, end).map((entry) => (
-                <ItemBoundary key={entryKey(entry)} kind={entryKind(entry)}>
-                  {renderEntry(entry)}
-                </ItemBoundary>
+              {/* Pages mémoïsées (fiche 349) : seules celles qui changent refont leur rendu. */}
+              {paginate(entries.slice(start, end), entryId).map((page) => (
+                <TranscriptPage
+                  key={page.key}
+                  rows={page.entries.map((entry) => (
+                    <ItemBoundary key={entryKey(entry)} kind={entryKind(entry)}>
+                      {renderEntry(entry)}
+                    </ItemBoundary>
+                  ))}
+                />
               ))}
               {end < entries.length && (
                 <div ref={sentinelBelow} className="thread-older thread-newer" aria-hidden />
@@ -418,6 +399,43 @@ export function Transcript({
       </AgentCardContext.Provider>
     </WorkspaceContext.Provider>
   )
+}
+
+/** Ce que les éléments du fil appellent : fonctions stables d'un rendu à l'autre (fiche 047). */
+interface ThreadActions {
+  onRespondPermission: RespondPermission
+  onRespondElicitation: RespondElicitation
+  messageActions: MessageActions | undefined
+  onOpenChanges: (() => void) | undefined
+}
+
+/**
+ * Fonctions stables pour les éléments du fil (fiche 047) : les parents les recréent à chaque
+ * rendu, et un élément inchangé ne doit pas refaire son rendu à chaque morceau de réponse.
+ */
+function useStableActions(actions: ThreadActions) {
+  const latest = useRef(actions)
+  useLayoutEffect(() => {
+    latest.current = actions
+  })
+  const respondPermission = useCallback<RespondPermission>(
+    (requestId, optionId) => latest.current.onRespondPermission(requestId, optionId),
+    []
+  )
+  const respondElicitation = useCallback<RespondElicitation>(
+    (requestId, answer) => latest.current.onRespondElicitation(requestId, answer),
+    []
+  )
+  const editMessage = useCallback(
+    (itemId: number, text: string) => latest.current.messageActions?.onEdit(itemId, text),
+    []
+  )
+  const openChanges = useCallback(() => latest.current.onOpenChanges?.(), [])
+  const openConversation = useCallback(
+    (id: string) => latest.current.messageActions?.onOpenConversation(id),
+    []
+  )
+  return { respondPermission, respondElicitation, editMessage, openChanges, openConversation }
 }
 
 /**

@@ -484,6 +484,10 @@ const env = (dir, extra = {}) => ({
   MOCK_AGENT_SHOWCASE: '1',
   MOCK_AGENT_USAGE: 'none',
   MOCK_AGENT_DELAY_MS: WITH_VIDEO ? '35' : '5',
+  // Jour et heure fixés (fiche 349) : la salutation (« Bon après-midi ») et l'astuce du jour de
+  // l'accueil ne changent plus avec le passage. L'astuce, d'une ou deux lignes selon le jour,
+  // déplaçait l'accueil centré, et le menu `@` de `roles-menu.png` finissait sur une ligne coupée.
+  BOBINE_CLOCK: '2026-12-07T15:00',
   ...extra
 })
 

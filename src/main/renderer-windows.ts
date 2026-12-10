@@ -12,6 +12,7 @@ import { windowBackground } from '@shared/themes'
 import { featuresArgument, type PlatformFeatures } from '@shared/platform'
 import { homeArgument } from '@shared/path-display'
 import { viewArgument } from '@shared/window-view'
+import { clockArguments } from '@shared/clock'
 import { windowChrome } from './window-chrome'
 import { registerAppWindow } from './app-windows'
 import { attachContextMenu } from './context-menu'
@@ -43,7 +44,9 @@ export const rendererWebPreferences = (features: PlatformFeatures) => ({
     ...rendererArguments(),
     featuresArgument(features),
     // Dossier personnel, pour dire `~` dans les cartes (fiche 214).
-    homeArgument(homedir())
+    homeArgument(homedir()),
+    // Heure fixée pour les captures de la vitrine (`BOBINE_CLOCK`, fiche 349).
+    ...clockArguments(process.env)
   ]
 })
 

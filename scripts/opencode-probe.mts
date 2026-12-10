@@ -48,6 +48,7 @@ import type {
 } from '../src/shared/acp-sdk.mts'
 import {
   acceptedExpectations,
+  acceptRefusal,
   asksUser,
   parentCards,
   comparable,
@@ -1737,14 +1738,11 @@ async function main(): Promise<void> {
   else if (changes.length === 0) console.log('  ✓ identiques')
   else for (const change of changes) console.log(`  ≠ ${change}`)
 
-  // Un sondage en échec (quota du modèle gratuit épuisé, délai…) ne devient jamais une attente.
-  const failedProbes = Object.entries(observations).filter(([, o]) => 'failed' in o)
-  if (values.accept && failedProbes.length > 0) {
-    console.log(
-      `\nAttentes NON enregistrées : sondage(s) en échec (${failedProbes.map(([name]) => name).join(', ')}) ; relancer quand ils passent.`
-    )
-  }
-  if (values.accept && failedProbes.length === 0) {
+  // Un sondage en échec (quota du modèle gratuit épuisé, délai…) ou un contrôle non vérifié ne
+  // devient jamais une attente (fiche 350) : les attentes viennent d'un passage complet.
+  const refusal = values.accept ? acceptRefusal(observations, checks) : undefined
+  if (refusal) console.log(`\nAttentes NON enregistrées : ${refusal} ; relancer quand ils passent.`)
+  if (values.accept && !refusal) {
     const recorded = acceptedExpectations(
       expected,
       {
@@ -1760,7 +1758,7 @@ async function main(): Promise<void> {
   }
   const broken = checks.some((c) => !c.ok && !c.unverified)
   const unverified = checks.some((c) => c.unverified)
-  const changed = (!values.accept || failedProbes.length > 0) && (!expected || changes.length > 0)
+  const changed = (!values.accept || refusal !== undefined) && (!expected || changes.length > 0)
   console.log(
     broken || changed || notes.length > 0
       ? '\n✗ à examiner (voir docs/acp.md, « Sonde d’OpenCode »)'
