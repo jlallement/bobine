@@ -35,33 +35,33 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [@floating-ui/utils](https://github.com/floating-ui/floating-ui) | 0.2.12 | MIT | interface | [T5](#t5) |
 | [@iconify/utils](https://github.com/iconify/iconify) | 3.1.7 | MIT | interface | [T6](#t6) |
 | [@mermaid-js/parser](https://github.com/mermaid-js/mermaid) | 2.0.1 | MIT | interface | [T7](#t7) |
-| [@radix-ui/primitive](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-collection](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-compose-refs](https://github.com/radix-ui/primitives) | 1.1.6 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-context](https://github.com/radix-ui/primitives) | 1.3.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-dialog](https://github.com/radix-ui/primitives) | 1.3.2 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-direction](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-dismissable-layer](https://github.com/radix-ui/primitives) | 1.2.2 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-dropdown-menu](https://github.com/radix-ui/primitives) | 2.2.2 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-focus-guards](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-focus-scope](https://github.com/radix-ui/primitives) | 1.3.2 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-id](https://github.com/radix-ui/primitives) | 1.1.5 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-menu](https://github.com/radix-ui/primitives) | 2.2.2 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-popover](https://github.com/radix-ui/primitives) | 1.3.2 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-popper](https://github.com/radix-ui/primitives) | 1.4.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-portal](https://github.com/radix-ui/primitives) | 1.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-presence](https://github.com/radix-ui/primitives) | 1.1.12 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-primitive](https://github.com/radix-ui/primitives) | 2.2.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-roving-focus](https://github.com/radix-ui/primitives) | 1.2.2 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-slot](https://github.com/radix-ui/primitives) | 1.5.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-tooltip](https://github.com/radix-ui/primitives) | 1.4.2 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-callback-ref](https://github.com/radix-ui/primitives) | 1.1.6 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-controllable-state](https://github.com/radix-ui/primitives) | 1.3.1 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-effect-event](https://github.com/radix-ui/primitives) | 0.0.6 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-is-hydrated](https://github.com/radix-ui/primitives) | 0.1.4 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-layout-effect](https://github.com/radix-ui/primitives) | 1.1.5 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-use-size](https://github.com/radix-ui/primitives) | 1.1.6 | MIT | interface | [T8](#t8) |
-| [@radix-ui/react-visually-hidden](https://github.com/radix-ui/primitives) | 1.2.14 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-collection](https://github.com/radix-ui/primitives) | 1.2.3 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-compose-refs](https://github.com/radix-ui/primitives) | 1.1.7 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-context](https://github.com/radix-ui/primitives) | 1.3.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-dialog](https://github.com/radix-ui/primitives) | 1.3.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-direction](https://github.com/radix-ui/primitives) | 1.2.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-dismissable-layer](https://github.com/radix-ui/primitives) | 1.2.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-dropdown-menu](https://github.com/radix-ui/primitives) | 2.2.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-focus-guards](https://github.com/radix-ui/primitives) | 1.2.2 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-focus-scope](https://github.com/radix-ui/primitives) | 1.3.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-id](https://github.com/radix-ui/primitives) | 1.1.6 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-menu](https://github.com/radix-ui/primitives) | 2.2.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-popover](https://github.com/radix-ui/primitives) | 1.3.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-popper](https://github.com/radix-ui/primitives) | 1.4.3 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-portal](https://github.com/radix-ui/primitives) | 1.2.3 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-presence](https://github.com/radix-ui/primitives) | 1.1.13 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-primitive](https://github.com/radix-ui/primitives) | 2.2.3 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-roving-focus](https://github.com/radix-ui/primitives) | 1.2.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-slot](https://github.com/radix-ui/primitives) | 1.5.3 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-tooltip](https://github.com/radix-ui/primitives) | 1.4.4 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-callback-ref](https://github.com/radix-ui/primitives) | 1.1.7 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-controllable-state](https://github.com/radix-ui/primitives) | 1.3.3 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-effect-event](https://github.com/radix-ui/primitives) | 0.0.7 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-is-hydrated](https://github.com/radix-ui/primitives) | 0.1.5 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-layout-effect](https://github.com/radix-ui/primitives) | 1.1.6 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-use-size](https://github.com/radix-ui/primitives) | 1.1.7 | MIT | interface | [T8](#t8) |
+| [@radix-ui/react-visually-hidden](https://github.com/radix-ui/primitives) | 1.2.16 | MIT | interface | [T8](#t8) |
+| [@radix-ui/utils](https://github.com/radix-ui/primitives) | 0.0.5 | MIT | interface | [T8](#t8) |
 | [@ungap/structured-clone](https://github.com/ungap/structured-clone) | 1.4.0 | ISC | interface | [T9](#t9) |
 | [@upsetjs/venn.js](https://github.com/upsetjs/venn.js) | 2.0.0 | MIT | interface | [T10](#t10) |
 | [@xterm/addon-fit](https://github.com/xtermjs/xterm.js/tree/master/addons/addon-fit) | 0.11.0 | MIT | interface | [T11](#t11) |
@@ -132,7 +132,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [lodash-es](https://github.com/lodash/lodash) | 4.18.1 | MIT | interface | [T53](#t53) |
 | [longest-streak](https://github.com/wooorm/longest-streak) | 3.1.0 | MIT | interface | [T54](#t54) |
 | [lowlight](https://github.com/wooorm/lowlight) | 3.3.0 | MIT | interface | [T32](#t32) |
-| [lucide-react](https://github.com/lucide-icons/lucide) | 1.88.0 | ISC | interface | [T55](#t55) |
+| [lucide-react](https://github.com/lucide-icons/lucide) | 1.89.0 | ISC | interface | [T55](#t55) |
 | [markdown-table](https://github.com/wooorm/markdown-table) | 3.0.4 | MIT | interface | [T32](#t32) |
 | [marked](https://github.com/markedjs/marked) | 16.4.2 | MIT | interface | [T56](#t56) |
 | [mdast-util-find-and-replace](https://github.com/syntax-tree/mdast-util-find-and-replace) | 3.0.3 | MIT | interface | [T32](#t32) |
@@ -910,7 +910,7 @@ SOFTWARE.
 
 ### T8
 
-Used by: @radix-ui/primitive 1.2.1, @radix-ui/react-collection 1.2.1, @radix-ui/react-compose-refs 1.1.6, @radix-ui/react-context 1.3.1, @radix-ui/react-dialog 1.3.2, @radix-ui/react-direction 1.2.1, @radix-ui/react-dismissable-layer 1.2.2, @radix-ui/react-dropdown-menu 2.2.2, @radix-ui/react-focus-guards 1.2.1, @radix-ui/react-focus-scope 1.3.2, @radix-ui/react-id 1.1.5, @radix-ui/react-menu 2.2.2, @radix-ui/react-popover 1.3.2, @radix-ui/react-popper 1.4.1, @radix-ui/react-portal 1.2.1, @radix-ui/react-presence 1.1.12, @radix-ui/react-primitive 2.2.1, @radix-ui/react-roving-focus 1.2.2, @radix-ui/react-slot 1.5.1, @radix-ui/react-tooltip 1.4.2, @radix-ui/react-use-callback-ref 1.1.6, @radix-ui/react-use-controllable-state 1.3.1, @radix-ui/react-use-effect-event 0.0.6, @radix-ui/react-use-is-hydrated 0.1.4, @radix-ui/react-use-layout-effect 1.1.5, @radix-ui/react-use-size 1.1.6, @radix-ui/react-visually-hidden 1.2.14.
+Used by: @radix-ui/react-collection 1.2.3, @radix-ui/react-compose-refs 1.1.7, @radix-ui/react-context 1.3.2, @radix-ui/react-dialog 1.3.4, @radix-ui/react-direction 1.2.2, @radix-ui/react-dismissable-layer 1.2.4, @radix-ui/react-dropdown-menu 2.2.4, @radix-ui/react-focus-guards 1.2.2, @radix-ui/react-focus-scope 1.3.4, @radix-ui/react-id 1.1.6, @radix-ui/react-menu 2.2.4, @radix-ui/react-popover 1.3.4, @radix-ui/react-popper 1.4.3, @radix-ui/react-portal 1.2.3, @radix-ui/react-presence 1.1.13, @radix-ui/react-primitive 2.2.3, @radix-ui/react-roving-focus 1.2.4, @radix-ui/react-slot 1.5.3, @radix-ui/react-tooltip 1.4.4, @radix-ui/react-use-callback-ref 1.1.7, @radix-ui/react-use-controllable-state 1.3.3, @radix-ui/react-use-effect-event 0.0.7, @radix-ui/react-use-is-hydrated 0.1.5, @radix-ui/react-use-layout-effect 1.1.6, @radix-ui/react-use-size 1.1.7, @radix-ui/react-visually-hidden 1.2.16, @radix-ui/utils 0.0.5.
 
 ```text
 MIT License
@@ -2518,7 +2518,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### T55
 
-Used by: lucide-react 1.88.0.
+Used by: lucide-react 1.89.0.
 
 ```text
 ISC License
