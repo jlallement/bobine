@@ -8,6 +8,9 @@ Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages
   a le temps de clore sa session et de lancer ses hooks de fin (comme `SessionEnd` de Bob 2.1.0)
   avant d’être arrêté ; un agent qui ne répond plus est toujours arrêté au bout de quelques
   secondes.
+- **Essai gratuit terminé, dit clairement** : quand l’essai gratuit d’un agent est terminé (Bob
+  2.1.0 refuse alors chaque message), Bobine dit qu’un abonnement est nécessaire et que le message
+  n’a pas été traité, au lieu d’une erreur brute avec un « Réessayer » qui n’y changeait rien.
 
 ## 1.5.0 — 10 décembre 2026
 

@@ -7,6 +7,9 @@ What changes for you, version by version. Shown in Settings › What’s new.
 - **Agents shut down cleanly**: when you close a conversation or quit Bobine, the agent gets time
   to close its session and run its end hooks (such as Bob 2.1.0’s `SessionEnd`) before it is
   stopped; an agent that no longer responds is still stopped after a few seconds.
+- **Free trial over, said plainly**: when an agent’s free trial is over (Bob 2.1.0 then refuses
+  every message), Bobine says a subscription is needed and the message wasn’t processed,
+  instead of a bare error with a “Retry” button that changed nothing.
 
 ## 1.5.0 — December 10, 2026
 

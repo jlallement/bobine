@@ -171,6 +171,7 @@
       "maxTurnRequests": "Arrêt : nombre maximal d’étapes atteint.",
       "error": "L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.",
       "stoppedUnresponsive": "Vous avez arrêté la réponse ; l’agent ne répondait plus à « Arrêter », Bobine l’a arrêté.",
+      "errorTrial": "Essai gratuit terminé chez l’agent : « {{message}} ». Un abonnement est nécessaire pour continuer ; votre message n’a pas été traité, réessayer n’y changera rien.",
       "errorQuota": "Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.",
       "retry": "Réessayer",
       "exited": "L’agent s’est arrêté.",

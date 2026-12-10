@@ -1,7 +1,7 @@
 # 352 — Questions de suivi de Bob 2.1.0
 
-- **Statut** : constat documenté, rien changé — relevé réel impossible (accès au modèle expiré) ;
-  à refaire
+- **Statut** : questions : constat documenté, rien changé — relevé réel à refaire (feu vert du
+  tech lead attendu) ; essai gratuit terminé : fait (message clair, générique)
 - **Dépend de** : 011, 016, 028, 080
 - **Agents** : Bob — le journal des versions de Bob 2.1.0 annonce des questions de suivi en
   formulaire ; tout changement passerait par une capacité de son profil (ADR-0011), jamais par un
@@ -25,6 +25,10 @@ fait nativement.
 - [x] Rien changé au profil de Bob ni au code : sans preuve, on ne suppose rien (règle « Compatibilité
   Bob »). `ask_user` reste fourni.
 - [x] `acp.md` à jour (« Ce qui change en 2.1.0 », ligne « Questions à choix »).
+- [x] Essai gratuit terminé (demande du tech lead, après le relevé) : trace réelle gardée sans
+  secret (`src/main/agent/__traces__/bob-2.1.0/essai-gratuit-expire-au-tour.ndjson`) ; ce que
+  Bobine affichait vérifié (capture « avant ») ; message corrigé de façon générique, test qui rejoue
+  la trace, capture « après ».
 
 ## Plan (pour le relevé, quand l'accès revient)
 
@@ -55,3 +59,19 @@ fait nativement.
     rétabli.
   - Conclusion : **non vérifié**. Le journal d'IBM ne vise que l'interface du terminal ; rien ne dit
     que `bob acp` passe par l'élicitation. Rien changé ; `acp.md` le dit.
+- 2026-12-10 — **Essai gratuit terminé** (fiches 091 et 200 relues : 091 lit le quota, rien sur
+  un refus ; 200 reconnaît la connexion expirée au tour, motif d'API refusée, pas celui-ci).
+  Avant (capture `352-essai-expire`, ancien build) : avis rouge « L'agent a renvoyé une erreur :
+  « Your Free trial has expired — … Upgrade your plan to continue. ». Réessayez ; si elle revient,
+  le journal… » avec un bouton **Réessayer** — faux conseil : réessayer n'y change rien, et rien
+  ne dit qu'un abonnement est nécessaire ni que le message n'a pas été traité. Pas clair.
+  Correctif générique, aucun nom d'agent, là où le fil classe déjà les erreurs de tour
+  (`turnErrorNotice`, `src/shared/transcript-notice.ts`, comme le budget épuisé) : motif
+  `TRIAL_ENDED` (tournures anglaises courantes d'un essai terminé) → avis
+  `transcript.notice.errorTrial` (« Essai gratuit terminé chez l'agent : « … ». Un abonnement est
+  nécessaire pour continuer ; votre message n'a pas été traité, réessayer n'y changera rien. »),
+  la réponse de l'agent gardée telle quelle, **sans bouton** ; même motif ajouté à ce que
+  `classifyTurnFailure` ne réessaie jamais. Tests : `turn-error-message.test.ts` (trace réelle
+  rejouée jusqu'à l'avis, jamais réessayé, autres tournures, budget et clé refusée inchangés) ;
+  trace ajoutée à `trace-replay` (instantané) ; scénario factice `essai-expire` ; e2e `fun`
+  (avis expliqué vérifié, capture `352-essai-expire` avant et après).

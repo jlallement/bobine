@@ -1506,6 +1506,22 @@ export const scenarios: Record<string, Scenario> = {
       }
     ]
   },
+  'essai-expire': {
+    description:
+      'Échoue comme Bob 2.1.0 dont l’essai gratuit a expiré (relevé du 2026-12-10, fiche 352) : -32603, cause dans data.details',
+    steps: [
+      {
+        kind: 'fail',
+        data: {
+          details: `TrialExpiredError: ${JSON.stringify({
+            title: 'Your Free trial has expired',
+            description:
+              'You have reached the end of your free trial period. Upgrade your plan to continue.'
+          })}`
+        }
+      }
+    ]
+  },
   'titres-bob': {
     description:
       'Titres bruts comme Bob 2.0.6 : « Applying diff to <chemin absolu> », « cd <dossier> && npm test », « Updating todo list » (fiche 125)',

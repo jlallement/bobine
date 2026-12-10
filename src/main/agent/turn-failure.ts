@@ -8,6 +8,8 @@
  * ou sur sa sortie d'erreur. Un agent au format à lui le déclare dans son profil (`transientError`).
  */
 
+import { TRIAL_ENDED } from '../../shared/transcript-notice'
+
 export type TurnFailure = 'network' | 'rate-limit' | 'other'
 
 /** Codes d'erreur réseau de Node, d'undici (fetch), de Bun et de Chromium. */
@@ -22,10 +24,12 @@ const RATE_LIMIT_MESSAGES = /\b429\b|too many requests|rate[ _-]?limit|RESOURCE_
 
 /**
  * Ce qui ne se règle pas en attendant : budget de Bob épuisé (`BudgetExceededError`), quota ou
- * crédit du compte (`insufficient_quota` d'OpenAI, renvoyé en 429), facturation.
+ * crédit du compte (`insufficient_quota` d'OpenAI, renvoyé en 429), facturation, essai gratuit terminé (fiche 352).
  */
-const NOT_TRANSIENT =
-  /budget|insufficient_quota|exceeded your current quota|billing|credit balance|payment required/i
+const NOT_TRANSIENT = new RegExp(
+  `${/budget|insufficient_quota|exceeded your current quota|billing|credit balance|payment required/i.source}|${TRIAL_ENDED.source}`,
+  'i'
+)
 
 /** Statuts HTTP lus dans `data` : la limite de débit, et ceux d'un proxy ou d'une passerelle. */
 const RATE_LIMIT_STATUS = 429

@@ -633,6 +633,8 @@ describe('formes de Claude Code', () => {
 const FAILING_TURNS = new Set([
   'erreur',
   'budget-depasse',
+  // Essai gratuit de Bob expiré (fiche 352).
+  'essai-expire',
   'bob-licence-formulaire',
   'reseau-instable',
   'reseau-coupe',

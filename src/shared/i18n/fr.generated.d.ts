@@ -173,6 +173,7 @@ export type FrResources = {
       readonly maxTurnRequests: 'Arrêt : nombre maximal d’étapes atteint.'
       readonly error: 'L’agent a renvoyé une erreur : « {{message}} ». Réessayez ; si elle revient, le journal (Réglages › Diagnostic) en dit plus.'
       readonly stoppedUnresponsive: 'Vous avez arrêté la réponse ; l’agent ne répondait plus à « Arrêter », Bobine l’a arrêté.'
+      readonly errorTrial: 'Essai gratuit terminé chez l’agent : « {{message}} ». Un abonnement est nécessaire pour continuer ; votre message n’a pas été traité, réessayer n’y changera rien.'
       readonly errorQuota: 'Budget ou quota épuisé chez le fournisseur du modèle : « {{message}} ». Rechargez-le, ou choisissez un autre modèle, puis renvoyez votre message.'
       readonly retry: 'Réessayer'
       readonly exited: 'L’agent s’est arrêté.'

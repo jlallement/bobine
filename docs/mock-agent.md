@@ -264,6 +264,7 @@ lit alors ses serveurs MCP et les connecte comme OpenCode (`mcpConfig`, `mcpOAut
 | `reseau-apres-arret` | Commence à répondre, puis à Stop échoue en panne réseau (`fetch failed`) au lieu de répondre `cancelled` : l'arrêt ne doit pas être suivi d'une nouvelle tentative (fiche 303) |
 | `limite-debit` | Limite de débit (fiche 142) : « 429 Too Many Requests » (`data: { status: 429 }`) une fois, puis répond |
 | `budget-depasse` | Échoue comme Bob quand le budget est épuisé (forme supposée, non relevée en réel) : « Internal error », cause dans `data.details` (`BudgetExceededError: {"title":…,"description":…}`) |
+| `essai-expire` | Échoue comme Bob 2.1.0 dont l’essai gratuit a expiré (**relevé réel** du 2026-12-10, fiche 352) : `-32603` « Internal error », cause dans `data.details` (`TrialExpiredError: {"title":"Your Free trial has expired",…}`) |
 | `plantage` | Lance un outil puis le processus s'arrête net (code 3, message sur stderr) — fiche 041 |
 | `muet` | Commence à répondre puis ne répond plus, même à `session/cancel` (agent figé) — fiche 041 |
 | `bavard` | Écrit une ligne hors protocole sur stdout, puis répond normalement — fiche 041 |

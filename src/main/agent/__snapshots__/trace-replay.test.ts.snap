@@ -99,6 +99,13 @@ exports[`traces ACP rejouées (fiche 139) > bob-2.0.9/refus-au-tour-cle-refusee-
 
 exports[`traces ACP rejouées (fiche 139) > bob-2.0.9/session-new-sans-connexion.ndjson : le fil rejoué est celui de l’instantané, sans doublon > bob-2.0.9/session-new-sans-connexion.ndjson 1`] = `[]`;
 
+exports[`traces ACP rejouées (fiche 139) > bob-2.1.0/essai-gratuit-expire-au-tour.ndjson : le fil rejoué est celui de l’instantané, sans doublon > bob-2.1.0/essai-gratuit-expire-au-tour.ndjson 1`] = `
+[
+  "utilisateur : x",
+  "avis (error) : L’agent a renvoyé une erreur : « Internal error ». Réessayez ; si elle…",
+]
+`;
+
 exports[`traces ACP rejouées (fiche 139) > opencode-2.0.32-reconstituee/execute-sous-agent-arriere-plan-patch.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.0.32-reconstituee/execute-sous-agent-arriere-plan-patch.ndjson 1`] = `
 [
   "utilisateur : Lance l'app et montre-moi la page d'accueil.",
