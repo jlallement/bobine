@@ -67,9 +67,13 @@ const commandError = (message: string): Step => ({
   data: { service: 'command', errorName: 'CommandExecutionError' }
 })
 
-/** Réponse à un message `/goal …` (le reste du texte est ignoré, comme une commande). */
+/** Réponse à un message `/goal …` ; un autre message reçoit « OK. ». */
 function goalCommand(text: string, achieveAfterMs: number | undefined): Step[] {
-  const args = /\/goal\b\s*([\s\S]*)/.exec(text)?.[1]?.trim() ?? ''
+  const command = /^\s*\/goal\b\s*([\s\S]*)/.exec(text)
+  if (!command) return [{ kind: 'text', text: 'OK.' }]
+  // Comme OpenCode 2.5.1 : tous les blocs de texte du message forment l'objectif, espaces réduits
+  // (relevé de la fiche 351 : un bloc joint par le client finit dans l'objectif et le titre).
+  const args = (command[1] ?? '').replace(/\s+/g, ' ').trim()
   if (args === 'clear') {
     current = undefined
     return [{ kind: 'after-turn', afterMs: 20, steps: [goalUpdate(null)] }]

@@ -62,7 +62,7 @@ function GoalBand({ goal }: { goal: SessionGoal }) {
     </button>
   )
   return (
-    <div className="goal-slot column" ref={slot}>
+    <div className="goal-slot" ref={slot}>
       <div
         className="goal"
         data-status={goal.status}
@@ -90,7 +90,8 @@ function GoalBand({ goal }: { goal: SessionGoal }) {
           >
             {reason ? <span lang="en">{reason}</span> : goal.objective}
           </span>
-          {!paused && rounds > 0 && (
+          {/* Étroit : les tours cèdent la place à l'objectif (ils sont dans « Détails »). */}
+          {!paused && !compact && rounds > 0 && (
             <span className="goal-round" aria-hidden={open || undefined}>
               {goal.maxRounds
                 ? t('sessionGoal.turn', { n: rounds, max: goal.maxRounds })

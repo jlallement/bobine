@@ -1,10 +1,38 @@
 /* Objectif de session de l'agent (fiche 351, maquette v3) : une ligne sous le titre, dans la
    colonne du fil. L'état se lit par l'icône et le mot ; le filet de gauche ne fait que le redire. */
+/* Au-dessus du fondu de la barre de titre (qui le voilait dès que le fil défile) ; il porte
+   lui-même ce fondu, juste sous lui, pour le haut du fil. Colonne du fil sans `.column`, dont le
+   rognage couperait ce fondu. */
 .goal-slot {
-  width: 100%;
-  margin-top: 2px;
-  margin-bottom: 6px;
+  --column-gutter: 24px;
+  position: relative;
+  z-index: 2;
   flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--column-width, 740px);
+  margin: 0 auto;
+  padding: 2px var(--column-gutter) 6px;
+  background: var(--touch-fade, var(--bg));
+}
+
+.goal-slot::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--thread-fade, 28px);
+  pointer-events: none;
+  background: linear-gradient(to bottom, var(--touch-fade, var(--bg)) 35%, transparent);
+  opacity: 0;
+  animation: fade-in linear both;
+  animation-timeline: --thread;
+  animation-range: 0 40px;
+}
+
+.main:not([data-page-fades='on']) > .goal-slot::after {
+  animation: none;
 }
 
 .goal {

@@ -35,6 +35,10 @@ async function lifecycle(ui) {
   await ui.ready()
   check(!(await ui.ev(`!!${banner}`)), 'pas d’objectif : pas de bandeau')
 
+  // Premier message ordinaire : Bobine joint son contexte de session au premier message, et
+  // OpenCode 2.5.1 le prendrait dans l'objectif (relevé de la fiche 351, suite à donner).
+  await ui.send('Bonjour')
+  await ui.ready()
   // Posé : le tour finit aussitôt, l'objectif arrive après, hors tour.
   await ui.send(`/goal ${OBJECTIVE}`)
   await ui.waitFor(`${banner}?.dataset.status === 'active'`, 10000)
@@ -104,7 +108,7 @@ async function lifecycle(ui) {
   await ui.waitFor(`document.querySelector('[data-testid=session-goal-detail]').hidden`)
 
   // Fenêtre étroite : l'état garde son mot, « Détails » ne garde que son chevron (nom inchangé).
-  await ui.viewport(520)
+  await ui.viewport(760)
   await ui.waitFor(
     `document.querySelector('[data-testid=session-goal-toggle]')?.classList.contains('icon-only')`
   )
@@ -135,6 +139,8 @@ async function lifecycle(ui) {
 
 async function achieved(ui) {
   await ui.ready()
+  await ui.send('Bonjour')
+  await ui.ready()
   await ui.send(`/goal ${OBJECTIVE}`)
   await ui.waitFor(`${banner}?.dataset.status === 'active'`, 10000)
   // Atteint 1,5 s après : le bandeau part, la ligne reste dans le fil.
@@ -150,6 +156,9 @@ async function achieved(ui) {
 
 async function achievedAfterRelaunch(ui) {
   await ui.ready()
+  // Relancée sur une conversation neuve : on rouvre la précédente depuis Récents.
+  await ui.waitFor(`!!document.querySelector('[data-testid=history-item] .history-open')`)
+  await ui.click(`document.querySelector('[data-testid=history-item] .history-open')`)
   await ui.waitFor(`!!${achievedLine}`, 15000)
   check(!(await ui.ev(`!!${banner}`)), 'relancée : la ligne « atteint » est là, pas de bandeau')
 }
