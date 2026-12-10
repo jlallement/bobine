@@ -74,7 +74,7 @@ faisait pendant `pnpm install`, par un script d'installation.)
 3. Installer cet Electron (remplace aussi ce qui aurait été fait à la main) :
 
    ```bash
-   pnpm electron-local ~/Downloads/electron-v45.6.1-darwin-arm64.zip
+   pnpm electron-local ~/Downloads/electron-v45.7.0-darwin-arm64.zip
    ```
 
    Ou, avec seulement l'app déjà décompressée : `pnpm electron-local ~/Downloads/Electron.app`.
@@ -95,7 +95,7 @@ version d'Electron : `pnpm dev` le dit alors, avec l'archive à récupérer.
 
 Si l'archive de la version du projet est introuvable sur la machine, une seule autre version est
 acceptée : le **plancher**, écrit dans `scripts/electron-floor.json` (aujourd'hui **45.2.3**, pour
-un projet sur 45.6.1 ; ADR-0074). Mêmes commandes, sans rien modifier dans les sources :
+un projet sur 45.7.0 ; ADR-0074). Mêmes commandes, sans rien modifier dans les sources :
 
 ```bash
 pnpm install
@@ -109,7 +109,7 @@ pnpm package --dir
   avec le même avertissement que plus haut.
 - `pnpm dev`, `pnpm e2e` et `pnpm package` rappellent à chaque fois que l'Electron installé est le
   plancher. **Une app construite sur le plancher n'a pas les correctifs de sécurité de la version
-  du projet** (pour 45.2.3 : ceux de Chromium et V8 repris dans 45.4.1, 45.5.0 et 45.6.1). Le `.dmg` publié, lui,
+  du projet** (pour 45.2.3 : ceux de Chromium et V8 repris dans 45.4.1, 45.5.0, 45.6.1 et 45.7.0). Le `.dmg` publié, lui,
   reste sur la version du projet.
 - Le dépôt reste propre (`git status`) : ni `package.json`, ni lockfile, ni
   `THIRD-PARTY-NOTICES.md` ne changent. Les avis de licence livrés dans l'app nomment l'Electron
