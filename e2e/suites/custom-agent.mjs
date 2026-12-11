@@ -97,7 +97,9 @@ export async function customAgentSuite(scheme) {
           'après redémarrage : « Nouvelle session avec Agent maison », pas de lecture seule'
         )
         await ui.shot('ca5-nouvelle-session')
-        await ui.send('/scenario contexte-recu')
+        // Message ordinaire, `/scenario` en deuxième ligne : une commande de l'agent en tête partirait
+        // sans le contexte de l'app (fiche 351), que cette étape vérifie.
+        await ui.send('Alors ?\n/scenario contexte-recu')
         await ui.ready()
         check(
           (await ui.lastAgentText()).includes('Contexte reçu'),

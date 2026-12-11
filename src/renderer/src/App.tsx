@@ -38,6 +38,7 @@ import { TipsContext, useAppTips } from './useTips'
 import { useHomeExtras } from './components/home/useHomeExtras'
 import { AsideCard } from './components/thread/AsideCard'
 import { Tip } from './components/common/Menus'
+import { SessionGoalBanner } from './components/thread/SessionGoalBanner'
 import { planActionsFor, planBadges } from './plan-badges'
 import { Sidebar } from './components/sidebar/Sidebar'
 import { SidePanel } from './components/panel/SidePanel'
@@ -527,6 +528,8 @@ export function App() {
                     </Tip>
                   )}
                 </header>
+                {/* Objectif de session de l'agent (fiche 351) : hors du fil, sous le titre. */}
+                {!activity.open && <SessionGoalBanner key={c.activeId} goal={snapshot?.goal} />}
                 <InstallDialog />
                 <ProfileNotices />
 

@@ -232,7 +232,9 @@ export async function parcoursReglagesSuite(scheme) {
           )
 
           await journee.step('la mémoire : retenir, puis la retrouver ailleurs', async () => {
-            await ui.send('/scenario memoire-retient')
+            // Message ordinaire, `/scenario` en deuxième ligne : une commande de l'agent en tête partirait
+            // sans le contexte de l'app (fiche 351), que cette étape vérifie.
+            await ui.send('Alors ?\n/scenario memoire-retient')
             await ui.ready()
             await ui.waitFor(`${memoryCards}.length === 1`)
             await ui.click(`${memoryCards}.at(-1).querySelector('[data-testid=memory-accept]')`)
@@ -240,7 +242,7 @@ export async function parcoursReglagesSuite(scheme) {
               `[...document.querySelectorAll('[data-testid=memory-decided]')].some((d) => d.classList.contains('memory-decided-kept'))`
             )
             await newConversation(ui)
-            await ui.send('/scenario memoire-index')
+            await ui.send('Alors ?\n/scenario memoire-index')
             await ui.ready()
             check(
               (await ui.lastAgentText()).includes('tests-e2e'),

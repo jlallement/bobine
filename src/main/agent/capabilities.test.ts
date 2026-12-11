@@ -113,6 +113,7 @@ describe('capacités des agents (fiche 054)', () => {
       'subagent-background',
       'replay-diffs',
       'model-retry',
+      'session-goal',
       'model-refused',
       'execute-errors',
       'skill-names',

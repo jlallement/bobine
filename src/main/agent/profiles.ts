@@ -31,6 +31,7 @@ import type {
   SubagentFormat,
   SubagentStream,
   RetryStatusSource,
+  GoalStatusSource,
   SkillCallSource,
   ToolStatusSource,
   CalledToolsSource
@@ -56,6 +57,7 @@ import {
 } from './opencode-contract'
 import { OPENCODE_DIFF_SOURCE } from './opencode-diffs'
 import { OPENCODE_RETRY_STATUS } from './opencode-retry'
+import { OPENCODE_GOAL_STATUS } from './opencode-goal'
 import { OPENCODE_SKILL_CALLS } from './opencode-skills'
 import { OPENCODE_SUBAGENT_FORMAT } from './opencode-subagents'
 import { describeCapabilities, type AgentAnnouncement } from './capabilities'
@@ -159,6 +161,11 @@ export interface AgentProfile {
    * `_meta["opencode/retry"]`, fiche 275) : bandeau « n'arrive pas à joindre son modèle ».
    */
   retryStatus?: RetryStatusSource
+  /**
+   * Objectif de session que l'agent annonce (OpenCode 2.4.6+ : `_meta["opencode/goal"]`, fiche
+   * 351) : bandeau sous le titre, ligne « Objectif atteint » dans le fil.
+   */
+  goalStatus?: GoalStatusSource
   /**
    * Titre des sessions jamais écrites, masquées dans « Reprendre une session… » (fiche 055) :
    * OpenCode 1.19 garde les sessions ouvertes sans message sous « New session - <date ISO> ».
@@ -591,6 +598,8 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       calledTools: OPENCODE_CALLED_TOOLS,
       // Comme OpenCode 2.3.0 : reprises quand le modèle est injoignable (fiche 275).
       retryStatus: OPENCODE_RETRY_STATUS,
+      // Comme OpenCode 2.4.6+ : objectif de session (`/goal`, fiche 351).
+      goalStatus: OPENCODE_GOAL_STATUS,
       // Pas d'invitation à `/scenario` dans les captures de la vitrine (fiche 225).
       get welcomeHint() {
         return showcase ? undefined : t('profiles.mock.welcomeHint')
@@ -755,6 +764,8 @@ export function resolveProfiles(ctx: ProfileContext): AgentProfile[] {
       calledTools: OPENCODE_CALLED_TOOLS,
       // 2.3.0 qui ne joint pas son modèle : reprises sans fin, dites seulement en `_meta` (fiche 275).
       retryStatus: OPENCODE_RETRY_STATUS,
+      // 2.4.6+ : objectif de session `/goal`, dit seulement en `_meta["opencode/goal"]` (fiche 351).
+      goalStatus: OPENCODE_GOAL_STATUS,
       emptySessionTitle: EMPTY_SESSION_TITLE,
       // Connexion expirée au tour (2.2.5 : « Authentication required: provider authentication
       // required », recette 0.9 D10). Pas de clé d'API dans ce profil : `OPENCODE_API_KEY` (Zen) ne

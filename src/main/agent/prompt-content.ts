@@ -49,6 +49,15 @@ export function withContext(
 }
 
 /**
+ * Le message est une commande que l'agent annonce (`/goal …`, `/init`) : rien de l'app n'y est
+ * joint, l'agent en prendrait le texte pour ses arguments (fiche 351).
+ */
+export function isAgentCommand(text: string, commands: readonly { name: string }[]): boolean {
+  const name = /^\/([^\s/]+)/.exec(text.trimStart())?.[1]
+  return !!name && commands.some((command) => command.name === name)
+}
+
+/**
  * Contexte de session d'après les outils de l'app reçus par la session et le moment où il part
  * (fiche 223 : complet à une session neuve, rappel après une reprise ou une compaction).
  */

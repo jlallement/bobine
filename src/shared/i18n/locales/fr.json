@@ -748,6 +748,26 @@
     "networkStale": "Les réglages réseau ont changé depuis le lancement de {{agent}} : relancez-le pour les appliquer. La conversation est gardée.",
     "restart": "Relancer l’agent"
   },
+  "sessionGoal": {
+    "region": "Objectif",
+    "active": "Objectif en cours",
+    "paused": "Objectif en pause",
+    "details": "Détails",
+    "hideDetails": "Masquer les détails",
+    "turn": "tour {{n}}/{{max}}",
+    "turnNoLimit": "tour {{n}}",
+    "turns": "Tours (limite)",
+    "turnsValue": "{{n}} sur {{max}}",
+    "turnsNoLimit": "Tours",
+    "reason": "Raison",
+    "objectiveTip": "Objectif : {{objective}}",
+    "achieved": "Objectif atteint · {{objective}}",
+    "achievedWithReason": "Objectif atteint · {{objective}}\nAvis du relecteur : {{reason}}",
+    "announceActive": "Objectif en cours",
+    "announcePaused": "Objectif en pause : {{reason}}",
+    "announceAchieved": "Objectif atteint",
+    "announceCleared": "Objectif effacé"
+  },
   "turnRetry": {
     "network": "Connexion perdue",
     "rateLimit": "Limite de débit atteinte",
@@ -4018,6 +4038,10 @@
     "modelRefused": {
       "label": "Modèle refusé au message",
       "detail": "Quand {{agent}} refuse un message parce que le modèle choisi n’est pas servi (fournisseur connecté qui ne le propose pas, compte qui ne le permet pas, quota gratuit épuisé), l’app reconnaît ses messages d’erreur et montre la carte « Le modèle … n’a pas répondu » avec « Choisir un autre modèle », au lieu de l’erreur brute."
+    },
+    "sessionGoal": {
+      "label": "Objectif de session",
+      "detail": "La commande `/goal` de {{agent}} lui donne un objectif qu’il poursuit de lui-même, tour après tour, sans rien en dire au fil ; l’app lit son état (`_meta[\"opencode/goal\"]`) et le montre sous le titre : en cours, en pause et pourquoi, tours joués ; une fois atteint, une ligne dans le fil."
     },
     "modelRetry": {
       "label": "Modèle injoignable",

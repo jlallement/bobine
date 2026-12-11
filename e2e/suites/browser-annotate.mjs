@@ -38,7 +38,9 @@ export async function browserAnnotateSuite(scheme) {
       scheme,
       async (ui) => {
         await ui.ready()
-        await ui.send('/scenario navigateur-vue')
+        // Message ordinaire, `/scenario` en deuxième ligne : une commande de l'agent en tête partirait
+        // sans le contexte de l'app (fiche 351), que cette étape vérifie.
+        await ui.send('Alors ?\n/scenario navigateur-vue')
         await ui.ready()
         await ui.waitFor(`${ui.$('browser-address')}?.value.endsWith('/vue')`)
         const main = await mainProcess()

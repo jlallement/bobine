@@ -743,6 +743,26 @@ export type FrResources = {
     readonly networkStale: 'Les réglages réseau ont changé depuis le lancement de {{agent}} : relancez-le pour les appliquer. La conversation est gardée.'
     readonly restart: 'Relancer l’agent'
   }
+  readonly sessionGoal: {
+    readonly region: 'Objectif'
+    readonly active: 'Objectif en cours'
+    readonly paused: 'Objectif en pause'
+    readonly details: 'Détails'
+    readonly hideDetails: 'Masquer les détails'
+    readonly turn: 'tour {{n}}/{{max}}'
+    readonly turnNoLimit: 'tour {{n}}'
+    readonly turns: 'Tours (limite)'
+    readonly turnsValue: '{{n}} sur {{max}}'
+    readonly turnsNoLimit: 'Tours'
+    readonly reason: 'Raison'
+    readonly objectiveTip: 'Objectif : {{objective}}'
+    readonly achieved: 'Objectif atteint · {{objective}}'
+    readonly achievedWithReason: 'Objectif atteint · {{objective}}\nAvis du relecteur : {{reason}}'
+    readonly announceActive: 'Objectif en cours'
+    readonly announcePaused: 'Objectif en pause : {{reason}}'
+    readonly announceAchieved: 'Objectif atteint'
+    readonly announceCleared: 'Objectif effacé'
+  }
   readonly turnRetry: {
     readonly network: 'Connexion perdue'
     readonly rateLimit: 'Limite de débit atteinte'
@@ -3855,6 +3875,10 @@ export type FrResources = {
     readonly modelRefused: {
       readonly label: 'Modèle refusé au message'
       readonly detail: 'Quand {{agent}} refuse un message parce que le modèle choisi n’est pas servi (fournisseur connecté qui ne le propose pas, compte qui ne le permet pas, quota gratuit épuisé), l’app reconnaît ses messages d’erreur et montre la carte « Le modèle … n’a pas répondu » avec « Choisir un autre modèle », au lieu de l’erreur brute.'
+    }
+    readonly sessionGoal: {
+      readonly label: 'Objectif de session'
+      readonly detail: 'La commande `/goal` de {{agent}} lui donne un objectif qu’il poursuit de lui-même, tour après tour, sans rien en dire au fil ; l’app lit son état (`_meta["opencode/goal"]`) et le montre sous le titre : en cours, en pause et pourquoi, tours joués ; une fois atteint, une ligne dans le fil.'
     }
     readonly modelRetry: {
       readonly label: 'Modèle injoignable'

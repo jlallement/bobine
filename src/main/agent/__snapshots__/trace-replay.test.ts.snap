@@ -468,3 +468,23 @@ exports[`traces ACP rejouées (fiche 139) > opencode-2.3.0/travail-edition-liste
   "compaction",
 ]
 `;
+
+exports[`traces ACP rejouées (fiche 139) > opencode-2.5.1/objectif-atteint-puis-efface.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.5.1/objectif-atteint-puis-efface.ndjson 1`] = `
+[
+  "utilisateur : /goal Write the single word DONE into a file named done.txt at the pro…",
+  "utilisateur : /goal pause",
+  "avis (error) : L’agent a renvoyé une erreur : « Internal error: No active goal to pau…",
+  "utilisateur : /goal resume",
+  "avis (error) : L’agent a renvoyé une erreur : « Internal error: No paused goal to res…",
+  "utilisateur : /goal clear",
+]
+`;
+
+exports[`traces ACP rejouées (fiche 139) > opencode-2.5.1/objectif-pause-reprise-efface.ndjson : le fil rejoué est celui de l’instantané, sans doublon > opencode-2.5.1/objectif-pause-reprise-efface.ndjson 1`] = `
+[
+  "utilisateur : /goal Create files one.txt, two.txt and three.txt, each containing its…",
+  "utilisateur : /goal pause",
+  "utilisateur : /goal resume",
+  "utilisateur : /goal clear",
+]
+`;

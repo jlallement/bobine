@@ -1614,6 +1614,21 @@ export const SUITES = [
     ]
   },
   {
+    // Objectif de session de l'agent (fiche 351) : bandeau sous le titre, ligne « atteint ».
+    name: 'objectif-agent',
+    file: 'objectif-agent.mjs',
+    run: 'goalBannerSuite',
+    themes: BOTH,
+    sources: [
+      `${C}thread/SessionGoalBanner.tsx`,
+      `${C}thread/NoticeEntry.tsx`,
+      `${R}session-goal.css`,
+      'src/main/agent/session-goal.ts',
+      'src/main/agent/opencode-goal.ts',
+      'src/mock-agent/scenarios-opencode-2-5.mts'
+    ]
+  },
+  {
     name: 'branch',
     file: 'branch.mjs',
     run: 'branchSuite',

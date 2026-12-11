@@ -56,3 +56,9 @@ instantané (`../__snapshots__/trace-replay.test.ts.snap`).
   `bob-2.1.0/question-de-suivi-elicitation.ndjson` — client qui annonce l'élicitation, sans
   `mcpServers` : « Asking follow up », puis `elicitation/create` `mode: form` (`answer` + `other`,
   sans `toolCallId`), réponse `zsh`, fin du tour, `session/close`. Nettoyée par `TraceRecorder`.
+- **Enregistrées à la main** (fiche 351, 2026-12-10, OpenCode 2.5.1, `opencode acp`, modèle
+  gratuit `opencode/big-pickle`, `HOME` et `XDG_*` jetables, petit client ACP de relevé) :
+  `opencode-2.5.1/objectif-atteint-puis-efface.ndjson` (`/goal …` posé, atteint avec l'avis du
+  relecteur, `/goal pause` et `/goal resume` refusés en `-32603`, `/goal clear`) et
+  `opencode-2.5.1/objectif-pause-reprise-efface.ndjson` (posé, pause, reprise, effacé). Dossier du
+  projet → `<dossier>`. Rejouées aussi par `session-goal.test.ts`.

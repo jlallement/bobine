@@ -105,12 +105,19 @@ async function environment() {
   }
 }
 
+/**
+ * Message ordinaire qui joue un scénario de l'agent factice (`/scenario` en deuxième ligne) : une
+ * commande annoncée par l'agent partirait seule, sans le contexte de l'app (fiche 351), et ce
+ * parcours vérifie justement ce que ce contexte porte (index, issues des propositions).
+ */
+const ask = (scenario: string): string => `Mémoire ?\n/scenario ${scenario}`
+
 describe('parcours de la mémoire contre l’agent factice (fiche 182)', () => {
   it('propose, le tour continue ; « Non » puis « Retenir » ; issue au message suivant ; index ensuite', async () => {
     const env = await environment()
     const id = env.manager.state().activeId
     await env.manager.startActive()
-    await env.send(id, '/scenario memoire-retient')
+    await env.send(id, ask('memoire-retient'))
     // La carte attend, le tour est fini, rien n'est écrit.
     const [first] = env.cards(id)
     expect(first).toMatchObject({ status: 'pending', draft: { name: 'tests-e2e' } })
@@ -123,12 +130,12 @@ describe('parcours de la mémoire contre l’agent factice (fiche 182)', () => {
       proposalId: first?.proposalId ?? '',
       accept: false
     })
-    await env.send(id, '/scenario memoire-retient')
+    await env.send(id, ask('memoire-retient'))
     expect(env.lastReply(id)).toContain('pas retenu ma proposition')
     expect((await env.service.memoriesFor(env.repo)).project).toEqual([])
 
     // Le même message relancé : nouvelle proposition (l'issue a déjà été dite).
-    await env.send(id, '/scenario memoire-retient')
+    await env.send(id, ask('memoire-retient'))
     const second = env.cards(id).at(-1)
     expect(second?.status).toBe('pending')
     await env.service.decide({
@@ -136,7 +143,7 @@ describe('parcours de la mémoire contre l’agent factice (fiche 182)', () => {
       proposalId: second?.proposalId ?? '',
       accept: true
     })
-    await env.send(id, '/scenario memoire-retient')
+    await env.send(id, ask('memoire-retient'))
     expect(env.lastReply(id)).toContain('retenu ma proposition')
     expect((await env.service.memoriesFor(env.repo)).project.map((e) => e.name)).toEqual([
       'tests-e2e'
@@ -144,7 +151,7 @@ describe('parcours de la mémoire contre l’agent factice (fiche 182)', () => {
 
     // Conversation suivante : l'index arrive avec le premier message.
     const next = await env.fresh()
-    await env.send(next, '/scenario memoire-index')
+    await env.send(next, ask('memoire-index'))
     expect(env.lastReply(next)).toContain('J’y vois « tests-e2e »')
     // Poids de l'index envoyé, pour la ligne « Mémoire » de l'onglet Session.
     expect(env.manager.view(next).transcript.memoryTokens).toBeGreaterThan(100)
@@ -154,10 +161,10 @@ describe('parcours de la mémoire contre l’agent factice (fiche 182)', () => {
     const env = await environment()
     const id = env.manager.state().activeId
     await env.manager.startActive()
-    await env.send(id, '/scenario memoire-secret')
+    await env.send(id, ask('memoire-secret'))
     expect(env.lastReply(id)).toContain('Never remember a secret')
     expect(env.cards(id)).toEqual([])
-    await env.send(id, '/scenario memoire-rafale')
+    await env.send(id, ask('memoire-rafale'))
     expect(env.cards(id)).toHaveLength(10)
     expect(env.lastReply(id)).toContain('Too many pending proposals')
   }, 60_000)
@@ -167,16 +174,16 @@ describe('parcours de la mémoire contre l’agent factice (fiche 182)', () => {
     env.setEnabled(false)
     const id = env.manager.state().activeId
     await env.manager.startActive()
-    await env.send(id, '/scenario memoire-sans-outil')
+    await env.send(id, ask('memoire-sans-outil'))
     expect(env.lastReply(id)).toContain('Pas d’outil remember')
-    await env.send(id, '/scenario memoire-index')
+    await env.send(id, ask('memoire-index'))
     // Deuxième message : pas de contexte de session de toute façon ; on vérifie sur une neuve.
     const next = await env.fresh()
-    await env.send(next, '/scenario memoire-index')
+    await env.send(next, ask('memoire-index'))
     expect(env.lastReply(next)).toContain('Pas d’index de la mémoire')
     env.setEnabled(true)
     const third = await env.fresh()
-    await env.send(third, '/scenario memoire-sans-outil')
+    await env.send(third, ask('memoire-sans-outil'))
     expect(env.lastReply(third)).toContain('Outil remember reçu')
   }, 60_000)
 
@@ -186,7 +193,7 @@ describe('parcours de la mémoire contre l’agent factice (fiche 182)', () => {
     await env.manager.startActive()
     await env.manager.ready(id)
     env.manager.settings.setPreferences({ memoryEnabled: false })
-    await env.send(id, '/scenario memoire-index')
+    await env.send(id, ask('memoire-index'))
     expect(env.lastReply(id)).toContain('Pas d’index de la mémoire')
   }, 60_000)
 
@@ -196,13 +203,13 @@ describe('parcours de la mémoire contre l’agent factice (fiche 182)', () => {
     await env.manager.startActive()
     await env.send(id, 'Bonjour')
     await env.send(id, '/compact')
-    await env.send(id, '/scenario memoire-index')
+    await env.send(id, ask('memoire-index'))
     expect(env.lastReply(id)).toContain('Index de la mémoire reçu')
     const other = await env.fresh()
     await env.send(other, 'Bonjour')
     env.manager.settings.setPreferences({ memoryEnabled: false })
     await env.send(other, '/compact')
-    await env.send(other, '/scenario memoire-index')
+    await env.send(other, ask('memoire-index'))
     expect(env.lastReply(other)).toContain('Pas d’index de la mémoire')
   }, 60_000)
 })

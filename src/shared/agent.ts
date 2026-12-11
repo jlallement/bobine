@@ -315,6 +315,26 @@ export interface AgentSnapshot {
    * présent seulement avec `silentSince` ou `unreachable` ; les bandeaux proposent de le relancer.
    */
   networkStale?: true
+  /**
+   * Objectif que l'agent poursuit de lui-même au fil de ses tours (fiche 351 ; OpenCode `/goal`) :
+   * lu par le profil (`goalStatus`), tenu par le main, jamais enregistré. Absent : pas d'objectif
+   * depuis le lancement, ou un agent qui n'en annonce pas. Le bandeau ne montre que `active` et
+   * `paused` ; `achieved` et `cleared` disent seulement comment le dernier a fini (annonce au
+   * lecteur d'écran ; l'objectif atteint a aussi sa ligne dans le fil).
+   */
+  goal?: SessionGoal
+}
+
+/** Objectif de session de l'agent (fiche 351), en termes génériques. */
+export interface SessionGoal {
+  /** L'objectif, tel que l'agent le redonne (texte de l'utilisateur, non traduit). */
+  objective: string
+  status: 'active' | 'paused' | 'achieved' | 'cleared'
+  /** Raison d'une pause, texte de l'agent tel quel (souvent en anglais, ADR-0014). */
+  reason?: string
+  /** Tours joués pour l'objectif, et leur limite, si l'agent les donne. */
+  rounds?: number
+  maxRounds?: number
 }
 
 /** Agent qui ne joint pas son modèle et réessaie de lui-même (fiche 275), en termes génériques. */
