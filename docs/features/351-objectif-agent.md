@@ -95,7 +95,12 @@ Traces : `src/main/agent/__traces__/opencode-2.5.1/objectif-*.ndjson` (`HOME`/`X
     Chevron seul quand l'emplacement fait moins de 560 px (mesuré, `ResizeObserver`), au lieu des
     600 px de fenêtre de la maquette : le panneau ouvert rétrécit aussi la colonne.
   - Agent factice : `objectif-2-5` et `objectif-atteint-2-5` (`scenarios-opencode-2-5.mts`),
-    rejouant les traces : commandes `/goal`, erreurs `-32603`, mises à jour hors tour, titre.
+    rejouant les traces : commandes `/goal`, erreurs `-32603`, mises à jour hors tour, titre ;
+    comme OpenCode, tous les blocs de texte du message forment l'objectif.
+  - Le bandeau est posé au-dessus du fondu de la barre de titre (qui le voilait dès que le fil
+    défile) et porte ce fondu sous lui. Étroit : « tour n/max » cède la place à l'objectif.
+  - Écart à la maquette : la ligne « atteint » a l'aspect d'un avis `success` du fil (encadré
+    vert pâle, coche), pas la ligne nue dessinée ; c'est le prix de « sans toucher Transcript ».
 - **Hors champ** : boutons Pause / Reprendre / Effacer (ce seraient des commandes propres à
   OpenCode) ; afficher le travail non relayé (à voir avec OpenCode).
 
@@ -108,7 +113,7 @@ Traces : `src/main/agent/__traces__/opencode-2.5.1/objectif-*.ndjson` (`HOME`/`X
 - [ ] Bandeau : en cours (tour), en pause (raison), atteint → disparu + ligne dans le fil, effacé → disparu ; texte long élidé
       et complet accessible ; lisible sans la couleur ; clair, sombre, anglais
 - [x] Testé contre l'agent factice (`agent-host-goal.test.ts` : pose, pause, reprise, efface ; atteint ; sans `goalStatus`)
-- [ ] e2e avec captures (clair et sombre) ; CHANGELOG fr/en
+- [x] e2e `objectif-agent` avec captures `351-*` (clair et sombre, relues) ; CHANGELOG fr/en
 
 ## Plan
 
@@ -134,3 +139,13 @@ Phase 2 (après « maquette validée ») :
   de pause cachée, `aria-live` absent, « Relances » en conflit de vocabulaire…). Tous corrigés en v2 ; contre-relecture :
   « prête à montrer », 11 mineurs (dont « round » → « turn » comme ailleurs dans l'app, survol
   peu visible, tours affichés deux fois), corrigés en v3.
+- 2026-12-10 — Phase 2 (maquette validée : pas de repère dans la barre latérale, ligne « atteint »
+  par les avis du fil). Adaptateur, `SessionGoalWatch`, bandeau, agent factice, tests unitaires,
+  hôte et e2e. **Constat sur le vrai OpenCode 2.5.1** (client de relevé, deux blocs de texte) :
+  OpenCode joint tous les blocs du message à l'objectif et au titre de session. Bobine joignant
+  son contexte de session (mémoire, outils) au premier message d'une session, un `/goal …` envoyé
+  en premier message emporte ce contexte dans l'objectif. Correctif générique essayé (commande
+  annoncée par l'agent → rien de joint, contexte reporté au message suivant) puis retiré : il
+  change un comportement de toute l'app (`/scenario` des essais, mémoire, filles ; 6 tests du main
+  cassés) et dépasse la fiche. Suite à donner (décision du tech lead) ; l'e2e envoie un message
+  ordinaire avant `/goal`.
