@@ -18,6 +18,7 @@ import { ConversationManager } from './manager'
 import { discussionFolder, discussionsRoot } from './discussion-space'
 import { ConversationTrash } from './trash'
 import { ON_WINDOWS, tempDir } from '../test-platform'
+import { settleStoppedTrees } from '../process-tree'
 
 /** Espace Discussion (fiche 224) : gestionnaire sur des dossiers jetables, agent factice. */
 function launch(scenario = 'echo', root = tempDir('discussion-')) {
@@ -262,7 +263,9 @@ describe('espace Discussion (fiche 224)', () => {
     const view = await manager.create({ space: 'discussion' })
     await manager.prompt(view.summary.id, 'Bonjour')
     manager.stopAll()
-    // Sous Windows, l'agent arrêté libère son dossier courant un peu après (EPERM d'ici là).
+    // Sous Windows, l'agent arrêté libère son dossier courant un peu après (EPERM d'ici là) : sa
+    // fin est attendue comme en quittant (arrêt progressif, fiche 353).
+    if (ON_WINDOWS) await settleStoppedTrees()
     rmSync(
       view.summary.workspace,
       ON_WINDOWS

@@ -1096,15 +1096,16 @@ export class ConversationManager {
     for (const listener of [...this.listeners]) listener.stopped?.()
     this.writer.cancelPending()
     for (const conversation of this.conversations.values()) {
-      // Pour de bon : un travail commencé avant (premier message d'une fille ou d'un relecteur
-      // qui attendait son agent) ne le relance pas ensuite.
-      conversation.host?.stop({ forGood: true })
-      // Plus de boucle d'évènements après : écriture synchrone.
-      this.flush(conversation, { sync: true })
       // Conversation en worktree jamais commencée : son worktree ne doit pas survivre à l'app.
       const { worktree, id } = conversation.record
-      if (conversation.draft && worktree)
-        this.options.worktrees?.removeIfUntouchedSync(worktree, id)
+      const removing = conversation.draft && worktree
+      // Pour de bon : un travail commencé avant (premier message d'une fille ou d'un relecteur
+      // qui attendait son agent) ne le relance pas ensuite. Worktree effacé juste après : agent
+      // arrêté tout de suite (fiche 353), sinon il tient encore le dossier sous Windows.
+      conversation.host?.stop({ forGood: true, now: Boolean(removing) })
+      // Plus de boucle d'évènements après : écriture synchrone.
+      this.flush(conversation, { sync: true })
+      if (removing) this.options.worktrees?.removeIfUntouchedSync(removing, id)
     }
   }
 

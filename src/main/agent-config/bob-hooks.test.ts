@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { native } from '../test-platform'
 import {
   bobHooks,
   hooksOf,
@@ -109,7 +110,7 @@ describe('bobHooks : sources lues', () => {
       { scope: 'enforced', where: 'politique', state: 'read' },
       {
         scope: 'global',
-        where: '~/.bob/settings/settings.json',
+        where: native('~/.bob/settings/settings.json'),
         path: join(home, '.bob', 'settings', 'settings.json'),
         state: 'read'
       },

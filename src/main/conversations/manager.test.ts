@@ -32,13 +32,9 @@ import { ApiKeyStore, type Cipher } from '../agent-config/api-keys'
 import { noticeText, type TranscriptState } from '@shared/transcript'
 import { BOB_RULES } from '../agent-config/bob-rules'
 import { native, ON_WINDOWS, POSIX_MODES } from '../test-platform'
+import { settleStoppedTrees } from '../process-tree'
 import { lastTurn, turnMark } from '@shared/turns'
 
-/**
- * Le dossier d'une conversation disparaît. Sous Windows, le dossier courant d'un agent vivant ne se
- * supprime pas (EPERM) : les agents s'arrêtent d'abord, comme quand l'utilisateur ferme le projet.
- * macOS et Linux : supprimé sous l'agent, comme avant.
- */
 /**
  * Commande de préparation d'un worktree (fiche 175) : une seconde, un fichier écrit, code 4. Par
  * `sh` sous Unix ; par `cmd.exe` sous Windows, le fichier écrit par node (UTF-8, comme `sh`).
@@ -47,9 +43,17 @@ const SETUP_COMMAND = ON_WINDOWS
   ? `"${process.execPath}" -e "setTimeout(() => require('fs').writeFileSync('prepared.txt', 'préparé'), 1000)"& exit 4`
   : 'sleep 1; echo préparé > prepared.txt; exit 4'
 
-function vanish(dir: string, manager: { stopAll(): void }): void {
+/**
+ * Le dossier d'une conversation disparaît. Sous Windows, le dossier courant d'un agent vivant ne se
+ * supprime pas (EPERM) : les agents s'arrêtent d'abord, comme quand l'utilisateur ferme le projet,
+ * et leur fin est attendue comme en quittant (arrêt progressif, fiche 353 : la fin de leur entrée
+ * standard part de la boucle d'évènements, qu'un effacement synchrone bloquerait).
+ * macOS et Linux : supprimé sous l'agent, comme avant.
+ */
+async function vanish(dir: string, manager: { stopAll(): void }): Promise<void> {
   if (ON_WINDOWS) {
     manager.stopAll()
+    await settleStoppedTrees()
     rmSync(dir, { recursive: true, force: true, maxRetries: 50, retryDelay: 100 })
   } else rmSync(dir, { recursive: true, force: true })
 }
@@ -505,7 +509,7 @@ describe('ConversationManager', () => {
     await app.manager.delete(plein, { fromAgent: false })
     const all = await app.manager.agentSessions('titres')
     expect(all.map((s) => s.title)).toEqual(['Factice : plein'])
-    vanish(env.workspaceB, app.manager)
+    await vanish(env.workspaceB, app.manager)
     expect(await app.manager.agentSessions('titres')).toEqual([])
     await expect(app.manager.agentSessions('inconnu')).rejects.toThrow('Agent inconnu')
     app.manager.stopAll()
@@ -1289,7 +1293,7 @@ describe('ConversationManager', () => {
     const app = env.launch()
     const gone = realpathSync(mkdtempSync(join(tmpdir(), 'ws-gone-')))
     await app.manager.create({ workspace: gone })
-    vanish(gone, app.manager)
+    await vanish(gone, app.manager)
     const next = await app.manager.create()
     expect(next.summary.workspace).not.toBe(gone)
     expect(existsSync(next.summary.workspace)).toBe(true)
@@ -1300,7 +1304,7 @@ describe('ConversationManager', () => {
     await strict.manager.create({ workspace: env.workspaceB })
     const vanishing = realpathSync(mkdtempSync(join(tmpdir(), 'ws-gone-')))
     await strict.manager.create({ workspace: vanishing })
-    vanish(vanishing, strict.manager)
+    await vanish(vanishing, strict.manager)
     expect(strict.manager.settingsView().recentWorkspaces).toContain(env.workspaceB)
     expect((await strict.manager.create()).summary.workspace).toBe('')
     strict.manager.stopAll()
@@ -1322,7 +1326,7 @@ describe('ConversationManager', () => {
     const view = await app.manager.create({ workspace: folder })
     await app.manager.prompt(view.summary.id, 'Bonjour')
     const before = app.manager.view(view.summary.id).transcript.items.length
-    vanish(folder, app.manager)
+    await vanish(folder, app.manager)
     await expect(app.manager.prompt(view.summary.id, 'Encore ?')).rejects.toThrow(folder)
     expect(app.manager.view(view.summary.id).transcript.items.length).toBe(before)
     app.manager.stopAll()
@@ -2434,7 +2438,7 @@ describe('relance : la conversation affichée est rouverte (fiche 243, recette D
     await app1.manager.startActive()
     const id = (await app1.manager.create({ workspace: env.workspaceB })).summary.id
     await app1.manager.prompt(id, 'Dans B')
-    vanish(env.workspaceB, app1.manager)
+    await vanish(env.workspaceB, app1.manager)
     app1.manager.stopAll()
 
     // Écart à la fiche 243 (qui l'affichait avec l'avis « Dossier de travail introuvable ») : on

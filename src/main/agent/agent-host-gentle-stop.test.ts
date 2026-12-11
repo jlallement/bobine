@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import type { AgentEvent } from '@shared/agent'
 import { MOCK_AGENT_ENTRY } from '../../mock-agent/testing.mts'
 import { settleStoppedTrees, treesStopping } from '../process-tree'
+import { POSIX_PROCESSES } from '../test-platform'
 import { AgentHost } from './agent-host'
 import { eventLog } from './test-events'
 
@@ -66,6 +67,13 @@ async function gone(pid: number, withinMs = 10_000): Promise<void> {
   }
 }
 
+/**
+ * Ce que l'agent voit de l'arrêt forcé : SIGTERM sous macOS et Linux, qu'il note avant de sortir ;
+ * rien sous Windows, qui n'a pas de signal à attraper (`kill` y termine le processus sur-le-champ,
+ * fiche 353) — le délai borné et la sortie forcée y sont vérifiés de la même façon.
+ */
+const FORCED: readonly string[] = POSIX_PROCESSES ? ['SIGTERM'] : []
+
 describe('AgentHost : arrêt progressif (fiche 353)', () => {
   it('en quittant, agent lent à quitter : session/close, fin de l’entrée, puis il sort seul, sans signal', async () => {
     const { host, pid, steps } = createHost({ MOCK_AGENT_SLOW_EXIT_MS: '400' }, 5_000)
@@ -92,11 +100,13 @@ describe('AgentHost : arrêt progressif (fiche 353)', () => {
     host.stop({ forGood: true })
     await settleStoppedTrees()
     await gone(agent)
+    const goneAt = Date.now()
     const seen = steps()
-    expect(seen.map((s) => s.what)).toEqual(['session/close', 'stdin-end', 'SIGTERM'])
-    // Le signal vient après la fin de l'entrée standard, pas avant le délai.
+    expect(seen.map((s) => s.what)).toEqual(['session/close', 'stdin-end', ...FORCED])
+    // Le signal (l'arrêt forcé sous Windows) vient après la fin de l'entrée standard, pas avant le
+    // délai.
     const [first, , term] = seen
-    expect((term?.at ?? 0) - (first?.at ?? 0)).toBeGreaterThanOrEqual(250)
+    expect((term?.at ?? goneAt) - (first?.at ?? 0)).toBeGreaterThanOrEqual(250)
   })
 
   it('agent tenace (ignore la fin de l’entrée et SIGTERM) : arrêté de force, l’attente est bornée', async () => {
@@ -109,7 +119,20 @@ describe('AgentHost : arrêt progressif (fiche 353)', () => {
     await settleStoppedTrees()
     expect(treesStopping()).toBe(false)
     await gone(agent)
-    expect(steps().map((s) => s.what)).toEqual(['session/close', 'stdin-end', 'SIGTERM'])
+    expect(steps().map((s) => s.what)).toEqual(['session/close', 'stdin-end', ...FORCED])
+  })
+
+  it('arrêt immédiat (`now`, worktree effacé juste après) : ni session/close ni délai, comme avant', async () => {
+    // Délai progressif d'une minute : s'il était suivi, l'agent (qui met une minute à sortir) ne
+    // serait pas mort dans l'attente de `gone` ; et il aurait vu `session/close` et la fin de son
+    // entrée avant le signal.
+    const { host, pid, steps } = createHost({ MOCK_AGENT_SLOW_EXIT_MS: '60000' }, 60_000)
+    await host.start()
+    const agent = pid()
+    host.stop({ forGood: true, now: true })
+    // Sous Windows, un agent encore vivant tiendrait le dossier que `stopAll` efface aussitôt.
+    await gone(agent)
+    expect(steps().map((s) => s.what)).toEqual([...FORCED])
   })
 
   it('arrêt hors fermeture de l’app (relance, veille) : pas de session/close, entrée fermée d’abord', async () => {

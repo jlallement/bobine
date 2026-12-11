@@ -68,3 +68,30 @@ un hook de fin d'équipe (journal, nettoyage) pouvait être coupé.
   besoin de plusieurs secondes pour finir, ce que l'ancien SIGTERM immédiat coupait. Code de sortie
   0 partout. Le délai de 10 s couvre tous les cas vus ; un hook plus long que cela sera coupé, et
   le journal d'IBM demande justement de le garder court (« keep it fast »).
+- 2026-12-11 — **CI Windows rouge après la fusion dans `1.6`** (`verify (Windows)`, 10 essais ;
+  macOS et Linux verts). Trois causes, corrigées sur `fix/353-windows` :
+  1. **Régression réelle sous Windows** : `stopAll` (fermeture de l'app) arrêtait désormais l'agent
+     progressivement, puis effaçait aussitôt, **de façon synchrone**, le worktree d'une
+     conversation jamais commencée (fiche 301). Sous Windows, un processus vivant tient son dossier
+     courant : l'effacement échouait et le worktree survivait à l'app (`manager.test`,
+     `worktree-guard.test`). Correction : `AgentHost.stop({ now: true })`, l'arrêt immédiat
+     d'avant la fiche 353 (sans `session/close` ni délai), pour ce seul cas — un agent dont le
+     dossier est effacé dans la foulée ; toutes les autres fermetures restent progressives. Écart
+     voulu : les hooks `SessionEnd` de Bob ne tournent pas pour une conversation jamais commencée
+     dont le worktree part avec l'app (ils tourneraient dans un dossier effacé). Essai : « arrêt
+     immédiat (`now`) ».
+  2. **Comportement propre à Windows, voulu** : Windows n'a pas de signal qu'un processus puisse
+     attraper ; `kill` (SIGTERM) y termine l'agent sur-le-champ. Passé le délai borné, l'agent est
+     donc arrêté de force sans rien voir, là où macOS et Linux lui envoient SIGTERM, qu'il peut
+     noter. L'essai vérifie la même chose partout (ordre `session/close`, fin de l'entrée, délai
+     respecté, sortie forcée), avec le seul « SIGTERM » vu par l'agent sous macOS et Linux
+     (`POSIX_PROCESSES`) — rien de sauté.
+  3. **Essais qui supposaient un arrêt synchrone** : `vanish` (`manager.test`) et I5
+     (`manager-discussion.test`) appelaient `stopAll` puis effaçaient le dossier dans une boucle de
+     reprises synchrone ; la fin de l'entrée standard part de la boucle d'évènements, que cette
+     boucle bloquait, et l'agent ne sortait jamais (EPERM). Ils attendent maintenant la fin des
+     agents comme l'app en quittant (`settleStoppedTrees`, `will-quit`).
+  Hors fiche 353, même lot : l'essai des sources de hooks de Bob (fiche 354) attendait
+  `~/.bob/settings/settings.json` en dur ; l'app montre les chemins à la façon du système
+  (`homeShown` : `~\.bob\settings\settings.json` sous Windows), l'essai passe par `native()` comme
+  les autres.

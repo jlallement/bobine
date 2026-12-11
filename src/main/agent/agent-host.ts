@@ -857,13 +857,17 @@ export class AgentHost {
    * lancement ensuite. Sans cela, un démarrage en cours rendait la main comme réussi à qui
    * l'attendait, et son envoi suivant relançait l'agent : un processus né après la fermeture, qui
    * faisait encore son tour (CI Windows du 2026-11-21, `children-review`).
+   * `now` : sans arrêt progressif (fiche 353), l'arbre est arrêté tout de suite, comme avant — pour
+   * un agent dont le dossier va être effacé dans la foulée (worktree d'une conversation jamais
+   * commencée, à la fermeture) : sous Windows, un processus vivant tient son dossier courant, et
+   * l'effacement synchrone échouerait.
    */
-  stop({ forGood = false } = {}): void {
+  stop({ forGood = false, now = false } = {}): void {
     if (forGood) this.closed = true
     const { child, connection, sessionId } = this
     // En quittant (fiche 353) : la session est fermée d'abord, si l'agent sait le faire.
     const closeFirst =
-      forGood && connection && sessionId && this.support.close
+      !now && forGood && connection && sessionId && this.support.close
         ? this.requestContext(connection, this.failed ?? NEVER)
         : undefined
     this.launchToken = undefined
@@ -887,7 +891,8 @@ export class AgentHost {
     if (!closeFirst) connection?.close()
     // Arrêt progressif (fiche 353) : `session/close` s'il y a lieu, fin de l'entrée standard, un
     // délai borné pour que l'agent sorte de lui-même (hooks de fin), puis seulement le signal.
-    if (child) {
+    if (child && now) killTree(child)
+    else if (child) {
       void endTreeGently(child, {
         waitMs: this.timeout('agentExitMs'),
         ...(closeFirst && sessionId
