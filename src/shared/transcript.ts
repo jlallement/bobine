@@ -94,6 +94,8 @@ export type TranscriptItem =
       from?: Children.MessageOrigin
       /** Commande de compaction de la session (fiches 126, 140). */
       compaction?: true
+      /** Commande annoncée par l'agent, partie sans le contexte de l'app (fiche 351). */
+      agentCommand?: true
       /** Travail visé par ce message (fiches 263, 265). */
       about?: string
       /** Renvoyé après un refus de connexion (D10) ou une tentative ratée (fiches 142, 303) : l’agent a pu le recevoir `1 + resent` fois. */

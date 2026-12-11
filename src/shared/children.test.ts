@@ -122,6 +122,20 @@ describe('conversations filles (fiche 097)', () => {
     expect(childNews(state.items)).toEqual([])
   })
 
+  it('une commande de l’agent, partie seule, ne les emporte pas non plus (fiche 351)', () => {
+    let state = reduceTranscript(emptyTranscript, { type: 'user-message', text: 'Avant' })
+    state = reduceTranscript(state, { type: 'child-report', report })
+    state = reduceTranscript(state, {
+      type: 'user-message',
+      text: '/goal Fini',
+      agentCommand: true
+    })
+    expect(state.items.at(-1)).toMatchObject({ kind: 'user', agentCommand: true })
+    expect(childNews(state.items).map((n) => n.kind)).toEqual(['child-report'])
+    state = reduceTranscript(state, { type: 'user-message', text: 'Suite' })
+    expect(childNews(state.items)).toEqual([])
+  })
+
   it('contexte pour l’agent de la mère : lancements et comptes rendus, en anglais', () => {
     expect(childContext([])).toBeUndefined()
     const text = childContext([

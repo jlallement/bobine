@@ -3,6 +3,7 @@
  * fille pour la liste et la carte « Sous-tâches », son compte rendu de fin de tour, et ce qui part
  * à l'agent de la mère avec le prochain message de l'utilisateur.
  */
+import { carriedAppContext } from './user-message'
 import type { ElicitationSchema, StopReason } from './acp-sdk.mts'
 import type { ConversationSummary } from './agent'
 import { APP_CONTEXT_OPENINGS, type SessionMoment } from './app-context'
@@ -312,8 +313,9 @@ export function childNews(items: readonly TranscriptItem[]): ChildNews[] {
   const news: ChildNews[] = []
   for (let i = items.length - 1; i >= 0; i--) {
     const item = items[i]
-    // Une compaction ne les a pas emportées (fiche 272) : elles attendent le prochain vrai message.
-    if (!item || (item.kind === 'user' && !item.compaction)) break
+    // Une compaction ne les a pas emportées (fiche 272), une commande de l'agent non plus (351) :
+    // elles attendent le prochain vrai message.
+    if (!item || carriedAppContext(item)) break
     if (item.kind === 'child-started' || item.kind === 'child-report') news.unshift(item)
   }
   return news

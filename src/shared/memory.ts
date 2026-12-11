@@ -7,6 +7,7 @@
  * Tout ce qui va à l'agent est en anglais (ADR-0014) ; les erreurs de validation aussi (l'agent
  * les lit, l'écran les traduira par leur `code`).
  */
+import { carriedAppContext } from './user-message'
 import { APP_CONTEXT_OPENINGS } from './app-context'
 import type { TranscriptItem, TranscriptState } from './transcript'
 
@@ -339,8 +340,9 @@ export const memoryProposals = (items: readonly TranscriptItem[]): MemoryProposa
 export function memoryOutcomes(items: readonly TranscriptItem[]): MemoryProposalItem[] {
   let lastSent = 0
   for (const item of items)
-    // Une compaction ne les a pas emportées (fiche 272).
-    if (item.kind === 'user' && item.at && !item.compaction) lastSent = Math.max(lastSent, item.at)
+    // Une compaction ne les a pas emportées (fiche 272), une commande de l'agent non plus (351).
+    if (item.kind === 'user' && item.at && carriedAppContext(item))
+      lastSent = Math.max(lastSent, item.at)
   return memoryProposals(items).filter(
     (p) => p.status !== 'pending' && p.decidedAt !== undefined && p.decidedAt > lastSent
   )

@@ -49,6 +49,10 @@ describe('continuer avec un autre agent (fiche 108)', () => {
     // Une compaction ne l'emporte pas : il attend le premier vrai message (fiche 272).
     const compact = { kind: 'user', id: 5, text: '/compact', compaction: true } as const
     expect(handoverContext([...items, compact])).toContain('<earlier_conversation>')
+    // Une commande de l'agent, partie seule, non plus (fiche 351).
+    const command = { kind: 'user', id: 5, text: '/goal Finir', agentCommand: true } as const
+    expect(handoverContext([...items, command])).toContain('<earlier_conversation>')
+    expect(handoverContext([...items, command, user(6, 'Suite')])).toBeUndefined()
   })
 
   it('deux bascules : tout l’échange part, la première bascule y est dite', () => {

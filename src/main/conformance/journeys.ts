@@ -30,6 +30,12 @@ export interface Journey {
 type Tool = Extract<TranscriptItem, { kind: 'tool' }>
 
 const scenario = (persona: Persona, journey: JourneyId) => `/scenario ${persona.scenarios[journey]}`
+/**
+ * Sonde de ce que l'agent a reçu avec le message : message ordinaire, `/scenario` en deuxième ligne.
+ * Une commande annoncée par l'agent (`/scenario` en tête) part seule, sans le contexte de l'app ni
+ * l'échange repris (fiche 351) : la sonde ne dépend pas de l'annonce des commandes, arrivée ou non.
+ */
+const probe = (name: string) => `Où en étions-nous ?\n/scenario ${name}`
 
 /** Éléments du dernier tour (après le dernier message de l'utilisateur). */
 function lastTurn(items: readonly TranscriptItem[]): TranscriptItem[] {
@@ -218,7 +224,7 @@ export const JOURNEYS: Journey[] = [
         await app.manager.restart(id)
         await waitFor(() => app.status(id) === 'ready', 'session neuve prête')
         const renewed = items(app, id).length
-        await app.prompt(id, '/scenario contexte-recu')
+        await app.prompt(id, probe('contexte-recu'))
         return {
           app,
           id,
@@ -257,7 +263,7 @@ export const JOURNEYS: Journey[] = [
       const reopened = items(app, id).length
       if (!env.persona.resumes) {
         // Session neuve (ADR-0030) : le fil d'avant, plus le repère « Nouvelle session ».
-        await app.prompt(id, '/scenario contexte-recu')
+        await app.prompt(id, probe('contexte-recu'))
         return {
           app,
           id,
@@ -423,7 +429,7 @@ export const JOURNEYS: Journey[] = [
       const next = env.profileIdOf(env.persona.next)
       await continueWith(app.manager, () => [], id, next)
       await waitFor(() => app.status(id) === 'ready', 'nouvel agent prêt')
-      await app.prompt(id, scenario(PERSONAS[env.persona.next], 'switch'))
+      await app.prompt(id, probe(PERSONAS[env.persona.next].scenarios.switch))
       const all = items(app, id)
       const answer = agentText(lastTurn(all))
       return {

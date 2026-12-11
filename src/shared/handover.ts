@@ -6,6 +6,7 @@
  * Même chose, vers le même agent, quand il ne sait pas reprendre sa session ou l'a perdue
  * (ADR-0030).
  */
+import { carriedAppContext } from './user-message'
 import { APP_CONTEXT_OPENINGS } from './app-context'
 import { conversationText } from './branch'
 import { shortModelName } from './models'
@@ -106,8 +107,8 @@ export function handoverContext(items: readonly TranscriptItem[]): string | unde
   const at = lastHandoverIndex(items)
   const handover = items[at]
   if (handover?.kind !== 'handover') return undefined
-  // Une compaction ne l'a pas emporté (fiche 272).
-  if (items.slice(at + 1).some((item) => item.kind === 'user' && !item.compaction)) return undefined
+  // Une compaction ne l'a pas emporté (fiche 272), une commande de l'agent non plus (fiche 351).
+  if (items.slice(at + 1).some(carriedAppContext)) return undefined
   return [
     handover.reason
       ? `${APP_CONTEXT_OPENINGS.renewal} ${RENEWAL_CAUSE[handover.reason]}, and continues here: my new`

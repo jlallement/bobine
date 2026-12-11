@@ -121,8 +121,11 @@ describe('outils de mémoire (fiche 182)', () => {
     expect(project).toMatchObject([{ name: 'tests-e2e', by: 'Agent factice, conversation conv-1' }])
     const told = memoryOutcomeContext(memoryOutcomes(items()))
     expect(told).toContain(`${card.proposalId} remember "tests-e2e": kept by the user.`)
+    // Une commande de l'agent, partie seule, ne l'emporte pas (fiche 351).
+    emit({ type: 'user-message', text: '/goal Finir', at: Date.now() + 1, agentCommand: true })
+    expect(memoryOutcomes(items())).toHaveLength(1)
     // Le message parti : plus rien à dire.
-    emit({ type: 'user-message', text: 'Suite', at: Date.now() + 1 })
+    emit({ type: 'user-message', text: 'Suite', at: Date.now() + 2 })
     expect(memoryOutcomes(items())).toEqual([])
     // Décider deux fois : rien de neuf.
     expect(

@@ -175,6 +175,9 @@ function environment(extraArgs: string[] = []) {
 const kinds = (view: { transcript: { items: { kind: string }[] } }) =>
   view.transcript.items.map((i) => i.kind)
 
+/** Message ordinaire qui joue `echo` (`/scenario` en deuxième ligne), contexte joint compris. */
+const ECHO = 'Reprenons\n/scenario echo'
+
 describe('ConversationManager', () => {
   it('un abonné qui lève ne prive pas les suivants de l’évènement (revue QA, fiche 263)', () => {
     const { launch } = environment()
@@ -365,7 +368,8 @@ describe('ConversationManager', () => {
       ['app.js', 'restore', true]
     ])
 
-    const view = await app.manager.branch(id, second.id, '/scenario echo', { restoreFiles: true })
+    // Message ordinaire (fiche 351) : à une commande de l'agent, l'échange repris attendrait la suite.
+    const view = await app.manager.branch(id, second.id, ECHO, { restoreFiles: true })
     const branch = view.summary.id
     expect(branch).not.toBe(id)
     expect(view.summary).toMatchObject({
@@ -380,7 +384,7 @@ describe('ConversationManager', () => {
     const items = app.manager.view(branch).transcript.items
     expect(items.map((i) => i.kind)).toEqual(['user', 'agent', 'branch', 'user', 'agent'])
     expect(items[2]).toMatchObject({ kind: 'branch', fromId: id, restored: 2, skipped: 0 })
-    expect(items[3]).toMatchObject({ kind: 'user', text: '/scenario echo' })
+    expect(items[3]).toMatchObject({ kind: 'user', text: ECHO })
     const echo = items[4]?.kind === 'agent' ? items[4].text : ''
     expect(echo).toContain('2 bloc(s)')
     expect(echo).toContain('<earlier_conversation>')
@@ -735,11 +739,41 @@ describe('ConversationManager', () => {
     const app3 = env.launch()
     app3.manager.select(id)
     await waitFor(() => app3.status(id) === 'ready')
-    await app3.manager.prompt(id, '/scenario contexte-recu')
+    // Message ordinaire : une commande de l'agent (`/scenario` en tête) partirait seule et l'échange
+    // attendrait le message suivant (fiche 351) ; la sonde ne dépend pas de l'annonce des commandes.
+    await app3.manager.prompt(id, 'Alors ?\n/scenario contexte-recu')
     const last = app3.manager.view(id).transcript.items.at(-1)
     expect(last?.kind === 'agent' && last.text).toContain('Contexte reçu : 1 message(s)')
     expect(kinds(app3.manager.view(id))).toEqual(['user', 'agent', 'handover', 'user', 'agent'])
     app3.manager.stopAll()
+  })
+
+  it('agent sans historique, reprise puis commande de l’agent : elle part seule, l’échange part au message suivant (ADR-0030, fiche 351)', async () => {
+    const env = environment(['--sans-historique'])
+    const app1 = env.launch()
+    const id = app1.manager.state().activeId
+    await app1.manager.startActive()
+    await app1.manager.prompt(id, 'Question')
+    app1.manager.stopAll()
+    await app1.manager.settled()
+
+    const app2 = env.launch()
+    app2.manager.select(id)
+    await waitFor(() => app2.status(id) === 'ready')
+    // L'annonce des commandes précède l'envoi : `/scenario` est connu pour une commande de l'agent.
+    await waitFor(() => (app2.manager.view(id).snapshot?.commands.length ?? 0) > 0)
+    await app2.manager.prompt(id, '/scenario contexte-recu')
+    const command = app2.manager.view(id).transcript.items.at(-1)
+    expect(command?.kind === 'agent' && command.text).toContain('Aucun contexte reçu')
+    // L'échange d'avant n'est pas perdu : il part avec le premier message ordinaire.
+    await app2.manager.prompt(id, 'Alors ?\n/scenario contexte-recu')
+    const next = app2.manager.view(id).transcript.items.at(-1)
+    expect(next?.kind === 'agent' && next.text).toContain('Contexte reçu : 1 message(s)')
+    // Une seule fois.
+    await app2.manager.prompt(id, 'Encore ?\n/scenario contexte-recu')
+    const again = app2.manager.view(id).transcript.items.at(-1)
+    expect(again?.kind === 'agent' && again.text).toContain('Aucun contexte reçu')
+    app2.manager.stopAll()
   })
 
   it('agent retiré de l’app : sa conversation reste lisible, sans être rouverte par un autre agent', async () => {
@@ -936,9 +970,10 @@ describe('ConversationManager', () => {
     const first = manager.view(id).transcript.items.find((i) => i.kind === 'user')
     if (!first) throw new Error('message absent')
 
-    // La branche reçoit l'échange repris après son message : l'agent la titre « /scenario echo
-    // This conversation continues… » ; le titre de l'app (original · branche) reste.
-    const view = await manager.branch(id, first.id, '/scenario echo')
+    // La branche reçoit l'échange repris après son message : l'agent la titre « Reprenons
+    // /scenario echo This conversation continues… » ; le titre de l'app (original · branche) reste.
+    // Message ordinaire : à une commande de l'agent, l'échange attendrait la suite (fiche 351).
+    const view = await manager.branch(id, first.id, ECHO)
     const branch = view.summary.id
     await waitFor(() =>
       manager

@@ -172,3 +172,22 @@ Phase 2 (après « maquette validée ») :
   suivant). Premier e2e complet faussé par la machine saturée (moyenne de charge 30, 190 échecs,
   329 min) ; deuxième, `--jobs 3` : 256/264 verts, les 8 échecs étaient ces quatre suites, vertes
   ensuite aux deux thèmes. Captures `351-*` relues : objectif et titre tels que tapés.
+- 2026-12-11 (fusion dans 1.6 rouge, run 48791523435) — Cinq tests du main recevaient « Aucun
+  contexte reçu » : ils sondaient par `/scenario contexte-recu`, une commande annoncée par l'agent
+  factice dans un `setTimeout 0` après l'ouverture de session. Sur la branche seule, l'annonce
+  arrivait après l'envoi ; sur 1.6 (352-354), avant : le message partait seul. Ils ne passaient que
+  par la course. **Méthode** : un drapeau de reproduction temporaire (jamais commité) retenait
+  « prêt » jusqu'à l'annonce des commandes, l'ordre de la CI : 8 tests du main ne passaient que par
+  course (les 5 de la CI, « panne de l'agent puis relance » et deux de branche dans
+  `manager.test.ts`). Ils sondent maintenant par un message ordinaire (`/scenario` en deuxième
+  ligne) et passent dans les deux ordres. Même méthode pour les e2e (journal ci-dessous).
+  **Défaut produit trouvé** : après une reprise (ADR-0030) ou une bascule d'agent, si le premier
+  message était une commande de l'agent, l'échange d'avant était **perdu** — `handoverContext` le
+  croyait emporté par tout message de l'utilisateur ; de même les nouvelles des filles et les
+  issues de la mémoire. Correctif : le message d'une commande de l'agent est marqué dans le fil
+  (`agentCommand`, comme `compaction`, fiche 272), et `carriedAppContext`
+  (`shared/user-message.ts`) dit quels messages emportent ce contexte. L'échange d'avant part donc
+  au premier message ordinaire qui suit la commande, une seule fois, y compris après un
+  redémarrage de l'app (le marqueur est enregistré avec le fil). Tests : `manager.test.ts`
+  (reprise, annonce attendue avant l'envoi, commande seule puis échange au message suivant, une
+  fois), `handover.test.ts`, `children.test.ts`, `memory-tools.test.ts`.

@@ -616,6 +616,11 @@ export type AgentEvent =
       /** Commande de compaction de la session, reconnue par l'hôte d'agent (fiches 126, 140). */
       compaction?: true
       /**
+       * Commande annoncée par l'agent (`/goal …`), partie seule : rien de ce que l'app joint n'est
+       * parti avec elle, cela attend le message ordinaire suivant (fiche 351).
+       */
+      agentCommand?: true
+      /**
        * Travail visé par ce message (« Appliquer », « Demander de corriger », fiches 263, 265) :
        * la carte du Code reviewer dit « Correction demandée ».
        */

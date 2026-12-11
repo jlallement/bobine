@@ -567,6 +567,7 @@ export class AgentHost {
       at: Date.now(),
       ...(options.from ? { from: options.from } : {}),
       ...(kind.compaction ? { compaction: true } : {}),
+      ...(kind.command ? { agentCommand: true } : {}),
       ...(options.about ? { about: options.about } : {})
     })
     await this.runTurn(connection, sessionId, blocks, stopAtOnce)

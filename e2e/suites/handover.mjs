@@ -67,8 +67,9 @@ export async function handoverSuite(scheme) {
         )
         await ui.shot('h3-suite-dans-le-fil')
 
-        // Le premier message emporte l'échange d'avant, une seule fois.
-        await ui.send('/scenario contexte-recu')
+        // Le premier message emporte l'échange d'avant, une seule fois. Message ordinaire, `/scenario`
+        // en deuxième ligne : une commande de l'agent en tête partirait seule (fiche 351).
+        await ui.send('Alors ?\n/scenario contexte-recu')
         await ui.ready()
         // Le nouvel agent a titré sa session avec le message et l'échange joint après lui : le titre
         // que l'utilisateur reconnaît reste, dans la liste et en tête.
@@ -79,7 +80,7 @@ export async function handoverSuite(scheme) {
           shown === '/scenario streaming-texte|/scenario streaming-texte',
           `titre gardé malgré celui du nouvel agent (${shown})`
         )
-        await ui.send('/scenario contexte-recu')
+        await ui.send('Et maintenant ?\n/scenario contexte-recu')
         await ui.ready()
         await ui.shot('h4-contexte-recu')
 

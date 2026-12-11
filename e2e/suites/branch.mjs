@@ -53,7 +53,9 @@ export async function branchSuite(scheme) {
         await ui.click(`${users}[1].querySelector('[data-testid=message-edit]')`)
         await ui.waitFor(`!!${ui.$('message-edit-input')}`)
         await ui.ev(`${ui.$('message-edit-input')}.select()`)
-        await ui.type('/scenario echo')
+        // Message ordinaire, `/scenario` en deuxième ligne : une commande de l'agent en tête partirait
+        // seule et l'échange repris attendrait le message suivant (fiche 351).
+        await ui.type('Reprenons\n/scenario echo')
         await ui.shot('a0-message-modifie')
         await ui.enter()
         await ui.waitFor(`!!${ui.$('branch-dialog')}`)
