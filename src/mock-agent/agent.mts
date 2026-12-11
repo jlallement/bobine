@@ -401,7 +401,7 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
           sessionId,
           update: {
             sessionUpdate: 'available_commands_update',
-            availableCommands: sayAll(MOCK_COMMANDS, language)
+            availableCommands: [...sayAll(MOCK_COMMANDS, language), ...(scenario.commands ?? [])]
           }
         })
         .catch(() => {})

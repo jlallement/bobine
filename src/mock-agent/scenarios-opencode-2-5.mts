@@ -118,6 +118,12 @@ function goalCommand(text: string, achieveAfterMs: number | undefined): Step[] {
   return [{ kind: 'after-turn', afterMs: 20, steps: later }, ...achieve]
 }
 
+/** `/goal` tel qu'OpenCode 2.5.1 l'annonce (`available_commands_update` de la trace). */
+const GOAL_COMMAND = {
+  name: 'goal',
+  description: 'keep working until an objective is met [pause|resume|clear]'
+}
+
 const goalScenario = (achieveAfterMs?: number): Step[] => [
   { kind: 'computed', build: ({ text }) => goalCommand(text, achieveAfterMs) }
 ]
@@ -126,11 +132,13 @@ export const openCode25GoalScenarios: Record<string, Scenario> = {
   'objectif-2-5': {
     description:
       'OpenCode 2.5.1, `/goal` (fiche 351) : objectif posé hors tour, en pause, repris, effacé ; jamais atteint tout seul',
+    commands: [GOAL_COMMAND],
     steps: goalScenario()
   },
   'objectif-atteint-2-5': {
     description:
       'Comme `objectif-2-5`, mais l’objectif est atteint 1,5 s après, avec l’avis du relecteur de la trace réelle',
+    commands: [GOAL_COMMAND],
     steps: goalScenario(1500)
   }
 }

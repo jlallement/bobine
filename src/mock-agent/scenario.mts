@@ -348,6 +348,11 @@ export interface Scenario {
    */
   compactWith?: string
   /**
+   * Commandes « / » annoncées en plus à l'ouverture de session par un agent lancé avec ce
+   * scénario (`/goal` d'OpenCode 2.5.1, fiche 351) : l'app n'y joint rien de son contexte.
+   */
+  commands?: { name: string; description: string; input?: { hint: string } }[]
+  /**
    * Ce que l'agent annonce à `initialize` à la place de ses valeurs (fiche 198) : version de
    * l'agent (défaut `0.1.0`), version du protocole ACP (défaut : celle du SDK ; `null` : absente).
    */
