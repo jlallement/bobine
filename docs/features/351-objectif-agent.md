@@ -1,6 +1,6 @@
 # 351 — Objectif de session de l'agent
 
-- **Statut** : en cours — phase 2 codée (maquette v3 validée par Jérôme le 2026-12-10)
+- **Statut** : fait, à fusionner — maquette v3 validée par Jérôme le 2026-12-10 ; verify et e2e `--changed --base origin/1.6` verts le 2026-12-11 (clair et sombre)
 - **Dépend de** : 275 (lecture de `session_info_update` / `opencode/retry`, même modèle)
 - **Agents** : OpenCode (signal `opencode/goal`, à partir de 2.4.6) ; générique côté interface.
   Bob : rien de documenté ni d'observé, l'interface n'affiche rien (ADR-0011, `docs/agents.md`)
