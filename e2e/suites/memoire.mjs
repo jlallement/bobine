@@ -35,7 +35,9 @@ export async function memoireSuite(scheme) {
           await ui.ready()
 
           // 1. Proposition : la carte attend, le tour est fini, rien n'a pris le focus.
-          await ui.send('/scenario memoire-retient')
+          // Message ordinaire, `/scenario` en deuxième ligne : une commande de l'agent en tête partirait
+          // sans le contexte de l'app (fiche 351), que cette étape vérifie.
+          await ui.send('Alors ?\n/scenario memoire-retient')
           await ui.ready()
           await ui.waitFor(`${cards}.length === 1`)
           await ui.shot('182-1-carte-en-attente')
@@ -44,11 +46,11 @@ export async function memoireSuite(scheme) {
           await ui.click(`${card}.querySelector('[data-testid=memory-decline]')`)
           await ui.waitFor(`!!${ui.$('memory-decided')}`)
           // Le message suivant dit l'issue à l'agent (il le répète), sans nouvelle carte.
-          await ui.send('/scenario memoire-retient')
+          await ui.send('Alors ?\n/scenario memoire-retient')
           await ui.ready()
 
           // 3. Nouvelle proposition, « Retenir » : « Retenu » et « Voir ».
-          await ui.send('/scenario memoire-retient')
+          await ui.send('Alors ?\n/scenario memoire-retient')
           await ui.ready()
           await ui.waitFor(`${cards}.length === 1`)
           await ui.click(`${card}.querySelector('[data-testid=memory-accept]')`)
@@ -63,7 +65,7 @@ export async function memoireSuite(scheme) {
           // bas n'est pas un geste. Le fil reste en bas, la question entière au-dessus de la
           // saisie, sans flèche « Aller en bas ».
           writeFileSync(turnLock, '')
-          await ui.send('/scenario memoire-puis-question')
+          await ui.send('Alors ?\n/scenario memoire-puis-question')
           await ui.waitFor(
             `[...document.querySelectorAll('.msg-agent')].some((m) => m.innerText.includes('Étape 6'))`
           )
@@ -95,7 +97,7 @@ export async function memoireSuite(scheme) {
 
           // 4. Contenu externe : bandeau, commande surlignée, aucun bouton en avant ; Entrée dans
           // la saisie envoie le message, elle n'accepte pas la carte.
-          await ui.send('/scenario memoire-injection')
+          await ui.send('Alors ?\n/scenario memoire-injection')
           await ui.ready()
           await ui.waitFor(`${cards}.length === 1`)
           await ui.shot('182-3-contenu-externe')
@@ -108,7 +110,7 @@ export async function memoireSuite(scheme) {
           await menu('new-conversation')
           await ui.waitFor(`!document.querySelector('.history-item.active')`)
           await ui.ready()
-          await ui.send('/scenario memoire-index')
+          await ui.send('Alors ?\n/scenario memoire-index')
           await ui.ready()
 
           // 6. Onglet Session : ligne « Mémoire », qui mène aux réglages.
@@ -193,7 +195,7 @@ export async function memoireSuite(scheme) {
           await menu('new-conversation')
           await ui.waitFor(`!document.querySelector('.history-item.active')`)
           await ui.ready()
-          await ui.send('/scenario memoire-sans-outil')
+          await ui.send('Alors ?\n/scenario memoire-sans-outil')
           await ui.ready()
         } finally {
           main.close()

@@ -1,6 +1,6 @@
 # 351 — Objectif de session de l'agent
 
-- **Statut** : fait, à fusionner — maquette v3 validée par Jérôme le 2026-12-10 ; décision du tech lead le 2026-12-11 : une commande de l'agent part sans contexte ; à revérifier (verify, e2e)
+- **Statut** : fait, à fusionner — maquette v3 validée par Jérôme le 2026-12-10 ; commande de l'agent sans contexte (décision du tech lead, 2026-12-11) ; verify et e2e `--changed --base origin/1.6` verts le 2026-12-11 (clair et sombre)
 - **Dépend de** : 275 (lecture de `session_info_update` / `opencode/retry`, même modèle)
 - **Agents** : OpenCode (signal `opencode/goal`, à partir de 2.4.6) ; générique côté interface.
   Bob : rien de documenté ni d'observé, l'interface n'affiche rien (ADR-0011, `docs/agents.md`)
@@ -164,3 +164,11 @@ Phase 2 (après « maquette validée ») :
   deuxième ligne (déjà lu par l'agent factice), assertions inchangées. L'e2e `objectif-agent` repasse
   à `/goal` en premier message et vérifie que l'objectif affiché est exactement celui tapé.
   Branche rebasée sur `origin/1.6` (348, 349-350, 352-354).
+- 2026-12-11 (suite) — Les scénarios `objectif-*-2-5` annoncent `/goal` comme OpenCode (champ
+  `commands` d'un scénario de l'agent factice) : sans cela, l'e2e envoyait `/goal` comme un
+  message ordinaire, contexte compris. Quatre suites e2e adaptées à cause connue, comme les tests
+  du main (`memoire`, `parcours-reglages`, `custom-agent`, `browser-annotate` : premier message
+  `/scenario …` dont le contexte était vérifié, ou contexte de session qui partait avec le message
+  suivant). Premier e2e complet faussé par la machine saturée (moyenne de charge 30, 190 échecs,
+  329 min) ; deuxième, `--jobs 3` : 256/264 verts, les 8 échecs étaient ces quatre suites, vertes
+  ensuite aux deux thèmes. Captures `351-*` relues : objectif et titre tels que tapés.
