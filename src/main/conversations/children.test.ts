@@ -1026,7 +1026,9 @@ describe('conversations filles, étape 2 : l’agent lance et suit ses filles (f
       // Premier message de la mère (`mother()`) : le bloc est arrivé avec lui, et seulement lui.
       const first = env.items(mother).find((i) => i.kind === 'agent')
       expect(first?.kind === 'agent' && first.text).toContain('<bobine_capabilities>')
-      const turn = env.manager.prompt(mother, '/scenario echo')
+      // Message ordinaire (`/scenario` en deuxième ligne) : une commande de l'agent partirait seule,
+      // sans contexte (fiche 351), et l'absence vérifiée ici ne prouverait rien.
+      const turn = env.manager.prompt(mother, 'Encore\n/scenario echo')
       await turn
       expect(env.lastReply(mother)).not.toContain('bobine_capabilities')
       // Une fille (pas de `start_child`) ne le reçoit pas ; `/split` y est refusé.
@@ -1041,17 +1043,20 @@ describe('conversations filles, étape 2 : l’agent lance et suit ses filles (f
     })
 
     it('`chantiers` (fiche 118) : « Jamais » : il fait le travail lui-même ; `/split` : il propose', async () => {
+      const CHANTIERS = 'Deux chantiers\n/scenario chantiers'
       const toolServer = new AppToolServer()
       await toolServer.start()
       const env = environment(toolServer)
       env.manager.settings.setPreferences({ childProposals: 'never' })
       const id = env.manager.state().activeId
       await env.manager.startActive()
-      await env.manager.prompt(id, '/scenario chantiers')
+      // Messages ordinaires : une commande de l'agent (`/scenario` en tête) partirait sans contexte
+      // de session ni demande de `/split` (fiche 351).
+      await env.manager.prompt(id, CHANTIERS)
       expect(env.lastReply(id)).toContain('Je fais les deux chantiers moi-même')
       expect(env.lastReply(id)).not.toContain('bobine_capabilities')
       // `/split` : la demande explicite suffit, même réglé sur « Jamais ».
-      const turn = env.manager.prompt(id, '/scenario chantiers', [], { askChildren: true })
+      const turn = env.manager.prompt(id, CHANTIERS, [], { askChildren: true })
       const card = () =>
         env.items(id).find((i) => i.kind === 'elicitation' && i.state === 'pending')
       for (let n = 0; n < 2; n++) {
@@ -1074,7 +1079,7 @@ describe('conversations filles, étape 2 : l’agent lance et suit ses filles (f
           .items(id)
           .filter((i) => i.kind === 'user')
           .map((i) => i.text)
-      ).toEqual(['/scenario chantiers', '/scenario chantiers'])
+      ).toEqual([CHANTIERS, CHANTIERS])
       env.manager.stopAll()
       toolServer.stop()
     })

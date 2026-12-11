@@ -21,11 +21,10 @@ const updates = (name: string): SessionUpdate[] =>
 function replay(list: SessionUpdate[]) {
   const states: (SessionGoal | undefined)[] = []
   const events: AgentEvent[] = []
-  const watch: SessionGoalWatch = new SessionGoalWatch({
-    source: OPENCODE_GOAL_STATUS,
-    changed: () => states.push(watch.view().goal),
-    emit: (event) => events.push(event)
-  })
+  const watch: SessionGoalWatch = new SessionGoalWatch(
+    { profile: { goalStatus: OPENCODE_GOAL_STATUS }, emit: (event) => events.push(event) },
+    () => states.push(watch.view().goal)
+  )
   for (const update of list) watch.note(update)
   return { states, events, watch }
 }
@@ -62,11 +61,9 @@ describe('objectif de session d’OpenCode 2.5.1 (fiche 351, traces réelles)', 
   })
 
   it('sans `goalStatus` dans le profil (Bob, un autre agent) : rien de lu (ADR-0011)', () => {
-    const watch = new SessionGoalWatch({
-      source: undefined,
-      changed: () => expect.unreachable(),
-      emit: () => expect.unreachable()
-    })
+    const watch = new SessionGoalWatch({ profile: {}, emit: () => expect.unreachable() }, () =>
+      expect.unreachable()
+    )
     for (const update of updates('objectif-atteint-puis-efface.ndjson')) watch.note(update)
     expect(watch.view()).toEqual({})
   })

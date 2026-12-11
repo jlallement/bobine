@@ -36,8 +36,12 @@ export class SessionGoalWatch {
     emit: (event: AgentEvent) => void
   }
 
-  constructor(options: SessionGoalWatch['options']) {
-    this.options = options
+  /** `host` : profil de l'agent (`goalStatus`) et sortie des évènements de l'hôte. */
+  constructor(
+    host: { profile: { goalStatus?: GoalStatusSource | undefined }; emit: (e: AgentEvent) => void },
+    changed: () => void
+  ) {
+    this.options = { source: host.profile.goalStatus, changed, emit: host.emit }
   }
 
   view(): Pick<AgentSnapshot, 'goal'> {

@@ -51,8 +51,7 @@ import { PendingRequests } from './pending-requests'
 import { errorMessage, isDirectory, killTree, settleNotifications } from './process-utils'
 import { endTreeGently } from '../process-tree'
 import { exitedWithin, StopWatch } from './stop-watch'
-import { buildPrompt, sessionContextOf, withContext, type SessionContext } from './prompt-content'
-import { CHILDREN_REQUEST, originContext } from '@shared/children'
+import { buildPrompt, sessionContextOf, type SessionContext } from './prompt-content'
 import { markRefused, noteAnswered } from './refused-models'
 import { shortModelName } from '@shared/models'
 import { buildControls, isValidValue, MODE_CONTROL_ID, sessionChoices } from './session-controls'
@@ -62,11 +61,12 @@ import { SessionCost } from './session-cost'
 import { ReplayBuffer } from './replay-buffer'
 import { SubagentTracker, subagentTrackerOptions } from './subagent-tracker'
 import { ProfileUpdates } from './profile-updates'
-import { compactCommandOf, isCompactionRequest } from './compaction'
+import { compactCommandOf } from './compaction'
 import { TurnRetry } from './turn-retry'
 import { TurnLimitWatch } from './turn-limit'
 import { InFlight } from './in-flight'
 import { SessionGoalWatch } from './session-goal'
+import { MessageContexts } from './message-contexts'
 import {
   NO_SESSION_SUPPORT,
   authMethodsOf,
@@ -191,8 +191,9 @@ export class AgentHost {
   private readonly stopWatch = new StopWatch()
   /** Reconnexion progressive après une panne réseau ou une limite de débit (fiche 142). */
   private readonly retry: TurnRetry
-  /** Objectif de session annoncé par l'agent (fiche 351). */
+  /** Fiche 351 : objectif de session de l'agent ; contextes joints (rien à ses commandes). */
   private readonly goals: SessionGoalWatch
+  private readonly contexts: MessageContexts
 
   constructor(options: AgentHostOptions) {
     this.options = options
@@ -208,11 +209,8 @@ export class AgentHost {
       transientError: options.profile.transientError,
       scope: () => scopeText(this.logScope())
     })
-    this.goals = new SessionGoalWatch({
-      source: options.profile.goalStatus,
-      changed: () => this.emitSnapshot(),
-      emit: options.emit
-    })
+    this.contexts = new MessageContexts(options, () => [this.commands, this.appToolNames ?? []])
+    this.goals = new SessionGoalWatch(options, () => this.emitSnapshot())
     this.requests = new PendingRequests(options.emit, options.openExternal, `h${++hostCount}-`)
     this.cost = new SessionCost(options.profile.costSource, () => this.sessionId, options.emit)
     this.cost.watched = options.costWatched // Plafond suivi : la file attend le coût (fiche 317).
@@ -522,12 +520,14 @@ export class AgentHost {
     let session: string | undefined
     let stopAtOnce = false
     let refused = false
+    // Commande de l'agent (`/goal …`) : partie seule, le contexte dû attend le message suivant.
+    const kind = this.contexts.kind(text, this.sessionContextDue)
     try {
       ;[built, , session] = await Promise.all([
         buildPrompt(text, attachments, this.promptCaps, agentLabel, this.options.contextText),
         // Relance avec fil gardé (fiche 121, D21) : le rejeu tardif ne doit pas croiser le tour.
         this.replay.waitCalm(this.timeout('replayWaitMs'), scopeText(this.logScope())),
-        sessionContextOf(this.options, this.appToolNames, this.sessionContextDue)
+        sessionContextOf(this.options, this.appToolNames, kind.due)
       ])
     } catch (error) {
       refused = true
@@ -549,22 +549,12 @@ export class AgentHost {
       throw new Error(t('agentHost.notReady', { status: this.status }))
     }
     if (claim && !claim()) return
+    // Ce que l'app joint part après le message (`message-contexts.ts`) ; le contexte de session au
+    // premier message ordinaire, et après une compaction (fiches 118, 182, 272, 351).
+    const message = { text, options, sessionId, session, ...kind }
+    const blocks = this.contexts.blocks(built.blocks, message)
+    if (!kind.command) this.sessionContextDue = kind.compaction ? 'compacted' : undefined
     const { views } = built
-    // Tout ce que l'app joint part après le message (fiche 125 : un agent titre sa session d'après
-    // le début du premier message, Bob) ; le contexte de session, au premier message de la session
-    // seulement (fiche 118), et après une compaction (fiche 182 : l'index a pu être résumé), qui
-    // n'emporte pas ce qui attend le prochain message (réponses des travaux… : fiche 272).
-    const command = compactCommandOf(this.commands, this.options.profile.compactCommand)
-    const compaction = isCompactionRequest(text, command)
-    this.sessionContextDue = compaction ? 'compacted' : undefined
-    const blocks = withContext(built.blocks, [
-      options.askChildren && CHILDREN_REQUEST,
-      !compaction && this.options.extraContext?.(text, this.appToolNames ?? [], options.about),
-      this.options.directories?.context(sessionId),
-      options.from && originContext(options.from),
-      options.context,
-      session
-    ])
     // D'abord « répond… », puis le message : l'UI ne voit jamais le message avec un agent « prêt ».
     this.replay.finish()
     this.ignoreReplay = false
@@ -576,7 +566,7 @@ export class AgentHost {
       ...sessionChoices(this.snapshot().controls),
       at: Date.now(),
       ...(options.from ? { from: options.from } : {}),
-      ...(compaction ? { compaction: true } : {}),
+      ...(kind.compaction ? { compaction: true } : {}),
       ...(options.about ? { about: options.about } : {})
     })
     await this.runTurn(connection, sessionId, blocks, stopAtOnce)
@@ -1278,16 +1268,15 @@ export class AgentHost {
     if (this.connection !== connection || this.sessionId !== sessionId) return
     this.replay.finish()
     this.ignoreReplay = false
-    const fresh = sessionId !== turn.sessionId ? ('opened' as const) : undefined
-    const session = await sessionContextOf(this.options, this.appToolNames, fresh)
+    // Session neuve : contexte joint, sauf à une commande de l'agent, où il reste dû (fiche 351).
+    const renewed = sessionId !== turn.sessionId
+    const due = this.contexts.dueOnResend(turn.blocks, renewed)
+    const session = await sessionContextOf(this.options, this.appToolNames, due)
     if (this.connection !== connection || this.sessionId !== sessionId) return
-    const contexts = fresh
-      ? [this.options.extraContext?.('', this.appToolNames ?? []), session]
-      : []
-    this.sessionContextDue = undefined
-    this.options.emit(TurnAuth.resentEvent(fresh !== undefined, this.snapshot().controls))
+    this.sessionContextDue = renewed && !due ? 'opened' : undefined
+    this.options.emit(TurnAuth.resentEvent(renewed, this.snapshot().controls))
     this.setStatus('busy')
-    void this.runTurn(connection, sessionId, withContext(turn.blocks, contexts))
+    void this.runTurn(connection, sessionId, this.contexts.resent(turn.blocks, due, session))
   }
 
   /** Refus de session qui appelle une action de l'utilisateur, ou `undefined`. */

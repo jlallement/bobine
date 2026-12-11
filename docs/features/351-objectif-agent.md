@@ -1,6 +1,6 @@
 # 351 — Objectif de session de l'agent
 
-- **Statut** : fait, à fusionner — maquette v3 validée par Jérôme le 2026-12-10 ; verify et e2e `--changed --base origin/1.6` verts le 2026-12-11 (clair et sombre)
+- **Statut** : fait, à fusionner — maquette v3 validée par Jérôme le 2026-12-10 ; décision du tech lead le 2026-12-11 : une commande de l'agent part sans contexte ; à revérifier (verify, e2e)
 - **Dépend de** : 275 (lecture de `session_info_update` / `opencode/retry`, même modèle)
 - **Agents** : OpenCode (signal `opencode/goal`, à partir de 2.4.6) ; générique côté interface.
   Bob : rien de documenté ni d'observé, l'interface n'affiche rien (ADR-0011, `docs/agents.md`)
@@ -149,3 +149,18 @@ Phase 2 (après « maquette validée ») :
   change un comportement de toute l'app (`/scenario` des essais, mémoire, filles ; 6 tests du main
   cassés) et dépasse la fiche. Suite à donner (décision du tech lead) ; l'e2e envoie un message
   ordinaire avant `/goal`.
+- 2026-12-11 — **Décision du tech lead** sur le constat de la veille : le correctif générique est
+  repris. Une commande annoncée par l'agent (`available_commands`, `/goal …`) part seule, sans
+  rien de ce que l'app joint ; le contexte de session reste dû et part, avec ce qui était propre à
+  la commande (branche, origine, demande de `/split`), au premier message ordinaire suivant. La
+  compaction n'est pas concernée (le rappel la suit, fiche 182). Code : `message-contexts.ts`
+  (`MessageContexts`, sorti d'`agent-host.ts`, aussi pour le renvoi d'un message refusé faute de
+  connexion), `isAgentCommand` (`prompt-content.ts`) ; le contexte de session n'est même pas
+  calculé pour une commande (sinon l'évènement `memory-context` partait deux fois). Tests : deux
+  nouveaux dans `session-context.test.ts` (contexte au message suivant ; conversation faite que de
+  commandes, rien de perdu, contextes dans l'ordre, un seul contexte complet). Tests adaptés à cause
+  connue : `memory-flow.test.ts` et deux de `children.test.ts` envoyaient `/scenario …` en tête et
+  vérifiaient ce que portait le contexte ; ils envoient un message ordinaire avec `/scenario` en
+  deuxième ligne (déjà lu par l'agent factice), assertions inchangées. L'e2e `objectif-agent` repasse
+  à `/goal` en premier message et vérifie que l'objectif affiché est exactement celui tapé.
+  Branche rebasée sur `origin/1.6` (348, 349-350, 352-354).

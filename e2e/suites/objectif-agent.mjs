@@ -35,13 +35,18 @@ async function lifecycle(ui) {
   await ui.ready()
   check(!(await ui.ev(`!!${banner}`)), 'pas d’objectif : pas de bandeau')
 
-  // Premier message ordinaire : Bobine joint son contexte de session au premier message, et
-  // OpenCode 2.5.1 le prendrait dans l'objectif (relevé de la fiche 351, suite à donner).
-  await ui.send('Bonjour')
-  await ui.ready()
-  // Posé : le tour finit aussitôt, l'objectif arrive après, hors tour.
+  // `/goal` en premier message, le cas réel : la commande de l'agent part seule, sans le contexte de
+  // session de Bobine, qu'OpenCode 2.5.1 prendrait dans l'objectif (fiche 351). Posé : le tour finit
+  // aussitôt, l'objectif arrive après, hors tour.
   await ui.send(`/goal ${OBJECTIVE}`)
   await ui.waitFor(`${banner}?.dataset.status === 'active'`, 10000)
+  const objective = await ui.ev(
+    `document.querySelector('[data-testid=session-goal-text]').innerText`
+  )
+  check(
+    objective === OBJECTIVE,
+    `objectif tel que tapé, sans contexte de l’app (${JSON.stringify(objective.slice(0, 120))})`
+  )
   const active = await ui.ev(`(() => {
     const b = ${banner}
     const header = document.querySelector('.main-header').getBoundingClientRect()
@@ -138,8 +143,6 @@ async function lifecycle(ui) {
 }
 
 async function achieved(ui) {
-  await ui.ready()
-  await ui.send('Bonjour')
   await ui.ready()
   await ui.send(`/goal ${OBJECTIVE}`)
   await ui.waitFor(`${banner}?.dataset.status === 'active'`, 10000)
