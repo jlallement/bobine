@@ -80,7 +80,7 @@
     "highlight.js": "^11.12.0",
     "i18next": "27.2.12",
     "ignore": "7.0.17",
-    "jsdom": "^31.0.1",
+    "jsdom": "^31.2.0",
     "lucide-react": "^1.90.0",
     "mermaid": "12.4.1",
     "prettier": "^3.10.2",
