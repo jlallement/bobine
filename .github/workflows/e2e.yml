@@ -201,7 +201,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Comme dans ci.yml : pnpm ne lance pas son script d'installation (`allowBuilds`).
       - name: Compiler node-pty
-        run: cd node_modules/node-pty && npx --yes node-gyp@12 rebuild && node scripts/post-install.js
+        run: cd node_modules/node-pty && npx --yes node-gyp@13 rebuild && node scripts/post-install.js
       - name: Identité git pour les essais
         run: |
           git config --global user.name "Bobine CI"

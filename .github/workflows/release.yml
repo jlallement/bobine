@@ -404,7 +404,7 @@ jobs:
       # Comme dans ci.yml : pnpm ne lance pas son script d'installation (`allowBuilds`), et les
       # tests du terminal (vrai shell) en ont besoin avant `verify`.
       - name: Compiler node-pty (pas de binaire précompilé pour Linux)
-        run: cd node_modules/node-pty && npx --yes node-gyp@12 rebuild && node scripts/post-install.js
+        run: cd node_modules/node-pty && npx --yes node-gyp@13 rebuild && node scripts/post-install.js
 
       - name: Identité git pour les tests
         run: |

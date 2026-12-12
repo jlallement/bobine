@@ -35,7 +35,7 @@ if [[ " $* " == *" --linux "* ]]; then
   for arg in "$@"; do [[ "$arg" == --linux ]] || args+=("$arg"); done
   ./scripts/check-electron
   if [[ ! -f node_modules/node-pty/build/Release/pty.node ]]; then
-    (cd node_modules/node-pty && npx --yes node-gyp@12 rebuild && node scripts/post-install.js)
+    (cd node_modules/node-pty && npx --yes node-gyp@13 rebuild && node scripts/post-install.js)
   fi
   pnpm -s build
   # Avis de licence livrés avec l'app à jour pour ce build (fiche 217).

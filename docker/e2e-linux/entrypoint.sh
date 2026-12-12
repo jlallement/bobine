@@ -19,7 +19,7 @@ ln -sfn /captures e2e/captures
 pnpm install --frozen-lockfile
 # Pas de binaire précompilé de node-pty pour Linux (fiche 145, D3) : compilé comme dans ci.yml.
 if [[ ! -f node_modules/node-pty/build/Release/pty.node ]]; then
-  (cd node_modules/node-pty && npx --yes node-gyp@12 rebuild && node scripts/post-install.js)
+  (cd node_modules/node-pty && npx --yes node-gyp@13 rebuild && node scripts/post-install.js)
 fi
 
 git config --global user.name >/dev/null || git config --global user.name "Bobine e2e"

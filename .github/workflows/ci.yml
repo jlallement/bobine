@@ -52,7 +52,7 @@ jobs:
       # ubuntu-26.04 ; le module se charge depuis build/Release. Premier passage (2026-10-21) :
       # sans cette étape, les deux tests « terminaux (vrai shell) » échouaient.
       - name: Compiler node-pty (pas de binaire précompilé pour Linux)
-        run: cd node_modules/node-pty && npx --yes node-gyp@12 rebuild && node scripts/post-install.js
+        run: cd node_modules/node-pty && npx --yes node-gyp@13 rebuild && node scripts/post-install.js
 
       # Des tests créent des commits dans des dépôts jetables.
       - name: Identité git pour les tests
