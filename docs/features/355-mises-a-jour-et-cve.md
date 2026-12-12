@@ -38,7 +38,7 @@ de construction, rien de livré).
 
 | Paquet | Version | Alertes | Décision |
 |---|---|---|---|
-| `cross-spawn` | 7.0.6 (pour `builder-util` seulement ; les autres prennent la 7.1.2) | GHSA-ghv9-86vm-4v8m (critique), GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (hautes), corrigées en 7.1.1 | **Gardée, risque accepté.** La 7.0.6 ne vient pas d'une résolution du verrou mais de l'override voulu `'builder-util>cross-spawn': 7.0.6` de `pnpm-workspace.yaml` : la 7.1 change l'échappement des arguments d'un `.cmd` sous Windows et a cassé l'appel de `makensis` par electron-builder à la release v1.4.0-rc.1 (2026-12-06, la 7.1.2 était déjà publiée). Sans override, `builder-util` (`^7.0.6`) prendrait la 7.1.2 : l'installeur Windows serait de nouveau en jeu, invérifiable depuis le Mac. Les trois alertes visent des commandes ou des arguments venus d'un tiers sous Windows ; ici, electron-builder les écrit lui-même. Question posée au tech lead ; à lever avec un `pnpm package --win` vérifié sur Windows, ou avec electron-builder 27 |
+| `cross-spawn` | 7.0.6 (pour `builder-util` seulement ; les autres prennent la 7.1.2) | GHSA-ghv9-86vm-4v8m (critique), GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (hautes), corrigées en 7.1.1 | **Gardée, risque accepté** (décision du tech lead, 2026-12-12). La 7.0.6 ne vient pas d'une résolution du verrou mais de l'override voulu `'builder-util>cross-spawn': 7.0.6` de `pnpm-workspace.yaml` (alertes nommées en commentaire) : la 7.1 change l'échappement des arguments d'un `.cmd` sous Windows et a cassé l'appel de `makensis` par electron-builder à la release v1.4.0-rc.1 (2026-12-06, la 7.1.2 déjà publiée). Les trois failles visent des arguments contrôlés par un attaquant, passés à un `.cmd` sous Windows ; ici, c'est electron-builder qui écrit les arguments, sur nos runners de CI, et rien de `cross-spawn` n'est livré dans l'app. L'override se lève quand `builder-util` échappera correctement avec la 7.1, ou quand une release de préversion l'aura prouvé |
 | `glob` | 7.2.3 | GHSA-c6wh-w8c3-cv3g (modérée), corrigée en 14.0.6 | **Risque accepté**, pas d'override d'une majeure (7 → 14). Tiré par `@electron/asar` (`^7`) et `electron-winstaller` : outillage de construction seulement. L'alerte demande un motif `ignore` absolu et un `root`/`cwd` avec des accolades : nos chemins de construction n'en ont pas. Attend electron-builder 27 |
 
 ## Plan
@@ -69,5 +69,5 @@ de construction, rien de livré).
   attendue de `ci.yml` (Linux) sur la branche.
 - **CHANGELOG** : rien (aucune différence visible).
 - **Reste à faire** : SDK ACP 2.15.0 ; corepack 0.37.0 avec une reconstruction de l'image
-  Docker ; override de `cross-spawn` selon la réponse du tech lead ; envoyer un titre renommé à
-  l'agent par `session/set_title` (fonction à part, si utile).
+  Docker ; envoyer un titre renommé à l'agent par `session/set_title` (fonction à part, si
+  utile) ; lever l'override de `cross-spawn` aux conditions ci-dessus.

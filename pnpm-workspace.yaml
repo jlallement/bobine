@@ -20,5 +20,9 @@ overrides:
   # cross-spawn reste en 7.0.x : la 7.1 change l'échappement des arguments d'un .cmd sous Windows
   # et casse l'appel de makensis par electron-builder (release v1.4.0-rc.1, 2026-12-06) : gardée en
   # 7.0.6 pour builder-util seulement ; les autres (eslint…) prennent la 7.1, corrigée.
+  # Risque accepté (fiche 355) : GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f
+  # (arguments d'un attaquant passés à un .cmd sous Windows) ; ici electron-builder écrit les
+  # arguments, sur nos runners, et rien de cross-spawn n'est livré. À lever quand builder-util
+  # échappera bien avec la 7.1, ou quand une préversion l'aura prouvé.
   'builder-util>cross-spawn': 7.0.6
   'tar@<8.0.0': ^8.0.0
