@@ -468,7 +468,7 @@
     },
     {
       "name": "i18next",
-      "version": "27.2.11",
+      "version": "27.2.12",
       "in": ["main", "renderer"]
     },
     {
@@ -528,7 +528,7 @@
     },
     {
       "name": "lucide-react",
-      "version": "1.89.0",
+      "version": "1.90.0",
       "in": ["renderer"]
     },
     {

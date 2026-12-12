@@ -119,7 +119,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [highlight.js](https://github.com/highlightjs/highlight.js) | 11.11.2 | BSD-3-Clause | interface | [T42](#t42) |
 | [html-parse-stringify](https://github.com/i18next/html-parse-stringify) | 4.0.1 | MIT | interface | [T43](#t43) |
 | [html-url-attributes](https://github.com/rehypejs/rehype-minify/tree/main/packages/html-url-attributes) | 3.0.1 | MIT | interface | [T44](#t44) |
-| [i18next](https://github.com/i18next/i18next) | 27.2.11 | MIT | main process, interface | [T45](#t45) |
+| [i18next](https://github.com/i18next/i18next) | 27.2.12 | MIT | main process, interface | [T45](#t45) |
 | [ignore](https://github.com/kaelzhang/node-ignore) | 7.0.17 | MIT | main process | [T46](#t46) |
 | [inline-style-parser](https://github.com/remarkablemark/inline-style-parser) | 0.2.7 | MIT | interface | [T47](#t47) |
 | [internmap](https://github.com/mbostock/internmap) | 2.0.3 | ISC | interface | [T48](#t48) |
@@ -132,7 +132,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [lodash-es](https://github.com/lodash/lodash) | 4.18.1 | MIT | interface | [T53](#t53) |
 | [longest-streak](https://github.com/wooorm/longest-streak) | 3.1.0 | MIT | interface | [T54](#t54) |
 | [lowlight](https://github.com/wooorm/lowlight) | 3.3.0 | MIT | interface | [T32](#t32) |
-| [lucide-react](https://github.com/lucide-icons/lucide) | 1.89.0 | ISC | interface | [T55](#t55) |
+| [lucide-react](https://github.com/lucide-icons/lucide) | 1.90.0 | ISC | interface | [T55](#t55) |
 | [markdown-table](https://github.com/wooorm/markdown-table) | 3.0.4 | MIT | interface | [T32](#t32) |
 | [marked](https://github.com/markedjs/marked) | 16.4.2 | MIT | interface | [T56](#t56) |
 | [mdast-util-find-and-replace](https://github.com/syntax-tree/mdast-util-find-and-replace) | 3.0.3 | MIT | interface | [T32](#t32) |
@@ -2231,7 +2231,7 @@ THE SOFTWARE.
 
 ### T45
 
-Used by: i18next 27.2.11.
+Used by: i18next 27.2.12.
 
 ```text
 The MIT License (MIT)
@@ -2518,7 +2518,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### T55
 
-Used by: lucide-react 1.89.0.
+Used by: lucide-react 1.90.0.
 
 ```text
 ISC License
