@@ -214,6 +214,15 @@ ou OpenCode envoient l'une ou l'autre : les sondes ne relèvent pas cette capaci
 dépend pas. `pnpm opencode-probe --offline` (OpenCode 2.4.5 local, sans modèle) : vert, réponses
 identiques. `pnpm bob-probe` (Bob 2.1.0, 0 bobcoin) :
 contrat 12/12, réponses identiques à la référence 2.1.0.
+**SDK ACP 2.14.0** (fiche 355, 2026-12-12, 2.13.2 → 2.14.0, schéma 1.36.1 → 1.37.0) : rien ne
+change sur le fil pour l'app. En stable, un seul ajout : `session/set_title`, une demande **du
+client** pour renommer une session (capacité `sessionCapabilities.title` de l'agent ; réponse
+avec le titre gardé, que le client affiche ; `-32002` pour une session inconnue ; l'agent ne
+remplace plus ensuite ce titre par le sien). L'app ne l'envoie pas : le titre d'une conversation
+reste le sien, et un agent qui annonce la capacité est servi comme avant. En instable, non
+utilisé : code `-32004` pour les échecs du MCP par ACP. Agent factice : `--titre-modifiable`
+(capacité et demande, titre relu par `session/list`), essai `agent-host-acp-1-37.test.ts`. `pnpm opencode-probe --offline` (OpenCode 2.4.5 local) et
+`pnpm bob-probe` (Bob 2.1.0, 0 bobcoin) : verts, réponses identiques.
 
 **Autres dossiers** (`additionalDirectories`, fiche 179) : Bob 2.0.9 ne l'annonce pas (sonde du
 2026-11-06) ; l'app ne lui envoie donc rien et ne propose pas d'en ajouter. Le jour où il

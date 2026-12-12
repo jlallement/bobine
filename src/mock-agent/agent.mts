@@ -130,6 +130,11 @@ export interface MockAgentOptions {
    * (fiche 179). Sans, des dossiers reçus quand même sont refusés (`invalidParams`).
    */
   additionalDirectories?: boolean
+  /**
+   * `--titre-modifiable` : annonce `sessionCapabilities.title` et accepte `session/set_title`
+   * (stable depuis le schéma ACP 1.37, fiche 355). Sans, la demande est inconnue (`methodNotFound`).
+   */
+  sessionTitle?: boolean
   /** N'envoie aucun `plan` (`--sans-plan`, fiche 139), comme OpenCode 2 ou un agent minimal. */
   withoutPlan?: boolean
   /** Délai de fin des sous-agents en arrière-plan (`--arriere-plan-ms`, fiche 139). */
@@ -503,7 +508,8 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
               ...(options.withoutResume ? {} : { resume: {} }),
               close: {},
               delete: {},
-              ...(options.additionalDirectories ? { additionalDirectories: {} } : {})
+              ...(options.additionalDirectories ? { additionalDirectories: {} } : {}),
+              ...(options.sessionTitle ? { title: {} } : {})
             }
           : options.additionalDirectories
             ? { additionalDirectories: {} }
@@ -659,6 +665,18 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
         }))
       }
     })
+    .onRequest(methods.agent.session.setTitle, ({ params }) => {
+      // Titre donné par le client (schéma 1.37) : gardé, jamais remplacé par celui de l'agent.
+      if (!withHistory || !options.sessionTitle)
+        throw RequestError.methodNotFound(methods.agent.session.setTitle)
+      const live = sessions.get(params.sessionId)
+      const stored = live ?? store.load(params.sessionId)
+      if (!stored) throw RequestError.resourceNotFound(params.sessionId)
+      stored.title = params.title
+      if (live) persist(live)
+      else store.save({ ...stored, updatedAt: new Date().toISOString() })
+      return { title: params.title }
+    })
     .onRequest(methods.agent.session.close, async ({ params }) => {
       if (options.endLog) appendFileSync(options.endLog, `session/close ${Date.now()}\n`)
       await stallIf('bloque-fermeture')
@@ -762,18 +780,30 @@ export function connectMockAgent(stream: Stream, options: MockAgentOptions): Age
       if (options.promptTitles && !session.title) {
         const sent = params.prompt.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(' ')
         session.title = sent.replace(/\s+/g, ' ').trim().slice(0, 120)
-        const update: SessionUpdate = { sessionUpdate: 'session_info_update', title: session.title }
+        const update: SessionUpdate = {
+          sessionUpdate: 'session_info_update',
+          title: session.title
+        }
         session.history.push(update)
-        await client.notify(methods.client.session.update, { sessionId: session.sessionId, update })
+        await client.notify(methods.client.session.update, {
+          sessionId: session.sessionId,
+          update
+        })
       }
       if (options.withTitles && !session.title) {
         const first = params.prompt.find((b) => b.type === 'text')
         const start = first?.type === 'text' ? first.text.slice(0, 40) : undefined
         session.title =
           language === 'en' ? `Mock: ${start ?? 'no text'}` : `Factice : ${start ?? 'sans texte'}`
-        const update: SessionUpdate = { sessionUpdate: 'session_info_update', title: session.title }
+        const update: SessionUpdate = {
+          sessionUpdate: 'session_info_update',
+          title: session.title
+        }
         session.history.push(update)
-        await client.notify(methods.client.session.update, { sessionId: session.sessionId, update })
+        await client.notify(methods.client.session.update, {
+          sessionId: session.sessionId,
+          update
+        })
       }
 
       // Enregistrée dès le message reçu (comme un vrai agent) : un plantage pendant le tour ne
