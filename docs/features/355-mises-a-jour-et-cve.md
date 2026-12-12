@@ -68,6 +68,10 @@ de construction, rien de livré).
   cache). Pas d'essai local possible (la compilation de node-pty ne sert que sous Linux) : preuve
   attendue de `ci.yml` (Linux) sur la branche.
 - **CHANGELOG** : rien (aucune différence visible).
+- **Vérifications** : `./scripts/verify` vert (10 676 essais, 8 sautés, 140 s). `pnpm build`
+  puis `pnpm e2e --changed --base origin/1.6` sous le verrou partagé : **152/152** en 9 min 09 s
+  (`package.json` touché : toute la suite est retenue). Trois processus Electron restants au
+  relevé, vieux d'un jour, appartiennent au dossier `351-objectif-agent` : pas à ce lot.
 - **Reste à faire** : SDK ACP 2.15.0 ; corepack 0.37.0 avec une reconstruction de l'image
   Docker ; envoyer un titre renommé à l'agent par `session/set_title` (fonction à part, si
   utile) ; lever l'override de `cross-spawn` aux conditions ci-dessus.
