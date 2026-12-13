@@ -24,7 +24,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 
 | Package | Version | License | Used by | License text |
 |---|---|---|---|---|
-| [@agentclientprotocol/sdk](https://github.com/agentclientprotocol/typescript-sdk) | 2.14.0 | Apache-2.0 | main process | [T2](#t2) |
+| [@agentclientprotocol/sdk](https://github.com/agentclientprotocol/typescript-sdk) | 2.15.0 | Apache-2.0 | main process | [T2](#t2) |
 | [@braintree/sanitize-url](https://github.com/braintree/sanitize-url) | 7.1.2 | MIT | interface | [T3](#t3) |
 | [@chevrotain/gast](https://github.com/Chevrotain/chevrotain) | 13.2.0 | Apache-2.0 | interface | [T4](#t4) |
 | [@chevrotain/regexp-to-ast](https://github.com/Chevrotain/chevrotain) | 13.2.0 | Apache-2.0 | interface | [T4](#t4) |
@@ -132,7 +132,7 @@ and Rolldown are, for the small runtime helpers they add to the build output.
 | [lodash-es](https://github.com/lodash/lodash) | 4.18.1 | MIT | interface | [T53](#t53) |
 | [longest-streak](https://github.com/wooorm/longest-streak) | 3.1.0 | MIT | interface | [T54](#t54) |
 | [lowlight](https://github.com/wooorm/lowlight) | 3.3.0 | MIT | interface | [T32](#t32) |
-| [lucide-react](https://github.com/lucide-icons/lucide) | 1.90.0 | ISC | interface | [T55](#t55) |
+| [lucide-react](https://github.com/lucide-icons/lucide) | 1.91.0 | ISC | interface | [T55](#t55) |
 | [markdown-table](https://github.com/wooorm/markdown-table) | 3.0.4 | MIT | interface | [T32](#t32) |
 | [marked](https://github.com/markedjs/marked) | 16.4.2 | MIT | interface | [T56](#t56) |
 | [mdast-util-find-and-replace](https://github.com/syntax-tree/mdast-util-find-and-replace) | 3.0.3 | MIT | interface | [T32](#t32) |
@@ -392,7 +392,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### T2
 
-Used by: @agentclientprotocol/sdk 2.14.0.
+Used by: @agentclientprotocol/sdk 2.15.0.
 
 ```text
 
@@ -2518,7 +2518,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ### T55
 
-Used by: lucide-react 1.90.0.
+Used by: lucide-react 1.91.0.
 
 ```text
 ISC License
