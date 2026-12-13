@@ -72,3 +72,11 @@ Notes de version : « update to schema v1.38.0 and v2.0.0-beta.7 ». Diff des pa
   d'icônes de la 1.90.0 et de la 1.91.0 ne diffèrent que par les trois ajouts.
 - **Avis de licence** : régénérés (SDK et lucide-react).
 - **CHANGELOG** : rien (aucune différence visible).
+- **Vérifications** : `./scripts/verify` vert (10 679 essais, 8 sautés, 130 s). `pnpm build`
+  puis `pnpm e2e --changed --base origin/1.6` sous le verrou partagé : **152/152** en 9 min 21 s
+  (`package.json` touché : toute la suite est retenue ; captures non revues une à une, aucune
+  icône redessinée). `ci.yml` sur la branche (run 49127562164, lancé à la main) : verify vert
+  sous macOS, Linux et Windows, gitleaks vert. Trois processus Electron restants au relevé,
+  vieux de deux jours, appartiennent au dossier `351-objectif-agent` : pas à ce lot.
+- **Reste à faire** : `pnpm bob-probe` (Jérôme) ; `session/rewind` à adopter si un agent cible
+  l'annonce un jour.
