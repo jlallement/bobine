@@ -34,6 +34,7 @@ import { outilsMcpScenarios } from './scenarios-outils-mcp.mts'
 import { consumptionScenarios } from './scenarios-consommation.mts'
 import { missingModelScenarios } from './scenarios-modele-absent.mts'
 import { acp136Scenarios } from './scenarios-acp-1-36.mts'
+import { acp138Scenarios } from './scenarios-acp-1-38.mts'
 import { openCode23QuestionScenarios } from './scenarios-opencode-2-3-questions.mts'
 import { bob21QuestionScenarios } from './scenarios-bob-2-1-questions.mts'
 import { failureScenarios } from './scenarios-pannes.mts'
@@ -3414,6 +3415,7 @@ export const scenarios: Record<string, Scenario> = {
   ...missingModelScenarios,
   // Schéma ACP 1.36 : notification d'état de connexion, réglage de vitesse (fiche 348).
   ...acp136Scenarios,
+  ...acp138Scenarios,
   ...openCode23QuestionScenarios,
   ...bob21QuestionScenarios,
   ...failureScenarios,

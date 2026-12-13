@@ -223,6 +223,20 @@ reste le sien, et un agent qui annonce la capacité est servi comme avant. En in
 utilisé : code `-32004` pour les échecs du MCP par ACP. Agent factice : `--titre-modifiable`
 (capacité et demande, titre relu par `session/list`), essai `agent-host-acp-1-37.test.ts`. `pnpm opencode-probe --offline` (OpenCode 2.4.5 local) et
 `pnpm bob-probe` (Bob 2.1.0, 0 bobcoin) : verts, réponses identiques.
+**SDK ACP 2.15.0** (fiche 356, 2026-12-13, 2.14.0 → 2.15.0, schéma 1.37.0 → 1.38.0) : rien ne
+change sur le fil pour l'app ; en stable, seule la documentation de `-32800` (« Request
+cancelled ») bouge. Tout le reste est instable. `session/rewind` (demande **du client**, vers un
+curseur de session qui annonce `capabilities.rewind`) et la mise à jour `session_rewound` (le
+client retire de son fil tout ce qui suit le curseur) : **tolérés, pas adoptés**. Un agent ne doit
+envoyer `session_rewound` qu'à un client qui annonce `session.rewind` (et `session.cursors`) ;
+l'app n'annonce ni l'un ni l'autre et n'envoie pas `session/rewind`. Une `session_rewound` reçue
+quand même est ignorée : rien n'est retiré du fil, aucun avis (scénario `acp-1-38`, essai
+`agent-host-acp-1-38.test.ts`). L'adopter voudrait les curseurs de session et un « revenir ici »
+dans le fil : fonction à part, quand un agent cible le proposera. `url` d'un compteur de
+`quota/status` : ignoré (l'app n'appelle pas `quota/status`). `session/fork` : documentation
+seulement (l'app ne s'en sert pas). Rien ne dit que Bob ou OpenCode envoient ces nouveautés ; l'app
+n'en dépend pas. Côté SDK, le transport HTTP (non utilisé, l'app parle à l'agent par stdio) prend
+l'identifiant de session de méthodes de plus.
 
 **Autres dossiers** (`additionalDirectories`, fiche 179) : Bob 2.0.9 ne l'annonce pas (sonde du
 2026-11-06) ; l'app ne lui envoie donc rien et ne propose pas d'en ajouter. Le jour où il

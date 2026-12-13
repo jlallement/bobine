@@ -353,6 +353,7 @@ chaque création ou changement de statut.
 | [353](353-arret-progressif-agent.md) | Arrêt progressif de l'agent : `session/close` en quittant, fin de l'entrée standard, 10 s au plus pour qu'il sorte seul (hook `SessionEnd` de Bob 2.1.0, relevé réel), puis signal ; l'app n'est jamais bloquée (1.6) | fait (relecture du tech lead) | P2 |
 | [354](354-hooks-de-bob-visibles.md) | Hooks de Bob visibles en lecture seule sur sa page de Réglages › Agents : imposés (`EnforcedHooks`), globaux, du dossier ouvert ; événement, commande, filtre, délai ; portées dites en mots et par la forme, fichier mal formé dit tel (1.6) | fait (relecture du tech lead) | P2 |
 | [355](355-mises-a-jour-et-cve.md) | Mises à jour mineures et alertes de l'outillage : SDK ACP 2.14.0 (schéma 1.37, `session/set_title` non utilisé, agent factice `--titre-modifiable`), lucide-react, i18next, jsdom, pnpm 12.29.0, node-gyp 13 ; `cross-spawn` 7.0.6 (override pour makensis) et `glob` 7 gardés, risques acceptés (1.6) | fait (relecture du tech lead) | P2 |
+| [356](356-mises-a-jour-mineures.md) | Mises à jour mineures : SDK ACP 2.15.0 (schéma 1.38 ; `session/rewind` et `session_rewound`, instables, tolérés et non adoptés, scénario `acp-1-38`), ESLint 10.17.0, lucide-react 1.91.0 (1.6) | fait (relecture du tech lead) | P2 |
 
 **Périmètre** : les fonctionnalités clés de Claude Desktop / Codex autour de l'agent. Bobine
 n'est **pas un IDE** : la conversation est au centre. Les fichiers du dossier se regardent à la
