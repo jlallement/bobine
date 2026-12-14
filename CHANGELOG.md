@@ -2,6 +2,11 @@
 
 Ce qui change pour l’utilisateur, version par version. Affiché dans Réglages › Nouveautés.
 
+## 1.6.0-beta.2 — 14 décembre 2026
+
+- **Composants à jour** : protocole ACP (SDK 2.15), bibliothèques de l’interface (icônes,
+  traductions) et outils de fabrication ; rien ne change à l’écran.
+
 ## 1.6.0-beta.1 — 11 décembre 2026
 
 - **L’objectif de l’agent sous le titre** : quand vous donnez un objectif à OpenCode (`/goal …`), il y travaille seul, tour après tour, sans rien en dire dans le fil. Un bandeau sous le titre de la conversation montre maintenant l’objectif en cours, ou en pause avec la raison, et les tours joués ; « Détails » le déplie en entier. Une fois l’objectif atteint, le bandeau disparaît et une ligne « Objectif atteint » reste dans le fil, avec l’avis de l’agent.

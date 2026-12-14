@@ -2,6 +2,11 @@
 
 What changes for you, version by version. Shown in Settings › What’s new.
 
+## 1.6.0-beta.2 — December 14, 2026
+
+- **Up-to-date components**: ACP protocol (SDK 2.15), interface libraries (icons,
+  translations) and build tools; nothing changes on screen.
+
 ## 1.6.0-beta.1 — December 11, 2026
 
 - **The agent’s goal under the title**: when you give OpenCode a goal (`/goal …`), it works on it alone, turn after turn, without saying anything in the thread. A banner under the conversation title now shows the goal in progress, or paused with the reason, and the turns played; “Details” expands it in full. Once the goal is achieved, the banner goes away and a “Goal achieved” line stays in the thread, with the agent’s verdict.
